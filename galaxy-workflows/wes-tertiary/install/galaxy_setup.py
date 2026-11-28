@@ -80,14 +80,15 @@ def local_deps(*tool_ids):
             print(f"  {tid}: not loaded by Galaxy yet: restart Galaxy, then re-run the 'local-tools' stage")
             sys.exit(1)
         reqs = gi.tools.requirements(tid)
-        if reqs and all(r.get("dependency_type") not in (None, "null") for r in reqs):
+        # an inexact match (another version, e.g. an unversioned bcftools environment) is not resolved
+        if reqs and all(r.get("dependency_type") not in (None, "null") and r.get("exact", True) for r in reqs):
             print(f"  {tid}: resolved ({reqs[0].get('environment_path', '')})")
             continue
         print(f"  {tid}: installing {', '.join(r['name'] + ' ' + r['version'] for r in reqs)} ...", flush=True)
         t0 = time.time()
         gi.tools.install_dependencies(tid)
         reqs = gi.tools.requirements(tid)
-        bad = [r["name"] for r in reqs if r.get("dependency_type") in (None, "null")]
+        bad = [r["name"] for r in reqs if r.get("dependency_type") in (None, "null") or not r.get("exact", True)]
         print(f"  {tid}: {'FAILED for ' + ', '.join(bad) if bad else 'installed'} in {time.time() - t0:.0f} s")
         if bad:
             sys.exit(1)
