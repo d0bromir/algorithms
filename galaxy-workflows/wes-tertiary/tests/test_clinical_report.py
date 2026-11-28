@@ -975,3 +975,17 @@ def test_cadd_codes():
     d = V()
     d.ref, d.alt = "ATCT", "A"
     assert rep.missense_code(d, "revel_cadd") is None, "in-frame deletion: CADD is calibrated on missense SNVs only"
+
+
+def test_mosaic_section():
+    rows, html = run_report(["--mosaic-tsv", os.path.join(DATA, "mosaic_calls.tsv"),
+                             "--mosaic-json", os.path.join(DATA, "mosaic_summary.json")])
+    sec = html.split("<h3>Possible mosaic variants</h3>")[1].split("<h2>")[0]
+    assert "2 calls, 1 in genes with a GenCC disease association" in sec, "one-strand call filtered, clustered kept"
+    assert "about 6% to be called" in sec and "18.3%" in sec
+    assert sec.index("BRCA2") < sec.index("GENEZ"), "disease genes first"
+    assert "GENEY" not in sec
+    assert ("mosaic_candidate", "BRCA2") in {(r["category"], r["gene"]) for r in rows}
+    assert ("mosaic_candidate", "GENEZ") not in {(r["category"], r["gene"]) for r in rows}, "clustered: table only"
+    _, html0 = run_report()
+    assert "Not analysed: no mosaic scan given" in html0

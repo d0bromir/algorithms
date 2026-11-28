@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.18"
+release: "0.19"
 license: MIT
 tags:
   - WES
@@ -360,6 +360,15 @@ inputs:
       Comma-separated panels for the report: a Genomics England test code (R169), ge:ID or au:ID, or an exact panel
       name. Empty: no panel applied; panels are still suggested from the HPO terms.
     position: {left: 0, top: 5860}
+  "Mosaic panel of normals (VCF)":
+    type: data
+    format: [vcf, vcf_bgzip, tabular]
+    optional: true
+    doc: >-
+      Sites where low allele-fraction candidates recur in the laboratory's other exomes, built with
+      data/build_mosaic_pon.py from wes_mosaic --all scans; dropped by the mosaic scan. Without it more artefacts
+      remain.
+    position: {left: 0, top: 5980}
 
 outputs:
   multiqc_report:
@@ -390,6 +399,10 @@ outputs:
     outputSource: kir_typing/genes
   kir_summary:
     outputSource: kir_typing/summary
+  mosaic_calls:
+    outputSource: mosaic_scan/calls
+  mosaic_summary:
+    outputSource: mosaic_scan/summary
   yhaplo_lineage:
     outputSource: y_haplogroup/lineage
   cnv_calls:
@@ -740,6 +753,29 @@ steps:
       summary: {rename: "HLA summary"}
       outside_calls: {rename: "HLA outside calls (PharmCAT)"}
 
+  mosaic_scan:
+    doc: >-
+      Possible mosaic SNVs (1-25 % allele fraction) in the coding exons, which the germline caller misses (local tool
+      tools/wes_mosaic).
+    tool_id: wes_mosaic
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1340, top: 1780}
+    in:
+      bam: mark_duplicates/outFile
+      reference: "Reference genome (FASTA)"
+      regions: "Coding regions (BED)"
+      germline: variant_calling/output_vcf
+      gnomad: "Population allele frequencies (VCF)"
+      segdups: "Segmental duplications (BED)"
+      pon: "Mosaic panel of normals (VCF)"
+    state:
+      min_alt: 6
+      min_vaf: 0.01
+      max_vaf: 0.25
+    out:
+      calls: {rename: "Mosaic calls"}
+      summary: {rename: "Mosaic summary"}
+
   kir_typing:
     doc: >-
       KIR gene content, alleles, A/B genotype, B-content group and KIR-HLA ligand pairs from the reads of the KIR
@@ -833,6 +869,8 @@ steps:
       "KIR genes (wes_kir summary)": kir_typing/summary
       "Gene panels (PanelApp snapshot)": "Gene panels (PanelApp snapshot)"
       "Panels to apply": "Panels to apply"
+      "Mosaic calls (wes_mosaic TSV)": mosaic_scan/calls
+      "Mosaic summary (wes_mosaic JSON)": mosaic_scan/summary
 
   multiqc:
     doc: One QC report for all samples.

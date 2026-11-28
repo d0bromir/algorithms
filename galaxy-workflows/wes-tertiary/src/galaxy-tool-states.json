@@ -296,6 +296,38 @@
     },
     "tool_version": "0.2.0+galaxy0"
   },
+  "WES tertiary analysis from FASTQ (v1)/mosaic_scan": {
+    "tool_id": "wes_mosaic",
+    "tool_state": {
+      "__page__": 0,
+      "__rerun_remap_job_id__": null,
+      "bam": {
+        "__class__": "ConnectedValue"
+      },
+      "germline": {
+        "__class__": "ConnectedValue"
+      },
+      "gnomad": {
+        "__class__": "ConnectedValue"
+      },
+      "max_vaf": "0.25",
+      "min_alt": "6",
+      "min_vaf": "0.01",
+      "pon": {
+        "__class__": "ConnectedValue"
+      },
+      "reference": {
+        "__class__": "ConnectedValue"
+      },
+      "regions": {
+        "__class__": "ConnectedValue"
+      },
+      "segdups": {
+        "__class__": "ConnectedValue"
+      }
+    },
+    "tool_version": "0.1.0+galaxy0"
+  },
   "WES tertiary analysis from FASTQ (v1)/multiqc": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/multiqc/multiqc/1.35+galaxy5",
     "tool_state": {
@@ -591,6 +623,12 @@
       "mito_tsv": {
         "__class__": "ConnectedValue"
       },
+      "mosaic_json": {
+        "__class__": "ConnectedValue"
+      },
+      "mosaic_tsv": {
+        "__class__": "ConnectedValue"
+      },
       "mother_bam": {
         "__class__": "ConnectedValue"
       },
@@ -639,7 +677,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.18.0+galaxy0"
+    "tool_version": "0.19.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/tertiary/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
@@ -1407,6 +1445,12 @@
       "mito_tsv": {
         "__class__": "ConnectedValue"
       },
+      "mosaic_json": {
+        "__class__": "ConnectedValue"
+      },
+      "mosaic_tsv": {
+        "__class__": "ConnectedValue"
+      },
       "mother_bam": {
         "__class__": "ConnectedValue"
       },
@@ -1455,7 +1499,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.18.0+galaxy0"
+    "tool_version": "0.19.0+galaxy0"
   },
   "WES tertiary analysis from VCF (v2)/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",

@@ -1,0 +1,46 @@
+# Roadmap of the WES workflows
+
+What is planned next, in order, and what "done" means. Update this file in every pull request that adds or changes
+an analysis (and [`COMPONENTS.md`](COMPONENTS.md) with it). Agreed 2026-11-28.
+
+## Rules every item follows
+
+1. **Everything stays in the laboratory.** Data are downloaded once by `install.sh data` (or refreshed by
+   `update.sh`) and used offline; no analysis sends sample data or queries anywhere.
+2. **Measured, not assumed.** Each analysis is validated with accuracy, time and memory side by side; settings are
+   chosen on a tuning set and reported on a held-out set; changes to a method after seeing results are stated.
+3. **Reproducible.** `install.sh` installs every new program and data file; `COMPONENTS.md` lists it with version,
+   licence and the release that added it; the README documents inputs, outputs, validation and limits.
+4. **Deployed and run.** Each release is deployed on the Galaxy server and run end to end before its pull request.
+5. **Ends in plain language.** Every result with biological or clinical meaning also appears in the plain-language
+   summary (item 2), with its confidence and whether it needs confirmation.
+
+## Plan
+
+| # | Item | What it gives | How it is validated | Status |
+|---|---|---|---|---|
+| 1 | Mosaic variants (`wes_mosaic`) | Low allele-fraction SNVs in the coding exons, with a panel of normals | Read mixtures of GIAB exomes (tuning HG003+HG004, held out HG006+HG007): recall by allele fraction, precision, false calls per Mb in pure samples | done (0.19), README section 7 |
+| 2 | Plain-language summary | One readable text, at the end of the report and as a `.txt` output: diagnosis and candidates, what could not be tested, CNVs and chromosomes, UPD/ROH, secondary findings, carrier status and couple risk, medicines (PGx, HLA drug alleles), risk alleles (APOE with its consent flag), mtDNA, HLA/KIR, lineages, mosaic variants, sample quality; each statement with its confidence and whether it needs confirmation | Checked on the GIAB reports (every reported finding appears; no statement without a finding behind it) | planned (next) |
+| 3 | Combined phenotype and variant ranking of candidate genes | One ranked "most likely diagnosis" list from the variant evidence and the HPO match | Real ClinVar pathogenic variants spiked into GIAB exomes with HPO terms of the disease: rank of the right gene (top 1 / top 5), tuning and held-out diseases | planned |
+| 4 | CYP2D6 copy number from exome depth | Gene deletion (*5) and duplications, which change the metaboliser status PharmCAT reports | GeT-RM / 1000 Genomes reference CYP2D6 types of the available exomes | planned |
+| 5 | Literature evidence offline | Publications that mention each reported variant and gene (PubTator3 bulk download) | Share of ClinVar P/LP variants with a publication; time and size | planned |
+| 6 | Sample identity and contamination | Contamination estimate and relatedness / sample-swap check with local resources | GIAB trios (expected relatedness), in-silico contaminated mixtures | planned |
+| 7 | Repeat expansions (ExpansionHunter) | The disease repeats an exome captures, with the loci that cannot be assessed named | GIAB samples and any public positive controls; the report lists FMR1 and others as not assessed | planned |
+| 8 | Tissue expression context (GTEx medians) | Whether a candidate gene is expressed in the organ the phenotype points to | Effect on the ranking of item 3 | planned |
+
+Not planned: polygenic risk scores (an exome lacks the genome-wide variants they need), OMIM and HGMD (licences),
+MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration).
+
+## Done (newest first)
+
+| Release | Item | Pull request |
+|---|---|---|
+| 0.19 | Mosaic variants (`wes_mosaic`) with a panel of normals | #70 |
+| 0.18 | CADD v1.7 scores built locally; missense fallback | #68 |
+| 0.17 | Gene panels from a local PanelApp snapshot | #64 |
+| — | Scheduled data update (`update.sh`) | #61 |
+| 0.16 | KIR typing; KIR ligands in HLA typing | #54 |
+| 0.15 | mtDNA and Y haplogroups | #51 |
+| 0.14 | HLA typing | #48 |
+
+Earlier releases: see [`COMPONENTS.md`](COMPONENTS.md), section 1.
