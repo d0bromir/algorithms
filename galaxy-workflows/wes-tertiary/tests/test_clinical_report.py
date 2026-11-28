@@ -9,6 +9,7 @@ import csv
 import importlib.util
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -989,3 +990,47 @@ def test_mosaic_section():
     assert ("mosaic_candidate", "GENEZ") not in {(r["category"], r["gene"]) for r in rows}, "clustered: table only"
     _, html0 = run_report()
     assert "Not analysed: no mosaic scan given" in html0
+
+
+FULL = ["--hpo-genes", "p2g.txt", "--hpo-terms", "HP:0001250", "--hpo-annotations", "phenotype.hpoa",
+        "--clingen-dosage", "clingen_dosage.tsv", "--mother-vcf", "mother.vcf", "--father-vcf", "father.vcf",
+        "--cnv-calls", "cnv_calls.tsv", "--cnv-summary", "cnv_summary.json", "--clingen-regions", "clingen_regions.tsv",
+        "--pharmcat", "pharmcat.tsv", "--mito-tsv", "mito_calls.tsv", "--mito-json", "mito_summary_haplogroup.json",
+        "--hla", "hla_summary.json", "--kir", "kir_summary.json", "--yhaplo", "yhaplo_summary.json",
+        "--mosaic-tsv", "mosaic_calls.tsv", "--mosaic-json", "mosaic_summary.json", "--gene-disease",
+        "gene_disease.tsv", "--panels", "panels.tsv"]
+
+
+def test_plain_summary():
+    """Every finding row with a clinical or biological meaning is stated; no finding statement without a row."""
+    extra = [x if x.startswith("-") or x.startswith("HP:") else os.path.join(DATA, x) for x in FULL]
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(extra + ["--summary-txt", txt])
+    meta = {r["gene"]: r["note"] for r in rows if r["category"] == "report_meta"}
+    ok, need = map(int, meta["plain_summary"].split()[0].split("/"))
+    assert ok == need and need > 30 and "not stated" not in meta["plain_summary"], meta["plain_summary"]
+    assert "without a finding" not in meta["plain_summary"]
+    text = " ".join(open(txt).read().split())  # unwrapped
+    sec = html.split("<h2>14. What this exome shows, in plain language</h2>")[1]
+    for part in ("POSSIBLE EXPLANATION OF THE CONDITION", "FINDINGS UNRELATED TO THE REASON FOR TESTING",
+                 "CARRIER STATUS", "MEDICINES", "IMMUNE GENES AND ANCESTRAL LINES", "WHAT THIS TEST COULD NOT SEE"):
+        assert part in text
+    assert text.count("PLN c.40C>T") == 1, "a variant found by several analyses is described once"
+    assert "PLN p.Arg14Cys (described above) is also on the ACMG list" in text
+    assert "Down syndrome" in text and "heteroplasmic (25%)" in text and "(in 18% of the reads)" in text
+    assert "CYP2C19 *2/*2: Poor metabolizer" in text and "a clinical HLA test before prescribing" in text
+    assert "APOE genotype (Alzheimer disease risk) was determined but is not stated here" in text
+    assert not re.search(r"e[234]/e[234]", sec + text), "APOE genotype withheld from the summary"
+    assert "Not analysed in this run (inputs not given): runs of homozygosity" in text
+    assert "haplogroup K1a1b1a" in text and "KIR immune-receptor genes: Bx" in text
+    assert "CYP2C9 *1/*2 or *1/*35 (or 2 other possible diplotypes): Intermediate Metabolizer or Indeterminate" in text
+
+
+def test_plain_summary_minimal():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--summary-txt", txt])
+    text = " ".join(open(txt).read().split())
+    assert "No clinical features (HPO terms) were given" in text
+    assert "copy-number changes; mitochondrial DNA; HLA types" in text, "modules without input are named"
+    assert "Coverage was not given" in text
+    assert "<h2>14. What this exome shows, in plain language</h2>" in html and "section 14" in html
