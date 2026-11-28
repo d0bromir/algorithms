@@ -358,7 +358,7 @@ The tables show the genotype columns of the first sample (`GEN[0]`); change them
 | `hs_metrics` | ✔ | | Capture QC: on-target rate, fold-80, `PCT_TARGET_BASES_20X` and others |
 | `target_coverage_summary`, `target_coverage_thresholds` | ✔ | | mosdepth summary, and bases covered at 1/10/20/30/50× **per target**, for finding poorly covered exons |
 | `deduplicated_bam`, `raw_vcf` | ✔ | | Alignments (duplicates marked) and unfiltered FreeBayes calls |
-| `clinical_report` | ✔ | ✔ | **Human-readable HTML report** of the medically significant findings (section 4a) |
+| `clinical_report` | ✔ | ✔ | **Human-readable HTML report** of the medically significant findings (section 4a), with the ranked candidate genes (section 4i) |
 | `clinical_findings` | ✔ | ✔ | Every finding of the report as a table: category, gene, variant, genotype, depth, allele fraction, HGVS, gnomAD AF, ClinVar, QC flags, evidence |
 | `plain_summary` | ✔ | ✔ | **What this exome shows, in plain language**: every result with a clinical or biological meaning in words, with its confidence and the confirmation it needs (section 4h; also section 14 of the report) |
 | `runs_of_homozygosity` | ✔ | ✔ | bcftools roh regions |
@@ -617,6 +617,25 @@ and mosaic variants) state the first five and count the rest. The report checks 
 `report_meta` / `plain_summary` how many finding rows the summary states and lists any category it does not, and
 any finding statement without a row behind it (both empty by design; `tests/test_clinical_report.py` fails
 otherwise). The wording is fixed text from rules, not a language model.
+
+## 4i. Ranked candidate genes
+
+Right after the summary, the report ranks every gene with a diagnostic, review, candidate, de novo, carrier or
+secondary-finding variant: **most likely diagnoses**. Each variant gets a probability of pathogenicity from its ACMG
+points, by the Bayesian framework the point system rests on (Tavtigian et al. 2018/2020: odds 350^(points/8),
+prior 0.1), or from its ClinVar class where that is higher (pathogenic 0.99, likely pathogenic 0.90). A gene's
+variant score is its best variant (for a recessive gene with two heterozygous variants, the geometric mean of the
+two), multiplied by 0.3 when the genotype does not fit the gene's inheritance. The gene score is
+log(variant score) + 4 × log(phenotype match + 0.05), where the phenotype match is the share of the patient's
+phenotype information that the gene's best disease explains; without HPO terms the ranking uses the variants alone.
+The weights (`RANK` in the script) were chosen on half of the diseases of published patients (section 7). The table
+shows the first 10 genes; the TSV has all of them (category `ranked_gene`), and the plain-language summary names
+the first three.
+
+Since release 0.21 a gene counts as a disease gene for the candidates when GenCC, the ACMG SF list, the curated
+gene-disease table **or the HPO annotations** (an OMIM or Orphanet disease) link it to a disease; its inheritance
+comes from the HPO disease when GenCC and the curated table give none. Genes described after GenCC's last curation
+were missed before (73 of the 773 diseases of the benchmark).
 
 ## 5. Filters and how to change them
 
@@ -1374,6 +1393,40 @@ unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 wit
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
 
+### Ranked candidate genes (report 0.21.0)
+
+**Published patients** (`tests/ranking_eval.py`): phenopacket-store 0.1.27 (Monarch Initiative, CC BY 4.0) holds
+10,377 patients from the literature with their observed HPO terms and causal variants. 9,685 of 773 OMIM diseases
+have GRCh38 variants of at most 50 bp; at most five per disease were drawn (2,961). Their variants were annotated
+once by the VCF workflow 0.20 (knowledge release 2026-11-28), stripped of their ClinVar fields (the report must
+rank them from the evidence; PS1 ignores the variant itself) and added, with the patient's genotype, to the
+annotated exome of a GIAB sample: tuning diseases (even positions of the sorted disease list) to HG003 or HG004,
+held-out diseases to HG006 or HG007 (hemizygous patients to the male). 78 cases were dropped because the workflow
+did not keep the variant (off target or filtered). The background's own findings, about 60 ranked genes per exome
+(ClinVar pathogenic variants, carrier alleles, rare candidates), compete with the disease gene. The weights were
+chosen on the tuning half by the share of patients with the disease gene first.
+
+| Held-out (1,434 patients, 381 diseases) | Disease gene first | Among the first 5 | Among the first 10 | Ranked at all |
+|---|---|---|---|---|
+| Combined (report 0.21.0) | **91.7 %** | **96.0 %** | 96.4 % | 98.2 % |
+| Phenotype only (ties by variant) | 89.7 % | 95.0 % | 96.0 % | 98.2 % |
+| Variant evidence only | 45.5 % | 76.4 % | 85.5 % | 98.2 % |
+| The report's tables in reading order (before 0.21) | 0 % | 91.2 % | 95.6 % | 98.2 % |
+| Combined, autosomal dominant (592) / recessive (757) / X-linked (56) | 91.2 / 92.7 / 96.4 % | 96.8 / 96.3 / 98.2 % | | |
+
+Tuning half (1,449 patients, 379 diseases): combined 91.3 % first, 97.5 % among five. The report took a median of 20 s per case
+(max 24 s) and at most 2.0 GB, as before; the ranking itself adds milliseconds.
+
+How the method came about: the first run (GenCC genes only as disease genes) ranked the disease gene at all in
+89.5 % of the held-out patients and first in 83.5 %. The genes it missed were diagnosed on both halves: 310 of the
+340 missed variants lay in 73 genes that GenCC does not list yet (recently described, e.g. COX18, AK9), so genes
+with an OMIM/Orphanet disease in the HPO annotations were added as disease genes and the benchmark rerun from the
+start (the numbers above). The table order of earlier reports lists the background's ClinVar findings first, so a
+new candidate was never first there. Simulated patients (`ranking_eval.py cases`: ClinVar ≥ 2-star
+pathogenic variants, five terms drawn from the disease's own HPO annotations plus one of another disease; 392 held
+out, weights chosen on their tuning half) put the gene first in 99.5 % (phenotype alone 98.5 %, variants alone
+62.2 %): an upper bound only, because their terms come from the same annotations the report matches against.
+
 ### Plain-language summary (report 0.20.0)
 
 **Check**: the report states each finding row (the categories in `PLAIN_ROWS`: diagnostic, review, candidates,
@@ -1704,7 +1757,8 @@ alt read among ≥ 15) is read as reference. UPD detection needs both parents; h
 caused outside these exons, or new alleles; HLA-DQA1 was the least reliable gene in the GIAB exomes (section 7), and
 an HLA-B\*57:01 or HLA-B\*15:02 result should be confirmed by a clinical HLA test before a drug decision.
 Panel suggestions rank panels by their best-matching gene (ties by the sum) and depend on the HPO terms given; they were measured on
-simulated patients only, and the PanelApp snapshot is as current as the last update. The plain-language summary is fixed wording from
+simulated patients only, and the PanelApp snapshot is as current as the last update. The gene ranking was validated on published patients, whose terms are often more complete than a referral's;
+it ranks only genes with a reported variant, so a cause the exome misses (section 8) cannot appear. The plain-language summary is fixed wording from
 rules; it states what the report found, not a clinical interpretation, and lists at most five candidates, de novo
 or mosaic variants by name (the rest are counted). Runs of homozygosity from an exome do not show parental
 relatedness unless the total is well above the GIAB range (6–187 Mb). Mosaic variants are found reliably only from about 10–20 %

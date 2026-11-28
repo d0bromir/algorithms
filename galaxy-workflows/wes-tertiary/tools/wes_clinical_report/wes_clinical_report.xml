@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.20.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.21.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -531,6 +531,13 @@ terms, the panels whose best green gene explains most of the phenotype (ties: th
 (PanelApp type Super Panel, or more than 1,000 green genes) and screening or research lists are not.
 Every input file is
 listed with its SHA-256, and a fingerprint identifies the data and rules.
+
+**Most likely diagnoses** (after the summary): every gene with a reported variant, ranked by the variant's
+probability of pathogenicity (ACMG points by the Bayesian framework of the point system, or its ClinVar class),
+the fit of the genotype with the gene's inheritance and the share of the patient's phenotype its best disease
+explains. In published patients held out from tuning (phenopacket-store), the disease gene was first in 92% and
+among the first five in 96% (README section 7). Genes with an OMIM/Orphanet disease in the HPO annotations count as
+disease genes, as do GenCC and the curated table.
 
 **Plain-language summary** (section 14, and the text output): every result with a clinical or biological meaning
 in words, grouped as the test, a possible explanation of the condition, findings unrelated to the reason for

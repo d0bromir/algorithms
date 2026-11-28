@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -1483,6 +1483,9 @@ HPO_INHERITANCE = {"HP:0000006": "AD", "HP:0000007": "AR", "HP:0001417": "XL", "
                    "HP:0001423": "XLD", "HP:0001427": "mitochondrial", "HP:0001450": "Y-linked",
                    "HP:0001426": "multifactorial", "HP:0010982": "polygenic", "HP:0010984": "digenic",
                    "HP:0001442": "somatic mosaicism", "HP:0003745": "sporadic"}
+
+
+HPO_MOI = {"AD": "AD", "AR": "AR", "XL": "XL", "XLR": "XL", "XLD": "XL"}  # HPO inheritance -> the report's model
 
 
 def load_hpoa(path):
@@ -3636,10 +3639,11 @@ def reanalysis_html(changes, check, prev_meta, cur_meta, prev_name):
 #     log(variant score) + RANK["w"] * log(phenotype match + RANK["eps"])
 # where the phenotype match is the best disease's share of the patient's phenotype information (section 3). The
 # weights were chosen on spike-in patients of the tuning diseases (tests/ranking_eval.py, README section 7).
-RANK = {"w": 1.0, "eps": 0.05, "misfit": 0.1}
+RANK = {"w": 4, "eps": 0.05, "misfit": 0.3}
 RANK_PRIOR = 0.1
 RANK_TOP = 10  # genes shown in the ranked table (all ranked genes are in the TSV)
-RANK_CONFIDENCE = "moderate"  # of the ranking statement in the plain-language summary
+RANK_CONFIDENCE = ("moderate: in 1,434 published patients held out from tuning, the disease gene was first in 92% "
+                   "and among the first five in 96%")  # of the ranking statement in the plain-language summary
 
 
 def points_post(points, prior=RANK_PRIOR):
@@ -4295,6 +4299,9 @@ def build(args):
 
     def moi_of(g):
         m = gene_moi(gencc.get(g, [])) | curated_moi(g)
+        if not m:  # genes newer than GenCC and the curated table: the inheritance of their HPO diseases
+            m = {HPO_MOI[x] for d in pheno.gene_all.get(g, ()) for x in hpoa.get(d, {}).get("inheritance", ())
+                 if x in HPO_MOI}
         if not m and g in ACMG_SF:
             m = {"AR"} if ACMG_SF[g] in ("biallelic", "hfe") else ({"XL"} if ACMG_SF[g] == "xl" else {"AD"})
         if not m and v_chrom_of_gene.get(g) == "X":
@@ -4419,7 +4426,9 @@ def build(args):
         if freq(v) is not None and freq(v) >= args.max_af:
             continue
         for g in genes_of(v)[:3]:
-            if g in gencc or g in ACMG_SF:
+            # disease genes: GenCC, ACMG SF, the curated table, or an OMIM/Orphanet disease in the HPO annotations
+            # (genes described after GenCC's last curation; 73 of the 773 phenopacket-store diseases, README 7)
+            if g in gencc or g in ACMG_SF or g in CURATED or any(d in hpoa for d in pheno.gene_all.get(g, ())):
                 if (is_lof(v, g) or (is_missense(v, g) and hpo_match.get(g))
                         or (is_missense(v, g) and CODE_RANK.get(missense_code(v, gene=g), 0) >= 2)
                         or splice_candidate(v, g, bool(hpo_match.get(g)))
