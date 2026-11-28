@@ -1,0 +1,6 @@
+loading reference + segdups...
+segdup loci: 7,011
+
+loci used: 3,111; copy haplotype clusters (K=3, N=5): 399
+phantom-assigned (shared-haplotype missing-copy candidates): 2,908 reads | no-linear-truth 37 (1.27%) | misplaced 3 (0.10%) | confident-misplaced 0
+reference-assigned (rest): 551,667 reads | no-linear-truth 585 (0.11%) | misplaced 3,948 (0.72%) | confident-misplaced 738
