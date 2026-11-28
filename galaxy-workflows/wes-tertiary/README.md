@@ -1374,6 +1374,32 @@ unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 wit
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
 
+### Plain-language summary (report 0.20.0)
+
+**Check**: the report states each finding row (the categories in `PLAIN_ROWS`: diagnostic, review, candidates,
+de novo, CNVs, UPD, mtDNA, mosaic, secondary findings, carriers, pharmacogenomics, risk alleles, HLA, KIR,
+haplogroups, panels) and records how many it stated in `report_meta`. It also lists any finding statement without
+a row behind it (only the absence statements and those from the CNV summary and runs of homozygosity are allowed).
+Report 0.20.0 was rerun on Galaxy on the latest report job of each GIAB exome, with the inputs those reports had:
+
+| Sample | Finding rows stated | Statements | Words | Statements without a finding | Report time (before: 0.19 or older) |
+|---|---|---|---|---|---|
+| HG001 | 250/250 | 43 | 1,354 | 0 | 38 s (38 s) |
+| HG002 | 118/118 | 35 | 1,083 | 0 | 32 s (34 s) |
+| HG003 | 108/108 | 26 | 826 | 0 | 32 s (31 s) |
+| HG004 | 110/110 | 26 | 803 | 0 | 31 s (32 s) |
+| HG005 | 109/109 | 30 | 974 | 0 | 29 s (30 s) |
+| HG006 | 112/112 | 27 | 938 | 0 | 31 s (32 s) |
+| HG007 | 113/113 | 28 | 864 | 0 | 31 s (31 s) |
+
+The summary itself takes 2 ms and 28 KB (all test inputs); the report's time and memory are unchanged. Reading the
+seven summaries changed three things before release: PharmCAT's ambiguous diplotypes (325 possible SLCO1B1
+diplotypes in HG005) are condensed to two and a count; an ACMG-review variant already described as de novo is
+referred back; and the runs-of-homozygosity statement no longer infers related parents from the total. The GIAB
+totals, all from children of unrelated parents, split into 6–26 Mb (HG001, HG004, HG007) and 161–187 Mb (HG002,
+HG003, HG005, HG006), so an exome total in that range says nothing about relatedness. The summary and section 9
+now state the GIAB range (the earlier section 9 guide said a total above about 70–100 Mb suggests relatedness).
+
 ### CADD (report 0.18.0, CADD v1.7)
 
 **Extract.** `data/build_cadd.sh` reads CADD v1.7 (all SNVs, 87 GB; gnomAD v4.0 indels, 1.3 GB) only where it
@@ -1676,7 +1702,10 @@ alt read among ≥ 15) is read as reference. UPD detection needs both parents; h
 caused outside these exons, or new alleles; HLA-DQA1 was the least reliable gene in the GIAB exomes (section 7), and
 an HLA-B\*57:01 or HLA-B\*15:02 result should be confirmed by a clinical HLA test before a drug decision.
 Panel suggestions rank panels by their best-matching gene (ties by the sum) and depend on the HPO terms given; they were measured on
-simulated patients only, and the PanelApp snapshot is as current as the last update. Mosaic variants are found reliably only from about 10–20 %
+simulated patients only, and the PanelApp snapshot is as current as the last update. The plain-language summary is fixed wording from
+rules; it states what the report found, not a clinical interpretation, and lists at most five candidates, de novo
+or mosaic variants by name (the rest are counted). Runs of homozygosity from an exome do not show parental
+relatedness unless the total is well above the GIAB range (6–187 Mb). Mosaic variants are found reliably only from about 10–20 %
 allele fraction at exome depth (SNVs in the coding exons only; the panel of normals has three exomes; the
 consequence of a call is not annotated); every call needs orthogonal confirmation. KIR typing gives gene content,
 not copy number; KIR2DL5A and KIR2DL5B are the genes most often called present

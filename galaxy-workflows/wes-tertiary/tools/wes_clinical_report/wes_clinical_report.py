@@ -5134,7 +5134,9 @@ def build(args):
             f"(about {100 * total / 2.875e9:.1f}% of the autosomal genome; estimated from exome variant sites with "
             "bcftools roh).</p><p class='small'>Interpretation guide: a total above ~70-100 Mb suggests parental "
             "relatedness (first cousins: ~6%, 180 Mb), increasing the prior for recessive disease; a single very long "
-            "run confined to one chromosome can indicate uniparental isodisomy. Exome-based estimates are approximate.</p>")
+            "run confined to one chromosome can indicate uniparental isodisomy. Exome-based estimates are approximate: in "
+            f"the seven GIAB exomes, all children of unrelated parents, the totals were {GIAB_ROH_MB[0]}-"
+            f"{GIAB_ROH_MB[1]} Mb, so from an exome only a total well above that suggests related parents.</p>")
         if big and big[0][3] > 20_000_000 and per_chrom.most_common(1)[0][1] > 0.8 * total and total > 25_000_000:
             R.h("<div class='box warn'>Homozygosity is concentrated on chromosome "
                 f"{esc(per_chrom.most_common(1)[0][0])}: consider uniparental disomy if clinically relevant.</div>")
