@@ -35,7 +35,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.21 | Candidate genes ranked by variant evidence and phenotype | this release |
+| 0.21 | Candidate genes ranked by variant evidence and phenotype | #75 |
 | 0.20 | Plain-language summary (report section 14 and a text output) | #73 |
 | 0.19 | Mosaic variants (`wes_mosaic`) with a panel of normals | #70 |
 | 0.18 | CADD v1.7 scores built locally; missense fallback | #68 |
