@@ -1399,6 +1399,8 @@ referred back; and the runs-of-homozygosity statement no longer infers related p
 totals, all from children of unrelated parents, split into 6–26 Mb (HG001, HG004, HG007) and 161–187 Mb (HG002,
 HG003, HG005, HG006), so an exome total in that range says nothing about relatedness. The summary and section 9
 now state the GIAB range (the earlier section 9 guide said a total above about 70–100 Mb suggests relatedness).
+The VCF workflow 0.20 on HG001 (all knowledge files, panel, HPO terms, mtDNA, HLA, KIR and mosaic outputs) ran
+16/16 jobs ok in 895 s, with the *plain_summary* output (43 statements, 250/250 finding rows stated).
 
 ### CADD (report 0.18.0, CADD v1.7)
 
