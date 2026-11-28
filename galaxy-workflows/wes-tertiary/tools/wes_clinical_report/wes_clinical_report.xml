@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.18.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.19.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -147,6 +147,12 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $kir:
         --kir '$kir'
     #end if
+    #if $mosaic_tsv:
+        --mosaic-tsv '$mosaic_tsv'
+    #end if
+    #if $mosaic_json:
+        --mosaic-json '$mosaic_json'
+    #end if
     #if $panels:
         --panels '$panels'
         #if $panel_ids and str($panel_ids).strip():
@@ -255,6 +261,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="The summary (JSON) of the Y-chromosome haplogroup tool (wes_yhaplo), shown with the genetic sex in section 1; a Y haplogroup in a genetically female sample (or none in a male) is flagged."/>
         <param name="kir" type="data" format="json" optional="true" label="KIR genes (wes_kir summary)"
                help="The summary (JSON) of the KIR tool (wes_kir): KIR gene content, A/B genotype, B-content group and KIR-HLA ligand pairs, shown in section 8."/>
+        <param name="mosaic_tsv" type="data" format="tabular" optional="true" label="Mosaic calls (wes_mosaic TSV)"
+               help="Possible mosaic SNVs of the mosaic tool (wes_mosaic), listed after the candidate variants (disease genes first)."/>
+        <param name="mosaic_json" type="data" format="json" optional="true" label="Mosaic summary (wes_mosaic JSON)"/>
         <param name="panels" type="data" format="tabular" optional="true" label="Gene panels (PanelApp snapshot)"
                help="panelapp_panels.tsv from data/build_panelapp.py (install.sh data): the gene panels of Genomics England PanelApp and PanelApp Australia, kept on the server. Non-commercial use, with acknowledgement."/>
         <param name="panel_ids" type="text" value="" optional="true" label="Panels to apply"
@@ -500,6 +509,10 @@ carbamazepine, allopurinol) and HLA disease associations to the pharmacogenomics
 with a warning when the Y result and the sex disagree; the mitochondrial section lists the haplogroup's quality,
 alternatives, missing expected variants and private variants. The wes_kir summary adds the KIR gene content, A/B
 genotype, centromeric/telomeric motifs, B-content group and KIR-HLA ligand pairs to section 8.
+
+**Mosaic variants.** With the wes_mosaic outputs, the possible mosaic SNVs (1-25% allele fraction) are listed after
+the candidate variants, genes with a GenCC disease association first, with the allele fraction detectable at the
+sample's depth; each needs orthogonal confirmation.
 
 **Gene panels.** With the PanelApp snapshot, the panels given (a test code such as R169, ge:ID, au:ID or a name) are
 applied: every finding shows its gene's rating in them (green, amber, red, not in panel), a *Gene panels* section

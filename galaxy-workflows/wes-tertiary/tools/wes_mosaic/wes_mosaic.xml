@@ -1,0 +1,107 @@
+<tool id="wes_mosaic" name="Mosaic variants" version="0.1.0+galaxy0" profile="23.0">
+    <description>low allele-fraction SNVs in the coding exons of an exome</description>
+    <requirements>
+        <requirement type="package" version="1.22">bcftools</requirement>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_mosaic.py' --help | head -1</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$bam' input.bam &&
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+ln -s '$reference' reference.fa &&
+samtools faidx reference.fa &&
+#if $gnomad:
+    #if $gnomad.ext == 'bcf':
+        ln -s '$gnomad' gnomad.bcf && ln -s '${gnomad.metadata.bcf_index}' gnomad.bcf.csi &&
+        #set $gn = 'gnomad.bcf'
+    #elif $gnomad.ext == 'vcf_bgzip':
+        ln -s '$gnomad' gnomad.vcf.gz && ln -s '${gnomad.metadata.tabix_index}' gnomad.vcf.gz.tbi &&
+        #set $gn = 'gnomad.vcf.gz'
+    #else:
+        ln -s '$gnomad' gnomad.vcf &&
+        #set $gn = 'gnomad.vcf'
+    #end if
+#end if
+python3 '$__tool_directory__/wes_mosaic.py'
+    --bam input.bam
+    --reference reference.fa
+    --regions '$regions'
+    #if $germline:
+        --germline '$germline'
+    #end if
+    #if $gnomad:
+        --gnomad '$gn'
+    #end if
+    #if $segdups:
+        --segdups '$segdups'
+    #end if
+    #if $pon:
+        --pon '$pon'
+    #end if
+    --threads \${GALAXY_SLOTS:-4}
+    --min-alt $min_alt
+    --min-vaf $min_vaf
+    --max-vaf $max_vaf
+    --tsv '$calls'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample."/>
+        <param name="reference" type="data" format="fasta" label="Reference genome (FASTA)"/>
+        <param name="regions" type="data" format="bed" label="Regions to scan (BED)" help="The coding exons (the workflow's coding-region BED); 50 bp of padding is not added here."/>
+        <param name="germline" type="data" format="vcf,vcf_bgzip" optional="true" label="Germline calls of the sample (VCF)"
+               help="Their positions are not mosaic candidates (e.g. the raw FreeBayes calls)."/>
+        <param name="gnomad" type="data" format="bcf,vcf_bgzip,vcf" optional="true" label="Population allele frequencies (INFO/gnomAD_AF)"
+               help="The workflow's gnomAD extract: alleles with AF >= 0.001 are not called (a common variant at a low fraction is contamination or a mapping artefact)."/>
+        <param name="segdups" type="data" format="bed" optional="true" label="Segmental duplications (BED)"/>
+        <param name="pon" type="data" format="vcf,vcf_bgzip,tabular" optional="true" label="Panel of normals (VCF)"
+               help="Sites where low allele-fraction candidates recur in the laboratory's other exomes (data/build_mosaic_pon.py); dropped."/>
+        <param name="min_alt" type="integer" value="6" min="2" label="Reads needed for the alternative allele"/>
+        <param name="min_vaf" type="float" value="0.01" min="0" max="0.5" label="Lowest allele fraction"/>
+        <param name="max_vaf" type="float" value="0.25" min="0.05" max="0.5" label="Highest allele fraction" help="Above it the allele is taken as germline (heterozygotes with allelic imbalance reach 0.3)."/>
+    </inputs>
+    <outputs>
+        <data name="calls" format="tabular" label="${tool.name} on ${on_string}: calls"/>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- reads of a GIAB mixture (HG006 + 40 % HG007) around a rare HG007 heterozygous SNV, moved to contig t -->
+            <param name="bam" value="mosaic.bam" ftype="bam"/>
+            <param name="reference" value="mosaic_ref.fa" ftype="fasta"/>
+            <param name="regions" value="mosaic_regions.bed" ftype="bed"/>
+            <output name="calls" ftype="tabular">
+                <assert_contents>
+                    <has_text_matching expression="t\t1001\tC\tA\tTESTGENE\t191\t43\t19\t24\t0.2251"/>
+                </assert_contents>
+            </output>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;calls&quot;: 1"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Looks for variants carried by only a fraction of the cells (somatic mosaicism), which the workflow's germline caller
+reports as reference or drops. The reads of the coding exons are piled up (bcftools mpileup, mapping and base quality
+>= 20) and an SNV allele is called when it has at least 6 reads on both strands, an allele fraction of 1-25 %, is
+unlikely to be a sequencing error (binomial test, error 0.2 %, p <= 1e-6), is not a germline call of the sample,
+not common in gnomAD, not in a homopolymer of >= 6 bases, a segmental duplication or the panel of normals.
+
+**How far it reaches** (read mixtures of GIAB exomes, held-out pair; README section 7): at a typical exome depth
+of about 100 reads, 73 % of the variants at ~20 % allele fraction and 41 % at ~10 % were found, with 96-98 %
+precision; below 5 % almost none. A pure exome gave 12-20 calls. Every call needs confirmation by an orthogonal
+method (deep amplicon sequencing, another tissue).
+
+**Outputs**: the calls (depth, alternative reads by strand, allele fraction, error probability, gnomAD frequency,
+sequence context, notes) and a JSON summary (candidates, calls, what each filter removed, the allele fraction
+detectable at the median depth).
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1093/gigascience/giab008</citation>
+    </citations>
+</tool>

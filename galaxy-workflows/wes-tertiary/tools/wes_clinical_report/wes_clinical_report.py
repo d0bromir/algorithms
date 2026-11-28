@@ -28,6 +28,7 @@ Standard library only (Python >= 3.8).
 import argparse
 import bisect
 import collections
+import csv
 import datetime
 import gzip
 import hashlib
@@ -40,7 +41,7 @@ import statistics
 import subprocess
 import sys
 
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -2999,6 +3000,37 @@ def kir_section(R, kir):
                                           ", ".join(g["gene"] for g in present))))
 
 
+def mosaic_section(R, tsv, js, gencc):
+    """Possible mosaic SNVs (wes_mosaic): disease genes first; every call needs orthogonal confirmation."""
+    R.h("<h3>Possible mosaic variants</h3>")
+    if not tsv:
+        R.h("<p class='none'>Not analysed: no mosaic scan given (wes_mosaic on the aligned reads). The germline "
+            "caller misses variants carried by a fraction of the cells.</p>")
+        return
+    rows = list(csv.DictReader(opener(tsv), delimiter="\t"))
+    summ = json.load(opener(js)) if js else {}
+    calls = [r for r in rows if not [f for f in (r.get("flags") or "").split("; ") if f and f != "clustered"]]
+    dis = [r for r in calls if gencc.get(r.get("gene", ""))]
+    lim = summ.get("detection_limit_at_median_depth")
+    R.h(f"<p class='small'>{esc(summ.get('tool', 'wes_mosaic'))}: SNVs at 1-25% allele fraction in the coding exons "
+        f"({len(calls)} calls, {len(dis)} in genes with a GenCC disease association"
+        + (f"; at the median depth an allele needs about {100 * lim:.0f}% to be called" if lim else "")
+        + "). Validated on read mixtures of GIAB exomes: about 73% of variants at 20% and 41% at 10% allele fraction "
+        "found, 96-98% precision, 12-20 calls in an exome without mosaicism (README section 7). Consequences are not "
+        "annotated here; every call needs confirmation by deep amplicon sequencing or another tissue.</p>")
+    show = dis + [r for r in calls if r not in dis]
+    R.table(["Gene", "Variant", "Allele fraction", "Reads (alt fwd/rev of depth)", "Notes"],
+            [[f"<b>{esc(r['gene'] or '-')}</b>" + (" " + panel_tag(r["gene"]) if PANEL and r["gene"] else "")
+              + ("" if r in dis else "<br><span class='small'>no GenCC disease</span>"),
+              f"{esc(r['chrom'])}:{esc(r['pos'])} {esc(r['ref'])}&gt;{esc(r['alt'])}",
+              f"{100 * float(r['vaf']):.1f}%", f"{esc(r['alt_reads'])} ({esc(r['alt_fwd'])}/{esc(r['alt_rev'])}) of "
+              f"{esc(r['depth'])}", esc(r.get("flags", ""))] for r in show[:60]])
+    for r in dis:
+        R.rows.append(("mosaic_candidate", None, (r["gene"], f"{r['chrom']}:{r['pos']} {r['ref']}>{r['alt']} "
+                                                  f"VAF {float(r['vaf']):.3f}", "possible mosaic; confirm")))
+    return len(calls), len(dis)
+
+
 def load_hla(path):
     """wes_hla summary (JSON) -> dict with genotypes and associations, or {}."""
     if not path:
@@ -4453,6 +4485,7 @@ def build(args):
                      "ACMG class (automated) and evidence"], rows)
 
     # copy-number variants and chromosome dosage
+    mosaic_section(R, args.mosaic_tsv, args.mosaic_json, K.gencc)
     R.h("<h2>4. Copy-number variants and chromosome dosage</h2>")
     if not args.cnv_calls:
         R.h("<p class='none'>Not analysed: no copy-number calls given (the FASTQ workflow calls them from the "
@@ -5240,6 +5273,8 @@ def main(argv=None):
     ap.add_argument("--panels", help="PanelApp snapshot (data/build_panelapp.py): gene panels of Genomics England and "
                                      "PanelApp Australia")
     ap.add_argument("--panel-ids", help="panels to apply, comma separated: test codes (R169), ge:ID, au:ID or names")
+    ap.add_argument("--mosaic-tsv", help="wes_mosaic calls (TSV): possible mosaic SNVs")
+    ap.add_argument("--mosaic-json", help="wes_mosaic summary (JSON)")
     ap.add_argument("--panel-scope", choices=("flag", "restrict"), default="flag",
                     help="flag: mark every finding as in or outside the panels (default); restrict: list diagnostic, "
                          "candidate and de novo findings only in panel genes (green or amber)")

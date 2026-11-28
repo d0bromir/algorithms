@@ -58,7 +58,7 @@ addition follows:
 | `system` | Installs bcftools, bedtools, samtools, tabix, curl, gawk and python3-venv with apt (`--conda`: into a conda environment instead) |
 | `venv` | Creates a Python environment with Ephemeris and BioBlend (`$VENV`, default `~/wes-venv`) |
 | `tools` | Installs the [`tools.yml`](tools.yml) repositories with Ephemeris; already-installed repositories are skipped |
-| `local-tools` | Copies the nine local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
+| `local-tools` | Copies the ten local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
 | `workflows` | Imports both `.ga` files; with `--update`, adds a new version to workflows already present |
 | `data` | Downloads and builds the section 2 files into `--data-dir`, with a `MANIFEST.tsv` (source, date, size) |
 | `upload` | Uploads the `MANIFEST.tsv` files into a new history and runs *SnpEff download* there |
@@ -222,6 +222,8 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **KIR alleles (IPD-KIR kir.dat)** (FASTQ workflow, optional) | [`kir.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/kir/) of the current IPD-KIR release (37 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | KIR gene content of the reads with T1K (`wes_kir`, section 4e). Without it the KIR genes are not typed. |
 | **Gene panels (PanelApp snapshot)** (optional) | `panelapp_panels.tsv`, built by [`data/build_panelapp.py`](data/build_panelapp.py) (`install.sh data`, refreshed by `update.sh`): the 691 panels of Genomics England PanelApp and PanelApp Australia with each gene's rating and mode of inheritance (20 MB; non-commercial use, with acknowledgement) | Panels applied to the report and panels suggested from the HPO terms (section 4f) |
 | **Panels to apply** (optional text) | A Genomics England test code (e.g. `R169`), `ge:ID` / `au:ID`, or an exact panel name; comma separated | Which panels the report applies |
+| **Mosaic panel of normals (VCF)** (FASTQ workflow, optional) | Sites where low allele-fraction candidates recur in the laboratory's own exomes: `data/build_mosaic_pon.py --min-samples 2 pon.vcf scan1.tsv scan2.tsv …` on `wes_mosaic --all` scans of unrelated exomes of the same kit | Mosaic calls at these sites are dropped (section 4g). Without it more artefacts remain (20 instead of about 12 calls per exome in the evaluation). |
+| **Mosaic calls and summary (wes_mosaic)** (VCF workflow, optional) | The *Mosaic calls* (TSV) and *Mosaic summary* (JSON) of `wes_mosaic` (the FASTQ workflow connects them) | The report's mosaic section. |
 | **KIR genes (wes_kir summary)** (VCF workflow, optional) | The *KIR summary* of `wes_kir` on the sample's reads (the FASTQ workflow connects it) | KIR genes, A/B genotype, B content and KIR-HLA ligand pairs in the report. |
 | **HLA types (wes_hla summary)**, **HLA outside calls (PharmCAT TSV)** (VCF workflow, optional) | The *HLA summary* and *HLA outside calls (PharmCAT)* of `wes_hla` on the sample's reads (the FASTQ workflow connects them) | HLA alleles and associations in the report; HLA-A/B drug recommendations in PharmCAT. |
 
@@ -571,6 +573,24 @@ OMIM). PanelApp's terms allow non-commercial use with acknowledgement.
   the sum over their green genes). Superpanels (PanelApp type *Super Panel*, or more than 1,000 green genes, such as
   Paediatric disorders or Mendeliome) would always rank first and are not suggested, nor are screening and research
   lists; all can still be applied. Suggestions do not change the analysis.
+
+## 4g. Mosaic variants
+
+The **mosaic** tool (`tools/wes_mosaic`, in the FASTQ workflow) looks for SNVs carried by only a fraction of the
+cells, which the germline caller (FreeBayes, diploid) reports as reference or drops on quality. It piles up the reads
+of the coding exons (bcftools mpileup, mapping and base quality ≥ 20, per chromosome in parallel) and calls an
+allele at 1–25 % with ≥ 6 reads on both strands that a binomial test (error 0.2 %, p ≤ 1e-6) separates from
+sequencing errors. It drops alleles that are germline calls of the sample, common in gnomAD (AF ≥ 0.001), in a
+homopolymer of ≥ 6 bases, in a segmental duplication, or at a site of the **panel of normals**: the sites where
+candidates recur in the laboratory's own exomes, built with [`data/build_mosaic_pon.py`](data/build_mosaic_pon.py)
+from `wes_mosaic --all` scans of a few unrelated exomes of the same kit (optional input *Mosaic panel of normals*).
+The report lists the calls after the candidate variants, genes with a disease association first, with the allele
+fraction detectable at the sample's depth. Every call needs confirmation by an orthogonal method.
+
+| Output | Content |
+|---|---|
+| *Mosaic calls* | Position, gene, depth, alternative reads by strand, allele fraction, error probability, gnomAD frequency, sequence context, notes |
+| *Mosaic summary* (JSON) | Candidates, calls, what each filter removed, settings, allele fraction detectable at the median depth |
 
 ## 5. Filters and how to change them
 
@@ -1289,6 +1309,36 @@ On the three GIAB exomes (0.10 against 0.11 with all inputs):
 | HG005 | 15.7 s, 1.52 GiB | 24.7 s, 1.70 GiB |
 | HG001 | 13.0 s, 1.50 GiB | 21.1 s, 1.68 GiB |
 
+### Mosaic variants (wes_mosaic 0.1.0, report 0.19.0)
+
+**Truth by mixing** (`tests/mosaic_eval.py`): the coding-exon reads of one GIAB parent plus a subsample of the other
+parent's reads at 5, 10, 20 and 40 % of the total. The minor parent's SNVs that the major one lacks, inside both
+GIAB v4.2.1 benchmark regions (48 Mb) and rare in gnomAD (AF < 0.001, like real mosaic variants), are the truth:
+heterozygous ones at about half the fraction. The pure major exome gives the calls of a sample without mosaicism.
+Tuning: HG003 + HG004 (674 rare heterozygous SNVs); held out: HG006 + HG007 (1,344). The panel of normals: sites with
+candidates in ≥ 2 of three unrelated exomes (HG001, NA12891, NA12892; 9,967 sites).
+
+How the settings came about: the first criterion (most variants found at about 5 % with at most 5 calls in the pure
+exome) could not be met. At the exomes' median depth of about 60 reads at these sites a 5 % allele has 3 reads,
+and no combination got the pure exome below 8 calls. After seeing the trade-off below, the criterion was changed to
+the most variants found at about 10 % (20 % mixture) with at most 20 calls in the pure exome (a review budget per
+exome), the truth was restricted to rare variants (the gnomAD filter removes common ones by design) and the panel of
+normals was added. The tuning chose ≥ 6 reads, error 0.2 %, p ≤ 1e-6, 1–25 %, both strands, segmental duplications
+and the panel of normals dropped, clusters kept (dropping them lost true variants).
+
+| Held-out pair (HG006 + HG007) | Rare heterozygous variants found | Precision | Pure exome (HG006) | Time per exome | Memory |
+|---|---|---|---|---|---|
+| ~2.5 % allele fraction (5 % mixture) | 9/1,344 (0.7 %) | 43 % | 12 calls (0.25 per Mb) | 150 s median scan; 287 s for 53 Mb with all filters | 0.64 GB |
+| ~5 % (10 % mixture) | 113/1,344 (8.4 %) | 89 % | | | |
+| ~10 % (20 % mixture) | 547/1,344 (40.7 %) | 97.7 % | | | |
+| ~20 % (40 % mixture) | 978/1,344 (72.8 %) | 96.4 % | | | |
+
+Tuning pair (HG003 + HG004): 37.1 % at about 10 % and 66.5 % at about 20 %, 20 calls in the pure exome (0.42 per
+Mb). The production run with the panel-of-normals file reproduced the held-out 40 % result exactly (978 of 1,344;
+36 calls outside the truth). The trade-off on the tuning pair (pure-exome calls → variants found at ~5 / 10 / 20 %):
+8 calls → 3 / 70 / 368; 17 calls → 29 / 225 / 435. A larger panel of normals removes more artefacts; deeper
+sequencing lowers the reachable allele fraction.
+
 ### CADD (report 0.18.0, CADD v1.7)
 
 **Extract.** `data/build_cadd.sh` reads CADD v1.7 (all SNVs, 87 GB; gnomAD v4.0 indels, 1.3 GB) only where it
@@ -1591,7 +1641,9 @@ alt read among ≥ 15) is read as reference. UPD detection needs both parents; h
 caused outside these exons, or new alleles; HLA-DQA1 was the least reliable gene in the GIAB exomes (section 7), and
 an HLA-B\*57:01 or HLA-B\*15:02 result should be confirmed by a clinical HLA test before a drug decision.
 Panel suggestions rank panels by their best-matching gene (ties by the sum) and depend on the HPO terms given; they were measured on
-simulated patients only, and the PanelApp snapshot is as current as the last update. KIR typing gives gene content,
+simulated patients only, and the PanelApp snapshot is as current as the last update. Mosaic variants are found reliably only from about 10–20 %
+allele fraction at exome depth (SNVs in the coding exons only; the panel of normals has three exomes; the
+consequence of a call is not annotated); every call needs orthogonal confirmation. KIR typing gives gene content,
 not copy number; KIR2DL5A and KIR2DL5B are the genes most often called present
 wrongly (paralogues), and three-digit KIR alleles were not validated. Haplogroups from an exome are often less resolved than from a genome (the Y call in 63 of 104
 1000 Genomes exomes, the mtDNA call in 13 of 99); with less than 40 % of the mtDNA covered the mtDNA haplogroup is low

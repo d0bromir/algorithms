@@ -11,11 +11,15 @@ mpileup, mapping and base quality >= 20, per chromosome in parallel) and keeps S
   * have an allele fraction between --min-vaf and --max-vaf (above it the allele is germline heterozygous);
   * are unlikely to be sequencing errors: binomial P(>= alt reads | depth, --error) <= --max-p;
   * are not a germline call of the sample (--germline) and not common in gnomAD (AF >= --max-gnomad-af, --gnomad);
-  * are not in a homopolymer of >= 6 bases (flagged and dropped: polymerase slippage).
+  * are not in a homopolymer of >= 6 bases (polymerase slippage), not in a segmental duplication (--segdups;
+    paralogous reads) and not at a site that is noisy in other samples (--pon: a panel of normals, e.g. built with
+    data/build_mosaic_pon.py from the laboratory's own exomes). A candidate within 10 bp of another is marked
+    "clustered" (often misaligned reads) but kept.
 Every call needs confirmation by an orthogonal method (deep amplicon sequencing, another tissue).
 Standard library plus bcftools and samtools on the PATH.
 """
 import argparse
+import bisect
 import collections
 import concurrent.futures
 import gzip
@@ -28,9 +32,12 @@ import sys
 import time
 
 VERSION = "0.1.0"
-# defaults: set on the tuning mixtures (HG003 + HG004 reads; tests/mosaic_eval.py)
-MIN_ALT, MIN_DEPTH, MIN_VAF, MAX_VAF, ERROR, MAX_P = 4, 20, 0.02, 0.35, 0.005, 1e-6
-COLS = ["chrom", "pos", "ref", "alt", "depth", "alt_reads", "alt_fwd", "alt_rev", "vaf", "p_error", "gnomad_af",
+# defaults: chosen on the tuning mixtures (HG003 + HG004 reads; tests/mosaic_eval.py) for at most 20 calls in a
+# pure exome; MAX_VAF 0.25 keeps germline heterozygotes with allelic imbalance out
+MIN_ALT, MIN_DEPTH, MIN_VAF, MAX_VAF, ERROR, MAX_P = 6, 20, 0.01, 0.25, 0.002, 1e-6
+NOTES = ("clustered",)  # reported, not filtered (dropping clusters lost true variants on the tuning mixtures)
+FLOOR_ALT, FLOOR_VAF = 2, 0.01  # candidates collected; calls need --min-alt and --min-vaf
+COLS = ["chrom", "pos", "ref", "alt", "gene", "depth", "alt_reads", "alt_fwd", "alt_rev", "vaf", "p_error", "gnomad_af",
         "context", "flags"]
 
 
@@ -58,6 +65,32 @@ def regions_by_chrom(bed):
     return out
 
 
+def gene_index(bed):
+    """chrom -> sorted [(start, end, gene)] from column 4 of the regions BED (coding exons with the gene symbol)."""
+    out = collections.defaultdict(list)
+    with open(bed) as f:
+        for line in f:
+            t = line.rstrip("\n").split("\t")
+            if len(t) >= 4 and not line.startswith(("#", "track", "browser")):
+                out[t[0]].append((int(t[1]), int(t[2]), t[3]))
+    for v in out.values():
+        v.sort()
+    return out
+
+
+def gene_at(idx, chrom, pos, pad=50):
+    """Gene of the region containing pos (within pad bp: splice regions), "" if none."""
+    v = idx.get(chrom, [])
+    i = bisect.bisect_right(v, (pos + pad, float("inf"), "")) - 1
+    while i >= 0 and v[i][0] - pad < pos:
+        if v[i][1] + pad >= pos:
+            return v[i][2]
+        i -= 1
+        if i >= 0 and pos - v[i][1] > 2_000_000:
+            break
+    return ""
+
+
 def pileup_chrom(bam, ref, chrom, ivs, work, a):
     """One chromosome: bcftools mpileup over its regions -> candidate SNV alleles (list of dicts)."""
     bed = os.path.join(work, f"{chrom}.bed")
@@ -83,11 +116,11 @@ def pileup_chrom(bam, ref, chrom, ivs, work, a):
         depth = sum(ad)
         if depth < a.min_depth:
             continue
-        for i, alt in enumerate(alts, 1):
-            if alt == "<*>" or len(alt) != 1 or len(t[3]) != 1 or ad[i] < a.min_alt:
+        for i, alt in enumerate(alts, 1):  # collected from 2 reads and 1 %: the cluster flag needs the weak ones too
+            if alt == "<*>" or len(alt) != 1 or len(t[3]) != 1 or ad[i] < FLOOR_ALT:
                 continue
             vaf = ad[i] / depth
-            if not a.min_vaf <= vaf <= a.max_vaf:
+            if not FLOOR_VAF <= vaf <= a.max_vaf:
                 continue
             out.append({"chrom": t[0], "pos": int(t[1]), "ref": t[3], "alt": alt, "depth": depth,
                         "alt_reads": ad[i], "alt_fwd": adf[i], "alt_rev": adr[i], "vaf": round(vaf, 4)})
@@ -119,8 +152,9 @@ def gnomad_af(path, cands, work):
     with open(reg, "w") as f:
         for c in sorted({(c["chrom"], c["pos"]) for c in cands}):
             f.write(f"{c[0]}\t{c[1]}\n")
-    q = subprocess.run(["bcftools", "query", "-R", reg, "-f", "%CHROM\t%POS\t%REF\t%ALT\t%INFO/gnomAD_AF\n", path],
-                       capture_output=True, text=True)
+    indexed = "##idx##" in path or any(os.path.exists(path + x) for x in (".csi", ".tbi"))
+    q = subprocess.run(["bcftools", "query", "-R" if indexed else "-T", reg, "-f",
+                        "%CHROM\t%POS\t%REF\t%ALT\t%INFO/gnomAD_AF\n", path], capture_output=True, text=True)
     out = {}
     for line in q.stdout.splitlines():
         t = line.split("\t")
@@ -177,6 +211,8 @@ def main(argv=None):
     ap.add_argument("--regions", required=True, help="BED of the regions to scan (coding exons)")
     ap.add_argument("--germline", help="the sample's germline calls (VCF): their positions are not mosaic candidates")
     ap.add_argument("--gnomad", help="gnomAD frequency BCF/VCF of the workflow (INFO/gnomAD_AF)")
+    ap.add_argument("--segdups", help="segmental duplications (BED, GIAB): candidates there are dropped")
+    ap.add_argument("--pon", help="panel of normals: VCF (or chrom/pos TSV) of sites noisy in other samples")
     ap.add_argument("--tsv", required=True)
     ap.add_argument("--json", required=True)
     ap.add_argument("--threads", type=int, default=4)
@@ -197,11 +233,31 @@ def main(argv=None):
         parts = list(ex.map(lambda c: pileup_chrom(a.bam, a.reference, c, regs[c], work, a), sorted(regs)))
     cands = [c for p in parts for c in p]
     germ = load_germline(a.germline)
+    genes = gene_index(a.regions)
+    pon = load_germline(a.pon)  # same format: positions
     gn = gnomad_af(a.gnomad, cands, work)
     ctx = contexts(a.reference, cands)
+    seg = regions_by_chrom(a.segdups) if a.segdups else {}
+    for ivs in seg.values():
+        ivs.sort()
+    pos_by = collections.defaultdict(list)
+    for c in cands:
+        pos_by[c["chrom"]].append(c["pos"])
+    for v in pos_by.values():
+        v.sort()
     rows, n_flag = [], collections.Counter()
     for c in cands:
         flags = []
+        if c["alt_reads"] < a.min_alt or c["vaf"] < a.min_vaf:
+            flags.append("below thresholds")
+        near = pos_by[c["chrom"]]
+        i = bisect.bisect_left(near, c["pos"] - 10)
+        if any(p != c["pos"] for p in near[i:bisect.bisect_right(near, c["pos"] + 10)]):
+            flags.append("clustered")
+        ivs = seg.get(c["chrom"], [])
+        j = bisect.bisect_right(ivs, (c["pos"], float("inf"))) - 1
+        if j >= 0 and ivs[j][0] < c["pos"] <= ivs[j][1]:
+            flags.append("segmental duplication")
         if min(c["alt_fwd"], c["alt_rev"]) == 0:
             flags.append("one strand")
         pe = binom_sf(c["alt_reads"], c["depth"], a.error)
@@ -209,6 +265,8 @@ def main(argv=None):
             flags.append("possible sequencing error")
         if (c["chrom"], c["pos"]) in germ:
             flags.append("germline call at this position")
+        if (c["chrom"], c["pos"]) in pon:
+            flags.append("panel of normals")
         af = gn.get((c["chrom"], c["pos"], c["ref"], c["alt"]))
         if af is not None and af >= a.max_gnomad_af:
             flags.append("common in gnomAD")
@@ -217,15 +275,16 @@ def main(argv=None):
             flags.append(f"homopolymer ({hp})")
         for fl in flags:
             n_flag[fl.split(" (")[0]] += 1
-        if flags and not a.all:
+        if [f for f in flags if not f.startswith(NOTES)] and not a.all:
             continue
-        rows.append([c["chrom"], c["pos"], c["ref"], c["alt"], c["depth"], c["alt_reads"], c["alt_fwd"], c["alt_rev"],
+        rows.append([c["chrom"], c["pos"], c["ref"], c["alt"], gene_at(genes, c["chrom"], c["pos"]), c["depth"],
+                     c["alt_reads"], c["alt_fwd"], c["alt_rev"],
                      f"{c['vaf']:.4f}", f"{pe:.2e}", "" if af is None else f"{af:.2e}", cx, "; ".join(flags)])
     with open(a.tsv, "w", newline="\n") as f:
         f.write("\t".join(COLS) + "\n")
         for r in rows:
             f.write("\t".join(str(x) for x in r) + "\n")
-    passed = [r for r in rows if not r[-1]]
+    passed = [r for r in rows if not [f for f in r[-1].split("; ") if f and not f.startswith(NOTES)]]
     depths = [c["depth"] for c in cands]
     json.dump({"tool": f"wes_mosaic {VERSION}", "regions_bp": sum(e - s for iv in regs.values() for s, e in iv),
                "candidates": len(cands), "calls": len(passed), "filtered": dict(n_flag),
@@ -233,7 +292,8 @@ def main(argv=None):
                             "max_vaf": a.max_vaf, "error": a.error, "max_p": a.max_p,
                             "max_gnomad_af": a.max_gnomad_af},
                "median_candidate_depth": statistics.median(depths) if depths else 0,
-               "germline_given": bool(a.germline), "gnomad_given": bool(a.gnomad),
+               "germline_given": bool(a.germline), "gnomad_given": bool(a.gnomad), "pon_given": bool(a.pon),
+               "detection_limit_at_median_depth": round(a.min_alt / statistics.median(depths), 3) if depths else None,
                "seconds": round(time.time() - t0, 1)}, open(a.json, "w"), indent=1)
     subprocess.run(["rm", "-rf", work])
     print(f"{len(passed)} possible mosaic SNVs of {len(cands)} candidates in {time.time() - t0:.0f} s", file=sys.stderr)
