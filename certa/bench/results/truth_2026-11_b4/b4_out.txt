@@ -1,0 +1,24 @@
+parsing chain...
+chain query contigs: 185
+CHM13 SD regions: 83,516; lifted intervals: 917,152
+
+GRCh38 loci (merged lifted SD): 61,867
+Collapsed loci (>= 2 CHM13 copies): 45,094
+Extra (missing) copies implied: 297,105
+Wrote /dev/shm/a2/b4.collapsed.bed
+Top 15 collapsed loci by copy count:
+  chr16:35726507-35806603  149 CHM13 copies
+  chr2:132896819-132931400  149 CHM13 copies
+  chr2:90429485-90547305  145 CHM13 copies
+  chr17:23229836-23340264  129 CHM13 copies
+  chr16:32896170-32929669  123 CHM13 copies
+  chr3:98452140-98480864  123 CHM13 copies
+  chr2:95301512-95358456  118 CHM13 copies
+  chr17:28598064-28626454  116 CHM13 copies
+  chr19:41649272-41706139  113 CHM13 copies
+  chr2:95159973-95301503  113 CHM13 copies
+  chr1:142494214-142532425  112 CHM13 copies
+  chr1:143532394-143647444  111 CHM13 copies
+  chr18:15500908-15572109  111 CHM13 copies
+  chr19:42808346-42857424  110 CHM13 copies
+  chr16:38775433-38849683  105 CHM13 copies
