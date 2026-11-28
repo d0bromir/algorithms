@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.20 (2026-11-28). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.21 (2026-11-28). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.20 (2026-11-28). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.21 | 2026-11-28 | One ranked list of candidate genes from the variant evidence and the phenotype; genes with an HPO (OMIM/Orphanet) disease count as disease genes | Ranked candidate genes |
 | release 0.20 | 2026-11-28 | Plain-language summary of every finding (report section 14 and a text output), with confidence and the confirmation needed | Plain-language summary |
 | release 0.19 | 2026-11-28 | Mosaic SNVs (local tool `wes_mosaic`): 1–25 % allele fraction in the coding exons, panel of normals (`data/build_mosaic_pon.py`), report section | Mosaic variants |
 | release 0.18 | 2026-11-28 | CADD v1.7 scores (coding exons ± 50 bp) shown for every variant; missense PP3/BP4 from CADD where REVEL and AlphaMissense have no score | CADD |
@@ -61,7 +62,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.20.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.21.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.1.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
@@ -118,6 +119,10 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `cadd.v1.7.cds.bcf` | CADD GRCh38 v1.7 (SNVs, gnomAD v4.0 indels) for the canonical coding exons ± 50 bp, `data/build_cadd.sh` (remote tabix reads, nothing downloaded in full) | free for non-commercial use | variant ranking; missense PP3/BP4 fallback | 0.18 |
 | `insilico_scores.hg38.bcf` | AlphaMissense + REVEL + CADD, `data/build_insilico.sh`; the file for the workflows' *Missense predictions* input | as its sources | in-silico evidence | 0.18 |
 | `panelapp_panels.tsv` | Genomics England PanelApp and PanelApp Australia, `data/build_panelapp.py` (one-time snapshot; no phenotype text) | non-commercial use, with acknowledgement | gene panels | 0.17 |
+
+Benchmark data (validation only, not used by the workflows): phenopacket-store 0.1.27 (Monarch Initiative,
+`all_phenopackets.zip`, CC BY 4.0; published patients with HPO terms and GRCh38 variants) for the gene ranking
+(`tests/ranking_eval.py`, README section 7).
 
 Not used, and why: OMIM (licence), HGMD (commercial), dbNSFP (registration pending; its CADD comes directly from the CADD server instead), MITOMAP (no bulk download),
 COSMIC/OncoKB (somatic, commercial licences).

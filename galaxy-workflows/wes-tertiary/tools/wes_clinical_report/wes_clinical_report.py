@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -1483,6 +1483,9 @@ HPO_INHERITANCE = {"HP:0000006": "AD", "HP:0000007": "AR", "HP:0001417": "XL", "
                    "HP:0001423": "XLD", "HP:0001427": "mitochondrial", "HP:0001450": "Y-linked",
                    "HP:0001426": "multifactorial", "HP:0010982": "polygenic", "HP:0010984": "digenic",
                    "HP:0001442": "somatic mosaicism", "HP:0003745": "sporadic"}
+
+
+HPO_MOI = {"AD": "AD", "AR": "AR", "XL": "XL", "XLR": "XL", "XLD": "XL"}  # HPO inheritance -> the report's model
 
 
 def load_hpoa(path):
@@ -3275,7 +3278,7 @@ TSV_COLS = ["sample", "category", "gene", "chrom", "pos", "ref", "alt", "genotyp
 CHANGE_TIER = {"diagnostic": 3, "acmg_sf_reportable": 3, "de_novo": 3, "upd": 3, "cnv_pathogenic": 3,
                "cnv_likely_pathogenic": 3, "pathogenic_review": 2, "acmg_sf_review": 2, "acmg_sf_not": 2,
                "de_novo_possible": 2, "candidate": 2, "carrier": 2, "pgx": 2, "pgx_pharmcat": 2, "apoe": 2,
-               "cnv_uncertain_significance": 2, "cnv_low_confidence": 0}
+               "cnv_uncertain_significance": 2, "cnv_low_confidence": 0, "ranked_gene": 0}
 CHANGE_LABEL = {"diagnostic": "diagnostic finding", "pathogenic_review": "pathogenic, inheritance fit unclear",
                 "acmg_sf_reportable": "secondary finding", "acmg_sf_review": "secondary-finding gene, review",
                 "acmg_sf_not": "secondary-finding gene, not reportable", "de_novo": "de novo",
@@ -3626,6 +3629,65 @@ def reanalysis_html(changes, check, prev_meta, cur_meta, prev_name):
     return bullet, "\n".join(s)
 
 
+# ============================================================================ combined gene ranking
+# One ranked list of candidate genes from the variant evidence and the phenotype (ROADMAP item 3). Each variant gets a
+# probability of pathogenicity from its ACMG points by the Bayesian framework the point system rests on (Tavtigian et
+# al., Genet Med 2018 and 2020: odds of pathogenicity 350^(points / 8), prior 0.1), or from its ClinVar class where
+# that is higher (pathogenic 0.99, likely pathogenic 0.90). A gene's variant score is its best variant (for a recessive
+# gene with two heterozygous variants, the geometric mean of the two best), multiplied by RANK["misfit"] when the
+# genotype does not fit the gene's inheritance. The gene's score is
+#     log(variant score) + RANK["w"] * log(phenotype match + RANK["eps"])
+# where the phenotype match is the best disease's share of the patient's phenotype information (section 3). The
+# weights were chosen on spike-in patients of the tuning diseases (tests/ranking_eval.py, README section 7).
+RANK = {"w": 4, "eps": 0.05, "misfit": 0.3}
+RANK_PRIOR = 0.1
+RANK_TOP = 10  # genes shown in the ranked table (all ranked genes are in the TSV)
+RANK_CONFIDENCE = ("moderate: in 1,434 published patients held out from tuning, the disease gene was first in 92% "
+                   "and among the first five in 96%")  # of the ranking statement in the plain-language summary
+
+
+def points_post(points, prior=RANK_PRIOR):
+    """Posterior probability of pathogenicity from ACMG points (Tavtigian et al. 2020)."""
+    op = 350 ** (points / 8)
+    return op * prior / ((op - 1) * prior + 1)
+
+
+def clinvar_post(v):
+    if not is_plp(v) or (v.stars or 0) < 1:
+        return 0.0
+    t = clin_terms(v)
+    return 0.99 if "pathogenic" in t else 0.90
+
+
+def rank_parts(feat, p=None):
+    """(variant score, phenotype match or None) of one gene from its features: entries [(posterior, fits,
+    zygosity)], recessive_only, phenotype."""
+    p = p or RANK
+    best = 0.0
+    fit = [e for e in feat["entries"] if e[1]]
+    if fit:
+        if feat["recessive_only"]:
+            hom = [e[0] for e in fit if e[2] != "het"]
+            het = sorted((e[0] for e in fit if e[2] == "het"), reverse=True)
+            cand = hom + ([math.sqrt(het[0] * het[1])] if len(het) >= 2 else het[:1])
+            best = max(cand)
+        else:
+            best = max(e[0] for e in fit)
+    mis = max((e[0] for e in feat["entries"] if not e[1]), default=0.0) * p["misfit"]
+    return max(best, mis, 1e-9), feat["phenotype"]
+
+
+def rank_score(feat, p=None):
+    p = p or RANK
+    v, ph = rank_parts(feat, p)
+    return math.log(v) + (p["w"] * math.log(ph + p["eps"]) if ph is not None else 0.0)
+
+
+def rank_genes(features, p=None):
+    """[(score, gene)] best first; ties by gene name."""
+    return sorted(((rank_score(f, p), g) for g, f in features.items()), key=lambda x: (-x[0], x[1]))
+
+
 # ============================================================================ plain-language summary
 # Every finding row of the report (R.rows) that has a clinical or biological meaning becomes a statement here, with
 # its confidence and whether it needs confirmation; a statement without a row behind it is context (what was tested,
@@ -3635,7 +3697,7 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "cnv_uncertain_significance", "cnv_likely_benign", "cnv_benign", "upd", "mosaic_candidate", "mito_pathogenic", "mito_candidate",
               "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
-              "kir_genotype", "haplogroup", "panel_applied", "panel_suggested")
+              "kir_genotype", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -3744,6 +3806,16 @@ def plain_sections(R, F):
 
     # -------------------------------------------------------------- explanation of the condition
     s = []
+    rk = by["ranked_gene"]
+    if rk:
+        top = [n for _i, _v, n in rk[:3]]
+        s.append(Stmt("Genes ranked most likely to explain the condition (variant evidence"
+                      + (" and the patient's features" if F.get("hpo") else ", no features given") + "): "
+                      + "; ".join(f"{k + 1}. {n[0]}" + (f" ({R.rank_features[n[0]]['disease']})"
+                                                       if R.rank_features[n[0]].get("disease") else "")
+                                  for k, n in enumerate(top))
+                      + (f"; {len(rk) - 3} more genes ranked in the report" if len(rk) > 3 else "") + ".",
+                      RANK_CONFIDENCE, "the ranking guides review; it is not a diagnosis", [i for i, _v, _n in rk]))
     for i, v, note in by["diagnostic"]:
         cond = _plain_condition(v)
         once(s, v, i, lambda: Stmt(
@@ -4227,6 +4299,9 @@ def build(args):
 
     def moi_of(g):
         m = gene_moi(gencc.get(g, [])) | curated_moi(g)
+        if not m:  # genes newer than GenCC and the curated table: the inheritance of their HPO diseases
+            m = {HPO_MOI[x] for d in pheno.gene_all.get(g, ()) for x in hpoa.get(d, {}).get("inheritance", ())
+                 if x in HPO_MOI}
         if not m and g in ACMG_SF:
             m = {"AR"} if ACMG_SF[g] in ("biallelic", "hfe") else ({"XL"} if ACMG_SF[g] == "xl" else {"AD"})
         if not m and v_chrom_of_gene.get(g) == "X":
@@ -4351,7 +4426,9 @@ def build(args):
         if freq(v) is not None and freq(v) >= args.max_af:
             continue
         for g in genes_of(v)[:3]:
-            if g in gencc or g in ACMG_SF:
+            # disease genes: GenCC, ACMG SF, the curated table, or an OMIM/Orphanet disease in the HPO annotations
+            # (genes described after GenCC's last curation; 73 of the 773 phenopacket-store diseases, README 7)
+            if g in gencc or g in ACMG_SF or g in CURATED or any(d in hpoa for d in pheno.gene_all.get(g, ())):
                 if (is_lof(v, g) or (is_missense(v, g) and hpo_match.get(g))
                         or (is_missense(v, g) and CODE_RANK.get(missense_code(v, gene=g), 0) >= 2)
                         or splice_candidate(v, g, bool(hpo_match.get(g)))
@@ -5560,6 +5637,73 @@ def build(args):
         R.parts.insert(mark_section, section)
         R.parts.insert(mark_summary, bullet)
         R.change_rows = change_records(changes, sample)
+    # ---------------------------------------------------------------- combined gene ranking
+    feats = {}
+
+    def rank_add(v, g, fits):
+        if not g:
+            return
+        a = R.acmg.get(id(v))
+        post = max(points_post(a[1]) if a else RANK_PRIOR, clinvar_post(v))
+        moi = moi_of(g)
+        f = feats.setdefault(g, {"entries": {}, "recessive_only": "AR" in moi and not ({"AD", "XL"} & moi),
+                                 "phenotype": None, "variants": {}})
+        old = f["entries"].get(v.key())
+        f["entries"][v.key()] = (max(post, old[0]) if old else post, fits or bool(old and old[1]), v.zyg)
+        f["variants"][v.key()] = v
+    for v, _w in diag:
+        rank_add(v, v.gene, True)
+    for v, _w in review:
+        rank_add(v, v.gene, False)
+    for v in carrier:
+        rank_add(v, v.gene, False)
+    for _s, v, g, consistent, *_r in cands:
+        rank_add(v, g, consistent)
+    for _r, v, g, o, *_x in denovo:
+        m_ = moi_of(g)
+        rank_add(v, g, not m_ or bool({"AD", "XL"} & m_))
+    for v, g, st, _n in sf:
+        if st == "reportable":
+            rank_add(v, g, True)
+    for g, f in feats.items():
+        f["entries"] = list(f["entries"].values())
+        if hpo_terms:
+            b = pheno.best_diseases(g, 1)
+            f["phenotype"] = b[0][0] if b else 0.0
+            f["disease"] = hpoa.get(b[0][1], {}).get("name", b[0][1]) if b and b[0][0] > 0 else ""
+    R.rank_features = feats
+    R.ranked = rank_genes(feats)
+    rh = ["<h2>Most likely diagnoses: candidate genes ranked</h2><p class='small'>Every gene with a diagnostic, "
+          "review, candidate, de novo, carrier or secondary-finding variant, ranked by its variant evidence and"
+          + (" the patient's phenotype" if hpo_terms else " (no HPO terms given) its variant evidence only")
+          + ". Variant probability: the probability of pathogenicity from the variant's ACMG points (Bayesian "
+          "framework of the point system, prior 0.1) or its ClinVar class, the best variant of the gene (two variants "
+          "in a recessive gene), reduced when the genotype does not fit the inheritance. Phenotype: the share of the "
+          "patient's phenotype that the gene's best-matching disease explains. A guide for the analyst, not a "
+          "diagnosis (validation: README section 7).</p>"]
+    rows = []
+    for k, (sc, g) in enumerate(R.ranked[:RANK_TOP], 1):
+        f = feats[g]
+        vprob, ph = rank_parts(f)
+        vs = list(f["variants"].values())
+        rows.append([str(k), f"<b>{esc(g)}</b>" + (" " + panel_tag(g) if PANEL else ""),
+                     (esc(f.get("disease", "")) or "<span class='small'>no matching disease</span>")
+                     + (f"<br><span class='small'>{100 * ph:.0f}% of the phenotype</span>" if ph is not None else ""),
+                     "<br>".join(esc(f"{v.hgvs_p or v.hgvs_c} ({v.zyg})") for v in vs[:3]),
+                     f"{vprob:.2f}" + ("" if any(e[1] for e in f["entries"]) else
+                                       "<br><span class='small'>genotype does not fit the inheritance</span>"),
+                     f"{sc:.2f}"])
+    for k, (sc, g) in enumerate(R.ranked, 1):
+        f = feats[g]
+        vprob, ph = rank_parts(f)
+        R.rows.append(("ranked_gene", None, (g, f"rank {k}", f"score {sc:.2f}; variant probability {vprob:.2f}"
+                                             + (f"; phenotype {ph:.2f} {f.get('disease', '')}" if ph is not None else "")
+                                             + ("" if any(e[1] for e in f["entries"]) else "; genotype does not fit"))))
+    R.parts.insert(mark_section, "".join(rh) + (
+        "<table><thead><tr>" + "".join(f"<th>{x}</th>" for x in ("Rank", "Gene", "Best-matching disease",
+                                                                  "Variants", "Variant probability", "Score"))
+        + "</tr></thead><tbody>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+        + "</tbody></table>" if rows else "<p class='none'>No candidate genes.</p>"))
     low_rel = []
     if gene_cov:
         rel = set(ACMG_SF) | set(pgx) | set(hpo_match) | {v.gene for v, _ in diag}

@@ -34,7 +34,7 @@ def run_report(extra=()):
 
 
 def categories(rows, gene):
-    return {r["category"] for r in rows if r["gene"] == gene}
+    return {r["category"] for r in rows if r["gene"] == gene and r["category"] != "ranked_gene"}
 
 
 def test_acmg_sf_list():
@@ -739,7 +739,7 @@ def test_mane_and_disease_context():
     brca2 = next(r for r in rows if r["gene"] == "BRCA2")
     assert brca2["hgvs_refseq"].startswith("NM_000059.4:c.1234C>T") and brca2["transcript"] == "TXB"
     assert "TXB (MANE Select)" in html
-    pah = [r for r in rows if r["gene"] == "PAH"]
+    pah = [r for r in rows if r["gene"] == "PAH" and r["category"] != "ranked_gene"]
     assert pah and all("check the numbering" in r["hgvs_refseq"] for r in pah), \
         "MANE pairs TXP.2, SnpEff annotated TXP: the RefSeq name carries a warning"
     assert brca2["hgvs_g"] == "NC_000013.11:g.32340301C>T"
@@ -1023,6 +1023,7 @@ def test_plain_summary():
     assert not re.search(r"e[234]/e[234]", sec + text), "APOE genotype withheld from the summary"
     assert "Not analysed in this run (inputs not given): runs of homozygosity" in text
     assert "haplogroup K1a1b1a" in text and "KIR immune-receptor genes: Bx" in text
+    assert "Genes ranked most likely to explain the condition" in text and "1. GENEP (Gene P syndrome)" in text
     assert "CYP2C9 *1/*2 or *1/*35 (or 2 other possible diplotypes): Intermediate Metabolizer or Indeterminate" in text
 
 
@@ -1034,3 +1035,24 @@ def test_plain_summary_minimal():
     assert "copy-number changes; mitochondrial DNA; HLA types" in text, "modules without input are named"
     assert "Coverage was not given" in text
     assert "<h2>14. What this exome shows, in plain language</h2>" in html and "section 14" in html
+
+
+def test_gene_ranking():
+    """Combined ranking: ACMG points -> probability (Tavtigian), genotype fit, phenotype weight."""
+    assert abs(rep.points_post(0) - 0.1) < 1e-9 and rep.points_post(10) > 0.99 and abs(rep.points_post(6) - 0.9) < 0.01
+    assert rep.points_post(-4) < 0.01
+    f = {"A": {"entries": [(0.9, True, "het")], "recessive_only": False, "phenotype": 0.2},
+         "B": {"entries": [(0.9, False, "het")], "recessive_only": False, "phenotype": 0.2},
+         "C": {"entries": [(0.5, True, "het")], "recessive_only": False, "phenotype": 0.9},
+         "D": {"entries": [(0.99, True, "het"), (0.2, True, "het")], "recessive_only": True, "phenotype": 0.2}}
+    order = [g for _s, g in rep.rank_genes(f)]
+    assert order[0] == "C", "a strong phenotype match outranks a better variant in a gene that fits the phenotype less"
+    assert order.index("A") < order.index("B"), "a genotype that does not fit the inheritance ranks lower"
+    assert abs(rep.rank_parts(f["D"])[0] - (0.99 * 0.2) ** 0.5) < 1e-9, "recessive: both alleles count"
+    extra = ["--hpo-genes", os.path.join(DATA, "p2g.txt"), "--hpo-terms", "HP:0001250",
+             "--hpo-annotations", os.path.join(DATA, "phenotype.hpoa")]
+    rows, html = run_report(extra)
+    ranked = [r["gene"] for r in rows if r["category"] == "ranked_gene"]
+    assert ranked[0] == "GENEP", "the phenotype-matched likely pathogenic candidate ranks first"
+    assert "<h2>Most likely diagnoses: candidate genes ranked</h2>" in html
+    assert html.index("Most likely diagnoses") < html.index("<h2>1. Sample and data quality</h2>")
