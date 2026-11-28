@@ -1425,7 +1425,9 @@ start (the numbers above). The table order of earlier reports lists the backgrou
 new candidate was never first there. Simulated patients (`ranking_eval.py cases`: ClinVar ≥ 2-star
 pathogenic variants, five terms drawn from the disease's own HPO annotations plus one of another disease; 392 held
 out, weights chosen on their tuning half) put the gene first in 99.5 % (phenotype alone 98.5 %, variants alone
-62.2 %): an upper bound only, because their terms come from the same annotations the report matches against.
+62.2 %): an upper bound only, because their terms come from the same annotations the report matches against. The VCF workflow 0.21 on HG001 (HPO terms seizure and global
+developmental delay, all inputs) ran 16/16 jobs ok in 835 s and ranked 67 genes; the plain-language summary states
+all 336 finding rows.
 
 ### Plain-language summary (report 0.20.0)
 

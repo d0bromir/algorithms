@@ -21,7 +21,7 @@ an analysis (and [`COMPONENTS.md`](COMPONENTS.md) with it). Agreed 2026-11-28.
 |---|---|---|---|---|
 | 1 | Mosaic variants (`wes_mosaic`) | Low allele-fraction SNVs in the coding exons, with a panel of normals | Read mixtures of GIAB exomes (tuning HG003+HG004, held out HG006+HG007): recall by allele fraction, precision, false calls per Mb in pure samples | done (0.19), README section 7 |
 | 2 | Plain-language summary | One readable text, at the end of the report and as a `.txt` output: diagnosis and candidates, what could not be tested, CNVs and chromosomes, UPD/ROH, secondary findings, carrier status and couple risk, medicines (PGx, HLA drug alleles), risk alleles (APOE with its consent flag), mtDNA, HLA/KIR, lineages, mosaic variants, sample quality; each statement with its confidence and whether it needs confirmation | Checked on the GIAB reports (every reported finding appears; no statement without a finding behind it) | done (0.20), README sections 4h and 7 |
-| 3 | Combined phenotype and variant ranking of candidate genes | One ranked "most likely diagnosis" list from the variant evidence and the HPO match | Real ClinVar pathogenic variants spiked into GIAB exomes with HPO terms of the disease: rank of the right gene (top 1 / top 5), tuning and held-out diseases | in progress |
+| 3 | Combined phenotype and variant ranking of candidate genes | One ranked "most likely diagnosis" list from the variant evidence and the HPO match | Real ClinVar pathogenic variants spiked into GIAB exomes with HPO terms of the disease: rank of the right gene (top 1 / top 5), tuning and held-out diseases | done (0.21), README sections 4i and 7 |
 | 4 | CYP2D6 copy number from exome depth | Gene deletion (*5) and duplications, which change the metaboliser status PharmCAT reports | GeT-RM / 1000 Genomes reference CYP2D6 types of the available exomes | planned |
 | 5 | Literature evidence offline | Publications that mention each reported variant and gene (PubTator3 bulk download) | Share of ClinVar P/LP variants with a publication; time and size | planned |
 | 6 | Sample identity and contamination | Contamination estimate and relatedness / sample-swap check with local resources | GIAB trios (expected relatedness), in-silico contaminated mixtures | planned |
@@ -35,6 +35,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
+| 0.21 | Candidate genes ranked by variant evidence and phenotype | this release |
 | 0.20 | Plain-language summary (report section 14 and a text output) | #73 |
 | 0.19 | Mosaic variants (`wes_mosaic`) with a panel of normals | #70 |
 | 0.18 | CADD v1.7 scores built locally; missense fallback | #68 |
