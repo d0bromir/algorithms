@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Possible mosaic (low allele-fraction) SNVs in the coding exons, from the reads of an exome.
+
+    wes_mosaic.py --bam reads.bam --reference ref.fa --regions coding.bed --tsv mosaic.tsv --json summary.json
+        [--germline calls.vcf.gz] [--gnomad gnomad.bcf] [--threads 8]
+
+The germline caller of the workflow (FreeBayes, diploid) reports a variant carried by a fraction of the cells at a
+low allele fraction as reference or drops it on quality. This tool piles up the reads of the regions (bcftools
+mpileup, mapping and base quality >= 20, per chromosome in parallel) and keeps SNV alleles that:
+  * have at least --min-alt reads, on both strands, at a depth of at least --min-depth;
+  * have an allele fraction between --min-vaf and --max-vaf (above it the allele is germline heterozygous);
+  * are unlikely to be sequencing errors: binomial P(>= alt reads | depth, --error) <= --max-p;
+  * are not a germline call of the sample (--germline) and not common in gnomAD (AF >= --max-gnomad-af, --gnomad);
+  * are not in a homopolymer of >= 6 bases (flagged and dropped: polymerase slippage).
+Every call needs confirmation by an orthogonal method (deep amplicon sequencing, another tissue).
+Standard library plus bcftools and samtools on the PATH.
+"""
+import argparse
+import collections
+import concurrent.futures
+import gzip
+import json
+import math
+import os
+import statistics
+import subprocess
+import sys
+import time
+
+VERSION = "0.1.0"
+# defaults: set on the tuning mixtures (HG003 + HG004 reads; tests/mosaic_eval.py)
+MIN_ALT, MIN_DEPTH, MIN_VAF, MAX_VAF, ERROR, MAX_P = 4, 20, 0.02, 0.35, 0.005, 1e-6
+COLS = ["chrom", "pos", "ref", "alt", "depth", "alt_reads", "alt_fwd", "alt_rev", "vaf", "p_error", "gnomad_af",
+        "context", "flags"]
+
+
+def binom_sf(k, n, p):
+    """P(X >= k) for X ~ Binomial(n, p), summed in log space (n up to thousands)."""
+    if k <= 0:
+        return 1.0
+    lp, lq = math.log(p), math.log1p(-p)
+    tot = 0.0
+    for i in range(k, n + 1):
+        t = math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * lp + (n - i) * lq
+        tot += math.exp(t)
+        if i > k + 50 and t < -50:
+            break
+    return min(1.0, tot)
+
+
+def regions_by_chrom(bed):
+    out = collections.defaultdict(list)
+    with open(bed) as f:
+        for line in f:
+            t = line.split("\t")
+            if len(t) >= 3 and not line.startswith(("#", "track", "browser")):
+                out[t[0]].append((int(t[1]), int(t[2])))
+    return out
+
+
+def pileup_chrom(bam, ref, chrom, ivs, work, a):
+    """One chromosome: bcftools mpileup over its regions -> candidate SNV alleles (list of dicts)."""
+    bed = os.path.join(work, f"{chrom}.bed")
+    with open(bed, "w") as f:
+        for s, e in ivs:
+            f.write(f"{chrom}\t{s}\t{e}\n")
+    cmd = ["bcftools", "mpileup", "--no-version", "-f", ref, "-R", bed, "--ignore-RG", "-I", "-q", "20", "-Q", "20",
+           "-d", "100000", "-a", "FORMAT/AD,FORMAT/ADF,FORMAT/ADR,FORMAT/DP", "-Ou", bam]
+    p1 = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    p2 = subprocess.Popen(["bcftools", "view", "--no-version", "-e", 'N_ALT=1 && ALT="<*>"', "-Ov"], stdin=p1.stdout,
+                          stdout=subprocess.PIPE, text=True)
+    p1.stdout.close()
+    out = []
+    for line in p2.stdout:
+        if line[0] == "#":
+            continue
+        t = line.rstrip("\n").split("\t")
+        alts = t[4].split(",")
+        fmt = dict(zip(t[8].split(":"), t[9].split(":")))
+        ad = [int(x) for x in fmt["AD"].split(",")]
+        adf = [int(x) for x in fmt["ADF"].split(",")]
+        adr = [int(x) for x in fmt["ADR"].split(",")]
+        depth = sum(ad)
+        if depth < a.min_depth:
+            continue
+        for i, alt in enumerate(alts, 1):
+            if alt == "<*>" or len(alt) != 1 or len(t[3]) != 1 or ad[i] < a.min_alt:
+                continue
+            vaf = ad[i] / depth
+            if not a.min_vaf <= vaf <= a.max_vaf:
+                continue
+            out.append({"chrom": t[0], "pos": int(t[1]), "ref": t[3], "alt": alt, "depth": depth,
+                        "alt_reads": ad[i], "alt_fwd": adf[i], "alt_rev": adr[i], "vaf": round(vaf, 4)})
+    p2.wait()
+    if p1.wait() or p2.returncode:
+        raise SystemExit(f"bcftools mpileup failed on {chrom}")
+    return out
+
+
+def load_germline(path):
+    """(chrom, pos) of the sample's germline calls (any genotype with an ALT allele)."""
+    out = set()
+    if not path:
+        return out
+    op = gzip.open if open(path, "rb").read(2) == b"\x1f\x8b" else open
+    with op(path, "rt") as f:
+        for line in f:
+            if line[0] != "#":
+                t = line.split("\t", 3)
+                out.add((t[0], int(t[1])))
+    return out
+
+
+def gnomad_af(path, cands, work):
+    """(chrom, pos, ref, alt) -> gnomAD AF for the candidates (bcftools query on their positions)."""
+    if not path or not cands:
+        return {}
+    reg = os.path.join(work, "cands.tsv")
+    with open(reg, "w") as f:
+        for c in sorted({(c["chrom"], c["pos"]) for c in cands}):
+            f.write(f"{c[0]}\t{c[1]}\n")
+    q = subprocess.run(["bcftools", "query", "-R", reg, "-f", "%CHROM\t%POS\t%REF\t%ALT\t%INFO/gnomAD_AF\n", path],
+                       capture_output=True, text=True)
+    out = {}
+    for line in q.stdout.splitlines():
+        t = line.split("\t")
+        if len(t) == 5 and t[4] not in (".", ""):
+            out[(t[0], int(t[1]), t[2], t[3])] = float(t[4].split(",")[0])
+    return out
+
+
+def homopolymer(ref_seq, offset):
+    """Length of the longest single-base run touching the position (offset into ref_seq)."""
+    best = 1
+    for b in "ACGT":
+        i = j = offset
+        while i - 1 >= 0 and ref_seq[i - 1] == b:
+            i -= 1
+        while j + 1 < len(ref_seq) and ref_seq[j + 1] == b:
+            j += 1
+        if ref_seq[offset] == b:
+            best = max(best, j - i + 1)
+        else:  # run next to the position on either side
+            best = max(best, offset - i, j - offset)
+    return best
+
+
+def contexts(ref, cands):
+    """(chrom, pos) -> (11-bp context, homopolymer length) from samtools/bcftools-free FASTA access via faidx."""
+    out = {}
+    if not cands:
+        return out
+    regs = [f"{c['chrom']}:{max(1, c['pos'] - 8)}-{c['pos'] + 8}" for c in cands]
+    for i in range(0, len(regs), 2000):
+        r = subprocess.run(["samtools", "faidx", ref] + regs[i:i + 2000], capture_output=True, text=True)
+        name, seq = None, []
+        for line in r.stdout.splitlines() + [">end"]:
+            if line.startswith(">"):
+                if name:
+                    ch, rg = name.rsplit(":", 1)
+                    s0 = int(rg.split("-")[0])
+                    sq = "".join(seq).upper()
+                    for c in cands:
+                        if c["chrom"] == ch and max(1, c["pos"] - 8) == s0:
+                            off = c["pos"] - s0
+                            out[(ch, c["pos"])] = (sq[max(0, off - 5):off + 6], homopolymer(sq, off))
+                name, seq = line[1:], []
+            else:
+                seq.append(line)
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--bam", required=True)
+    ap.add_argument("--reference", required=True)
+    ap.add_argument("--regions", required=True, help="BED of the regions to scan (coding exons)")
+    ap.add_argument("--germline", help="the sample's germline calls (VCF): their positions are not mosaic candidates")
+    ap.add_argument("--gnomad", help="gnomAD frequency BCF/VCF of the workflow (INFO/gnomAD_AF)")
+    ap.add_argument("--tsv", required=True)
+    ap.add_argument("--json", required=True)
+    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--min-alt", type=int, default=MIN_ALT)
+    ap.add_argument("--min-depth", type=int, default=MIN_DEPTH)
+    ap.add_argument("--min-vaf", type=float, default=MIN_VAF)
+    ap.add_argument("--max-vaf", type=float, default=MAX_VAF)
+    ap.add_argument("--error", type=float, default=ERROR, help="per-base error rate for the binomial test")
+    ap.add_argument("--max-p", type=float, default=MAX_P)
+    ap.add_argument("--max-gnomad-af", type=float, default=0.001)
+    ap.add_argument("--all", action="store_true", help="write the candidates that failed a filter too (flagged)")
+    a = ap.parse_args(argv)
+    t0 = time.time()
+    work = os.path.abspath(f"wes_mosaic_{os.getpid()}")
+    os.makedirs(work, exist_ok=True)
+    regs = regions_by_chrom(a.regions)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.threads)) as ex:
+        parts = list(ex.map(lambda c: pileup_chrom(a.bam, a.reference, c, regs[c], work, a), sorted(regs)))
+    cands = [c for p in parts for c in p]
+    germ = load_germline(a.germline)
+    gn = gnomad_af(a.gnomad, cands, work)
+    ctx = contexts(a.reference, cands)
+    rows, n_flag = [], collections.Counter()
+    for c in cands:
+        flags = []
+        if min(c["alt_fwd"], c["alt_rev"]) == 0:
+            flags.append("one strand")
+        pe = binom_sf(c["alt_reads"], c["depth"], a.error)
+        if pe > a.max_p:
+            flags.append("possible sequencing error")
+        if (c["chrom"], c["pos"]) in germ:
+            flags.append("germline call at this position")
+        af = gn.get((c["chrom"], c["pos"], c["ref"], c["alt"]))
+        if af is not None and af >= a.max_gnomad_af:
+            flags.append("common in gnomAD")
+        cx, hp = ctx.get((c["chrom"], c["pos"]), ("", 1))
+        if hp >= 6:
+            flags.append(f"homopolymer ({hp})")
+        for fl in flags:
+            n_flag[fl.split(" (")[0]] += 1
+        if flags and not a.all:
+            continue
+        rows.append([c["chrom"], c["pos"], c["ref"], c["alt"], c["depth"], c["alt_reads"], c["alt_fwd"], c["alt_rev"],
+                     f"{c['vaf']:.4f}", f"{pe:.2e}", "" if af is None else f"{af:.2e}", cx, "; ".join(flags)])
+    with open(a.tsv, "w", newline="\n") as f:
+        f.write("\t".join(COLS) + "\n")
+        for r in rows:
+            f.write("\t".join(str(x) for x in r) + "\n")
+    passed = [r for r in rows if not r[-1]]
+    depths = [c["depth"] for c in cands]
+    json.dump({"tool": f"wes_mosaic {VERSION}", "regions_bp": sum(e - s for iv in regs.values() for s, e in iv),
+               "candidates": len(cands), "calls": len(passed), "filtered": dict(n_flag),
+               "settings": {"min_alt": a.min_alt, "min_depth": a.min_depth, "min_vaf": a.min_vaf,
+                            "max_vaf": a.max_vaf, "error": a.error, "max_p": a.max_p,
+                            "max_gnomad_af": a.max_gnomad_af},
+               "median_candidate_depth": statistics.median(depths) if depths else 0,
+               "germline_given": bool(a.germline), "gnomad_given": bool(a.gnomad),
+               "seconds": round(time.time() - t0, 1)}, open(a.json, "w"), indent=1)
+    subprocess.run(["rm", "-rf", work])
+    print(f"{len(passed)} possible mosaic SNVs of {len(cands)} candidates in {time.time() - t0:.0f} s", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
