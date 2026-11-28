@@ -1344,7 +1344,9 @@ duplications and the panel of normals given) took 69 s and gave 29 calls (median
 6 % allele fraction). HG001 is one of the three panel-of-normals exomes, so the count is optimistic. Fourteen of
 the calls were clustered alleles in highly polymorphic genes outside the benchmark regions (HLA-C 6, MUC6 4,
 MUC19, MUC21, SSC5D, DSPP), which the evaluation did not cover: read clusters there are mapping artefacts or
-unresolved alleles more often than mosaicism.
+unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 with these outputs ran 16/16 jobs ok
+(835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
+disease-gene calls into the findings table.
 
 ### CADD (report 0.18.0, CADD v1.7)
 
