@@ -3017,15 +3017,18 @@ def mosaic_section(R, tsv, js, gencc):
         + (f"; at the median depth an allele needs about {100 * lim:.0f}% to be called" if lim else "")
         + "). Validated on read mixtures of GIAB exomes: about 73% of variants at 20% and 41% at 10% allele fraction "
         "found, 96-98% precision, 12-20 calls in an exome without mosaicism (README section 7). Consequences are not "
-        "annotated here; every call needs confirmation by deep amplicon sequencing or another tissue.</p>")
-    show = dis + [r for r in calls if r not in dis]
+        "annotated here; every call needs confirmation by deep amplicon sequencing or another tissue. Calls marked "
+        "<i>clustered</i> (other candidates within a few bases) are listed last: in highly polymorphic genes (HLA, "
+        "mucins) they are mapping artefacts or unresolved alleles more often than mosaicism.</p>")
+    cl = [r for r in calls if "clustered" in (r.get("flags") or "")]
+    show = [r for r in dis if r not in cl] + [r for r in calls if r not in dis and r not in cl] + cl
     R.table(["Gene", "Variant", "Allele fraction", "Reads (alt fwd/rev of depth)", "Notes"],
             [[f"<b>{esc(r['gene'] or '-')}</b>" + (" " + panel_tag(r["gene"]) if PANEL and r["gene"] else "")
               + ("" if r in dis else "<br><span class='small'>no GenCC disease</span>"),
               f"{esc(r['chrom'])}:{esc(r['pos'])} {esc(r['ref'])}&gt;{esc(r['alt'])}",
               f"{100 * float(r['vaf']):.1f}%", f"{esc(r['alt_reads'])} ({esc(r['alt_fwd'])}/{esc(r['alt_rev'])}) of "
               f"{esc(r['depth'])}", esc(r.get("flags", ""))] for r in show[:60]])
-    for r in dis:
+    for r in (r for r in dis if r not in cl):
         R.rows.append(("mosaic_candidate", None, (r["gene"], f"{r['chrom']}:{r['pos']} {r['ref']}>{r['alt']} "
                                                   f"VAF {float(r['vaf']):.3f}", "possible mosaic; confirm")))
     return len(calls), len(dis)

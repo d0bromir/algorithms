@@ -986,5 +986,6 @@ def test_mosaic_section():
     assert sec.index("BRCA2") < sec.index("GENEZ"), "disease genes first"
     assert "GENEY" not in sec
     assert ("mosaic_candidate", "BRCA2") in {(r["category"], r["gene"]) for r in rows}
+    assert ("mosaic_candidate", "GENEZ") not in {(r["category"], r["gene"]) for r in rows}, "clustered: table only"
     _, html0 = run_report()
     assert "Not analysed: no mosaic scan given" in html0

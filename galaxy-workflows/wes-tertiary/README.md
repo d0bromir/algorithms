@@ -1339,6 +1339,13 @@ Mb). The production run with the panel-of-normals file reproduced the held-out 4
 8 calls → 3 / 70 / 368; 17 calls → 29 / 225 / 435. A larger panel of normals removes more artefacts; deeper
 sequencing lowers the reachable allele fraction.
 
+**Galaxy**: `wes_mosaic` 0.1.0 on the HG001 exome (all coding exons, 33.7 Mb; germline calls, gnomAD, segmental
+duplications and the panel of normals given) took 69 s and gave 29 calls (median depth 102, detectable from about
+6 % allele fraction). HG001 is one of the three panel-of-normals exomes, so the count is optimistic. Fourteen of
+the calls were clustered alleles in highly polymorphic genes outside the benchmark regions (HLA-C 6, MUC6 4,
+MUC19, MUC21, SSC5D, DSPP), which the evaluation did not cover: read clusters there are mapping artefacts or
+unresolved alleles more often than mosaicism.
+
 ### CADD (report 0.18.0, CADD v1.7)
 
 **Extract.** `data/build_cadd.sh` reads CADD v1.7 (all SNVs, 87 GB; gnomAD v4.0 indels, 1.3 GB) only where it
