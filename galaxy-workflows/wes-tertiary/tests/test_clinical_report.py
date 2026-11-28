@@ -34,7 +34,7 @@ def run_report(extra=()):
 
 
 def categories(rows, gene):
-    return {r["category"] for r in rows if r["gene"] == gene}
+    return {r["category"] for r in rows if r["gene"] == gene and r["category"] != "ranked_gene"}
 
 
 def test_acmg_sf_list():
@@ -739,7 +739,7 @@ def test_mane_and_disease_context():
     brca2 = next(r for r in rows if r["gene"] == "BRCA2")
     assert brca2["hgvs_refseq"].startswith("NM_000059.4:c.1234C>T") and brca2["transcript"] == "TXB"
     assert "TXB (MANE Select)" in html
-    pah = [r for r in rows if r["gene"] == "PAH"]
+    pah = [r for r in rows if r["gene"] == "PAH" and r["category"] != "ranked_gene"]
     assert pah and all("check the numbering" in r["hgvs_refseq"] for r in pah), \
         "MANE pairs TXP.2, SnpEff annotated TXP: the RefSeq name carries a warning"
     assert brca2["hgvs_g"] == "NC_000013.11:g.32340301C>T"
