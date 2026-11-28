@@ -1,0 +1,13 @@
+== 20:14:47 extract phantom reads
+loading reference + segdups...
+phantom reads written: 2,908 -> /dev/shm/a2/phantom.fa
+== 20:16:37 map phantom to CHM13
+== 20:17:27 map phantom to GRCh38
+== 20:18:14 analyze
+parsing chain + placements...
+
+phantom reads mapped to CHM13: 111
+discordant (CHM13 source copy != GRCh38 locus): 98 reads | no-linear-truth 0 (0.00%)
+concordant (CHM13 lifts to GRCh38 locus): 0
+no GRCh38 mapping: 13 reads | no-linear-truth 0 (0.00%)
+DONE
