@@ -133,8 +133,17 @@ def cases(a):
         per[c["split"]].append(c)
     out = [c for s in per for c in (per[s] if len(per[s]) <= a.max else rng.sample(per[s], a.max))]
     keep = {tuple(v) for c in out for v in c["variants"]}
-    os.makedirs(a.out, exist_ok=True)
-    with open(os.path.join(a.out, "spike.vcf"), "w") as f:
+    write_spike(a.out, keep, out)
+    n = collections.Counter((c["split"], c["moi"], c["genotype"]) for c in out)
+    print(f"{len(ok)} single-gene OMIM diseases with one inheritance mode; {len(by_dis)} with ClinVar >= 2-star P/LP "
+          f"variants; {len(out)} cases, {len(keep)} variants")
+    for k in sorted(n):
+        print("  ", k, n[k])
+
+
+def write_spike(outdir, keep, out):
+    os.makedirs(outdir, exist_ok=True)
+    with open(os.path.join(outdir, "spike.vcf"), "w") as f:
         f.write("##fileformat=VCFv4.2\n##INFO=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">\n"
                 "##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">\n"
                 "##FORMAT=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">\n"
@@ -144,12 +153,68 @@ def cases(a):
         order = {str(i): i for i in range(1, 23)} | {"X": 23}
         for c, pos, ref, alt in sorted(keep, key=lambda v: (order[v[0]], v[1])):
             f.write(f"{c}\t{pos}\t.\t{ref}\t{alt}\t500\tPASS\tDP=60\tGT:DP:AD\t0/1:60:30,30\n")
-    json.dump(out, open(os.path.join(a.out, "cases.json"), "w"), indent=0)
-    n = collections.Counter((c["split"], c["moi"], c["genotype"]) for c in out)
-    print(f"{len(ok)} single-gene OMIM diseases with one inheritance mode; {len(by_dis)} with ClinVar >= 2-star P/LP "
-          f"variants; {len(out)} cases, {len(keep)} variants")
-    for k in sorted(n):
-        print("  ", k, n[k])
+    json.dump(out, open(os.path.join(outdir, "cases.json"), "w"), indent=0)
+
+
+def phenopackets(a):
+    """Published patients of phenopacket-store: observed HPO terms, causal variants (GRCh38 VCF records) and their
+    allelic state. Diseases (OMIM) at even positions of the sorted list are the tuning half; at most --per-disease
+    patients per disease (drawn at random), so that a few large cohorts do not dominate."""
+    rng = random.Random(a.seed)
+    moi = collections.defaultdict(set)
+    with open(a.hpoa) as f:
+        for line in f:
+            t = line.rstrip("\n").split("\t")
+            if len(t) > 10 and t[10] == "I" and t[3] in MOI_TERMS and t[2] != "NOT":
+                moi[t[0]].add(MOI_TERMS[t[3]])
+    chroms = [str(i) for i in range(1, 23)] + ["X"]
+    by_dis, skipped = collections.defaultdict(list), collections.Counter()
+    for dp, _d, fs in os.walk(a.phenopackets):
+        for fn in sorted(fs):
+            if not fn.endswith(".json"):
+                continue
+            p = json.load(open(os.path.join(dp, fn)))
+            terms = sorted({x["type"]["id"] for x in p.get("phenotypicFeatures", []) if not x.get("excluded")})
+            its = p.get("interpretations", [])
+            gis = [g for it in its for g in it.get("diagnosis", {}).get("genomicInterpretations", [])]
+            dis = {it.get("diagnosis", {}).get("disease", {}).get("id", "") for it in its}
+            vs, genes = [], set()
+            for g in gis:
+                vd = g.get("variantInterpretation", {}).get("variationDescriptor", {})
+                r = vd.get("vcfRecord")
+                if not r:
+                    vs = None
+                    break
+                genes.add(vd.get("geneContext", {}).get("symbol", ""))
+                vs.append(([r["chrom"].replace("chr", ""), int(r["pos"]), r["ref"], r["alt"]],
+                           vd.get("allelicState", {}).get("label", "")))
+            d0 = next(iter(dis)) if len(dis) == 1 else ""
+            why = ("no observed terms" if not terms else "not one OMIM disease" if not d0.startswith("OMIM:") else
+                   "variant without a VCF record" if not vs else "not one gene" if len(genes) != 1 else
+                   "variant over 50 bp" if any(len(v[2]) > 50 or len(v[3]) > 50 for v, _s in vs) else
+                   "chromosome" if any(v[0] not in chroms for v, _s in vs) else "")
+            if why:
+                skipped[why] += 1
+                continue
+            states = [st for _v, st in vs]
+            gt = ("hemi" if "hemizygous" in states else "hom" if states == ["homozygous"] else
+                  "comphet" if len(vs) >= 2 else "het")
+            m = moi.get(d0, set())
+            by_dis[d0].append({"id": p["id"], "disease": d0, "gene": genes.pop(), "genotype": gt,
+                               "moi": next(iter(m)) if len(m) == 1 else ("XL" if gt == "hemi" else "other"),
+                               "variants": [v for v, _s in vs][:2], "terms": terms})
+    out = []
+    for k, d in enumerate(sorted(by_dis)):
+        ps = by_dis[d]
+        for c in (ps if len(ps) <= a.per_disease else rng.sample(ps, a.per_disease)):
+            c["split"] = "tuning" if k % 2 == 0 else "held-out"
+            out.append(c)
+    keep = {tuple(v) for c in out for v in c["variants"]}
+    write_spike(a.out, keep, out)
+    print(f"{sum(len(v) for v in by_dis.values())} usable phenopackets of {len(by_dis)} OMIM diseases; skipped "
+          f"{dict(skipped)}; {len(out)} cases (at most {a.per_disease} per disease), {len(keep)} variants")
+    for k, n in sorted(collections.Counter((c["split"], c["moi"], c["genotype"]) for c in out).items()):
+        print("  ", k, n)
 
 
 # ------------------------------------------------------------------------------------------------ run
@@ -191,7 +256,7 @@ def init_worker(report, spike, bgs, know):
 def run_case(c):
     rep = W["rep"]
     male, female = BACKGROUNDS[c["split"]]
-    bg = male if c["moi"] == "XL" or int(c["id"][5:]) % 2 else female
+    bg = male if c["genotype"] == "hemi" or c["moi"] == "XL" or int(c.get("disease", c["id"])[5:]) % 2 else female
     head, body, keys = W["bg"][bg]
     recs = [W["spike"].get(tuple(v)) for v in c["variants"]]
     res = {"id": c["id"], "split": c["split"], "gene": c["gene"], "moi": c["moi"], "genotype": c["genotype"],
@@ -339,7 +404,7 @@ def score(a):
         print(f"== {part}: {len(rs)} patients")
         for m in ("combined", "variant", "phenotype", "table"):
             print(f"  {m:10s} {fmt(summary(ranks(rs, rep, m, p)))}")
-        for moi in ("AD", "AR", "XL"):
+        for moi in ("AD", "AR", "XL", "other"):
             sub = [r for r in rs if r["moi"] == moi]
             if sub:
                 print(f"  combined, {moi} ({len(sub)}): {fmt(summary(ranks(sub, rep, 'combined', p)))}")
@@ -360,6 +425,12 @@ def main(argv=None):
     c.add_argument("--noise", type=int, default=1)
     c.add_argument("--max", type=int, default=400)
     c.add_argument("--seed", type=int, default=3)
+    q = sub.add_parser("phenopackets")
+    q.add_argument("--phenopackets", required=True)
+    q.add_argument("--hpoa", required=True)
+    q.add_argument("--out", required=True)
+    q.add_argument("--per-disease", type=int, default=5)
+    q.add_argument("--seed", type=int, default=3)
     r = sub.add_parser("run")
     r.add_argument("--report", required=True)
     r.add_argument("--dir", required=True)
@@ -371,7 +442,7 @@ def main(argv=None):
     s.add_argument("--report", required=True)
     s.add_argument("--dir", required=True)
     a = ap.parse_args(argv)
-    {"cases": cases, "run": run, "score": score}[a.cmd](a)
+    {"cases": cases, "phenopackets": phenopackets, "run": run, "score": score}[a.cmd](a)
 
 
 if __name__ == "__main__":
