@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.19.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.20.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -171,6 +171,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     --max-candidates $max_candidates
     --html '$report'
     --tsv '$findings'
+    --summary-txt '$summary_txt'
     ]]></command>
     <inputs>
         <param name="vcf" type="data" format="vcf,vcf_bgzip" label="Annotated variants"
@@ -286,9 +287,10 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     <outputs>
         <data name="report" format="html" label="${tool.name} on ${on_string}: report"/>
         <data name="findings" format="tabular" label="${tool.name} on ${on_string}: findings (TSV)"/>
+        <data name="summary_txt" format="txt" label="${tool.name} on ${on_string}: plain-language summary"/>
     </outputs>
     <tests>
-        <test expect_num_outputs="2">
+        <test expect_num_outputs="3">
             <param name="vcf" value="annotated.vcf" ftype="vcf"/>
             <param name="gencc" value="gencc.tsv" ftype="tabular"/>
             <param name="constraint" value="constraint.tsv" ftype="tabular"/>
@@ -305,8 +307,14 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                     <has_text_matching expression="\tacmg_sf_reportable\tBRCA2\t"/>
                 </assert_contents>
             </output>
+            <output name="summary_txt" ftype="txt">
+                <assert_contents>
+                    <has_text text="WHAT THIS EXOME SHOWS"/>
+                    <has_text text="CARRIER STATUS"/>
+                </assert_contents>
+            </output>
         </test>
-        <test expect_num_outputs="2">
+        <test expect_num_outputs="3">
             <param name="vcf" value="annotated.vcf" ftype="vcf"/>
             <param name="gencc" value="gencc.tsv" ftype="tabular"/>
             <param name="constraint" value="constraint.tsv" ftype="tabular"/>
@@ -322,7 +330,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                 </assert_contents>
             </output>
         </test>
-        <test expect_num_outputs="2">
+        <test expect_num_outputs="3">
             <param name="vcf" value="annotated.vcf" ftype="vcf"/>
             <param name="gencc" value="gencc.tsv" ftype="tabular"/>
             <param name="hpo_genes" value="p2g.txt" ftype="tabular"/>
@@ -347,7 +355,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                 </assert_contents>
             </output>
         </test>
-        <test expect_num_outputs="2">
+        <test expect_num_outputs="3">
             <param name="vcf" value="annotated.vcf" ftype="vcf"/>
             <param name="gencc" value="gencc.tsv" ftype="tabular"/>
             <param name="constraint" value="constraint.tsv" ftype="tabular"/>
@@ -367,7 +375,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                 </assert_contents>
             </output>
         </test>
-        <test expect_num_outputs="2">
+        <test expect_num_outputs="3">
             <param name="vcf" value="annotated.vcf" ftype="vcf"/>
             <param name="gencc" value="gencc.tsv" ftype="tabular"/>
             <param name="constraint" value="constraint.tsv" ftype="tabular"/>
@@ -391,7 +399,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                 </assert_contents>
             </output>
         </test>
-        <test expect_num_outputs="2">
+        <test expect_num_outputs="3">
             <param name="vcf" value="annotated.vcf" ftype="vcf"/>
             <param name="gencc" value="gencc.tsv" ftype="tabular"/>
             <param name="constraint" value="constraint.tsv" ftype="tabular"/>
@@ -410,7 +418,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                 </assert_contents>
             </output>
         </test>
-        <test expect_num_outputs="2">
+        <test expect_num_outputs="3">
             <param name="vcf" value="annotated.vcf" ftype="vcf"/>
             <param name="gencc" value="gencc.tsv" ftype="tabular"/>
             <param name="constraint" value="constraint.tsv" ftype="tabular"/>
@@ -523,6 +531,13 @@ terms, the panels whose best green gene explains most of the phenotype (ties: th
 (PanelApp type Super Panel, or more than 1,000 green genes) and screening or research lists are not.
 Every input file is
 listed with its SHA-256, and a fingerprint identifies the data and rules.
+
+**Plain-language summary** (section 14, and the text output): every result with a clinical or biological meaning
+in words, grouped as the test, a possible explanation of the condition, findings unrelated to the reason for
+testing, carrier status, medicines, risk alleles, immune genes and ancestral lines, and what the test could not
+see. Each statement gives its confidence and the confirmation it needs; a variant found by several analyses is
+described once. The APOE genotype is not stated (consent first). The TSV records in report_meta how many finding
+rows the summary states (all of them, by design).
 
 **Reanalysis.** Given the findings TSV of an earlier report of the same sample, a section after the summary
 lists the results that are new, changed or no longer reported, matched by variant, by gene for gene-level results

@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.19"
+release: "0.20"
 license: MIT
 tags:
   - WES
@@ -433,6 +433,8 @@ outputs:
     outputSource: tertiary/clinical_report
   clinical_findings:
     outputSource: tertiary/clinical_findings
+  plain_summary:
+    outputSource: tertiary/plain_summary
   pharmcat_report:
     outputSource: tertiary/pharmcat_report
   pharmcat_calls:

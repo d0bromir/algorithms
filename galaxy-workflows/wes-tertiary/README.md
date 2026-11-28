@@ -360,6 +360,7 @@ The tables show the genotype columns of the first sample (`GEN[0]`); change them
 | `deduplicated_bam`, `raw_vcf` | ✔ | | Alignments (duplicates marked) and unfiltered FreeBayes calls |
 | `clinical_report` | ✔ | ✔ | **Human-readable HTML report** of the medically significant findings (section 4a) |
 | `clinical_findings` | ✔ | ✔ | Every finding of the report as a table: category, gene, variant, genotype, depth, allele fraction, HGVS, gnomAD AF, ClinVar, QC flags, evidence |
+| `plain_summary` | ✔ | ✔ | **What this exome shows, in plain language**: every result with a clinical or biological meaning in words, with its confidence and the confirmation it needs (section 4h; also section 14 of the report) |
 | `runs_of_homozygosity` | ✔ | ✔ | bcftools roh regions |
 | `coding_coverage_thresholds` | ✔ | | Bases covered at 1/10/20/30/50× per coding exon |
 | `target_mean_depth` | ✔ | | Mean depth per target (mosdepth regions): the input of the CNV calls; collect these as the laboratory's CNV reference panel |
@@ -591,6 +592,31 @@ fraction detectable at the sample's depth. Every call needs confirmation by an o
 |---|---|
 | *Mosaic calls* | Position, gene, depth, alternative reads by strand, allele fraction, error probability, gnomAD frequency, sequence context, notes |
 | *Mosaic summary* (JSON) | Candidates, calls, what each filter removed, settings, allele fraction detectable at the median depth |
+
+## 4h. Plain-language summary
+
+The report ends with **what this exome shows, in plain language** (section 14), also written as a text file
+(`plain_summary`). It turns every finding row of the report into a sentence, with the confidence of the result and
+the confirmation it needs, under these headings:
+
+| Heading | What it states |
+|---|---|
+| About this test | Sample, genetic sex, coverage, quality warnings, the phenotype terms and gene panels used, the parents' data |
+| Possible explanation of the condition | Diagnostic and review variants, de novo variants, candidates (the automated likely pathogenic/pathogenic ones first, the rest counted), the best-matching diseases, CNVs, chromosome number, uniparental disomy, mtDNA variants, mosaic variants; or that none was found, and why that does not rule out a genetic cause |
+| Findings unrelated to the reason for testing | ACMG secondary findings (to report only with the person's opt-in) |
+| Carrier status | Recessive carrier results and what they mean for children |
+| Medicines | Non-standard pharmacogenomic genotypes with the affected drugs, PharmCAT diplotypes, HLA drug alleles, MT-RNR1, what was not assessed |
+| Risk alleles and associations | Risk alleles, HLA disease associations, ClinVar associations (counted), runs of homozygosity and what their total suggests |
+| Immune genes and ancestral lines | HLA types, KIR genotype, mtDNA and Y haplogroups |
+| What this test could not see | Analyses without input in this run, the kinds of change an exome misses, clinically relevant genes with poor coverage, changes since a previous report |
+
+A variant found by several analyses (for example a diagnostic variant that is also de novo and on the ACMG list) is
+described once and referred to afterwards. The **APOE genotype is not stated**: the summary says it was determined
+and that it is disclosed only after counselling and consent (it is in section 8). Long lists (candidates, de novo
+and mosaic variants) state the first five and count the rest. The report checks its own summary: the TSV records in
+`report_meta` / `plain_summary` how many finding rows the summary states and lists any category it does not, and
+any finding statement without a row behind it (both empty by design; `tests/test_clinical_report.py` fails
+otherwise). The wording is fixed text from rules, not a language model.
 
 ## 5. Filters and how to change them
 

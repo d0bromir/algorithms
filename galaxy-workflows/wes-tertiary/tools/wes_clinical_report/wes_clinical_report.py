@@ -38,10 +38,11 @@ import math
 import os
 import re
 import statistics
+import textwrap
 import subprocess
 import sys
 
-VERSION = "0.19.0"
+VERSION = "0.20.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3625,6 +3626,403 @@ def reanalysis_html(changes, check, prev_meta, cur_meta, prev_name):
     return bullet, "\n".join(s)
 
 
+# ============================================================================ plain-language summary
+# Every finding row of the report (R.rows) that has a clinical or biological meaning becomes a statement here, with
+# its confidence and whether it needs confirmation; a statement without a row behind it is context (what was tested,
+# sample quality, what could not be seen). tests/test_clinical_report.py checks both directions.
+PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", "candidate_inheritance_not_met",
+              "de_novo", "de_novo_possible", "phenotype_match", "cnv_pathogenic", "cnv_likely_pathogenic",
+              "cnv_uncertain_significance", "upd", "mosaic_candidate", "mito_pathogenic", "mito_candidate",
+              "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
+              "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
+              "kir_genotype", "haplogroup", "panel_applied", "panel_suggested")
+PLAIN_TOP = 5  # candidates and other long lists: the first few by the report's order, the rest counted
+
+
+class Stmt:
+    __slots__ = ("text", "confidence", "confirm", "rows")
+
+    def __init__(self, text, confidence="", confirm="", rows=()):
+        self.text, self.confidence, self.confirm, self.rows = text, confidence, confirm, list(rows)
+
+
+def _plain_variant(v, sex):
+    """'GENE c.123A>G (p.Lys41Arg), one copy' in words."""
+    name = v.hgvs_p or v.hgvs_c or f"{v.chrom}:{v.pos} {v.ref}>{v.alt}"
+    if v.hgvs_p and v.hgvs_c:
+        name = f"{v.hgvs_c} ({v.hgvs_p})"
+    hemi = v.chrom in ("X", "Y") and sex == "male" and v.zyg != "het"
+    copies = ("one copy (hemizygous, the only X/Y copy)" if hemi else
+              "two copies (homozygous)" if v.zyg == "hom" else "one copy (heterozygous)")
+    return f"{v.gene} {name}, {copies}"
+
+
+def _plain_condition(v):
+    """The ClinVar condition of a variant, readable, or ''."""
+    names = [x.replace("_", " ") for x in re.split(r"[|,]", v.clndn or "") if x]
+    names = [x for x in names if x.lower() not in ("not provided", "not specified", "see cases")]
+    return names[0] + (f" (and {len(names) - 1} more)" if len(names) > 1 else "") if names else ""
+
+
+def _plain_conf(v, base="high"):
+    """Confidence of a variant statement: the call's own reliability lowers it."""
+    lc = low_confidence(v)
+    if lc:
+        return "low (" + ", ".join(lc) + ")"
+    if base == "high" and (v.stars or 0) < 1 and v.clnsig:
+        return "moderate (ClinVar assertion without review criteria)"
+    return base
+
+
+def _n(k, one, many=None):
+    return f"{k} {one if k == 1 else (many or one + 's')}"
+
+
+def _pct(text):
+    """'m.3243A>G heteroplasmic 0.25' / '1:100 C>T VAF 0.183' -> the trailing fraction as a percentage."""
+    m = re.match(r"(.*?)\s*(?:VAF\s*)?(\d*\.\d+)$", text)
+    return f"{m.group(1)} ({100 * float(m.group(2)):.0f}%)" if m else text
+
+
+def plain_sections(R, F):
+    """[(heading, [Stmt])] from the report's finding rows and the facts F collected while building the report."""
+    rows = list(enumerate(R.rows))
+    by = collections.defaultdict(list)
+    for i, (cat, v, note) in rows:
+        by[cat].append((i, v, note))
+    sex = F.get("sex", "unknown")
+    out = []
+    seen = {}  # variant -> its statement: a variant found by several analyses is described once
+
+    def once(stmts, v, i, make, extra):
+        """Append make() for variant v (row i), or add extra to the statement that already describes it."""
+        k = v.key()
+        if k in seen:
+            if extra:
+                seen[k].text += " " + extra
+            seen[k].rows.append(i)
+            return
+        st = make()
+        seen[k] = st
+        stmts.append(st)
+
+    # -------------------------------------------------------------- the test
+    s = []
+    qc = F.get("qc", {})
+    q = []
+    if qc.get("mean_target_cov") is not None:
+        q.append(f"the targeted exons were read {qc['mean_target_cov']:.0f} times on average")
+    if qc.get("pct_20X") is not None:
+        q.append(f"{qc['pct_20X']:.0f}% of them at least 20 times (the usual clinical requirement is 90-95%)")
+    s.append(Stmt(f"Sample {F.get('sample', '')}: exome sequencing, genetic sex {sex}"
+                  + (f" (sex chromosomes from read depth: {F['cnv_sex']})" if F.get("cnv_sex") else "") + ". "
+                  + ("; ".join(q).capitalize() + "." if q else "Coverage was not given, so a negative result cannot be "
+                                                              "told apart from missing data.")))
+    for w in F.get("warnings", []):
+        s.append(Stmt("Quality warning: " + w, "", "check before relying on the results"))
+    if F.get("hpo"):
+        s.append(Stmt("The search was guided by the patient's features: " + ", ".join(F["hpo"]) + "."))
+    else:
+        s.append(Stmt("No clinical features (HPO terms) were given, so variants were not ranked by how well they "
+                      "fit the patient's condition."))
+    for i, _v, note in by["panel_applied"]:
+        s.append(Stmt(f"Gene panel applied: {note[1]}.", rows=[i]))
+    sug = by["panel_suggested"]
+    if sug:
+        s.append(Stmt("Gene panels that fit the features best: " + "; ".join(n[1] for _i, _v, n in sug[:3]) + ".",
+                      rows=[i for i, _v, _n in sug]))
+    if F.get("trio"):
+        s.append(Stmt(F["trio"]))
+    out.append(("About this test", s))
+
+    # -------------------------------------------------------------- explanation of the condition
+    s = []
+    for i, v, note in by["diagnostic"]:
+        cond = _plain_condition(v)
+        once(s, v, i, lambda: Stmt(
+            f"A known disease-causing variant (ClinVar pathogenic or likely pathogenic): {_plain_variant(v, sex)}"
+            + (f", linked to {cond}" if cond else "") + f". The genotype fits how the condition is inherited: "
+            f"{note}. Whether it explains the patient's condition depends on the clinical picture.", _plain_conf(v),
+            "yes, by an independent method (e.g. Sanger sequencing) and clinical review", [i]), "")
+    for i, v, note in by["pathogenic_review"]:
+        once(s, v, i, lambda: Stmt(f"A variant classified as disease-causing whose relevance is unclear: "
+                                   f"{_plain_variant(v, sex)} ({note}).", _plain_conf(v, "moderate"),
+                                   "specialist review", [i]), "")
+    for cat, what in (("de_novo", "new in the child (absent from both parents)"),
+                      ("de_novo_possible", "possibly new in the child (the parents' data were not conclusive)")):
+        lst = by[cat]
+        for i, v, note in lst[:PLAIN_TOP]:
+            once(s, v, i, lambda: Stmt(f"A rare protein-changing variant {what}: {_plain_variant(v, sex)}.",
+                                       _plain_conf(v, "moderate" if cat == "de_novo" else "low"),
+                                       "yes, in the child and both parents", [i]), "")
+        if len(lst) > PLAIN_TOP:
+            s.append(Stmt(f"{len(lst) - PLAIN_TOP} further {what.split(' (')[0]} variants are listed in the report.",
+                          "low", "review", [i for i, _v, _n in lst[PLAIN_TOP:]]))
+    cand = by["candidate"]
+    strong = [x for x in cand if (R.acmg.get(id(x[1])) or ("",))[0] in ("pathogenic", "likely pathogenic")]
+    rest = [x for x in cand if x not in strong]
+    for i, v, _note in strong[:PLAIN_TOP]:
+        cls = R.acmg[id(v)][0]
+        once(s, v, i, lambda: Stmt(f"A variant not yet classified in ClinVar that the automated rules rate {cls}: "
+                                   f"{_plain_variant(v, sex)}. This is a draft classification for the analyst.",
+                                   _plain_conf(v, "moderate"), "yes: expert classification and independent "
+                                   "confirmation", [i]),
+             f"It is not classified in ClinVar; the automated rules rate it {cls} (a draft for the analyst).")
+    shown = rest[:max(0, PLAIN_TOP - len(strong[:PLAIN_TOP]))]
+    for i, v, _note in shown:
+        cls = (R.acmg.get(id(v)) or ("uncertain significance",))[0]
+        once(s, v, i, lambda: Stmt(f"A rare variant worth reviewing (automated class: {cls}): "
+                                   f"{_plain_variant(v, sex)}.", _plain_conf(v, "low"), "review", [i]),
+             f"Automated class: {cls}.")
+    more = strong[PLAIN_TOP:] + rest[len(shown):]
+    if more:
+        s.append(Stmt(f"{_n(len(more), 'further candidate variant')} that fit the inheritance of their gene are listed in "
+                      "the report, ranked; most rare variants turn out to be harmless.", "low", "review",
+                      [i for i, _v, _n in more]))
+    nm = by["candidate_inheritance_not_met"]
+    if nm:
+        s.append(Stmt(f"{_n(len(nm), 'rare variant')} in disease genes do not fit how those diseases are inherited (for "
+                      "example one copy in a gene that needs two); they are unlikely to explain the condition.",
+                      "moderate", "", [i for i, _v, _n in nm]))
+    pm = by["phenotype_match"]
+    if pm:
+        best = sorted(pm, key=lambda x: -float(x[2][2].split()[0]))[:3]
+        s.append(Stmt("Diseases of the genes with findings that best match the patient's features: "
+                      + "; ".join(f"{' '.join(n[2].split()[1:]) or n[1]} ({n[0]}, {float(n[2].split()[0]):.0%} of "
+                                  "the features)" for _i, _v, n in best) + ".", "moderate",
+                      "clinical correlation", [i for i, _v, _n in pm]))
+    for cat in ("cnv_pathogenic", "cnv_likely_pathogenic"):
+        for i, _v, note in by[cat]:
+            genes, gt, txt, (ch, st, en) = note
+            kind = "deletion (a missing piece)" if "DEL" in gt else "duplication (an extra copy)"
+            s.append(Stmt(f"A {kind} of chromosome {ch} ({st:,}-{en:,}) covering {genes or 'no coding genes'}, "
+                          f"rated {cat[4:].replace('_', ' ')} by the copy-number scoring.", "moderate",
+                          "yes, by MLPA, qPCR or chromosomal microarray", [i]))
+    unc = by["cnv_uncertain_significance"]
+    if unc:
+        s.append(Stmt(f"{_n(len(unc), 'copy-number change')} of uncertain significance: "
+                      + "; ".join(f"{'a deletion' if 'DEL' in n[1] else 'a duplication'} of "
+                                  f"{n[0].split(',')[0] or 'a non-coding region'} on chromosome {n[3][0]}"
+                                  for _i, _v, n in unc[:PLAIN_TOP]) + ".",
+                      "low", "review", [i for i, _v, _n in unc]))
+    for a in F.get("aneuploidy", []):
+        s.append(Stmt(f"Chromosome number: {a}.", "moderate", "yes, by karyotype or chromosomal microarray"))
+    for i, _v, note in by["upd"]:
+        s.append(Stmt(f"Uniparental disomy: {note[1]} on chromosome {note[3][0]}, {note[2]}.", "moderate",
+                      "yes, by methylation or microsatellite analysis", [i]))
+    for i, _v, note in by["mito_pathogenic"]:
+        s.append(Stmt(f"A disease-causing mitochondrial DNA variant (ClinVar): {note[0]} {_pct(note[1])}. Its effect "
+                      "depends on the share of affected mitochondria in each tissue.", "moderate",
+                      "yes, ideally in another tissue (urine, muscle)", [i]))
+    for i, _v, note in by["mito_candidate"]:
+        s.append(Stmt(f"A rare mitochondrial tRNA variant predicted harmful: {note[0]} {_pct(note[1])}.", "low",
+                      "review", [i]))
+    mos = by["mosaic_candidate"]
+    for i, _v, note in mos[:PLAIN_TOP]:
+        s.append(Stmt(f"A possible mosaic variant (carried by only some of the cells) in the disease gene {note[0]}: "
+                      f"{_pct(note[1]).replace(' (', ' (in ')[:-1]} of the reads).", "low",
+                      "yes, by deep sequencing or in another tissue", [i]))
+    if len(mos) > PLAIN_TOP:
+        s.append(Stmt(f"{_n(len(mos) - PLAIN_TOP, 'further possible mosaic variant')} in disease genes are listed.", "low",
+                      "yes", [i for i, _v, _n in mos[PLAIN_TOP:]]))
+    for i, v, _note in by["low_penetrance"]:
+        s.append(Stmt(f"A variant that raises risk only slightly (low penetrance): {_plain_variant(v, sex)}.",
+                      _plain_conf(v), "", [i]))
+    key = (by["diagnostic"] + by["pathogenic_review"] + by["de_novo"] + strong + by["cnv_pathogenic"]
+           + by["cnv_likely_pathogenic"] + by["upd"] + by["mito_pathogenic"])
+    if not key and not F.get("aneuploidy"):
+        s.insert(0, Stmt("No known disease-causing change and no strong new candidate was found"
+                         + (" (the variants below need review, but most rare variants are harmless)" if s else "")
+                         + ". This does not rule out a genetic cause: some kinds of change are not visible in an "
+                         "exome (see the last part).", "", ""))
+    out.append(("Possible explanation of the condition", s))
+
+    # -------------------------------------------------------------- secondary findings
+    s = []
+    for i, v, note in by["acmg_sf_reportable"]:
+        cond = _plain_condition(v)
+        if v.key() in seen:
+            s.append(Stmt(f"{v.gene} {v.hgvs_p or v.hgvs_c} (described above) is also on the ACMG list of medically "
+                          "actionable genes: screening or prevention may be offered; relatives may want testing.",
+                          _plain_conf(v), "report only if the person opted in to secondary findings", [i]))
+            continue
+        s.append(Stmt(f"A medically actionable finding unrelated to the reason for testing (ACMG list): "
+                      f"{_plain_variant(v, sex)}" + (f", linked to {cond}" if cond else "") + ". Screening or "
+                      "prevention may be offered; relatives may want testing.", _plain_conf(v),
+                      "yes, by an independent method; report only if the person opted in", [i]))
+    for i, v, note in by["acmg_sf_review"]:
+        s.append(Stmt(f"An actionable-list gene with a rare, possibly damaging variant not classified in ClinVar: "
+                      f"{_plain_variant(v, sex)}.", _plain_conf(v, "low"), "specialist review", [i]))
+    for i, v, note in by["acmg_sf_not"]:
+        if v.key() in seen:
+            seen[v.key()].text += " Its gene is on the ACMG actionable list, but one copy is not reportable there."
+            seen[v.key()].rows.append(i)
+            continue
+        s.append(Stmt(f"One disease-causing copy in a gene on the actionable list where only two copies matter "
+                      f"(carrier): {_plain_variant(v, sex)}.", _plain_conf(v), "", [i]))
+    if not s:
+        s.append(Stmt(f"No medically actionable finding in the {F.get('sf_genes', 81)} genes of the ACMG list"
+                      + (f" (genes covered less well: {', '.join(F['sf_low'])})" if F.get("sf_low") else "") + ".",
+                      "high" if not F.get("sf_low") else "moderate"))
+    out.append(("Findings unrelated to the reason for testing", s))
+
+    # -------------------------------------------------------------- carrier status
+    s = []
+    car = by["carrier"]
+    for i, v, note in car:
+        cond = _plain_condition(v)
+        s.append(Stmt(f"Carrier of {cond or 'a recessive condition'}: {_plain_variant(v, sex)}. Carriers are "
+                      "usually healthy; a child is at risk (1 in 4) only if the partner carries a disease-causing "
+                      "variant in the same gene." + (f" ({note})" if note else ""), _plain_conf(v),
+                      "before family-planning decisions", [i]))
+    if not car:
+        s.append(Stmt("No carrier status for a recessive condition was found among the variants classified in "
+                      "ClinVar.", "moderate"))
+    out.append(("Carrier status (relevant for children)", s))
+
+    # -------------------------------------------------------------- medicines
+    s = []
+    normal = re.compile(r"^(Normal|normal|typical|n/a)")
+    plain_pgx = [(i, n) for i, _v, n in by["pgx"]]
+    act = [(i, n) for i, n in plain_pgx if not normal.match(n[2] or "") and not n[2].startswith("not assessable")]
+    for i, n in act:
+        drugs = PGX_DRUGS.get(n[0], "")
+        conf = ("a clinical HLA test before prescribing" if n[0].startswith("HLA") else
+                "the current CPIC guideline" if n[0] == "MT-RNR1" else "dosing follows the current CPIC/DPWG guideline")
+        s.append(Stmt(f"{n[0]} {n[1]}: {n[2]}" + (f". Medicines affected: {drugs}" if drugs else "") + ".",
+                      "moderate", conf, [i]))
+    norm = [n[0] for i, n in plain_pgx if (i, n) not in act and not n[2].startswith("not assessable")]
+    na = [n[0] for i, n in plain_pgx if n[2].startswith("not assessable")]
+    if norm:
+        s.append(Stmt("Usual response expected for " + ", ".join(dict.fromkeys(norm)) + " (for the alleles tested).",
+                      "moderate", "", [i for i, n in plain_pgx if n[0] in norm and (i, n) not in act]))
+    if na:
+        s.append(Stmt("Could not be read (too few reads): " + ", ".join(dict.fromkeys(na)) + ".", "", "",
+                      [i for i, n in plain_pgx if n[0] in na]))
+    pc = by["pgx_pharmcat"]
+    pc_act = [(i, n) for i, _v, n in pc if n[2] and not normal.match(n[2])]
+    if pc_act:
+        s.append(Stmt("PharmCAT (full star-allele matching) gives a non-standard response for: "
+                      + "; ".join(f"{n[0]} {n[1]}: {' / '.join(dict.fromkeys(n[2].split(' / ')))}"
+                                  for _i, n in pc_act) + ".", "moderate",
+                      "dosing follows the current CPIC/DPWG guideline", [i for i, _n in pc_act]))
+    if pc and len(pc_act) < len(pc):
+        s.append(Stmt(f"PharmCAT: {_n(len(pc) - len(pc_act), 'further gene')} typed with a usual or undetermined "
+                      "response.", "", "", [i for i, _v, n in pc if (i, n) not in pc_act]))
+    cd = by["clinvar_drug_response"]
+    if cd:
+        s.append(Stmt(f"{_n(len(cd), 'variant')} listed in ClinVar as affecting a drug response; most are common and "
+                      "already covered by the genotypes above.", "low", "", [i for i, _v, _n in cd]))
+    s.append(Stmt("Not assessed for medicines: " + F.get("pgx_not_assessed", "") + ".", "", ""))
+    out.append(("Medicines (pharmacogenomics)", s))
+
+    # -------------------------------------------------------------- risk and associations
+    s = []
+    for i, v, note in by["risk_allele"]:
+        s.append(Stmt(f"Risk allele: {note}.", _plain_conf(v, "moderate") if v else "moderate", "", [i]))
+    for i, _v, note in by["apoe"]:
+        s.append(Stmt("The APOE genotype (Alzheimer disease risk) was determined but is not stated here: it should be "
+                      "disclosed only after genetic counselling and with the person's explicit consent (report "
+                      "section 8).", "", "consent before disclosure", [i]))
+    ha = by["hla_association"]
+    for i, _v, note in ha:
+        s.append(Stmt(f"HLA allele {note[1]} is associated with {note[2]}. An association raises risk; it is not a "
+                      "diagnosis.", "moderate", "a clinical HLA test before a decision", [i]))
+    ca = by["clinvar_association"]
+    if ca:
+        s.append(Stmt(f"{_n(len(ca), 'variant')} listed in ClinVar as risk factors or associations; most are common "
+                      "variants with small effects and are listed in the report only.", "low", "",
+                      [i for i, _v, _n in ca]))
+    if F.get("roh_mb") is not None:
+        mb = F["roh_mb"]
+        s.append(Stmt(f"Long stretches where both chromosome copies are identical total {mb:.0f} Mb"
+                      + (": the parents are probably related, which raises the chance of recessive conditions."
+                         if mb > 70 else ": within the usual range for unrelated parents." if mb < 25 else
+                         ": slightly above the usual range (distant parental relatedness or a population with "
+                         "shared ancestry)."), "moderate", ""))
+    if not s:
+        s.append(Stmt("No tested risk allele was carried.", "moderate"))
+    out.append(("Risk alleles and associations", s))
+
+    # -------------------------------------------------------------- immune genes and lineages
+    s = []
+    hl = by["hla_type"]
+    if hl:
+        s.append(Stmt("HLA types (tissue type): " + "; ".join(f"{n[0]} {n[1]}" for _i, _v, n in hl)
+                      + ". Used for transplant matching and drug-hypersensitivity checks.",
+                      "high" if all(n[2] == "high" for _i, _v, n in hl) else "moderate (some genes low confidence)",
+                      "a clinical HLA test before transplant or drug decisions", [i for i, _v, _n in hl]))
+    for i, _v, note in by["kir_genotype"]:
+        s.append(Stmt(f"KIR immune-receptor genes: {note[1]}. Relevant for choosing stem-cell donors; not a "
+                      "diagnosis.", "moderate", "", [i]))
+    for i, _v, note in by["haplogroup"]:
+        line = "maternal (mitochondrial DNA)" if note[0] == "mtDNA" else "paternal (Y chromosome)"
+        s.append(Stmt(f"The {line} line belongs to haplogroup {note[1]}. This traces one ancestral line only and "
+                      "says nothing about health or ethnicity.", note[2] or "", "", [i]))
+    if s:
+        out.append(("Immune genes and ancestral lines", s))
+
+    # -------------------------------------------------------------- what was not seen
+    s = []
+    if F.get("not_given"):
+        s.append(Stmt("Not analysed in this run (inputs not given): " + "; ".join(F["not_given"]) + "."))
+    s.append(Stmt("Not visible in this exome: " + F.get("not_detected", "") + "."))
+    if F.get("low_genes"):
+        s.append(Stmt("Clinically relevant genes with less than 95% of their coding sequence read well enough: "
+                      + ", ".join(F["low_genes"][:20]) + ("" if len(F["low_genes"]) <= 20 else ", ...")
+                      + ". A negative result there is less reliable."))
+    if getattr(R, "change_rows", None):
+        s.append(Stmt(f"Compared with the previous report, {len(R.change_rows)} findings changed (report summary)."))
+    s.append(Stmt("All results are decision support. Every finding that may be acted on must be reviewed by a "
+                  "qualified clinical scientist and confirmed in an accredited laboratory."))
+    out.append(("What this test could not see", s))
+    return out
+
+
+PLAIN_FACTS = ("Chromosome number", "Long stretches", "No medically actionable", "No carrier", "No tested risk",
+               "No known disease-causing")  # statements from the facts (CNV summary, ROH) or an absence of findings
+
+
+def plain_check(R, sections):
+    """(finding rows covered, finding rows in all, categories not covered, statements without a finding): every
+    finding row with a clinical or biological meaning must appear, and every finding statement must rest on a row
+    or on one of the PLAIN_FACTS."""
+    covered = {i for _h, sts in sections for st in sts for i in st.rows}
+    need = [i for i, (cat, _v, _n) in enumerate(R.rows) if cat in PLAIN_ROWS]
+    missing = sorted({R.rows[i][0] for i in need if i not in covered})
+    unsupported = [st.text[:60] for _h, sts in sections for st in sts
+                   if st.confidence and not st.rows and not st.text.startswith(PLAIN_FACTS)]
+    return len([i for i in need if i in covered]), len(need), missing, unsupported
+
+
+def plain_text(sections, sample, version, today):
+    lines = [f"WHAT THIS EXOME SHOWS - plain-language summary", f"Sample {sample}; wes_clinical_report {version}; "
+             f"{today}", ""]
+    for head, stmts in sections:
+        lines += [head.upper(), ""]
+        for st in stmts:
+            tail = "; ".join(x for x in (f"confidence: {st.confidence}" if st.confidence else "",
+                                         f"confirm: {st.confirm}" if st.confirm else "") if x)
+            lines.append("- " + st.text + (f" [{tail}]" if tail else ""))
+        lines.append("")
+    return "\n".join(textwrap.fill(x, 110, subsequent_indent="  ") if x.startswith("- ") else x for x in lines)
+
+
+def plain_html(sections):
+    h = ["<h2>14. What this exome shows, in plain language</h2><p class='small'>Every result above with a clinical "
+         "or biological meaning, in words, with its confidence and whether it needs confirmation. Also written as a "
+         "separate text file.</p>"]
+    for head, stmts in sections:
+        h.append(f"<h3>{esc(head)}</h3><ul>")
+        for st in stmts:
+            tail = " ".join(x for x in (tag("confidence: " + st.confidence, "t-grn" if st.confidence == "high" else
+                                            "t-amb") if st.confidence else "",
+                                        tag("confirm: " + st.confirm, "t-blu") if st.confirm else "") if x)
+            h.append(f"<li>{esc(st.text)} {tail}</li>")
+        h.append("</ul>")
+    return "".join(h)
+
+
 def build(args):
     sample, contigs, variants, prefix = parse_vcf(args.vcf)
     sample = args.sample_name or sample or "sample"
@@ -4308,6 +4706,8 @@ def build(args):
             f"{len(hpo_match)} genes associated</li>")
     else:
         R.h("<li><b>Phenotype</b>: no HPO terms given; candidates are not phenotype-ranked</li>")
+    R.h("<li><b>In plain language</b>: everything this exome shows, with confidence and the confirmation each "
+        "result needs, is in section 14 (also a separate text file)</li>")
     mark_summary = len(R.parts)
     R.h("</ul></div>")
     mark_section = len(R.parts)
@@ -5132,6 +5532,37 @@ def build(args):
         R.parts.insert(mark_section, section)
         R.parts.insert(mark_summary, bullet)
         R.change_rows = change_records(changes, sample)
+    low_rel = []
+    if gene_cov:
+        rel = set(ACMG_SF) | set(pgx) | set(hpo_match) | {v.gene for v, _ in diag}
+        low_rel = sorted(g for g in rel if g in gene_cov and gene_cov[g][0] and gene_cov[g][1] / gene_cov[g][0] < 0.95)
+    not_given = [what for given, what in (
+        (args.cnv_calls, "copy-number changes"), (mito_rows or mito_sum, "mitochondrial DNA"), (hla, "HLA types"),
+        (kir, "KIR genes"), (args.mosaic_tsv, "mosaic variants"), (args.roh, "runs of homozygosity"),
+        (trio, "parents' samples (inheritance and new variants)"), (args.pharmcat, "PharmCAT star alleles")) if not given]
+    trio_txt = ""
+    if trio:
+        trio_txt = (f"Parents' data given: {' and '.join(trio.present())}"
+                    + ("; the parents' genotypes do NOT fit the child's (sample mix-up or non-parentage), so "
+                       "inheritance statements are unreliable" if not trio.parentage_ok else "") + ".")
+    F = {"sample": sample, "sex": sex, "cnv_sex": cnv_sex if args.cnv_calls else "", "qc": qc, "warnings": warn,
+         "hpo": [f"{t} {hpo_names.get(t, '')}".strip() for t in sorted(hpo_terms)], "trio": trio_txt,
+         "aneuploidy": [a + (f" ({aneu_name(a)})" if aneu_name(a) else "") for a in cnv_aneu] if args.cnv_calls else [],
+         "sf_genes": len(ACMG_SF), "sf_low": [g for g in low_rel if g in ACMG_SF],
+         "pgx_not_assessed": na_pgx, "roh_mb": (sum(s_[3] for s_ in roh if s_[3] >= 1_000_000) / 1e6) if roh else None,
+         "not_given": not_given, "low_genes": low_rel,
+         "not_detected": "structural rearrangements, repeat expansions (e.g. FMR1, HTT, C9orf72), most changes outside "
+                         "the exons (deep intronic and regulatory), methylation and imprinting defects, genes with "
+                         "near-identical copies (e.g. SMN1/SMN2, CYP21A2, PMS2, GBA1), CYP2D6 copy number"
+                         + ("" if args.cnv_calls and not cnv_status else ", copy-number changes")
+                         + ("" if args.mosaic_tsv else ", low-level mosaicism")
+                         + ", and single-exon deletions or duplications"}
+    R.plain = plain_sections(R, F)
+    R.plain_text = plain_text(R.plain, sample, VERSION, today)
+    ok, need, missing, unsupported = plain_check(R, R.plain)
+    R.meta["plain_summary"] = (f"{ok}/{need} finding rows stated" + (f"; not stated: {','.join(missing)}" if missing else "")
+                               + (f"; {len(unsupported)} statements without a finding" if unsupported else ""))
+    R.h(plain_html(R.plain))
     R.h("</body></html>")
     return R, sample
 
@@ -5288,11 +5719,16 @@ def main(argv=None):
     ap.add_argument("--max-candidates", type=int, default=60)
     ap.add_argument("--html", required=True)
     ap.add_argument("--tsv", required=True)
+    ap.add_argument("--summary-txt", help="plain-language summary (text): every finding in words, with confidence "
+                                          "and whether it needs confirmation")
     args = ap.parse_args(argv)
     R, sample = build(args)
     with open(args.html, "w") as f:
         f.write("\n".join(R.parts))
     write_tsv(R, args.tsv, sample)
+    if args.summary_txt:
+        with open(args.summary_txt, "w") as f:
+            f.write(R.plain_text + "\n")
 
 
 if __name__ == "__main__":
