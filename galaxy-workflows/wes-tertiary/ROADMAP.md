@@ -35,7 +35,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.19 | Mosaic variants (`wes_mosaic`) with a panel of normals | this release |
+| 0.19 | Mosaic variants (`wes_mosaic`) with a panel of normals | #70 |
 | 0.18 | CADD v1.7 scores built locally; missense fallback | #68 |
 | 0.17 | Gene panels from a local PanelApp snapshot | #64 |
 | — | Scheduled data update (`update.sh`) | #61 |
