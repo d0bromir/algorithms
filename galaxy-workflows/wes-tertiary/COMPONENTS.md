@@ -1,7 +1,7 @@
 # Components of the WES workflows
 
 Everything the two workflows use: programs, Galaxy tools, reference and knowledge data, and the analyses built on
-them. Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
+them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
 Release 0.18 (2026-11-28). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.

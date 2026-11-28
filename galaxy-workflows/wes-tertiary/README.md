@@ -44,7 +44,8 @@ flowchart LR
 It installs the command-line programs, the Tool Shed and local tools with their dependencies, and the workflows.
 It also downloads and builds the reference and knowledge files and uploads them into a history.
 [`COMPONENTS.md`](COMPONENTS.md) lists everything it installs (programs, Galaxy tools, data files) with versions,
-licences and the release that added it:
+licences and the release that added it; [`ROADMAP.md`](ROADMAP.md) lists what is planned next and the rules every
+addition follows:
 ```bash
 ./install.sh check
 ```
