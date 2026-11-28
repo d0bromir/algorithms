@@ -3632,10 +3632,13 @@ def reanalysis_html(changes, check, prev_meta, cur_meta, prev_name):
 # sample quality, what could not be seen). tests/test_clinical_report.py checks both directions.
 PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", "candidate_inheritance_not_met",
               "de_novo", "de_novo_possible", "phenotype_match", "cnv_pathogenic", "cnv_likely_pathogenic",
-              "cnv_uncertain_significance", "upd", "mosaic_candidate", "mito_pathogenic", "mito_candidate",
+              "cnv_uncertain_significance", "cnv_likely_benign", "cnv_benign", "upd", "mosaic_candidate", "mito_pathogenic", "mito_candidate",
               "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
               "kir_genotype", "haplogroup", "panel_applied", "panel_suggested")
+# finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
+# review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
+PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
 PLAIN_TOP = 5  # candidates and other long lists: the first few by the report's order, the rest counted
 # total runs of homozygosity >= 1 Mb (bcftools roh on the exome) of the GIAB exomes HG001-HG007, all children of
 # unrelated parents (report 0.20.0 on Galaxy, README section 7): the totals split into 6-26 and 161-187 Mb, so a
@@ -3802,9 +3805,10 @@ def plain_sections(R, F):
             s.append(Stmt(f"A {kind} of chromosome {ch} ({st:,}-{en:,}) covering {genes or 'no coding genes'}, "
                           f"rated {cat[4:].replace('_', ' ')} by the copy-number scoring.", "moderate",
                           "yes, by MLPA, qPCR or chromosomal microarray", [i]))
-    unc = by["cnv_uncertain_significance"]
+    unc = by["cnv_uncertain_significance"] + by["cnv_likely_benign"] + by["cnv_benign"]
     if unc:
-        s.append(Stmt(f"{_n(len(unc), 'copy-number change')} of uncertain significance: "
+        s.append(Stmt(f"{_n(len(unc), 'copy-number change')} in disease genes, not rated pathogenic (the report "
+                      "gives each one's fit with the gene, e.g. a carrier deletion): "
                       + "; ".join(f"{'a deletion' if 'DEL' in n[1] else 'a duplication'} of "
                                   f"{n[0].split(',')[0] or 'a non-coding region'} on chromosome {n[3][0]}"
                                   for _i, _v, n in unc[:PLAIN_TOP]) + ".",
@@ -4010,7 +4014,8 @@ def plain_check(R, sections):
     or on one of the PLAIN_FACTS."""
     covered = {i for _h, sts in sections for st in sts for i in st.rows}
     need = [i for i, (cat, _v, _n) in enumerate(R.rows) if cat in PLAIN_ROWS]
-    missing = sorted({R.rows[i][0] for i in need if i not in covered})
+    missing = sorted({R.rows[i][0] for i in need if i not in covered}
+                     | {cat for cat, _v, _n in R.rows if cat not in PLAIN_ROWS and cat not in PLAIN_SKIP})
     unsupported = [st.text[:60] for _h, sts in sections for st in sts
                    if st.confidence and not st.rows and not st.text.startswith(PLAIN_FACTS)]
     return len([i for i in need if i in covered]), len(need), missing, unsupported
