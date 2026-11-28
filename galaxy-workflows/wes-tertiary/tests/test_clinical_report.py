@@ -1023,6 +1023,7 @@ def test_plain_summary():
     assert not re.search(r"e[234]/e[234]", sec + text), "APOE genotype withheld from the summary"
     assert "Not analysed in this run (inputs not given): runs of homozygosity" in text
     assert "haplogroup K1a1b1a" in text and "KIR immune-receptor genes: Bx" in text
+    assert "CYP2C9 *1/*2 or *1/*35 (or 2 other possible diplotypes): Intermediate Metabolizer or Indeterminate" in text
 
 
 def test_plain_summary_minimal():

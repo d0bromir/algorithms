@@ -3637,6 +3637,10 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
               "kir_genotype", "haplogroup", "panel_applied", "panel_suggested")
 PLAIN_TOP = 5  # candidates and other long lists: the first few by the report's order, the rest counted
+# total runs of homozygosity >= 1 Mb (bcftools roh on the exome) of the GIAB exomes HG001-HG007, all children of
+# unrelated parents (report 0.20.0 on Galaxy, README section 7): the totals split into 6-26 and 161-187 Mb, so a
+# total in this range says nothing about parental relatedness
+GIAB_ROH_MB = (6, 187)
 
 
 class Stmt:
@@ -3851,6 +3855,11 @@ def plain_sections(R, F):
                       "prevention may be offered; relatives may want testing.", _plain_conf(v),
                       "yes, by an independent method; report only if the person opted in", [i]))
     for i, v, note in by["acmg_sf_review"]:
+        if v.key() in seen:
+            s.append(Stmt(f"{v.gene} {v.hgvs_p or v.hgvs_c} (described above) is in a gene on the ACMG list of "
+                          "medically actionable genes; it is not classified in ClinVar.", _plain_conf(v, "low"),
+                          "specialist review", [i]))
+            continue
         s.append(Stmt(f"An actionable-list gene with a rare, possibly damaging variant not classified in ClinVar: "
                       f"{_plain_variant(v, sex)}.", _plain_conf(v, "low"), "specialist review", [i]))
     for i, v, note in by["acmg_sf_not"]:
@@ -3882,7 +3891,16 @@ def plain_sections(R, F):
 
     # -------------------------------------------------------------- medicines
     s = []
-    normal = re.compile(r"^(Normal|normal|typical|n/a)")
+    normal = re.compile(r"^(Normal|normal|typical|n/a|Uncertain Susceptibility$)")
+
+    def diplo(d):
+        """PharmCAT's ambiguous calls ('*1/*2 OR *1/*35 OR ...'): the first two and a count."""
+        alts = d.split(" OR ")
+        return d if len(alts) <= 2 else f"{alts[0]} or {alts[1]} (or {len(alts) - 2} other possible diplotypes)"
+
+    def pheno_set(p):
+        ps = [x.strip() for x in p.split(" / ") if x.strip()]
+        return " or ".join(dict.fromkeys(ps))
     plain_pgx = [(i, n) for i, _v, n in by["pgx"]]
     act = [(i, n) for i, n in plain_pgx if not normal.match(n[2] or "") and not n[2].startswith("not assessable")]
     for i, n in act:
@@ -3903,8 +3921,9 @@ def plain_sections(R, F):
     pc_act = [(i, n) for i, _v, n in pc if n[2] and not normal.match(n[2])]
     if pc_act:
         s.append(Stmt("PharmCAT (full star-allele matching) gives a non-standard response for: "
-                      + "; ".join(f"{n[0]} {n[1]}: {' / '.join(dict.fromkeys(n[2].split(' / ')))}"
-                                  for _i, n in pc_act) + ".", "moderate",
+                      + "; ".join(f"{n[0]} {diplo(n[1])}: {pheno_set(n[2])}" for _i, n in pc_act)
+                      + ". Where several diplotypes are possible, the defining positions were not all sequenced.",
+                      "moderate",
                       "dosing follows the current CPIC/DPWG guideline", [i for i, _n in pc_act]))
     if pc and len(pc_act) < len(pc):
         s.append(Stmt(f"PharmCAT: {_n(len(pc) - len(pc_act), 'further gene')} typed with a usual or undetermined "
@@ -3934,12 +3953,14 @@ def plain_sections(R, F):
                       "variants with small effects and are listed in the report only.", "low", "",
                       [i for i, _v, _n in ca]))
     if F.get("roh_mb") is not None:
-        mb = F["roh_mb"]
-        s.append(Stmt(f"Long stretches where both chromosome copies are identical total {mb:.0f} Mb"
-                      + (": the parents are probably related, which raises the chance of recessive conditions."
-                         if mb > 70 else ": within the usual range for unrelated parents." if mb < 25 else
-                         ": slightly above the usual range (distant parental relatedness or a population with "
-                         "shared ancestry)."), "moderate", ""))
+        mb, (lo, hi) = F["roh_mb"], GIAB_ROH_MB
+        s.append(Stmt(f"Long stretches where both chromosome copies are identical (runs of homozygosity) total "
+                      f"{mb:.0f} Mb in this exome estimate. In the seven GIAB exomes, all children of unrelated "
+                      f"parents, the estimate ranged {lo}-{hi} Mb, so "
+                      + (f"a total above {hi} Mb may point to related parents, which raises the chance of "
+                         "recessive conditions." if mb > hi else
+                         "this total does not show whether the parents are related."),
+                      "moderate" if mb > hi else "low", "family history; a trio or genome data" if mb > hi else ""))
     if not s:
         s.append(Stmt("No tested risk allele was carried.", "moderate"))
     out.append(("Risk alleles and associations", s))
