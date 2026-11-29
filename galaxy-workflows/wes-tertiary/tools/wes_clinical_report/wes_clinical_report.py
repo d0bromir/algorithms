@@ -3098,7 +3098,7 @@ def repeats_section(R, tsv, js):
     summ = json.load(opener(js)) if js else {}
     shown = [r for r in rows if r["status"] != "not assessable"]
     hits = [r for r in shown if r["class"] in ("pathogenic range", "possible expansion")]
-    na = sorted({r["gene"] for r in rows if r["status"] == "not assessable"})
+    na = sorted({r["gene"] for r in rows if r["status"] == "not assessable"} - {r["gene"] for r in shown})
     R.h(f"<p class='small'>{esc(summ.get('tool', 'wes_repeats'))} (ExpansionHunter 5, STRchive loci; sex "
         f"{esc(summ.get('sex', '?'))}): {len(shown)} repeats an exome can size; repeats marked <i>screened</i> are "
         "classified against STRchive's ranges. Validated on 1000 Genomes exomes against the same people's genomes and "

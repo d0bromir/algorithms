@@ -149,7 +149,9 @@ def main(argv=None):
         for r in rows:
             f.write("\t".join("" if r[c] is None else str(r[c]) for c in COLS) + "\n")
     assessed = [r for r in rows if r["status"] != "not assessable"]
-    res = {"tool": f"wes_repeats {VERSION}", "expansionhunter": "5.0.0", "catalogue": "STRchive", "sex": sex,
+    ok_genes = {r["gene"] for r in assessed}
+    res = {"tool": f"wes_repeats {VERSION}", "expansionhunter": "5.0.0",
+           "catalogue": "gnomAD v3.1.3 repeats, STRchive ranges", "sex": sex,
            "repeats": len(rows), "assessable": len(assessed), "called": sum(1 for r in assessed if r["genotype"]),
            "pathogenic_range": [{k: r[k] for k in ("gene", "disease", "genotype", "confidence_interval", "inheritance",
                                                     "pathogenic_min", "note")}
@@ -158,7 +160,7 @@ def main(argv=None):
                                                       "normal_max", "pathogenic_min", "note")}
                                   for r in rows if r["class"] == "possible expansion"],
            "not_called": sorted({r["gene"] for r in assessed if not r["genotype"]}),
-           "not_assessable": sorted({r["gene"] for r in rows if r["status"] == "not assessable"}),
+           "not_assessable": sorted({r["gene"] for r in rows if r["status"] == "not assessable"} - ok_genes),
            "seconds": round(time.time() - t0, 1)}
     with open(a.json, "w") as f:
         json.dump(res, f, indent=1)
