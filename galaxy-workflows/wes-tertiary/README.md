@@ -649,7 +649,8 @@ the gene it came from wherever the aligner placed it. Exome baits prefer CYP2D6 
 CYP2D6/CYP2D7 read odds are compared with a **kit reference**: the median odds at each site, and the median
 CYP2D6 + CYP2D7 exon depth against the coding exons of chr22:40.7-43.5 Mb, of the laboratory's exomes of the same
 capture kit (assumed two copies of each gene; the median tolerates the minority with other copy numbers). Build it
-once, with at least 30 exomes (section 7):
+once, from at least 15 exomes of that kit (30 or more is slightly better; a reference that mixes kits fails,
+section 7):
 
 ```
 python3 tools/wes_cyp2d6/wes_cyp2d6.py --build-reference cyp2d6_kit.tsv exome1.bam exome2.bam ...
@@ -1446,11 +1447,25 @@ read-odds and depth estimates, at least 20 reads per site, K = 60, *68 threshold
 | Time; memory | 0.6 s per exome (median; 0.2-0.3 s on the GIAB BAMs); 12 MB |
 
 Errors concentrate in East Asian populations (CDX, CHB, CHS: about 50-65 % exact), where *36+*10 tandems are
-common and three-copy genotypes were often called two. KIT_SWEEP
+common and three-copy genotypes were often called two. How many exomes the kit reference needs (held-out half, each
+exome against its K most similar tuning exomes, cut-offs refitted for each K):
+
+| Kit reference | Exact copies | Deletions found / false | Duplications found / false |
+|---|---|---|---|
+| 5 exomes | 77.2 % | 80.9 % / 1.8 % | 74.2 % / 6.8 % |
+| 10 exomes | 82.1 % | 91.5 % / 2.4 % | 75.1 % / 3.9 % |
+| 15 exomes | 85.3 % | 90.4 % / 0.5 % | 78.5 % / 2.9 % |
+| 30 exomes | 85.8 % | 93.6 % / 0.6 % | 80.4 % / 3.9 % |
+| 60 exomes | 86.7 % | 94.7 % / 0.5 % | 79.9 % / 3.5 % |
+| all 721 tuning exomes (several kits mixed) | 60.7 % | 50.0 % / 2.1 % | 18.2 % / 3.1 % |
+
+The reference must come from exomes of the same capture kit; from about 15 exomes on the results level off.
 
 **GIAB IDT exomes** (the workflow's alignments, each against a kit reference of the other six): HG001 (NA12878,
 GeT-RM *3/*68+*4) was called two copies with a *68, correctly; HG003, HG004, HG006, HG007, NA12891 and NA12892 have
-no independent truth here (2, 3, 4, 3, 2 and 2 copies). A six-exome reference is far below the 30 recommended.
+no independent truth here (2, 3, 4, 3, 2 and 2 copies). A six-exome reference is below the 15 recommended. On
+Galaxy, `wes_cyp2d6` on the HG001 exome took 5 s (two copies and a *68), and the VCF workflow 0.22 with its summary
+ran 16/16 jobs ok in 820 s; the report's pharmacogenomics section and the plain-language summary state the copies.
 
 ### Ranked candidate genes (report 0.21.0)
 

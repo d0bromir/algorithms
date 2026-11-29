@@ -112,7 +112,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `mave_evidence.tsv.gz` | MaveDB bulk download (Zenodo 20840937), `data/build_mavedb.py` | CC0 | PS3 / BS3 | 0.11 |
 | `gnomad.v4.1.cnv.all.vcf.gz` | gnomAD v4.1 exome CNVs | CC0 | CNV frequencies (4O) | 0.11 |
 | `uniprot_features.tsv.gz` | UniProtKB/Swiss-Prot, `data/build_uniprot_features.py` | CC BY 4.0 | protein features | 0.11 |
-| `cyp2d6_kit.tsv` (laboratory's own) | `wes_cyp2d6.py --build-reference` on ≥ 30 of the laboratory's exomes of one capture kit | laboratory data | CYP2D6 calibration | 0.22 |
+| `cyp2d6_kit.tsv` (laboratory's own) | `wes_cyp2d6.py --build-reference` on ≥ 15 of the laboratory's exomes of one capture kit | laboratory data | CYP2D6 calibration | 0.22 |
 | `mosaic_pon.vcf` (laboratory's own) | `wes_mosaic --all` scans of the laboratory's unrelated exomes, `data/build_mosaic_pon.py` | laboratory data | mosaic artefact sites | 0.19 |
 | `gnomad.v3.1.chrM.vcf.gz` | gnomAD v3.1 chrM | CC0 | mtDNA frequencies | 0.11 |
 | `gnomad_exome_coverage.tsv`, `gnomad_pext.tsv` | gnomAD v4.0 coverage, GTEx v10 pext; `data/build_gnomad_sites.py` (needs `--regions`) | CC0 | PM2 gate, pext | 0.12 |
