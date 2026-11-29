@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.22.0"
+VERSION = "0.23.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -2115,6 +2115,86 @@ def tag(text, kind=""):
     return f'<span class="tag {kind}">{esc(text)}</span>'
 
 
+# ----------------------------------------------------------------------------------- literature (PubTator3)
+LIT_V = {}  # variant key -> (articles, [newest PMIDs]); filled by build() for the reported variants
+LIT_G = {}  # gene symbol -> (articles, [(MeSH, disease name, articles)])
+AA1 = {"Ala": "A", "Arg": "R", "Asn": "N", "Asp": "D", "Cys": "C", "Gln": "Q", "Glu": "E", "Gly": "G", "His": "H",
+       "Ile": "I", "Leu": "L", "Lys": "K", "Met": "M", "Phe": "F", "Pro": "P", "Ser": "S", "Thr": "T", "Trp": "W",
+       "Tyr": "Y", "Val": "V", "Ter": "X", "Sec": "U"}
+
+
+def lit_keys(v, gene=None):
+    """PubTator3 keys of a variant: its rsID, gene:p. in tmVar's one-letter form (p.V600E, p.Q435X, p.Q414VfsX25)
+    and gene:c. (as SnpEff names it on the main transcript)."""
+    g = gene or v.gene
+    out = [v.rs] if v.rs and str(v.rs).startswith("rs") else []
+    if v.hgvs_p:
+        p1 = re.sub("|".join(AA1), lambda m: AA1[m.group(0)], v.hgvs_p).replace("*", "X")
+        out.append(f"{g}:{p1 if p1.startswith('p.') else 'p.' + p1}")
+    if v.hgvs_c:
+        out.append(f"{g}:{v.hgvs_c}")
+    return out
+
+
+def load_literature(path, keys):
+    """Rows of pubtator_variants.tsv.gz for the given keys only (the file has millions)."""
+    out = {}
+    if not path or not keys:
+        return out
+    with opener(path) as f:
+        for line in f:
+            k, _sep, rest = line.partition("\t")
+            if k in keys:
+                n, pm = rest.rstrip("\n").split("\t")[:2]
+                out[k] = (int(n), [x for x in pm.split(",") if x])
+    return out
+
+
+def load_lit_genes(path, genes):
+    out = {}
+    if not path:
+        return out
+    with opener(path) as f:
+        for line in f:
+            t = line.rstrip("\n").split("\t")
+            if t[0] in genes and len(t) >= 3:
+                ds = [tuple(x.split("|")) for x in (t[3].split(";") if len(t) > 3 and t[3] else [])]
+                out[t[0]] = (int(t[2]), [(d[0], d[1], int(d[2])) for d in ds if len(d) == 3])
+    return out
+
+
+def lit_text(v):
+    n, pm = variant_literature(v)
+    return f"{n} article{'s' if n != 1 else ''}; PMID {','.join(pm)}" if n else ""
+
+
+def gene_lit_html(g):
+    if g not in LIT_G:
+        return ""
+    n, ds = LIT_G[g]
+    return (f"{n:,} articles" + ("".join(f"<br><span class='small'>{esc(name or mesh)} ({k})</span>" for mesh, name, k in ds[:3])))
+
+
+def variant_literature(v, gene=None):
+    """(articles, newest PMIDs) over the variant's keys (rsID and HGVS mentions counted apart, PMIDs merged)."""
+    pm = {}
+    n = 0
+    for k in lit_keys(v, gene):
+        if k in LIT_V:
+            n = max(n, LIT_V[k][0])
+            for x in LIT_V[k][1]:
+                pm[x] = 1
+    return n, sorted(pm, key=int, reverse=True)[:5]
+
+
+def lit_html(v, gene=None):
+    n, pm = variant_literature(v, gene)
+    if not n:
+        return ""
+    return (f"<br>Literature (PubTator3): {n} article{'s' if n != 1 else ''}: "
+            + ", ".join(f"<a href='https://pubmed.ncbi.nlm.nih.gov/{x}/'>PMID {x}</a>" for x in pm[:3]))
+
+
 def var_cell(v):
     s = f"<b>{esc(v.gene)}</b>" + (" " + panel_tag(v.gene) if PANEL else "") + f"<br><code>{esc(v.hgvs_c)}</code>"
     if v.hgvs_p:
@@ -2136,6 +2216,7 @@ def var_cell(v):
     if pf:
         s += "<br>UniProt " + esc(pf[0][4]) + ": " + "; ".join(
             esc(f"{ty} {note} ({a}-{b})" if a != b else f"{ty} {note}".strip()) for a, b, ty, note, _acc in pf[:3])
+    s += lit_html(v)
     s += "</span>"
     return s
 
@@ -3309,7 +3390,7 @@ def cnv_evidence(c, K, constraint, regions, origin):
 TSV_COLS = ["sample", "category", "gene", "chrom", "pos", "ref", "alt", "genotype", "depth", "alt_fraction", "hgvs_c",
             "hgvs_p", "effect", "gnomad_af", "gnomad_grpmax_af", "gnomad_faf95", "gnomad_nhomalt", "alphamissense",
             "spliceai", "clinvar", "clinvar_review", "clinvar_condition", "qc_flags", "confidence", "note",
-            "acmg_class", "acmg_points", "acmg_codes", "transcript", "hgvs_refseq", "hgvs_g", "panel"]
+            "acmg_class", "acmg_points", "acmg_codes", "transcript", "hgvs_refseq", "hgvs_g", "panel", "literature"]
 # how much a finding matters when it appears, changes or disappears: 3 reported result, 2 needs review, 1 listed,
 # 0 not compared (low-confidence CNVs are mostly artefacts and change with every panel)
 CHANGE_TIER = {"diagnostic": 3, "acmg_sf_reportable": 3, "de_novo": 3, "upd": 3, "cnv_pathogenic": 3,
@@ -3760,7 +3841,8 @@ def _plain_variant(v, sex):
     hemi = v.chrom in ("X", "Y") and sex == "male" and v.zyg != "het"
     copies = ("one copy (hemizygous, the only X/Y copy)" if hemi else
               "two copies (homozygous)" if v.zyg == "hom" else "one copy (heterozygous)")
-    return f"{v.gene} {name}, {copies}"
+    n, _pm = variant_literature(v)
+    return f"{v.gene} {name}, {copies}" + (f", described in {n} article{'s' if n != 1 else ''} (PubTator3)" if n else "")
 
 
 def _plain_condition(v):
@@ -4775,6 +4857,14 @@ def build(args):
     for v in shown_g:
         v.hgvs_g = hgvs_g(v, gctx.get(v.key()))
 
+    # ---------------------------------------------------------------- literature of the reported variants and genes
+    LIT_V.clear()
+    LIT_G.clear()
+    lit_vs = ([(x[0], None) for x in diag + review] + [(v, None) for v in carrier + lowpen]
+              + [(c[1], c[2]) for c in cands] + [(x[0], x[1]) for x in sf] + [(d[1], d[2]) for d in denovo])
+    LIT_V.update(load_literature(args.literature_variants, {k for v, g in lit_vs for k in lit_keys(v, g)}))
+    LIT_G.update(load_lit_genes(args.literature_genes, {g or v.gene for v, g in lit_vs}))
+
     # ================================================================ HTML
     R.h(f"<!doctype html><html><head><meta charset='utf-8'><title>Exome report: {esc(sample)}</title>"
         f"<style>{CSS}</style></head><body>")
@@ -5733,7 +5823,7 @@ def build(args):
                      "<br>".join(esc(f"{v.hgvs_p or v.hgvs_c} ({v.zyg})") for v in vs[:3]),
                      f"{vprob:.2f}" + ("" if any(e[1] for e in f["entries"]) else
                                        "<br><span class='small'>genotype does not fit the inheritance</span>"),
-                     f"{sc:.2f}"])
+                     f"{sc:.2f}", gene_lit_html(g)])
     for k, (sc, g) in enumerate(R.ranked, 1):
         f = feats[g]
         vprob, ph = rank_parts(f)
@@ -5742,7 +5832,8 @@ def build(args):
                                              + ("" if any(e[1] for e in f["entries"]) else "; genotype does not fit"))))
     R.parts.insert(mark_section, "".join(rh) + (
         "<table><thead><tr>" + "".join(f"<th>{x}</th>" for x in ("Rank", "Gene", "Best-matching disease",
-                                                                  "Variants", "Variant probability", "Score"))
+                                                                  "Variants", "Variant probability", "Score",
+                                                                  "Literature (PubTator3)"))
         + "</tr></thead><tbody>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
         + "</tbody></table>" if rows else "<p class='none'>No candidate genes.</p>"))
     low_rel = []
@@ -5790,12 +5881,12 @@ def tsv_records(R, sample):
             out.append([sample, cat, genes, chrom, str(start), "", f"<{genotype.split()[0]}>", genotype]
                        + [""] * 15 + [txt.split("; ")[2] if txt.count("; ") >= 2 else "",
                                       txt.replace("\t", " ") + f"; end {end}", "", "", "", "", "", "",
-                                      panel_text(genes.split(",")[0]) if genes else ""])
+                                      panel_text(genes.split(",")[0]) if genes else "", ""])
             continue
         if v is None:  # gene-level result: (gene, genotype, phenotype)
             gene, genotype, pheno = note
             out.append([sample, cat, gene, "", "", "", "", genotype] + [""] * 16 + [pheno, "", "", "", "", "", "",
-                                                                                   panel_text(gene)])
+                                                                                   panel_text(gene), ""])
             continue
         lc = low_confidence(v)
         out.append([str(x) for x in (
@@ -5807,7 +5898,7 @@ def tsv_records(R, sample):
             v.revstat, v.clndn, ";".join(v.flags), "low: " + ", ".join(lc) if lc else "high",
             note.replace("\t", " "))]
             + ([acmg[id(v)][0], str(acmg[id(v)][1]), ",".join(acmg[id(v)][2])] if id(v) in acmg else ["", "", ""])
-            + [v.feature, v.refseq, v.hgvs_g, panel_text(v.gene)])
+            + [v.feature, v.refseq, v.hgvs_g, panel_text(v.gene), lit_text(v)])
     return out
 
 
@@ -5818,7 +5909,8 @@ def change_records(changes, sample):
         r = c["row"]
         rec = [sample, "change_" + c["kind"]] + [r.get(k, "") for k in TSV_COLS[2:24]] \
             + [f"tier {c['tier']}; previous: {c['before']}; now: {c['now']}; {c['why']}".replace("\t", " "),
-               "", "", "", r.get("transcript", ""), r.get("hgvs_refseq", ""), r.get("hgvs_g", ""), r.get("panel", "")]
+               "", "", "", r.get("transcript", ""), r.get("hgvs_refseq", ""), r.get("hgvs_g", ""), r.get("panel", ""),
+               r.get("literature", "")]
         out.append(rec)
     return out
 
@@ -5854,7 +5946,7 @@ def provenance(args):
 def write_tsv(R, path, sample):
     with open(path, "w") as f:
         f.write("\t".join(TSV_COLS) + "\n")
-        meta = [[sample, "report_meta", k] + [""] * 21 + [str(val), "", "", "", "", "", "", ""] for k, val in getattr(R, "meta", {}).items()]
+        meta = [[sample, "report_meta", k] + [""] * 21 + [str(val), "", "", "", "", "", "", "", ""] for k, val in getattr(R, "meta", {}).items()]
         for rec in meta + tsv_records(R, sample) + getattr(R, "change_rows", []):
             f.write("\t".join(rec) + "\n")
 
@@ -5917,6 +6009,10 @@ def main(argv=None):
     ap.add_argument("--hla", help="wes_hla summary (JSON): HLA types, pharmacogenomic HLA alleles, disease associations")
     ap.add_argument("--yhaplo", help="wes_yhaplo summary (JSON): Y-chromosome haplogroup")
     ap.add_argument("--kir", help="wes_kir summary (JSON): KIR gene content, genotype, B content, HLA ligands")
+    ap.add_argument("--literature-variants", help="PubTator3 variant table (data/build_pubtator.py): articles per "
+                                                  "variant (rsID, gene:HGVS)")
+    ap.add_argument("--literature-genes", help="PubTator3 gene table (data/build_pubtator.py): articles per gene and "
+                                               "the diseases the literature relates to it")
     ap.add_argument("--cyp2d6", help="wes_cyp2d6 summary (JSON): CYP2D6 copy number (deletion, duplication)")
     ap.add_argument("--panels", help="PanelApp snapshot (data/build_panelapp.py): gene panels of Genomics England and "
                                      "PanelApp Australia")

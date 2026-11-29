@@ -230,7 +230,7 @@ def test_pharmacogenomics_vcf_only():
     pgx = {r["gene"]: (r["genotype"], r["note"]) for r in rows if r["category"] == "pgx"}
     assert pgx["CYP2C19"] == ("*2/*2", "Poor metabolizer")
     assert pgx["CYP2C9"][1].startswith("Normal metabolizer")
-    assert all(len(r) == 32 and None not in r.values() for r in rows)
+    assert all(len(r) == 33 and None not in r.values() for r in rows)
     assert "absence of a variant is assumed to be the reference allele" in html
 
 
@@ -240,7 +240,7 @@ def test_pharmcat_calls():
     assert pc["CYP2C19"] == ("*1/*2", "Intermediate Metabolizer"), "PharmCAT 3.4.0 on HG001 (GeT-RM: *1/*2)"
     assert pc["CYP3A5"] == ("*3/*3", "Poor Metabolizer")
     assert "<h3>PharmCAT 3.4.0</h3>" in html and "Missing positions" in html
-    assert all(len(r) == 32 for r in rows)
+    assert all(len(r) == 33 for r in rows)
     _, html = run_report()
     assert "PharmCAT" not in html.split("<h2>7. Pharmacogenomics")[1].split("<h2>8.")[0]
 
@@ -1070,3 +1070,25 @@ def test_cyp2d6_copy_number():
     sec = html.split("<h3>CYP2D6 copy number</h3>")[1].split("<h3>")[0]
     assert "copy number not reported" in sec and ("pgx", "CYP2D6") not in {(r["category"], r["gene"]) for r in rows}
     assert "CYP2D6 (gene conversions/duplications with CYP2D7" in html
+
+
+def test_literature():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--literature-variants", os.path.join(DATA, "pubtator_variants.tsv"),
+                             "--literature-genes", os.path.join(DATA, "pubtator_genes.tsv"),
+                             "--hpo-genes", os.path.join(DATA, "p2g.txt"), "--hpo-terms", "HP:0001250",
+                             "--summary-txt", txt])
+    pln = [r for r in rows if r["gene"] == "PLN" and r["category"] == "diagnostic"][0]
+    assert pln["literature"] == "3 articles; PMID 35000003,30000002,20000001", "p.Arg14Cys -> PLN:p.R14C"
+    assert "Literature (PubTator3): 3 articles: <a href='https://pubmed.ncbi.nlm.nih.gov/35000003/'>" in html
+    assert "PLN:p.R9C" not in html and "12345678" not in html, "another change at the gene is not this variant"
+    genep = [r for r in rows if r["gene"] == "GENEP" and r["category"] == "candidate"][0]
+    assert genep["literature"] == "1 article; PMID 31111111", "matched by gene:c."
+    assert "1,840 articles" in html and "cardiomyopathy, dilated (412)" in html, "gene literature in the ranking"
+    assert "described in 3 articles (PubTator3)" in " ".join(open(txt).read().split())
+    rows, _ = run_report()
+    assert all(r["literature"] == "" for r in rows), "no tables, no literature"
+    assert rep.lit_keys(type("V", (), {"rs": "rs113488022", "gene": "BRAF", "hgvs_p": "p.Val600Glu",
+                                       "hgvs_c": "c.1799T>A"})()) == ["rs113488022", "BRAF:p.V600E", "BRAF:c.1799T>A"]
+    assert rep.lit_keys(type("V", (), {"rs": "", "gene": "X", "hgvs_p": "p.Gln414ValfsTer25", "hgvs_c": ""})()) \
+        == ["X:p.Q414VfsX25"]

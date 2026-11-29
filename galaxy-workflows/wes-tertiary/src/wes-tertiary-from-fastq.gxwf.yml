@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.22"
+release: "0.23"
 license: MIT
 tags:
   - WES
@@ -288,6 +288,22 @@ inputs:
       Calibrated multiplexed functional assays from MaveDB (CC0), built by data/build_mavedb.py: PS3/BS3 at the
       calibrated strength for the variants an assay measured.
     position: {left: 0, top: 4780}
+  "Literature: variants (PubTator3 TSV)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Articles per variant (rsID, gene:HGVS) from the PubTator3 bulk files (NCBI, public domain), built by
+      data/build_pubtator.py; shown with each reported variant.
+    position: {left: 0, top: 6000}
+  "Literature: genes (PubTator3 TSV)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Articles per gene and the diseases the literature relates to it, from PubTator3 (data/build_pubtator.py);
+      shown in the ranked candidate genes.
+    position: {left: 0, top: 6120}
   "Mitochondrial frequencies (gnomAD chrM VCF)":
     type: data
     format: [vcf_bgzip, vcf]
@@ -885,6 +901,8 @@ steps:
       "ClinGen expert-panel classifications (ERepo)": "ClinGen expert-panel classifications (ERepo)"
       "Predicted dosage sensitivity (Collins TSV)": "Predicted dosage sensitivity (Collins TSV)"
       "Functional assays (MaveDB TSV)": "Functional assays (MaveDB TSV)"
+      "Literature: variants (PubTator3 TSV)": "Literature: variants (PubTator3 TSV)"
+      "Literature: genes (PubTator3 TSV)": "Literature: genes (PubTator3 TSV)"
       "Mitochondrial calls (wes_mito TSV)": mito_calling/calls
       "Mitochondrial summary (wes_mito JSON)": mito_calling/summary
       "Population CNVs (gnomAD exome CNV VCF)": "Population CNVs (gnomAD exome CNV VCF)"
