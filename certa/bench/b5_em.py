@@ -287,18 +287,22 @@ def main():
 
     def run(pen_miss, pen_extra, ph_scale, ph_offset):
         missing, ref = set(), set()
+        coef = 1 + pen_miss + pen_extra
         for reads, profiles in loci_data:
             K = len(profiles)
             mmsets = [mm for i, m, mm in reads]
+            lenD = [len(D) for D in profiles]
             weights = np.ones(K + 1) / (K + 1)
             assign = np.zeros((len(reads), K + 1))
             for it in range(a.em_iters):
                 for ri, mm in enumerate(mmsets):
                     scores = np.zeros(K + 1)
+                    lmm = len(mm)
                     for ci in range(K):
-                        D = profiles[ci]
-                        scores[ci] = len(mm & D) - pen_miss * len(D - mm) - pen_extra * len(mm - D)
-                    scores[K] = ph_scale * len(mm) + ph_offset   # phantom copy
+                        # inter - pm*|D-mm| - pe*|mm-D| == inter*(1+pm+pe) - pm*|D| - pe*|mm|
+                        inter = len(mm & profiles[ci])
+                        scores[ci] = inter * coef - pen_miss * lenD[ci] - pen_extra * lmm
+                    scores[K] = ph_scale * lmm + ph_offset   # phantom copy
                     scores = scores - scores.max()
                     like = np.exp(scores) * weights
                     assign[ri] = like / like.sum()
