@@ -13,7 +13,7 @@
         "tertiary-analysis"
     ],
     "license": "MIT",
-    "release": "0.21",
+    "release": "0.22",
     "uuid": "e4cd5a16-74be-4629-a676-4542c043ea15",
     "comments": [],
     "steps": {
@@ -965,6 +965,28 @@
         },
         "43": {
             "id": 43,
+            "name": "CYP2D6 kit reference (wes_cyp2d6)",
+            "type": "data_input",
+            "label": "CYP2D6 kit reference (wes_cyp2d6)",
+            "annotation": "Built once from the laboratory's exomes of this capture kit (wes_cyp2d6.py --build-reference, README section 4j). Without it the CYP2D6 copy number is not reported.",
+            "tool_state": "{\"name\": \"CYP2D6 kit reference (wes_cyp2d6)\", \"optional\": true, \"format\": [\"tabular\"]}",
+            "position": {
+                "top": 5740,
+                "left": 0
+            },
+            "input_connections": {},
+            "inputs": [
+                {
+                    "name": "CYP2D6 kit reference (wes_cyp2d6)",
+                    "description": ""
+                }
+            ],
+            "outputs": [],
+            "workflow_outputs": [],
+            "post_job_actions": {}
+        },
+        "44": {
+            "id": 44,
             "name": "Gene panels (PanelApp snapshot)",
             "type": "data_input",
             "label": "Gene panels (PanelApp snapshot)",
@@ -985,8 +1007,8 @@
             "workflow_outputs": [],
             "post_job_actions": {}
         },
-        "44": {
-            "id": 44,
+        "45": {
+            "id": 45,
             "name": "Panels to apply",
             "type": "parameter_input",
             "label": "Panels to apply",
@@ -1007,8 +1029,8 @@
             "workflow_outputs": [],
             "post_job_actions": {}
         },
-        "45": {
-            "id": 45,
+        "46": {
+            "id": 46,
             "name": "Mosaic panel of normals (VCF)",
             "type": "data_input",
             "label": "Mosaic panel of normals (VCF)",
@@ -1029,8 +1051,8 @@
             "workflow_outputs": [],
             "post_job_actions": {}
         },
-        "46": {
-            "id": 46,
+        "47": {
+            "id": 47,
             "name": "toolshed.g2.bx.psu.edu/repos/devteam/fastqc/fastqc/0.74+galaxy1",
             "type": "tool",
             "label": "fastqc_raw",
@@ -1068,8 +1090,8 @@
                 }
             }
         },
-        "47": {
-            "id": 47,
+        "48": {
+            "id": 48,
             "name": "__FLATTEN__",
             "type": "tool",
             "label": "flatten_fastqc",
@@ -1084,7 +1106,7 @@
             "input_connections": {
                 "input": [
                     {
-                        "id": 46,
+                        "id": 47,
                         "output_name": "text_file"
                     }
                 ]
@@ -1100,8 +1122,8 @@
                 }
             }
         },
-        "48": {
-            "id": 48,
+        "49": {
+            "id": 49,
             "name": "toolshed.g2.bx.psu.edu/repos/iuc/fastp/fastp/1.4.0+galaxy0",
             "type": "tool",
             "label": "trimming",
@@ -1144,8 +1166,8 @@
                 }
             }
         },
-        "49": {
-            "id": 49,
+        "50": {
+            "id": 50,
             "name": "toolshed.g2.bx.psu.edu/repos/devteam/bwa/bwa_mem/0.7.19+galaxy2",
             "type": "tool",
             "label": "mapping",
@@ -1166,7 +1188,7 @@
                 ],
                 "fastq_input|fastq_input1": [
                     {
-                        "id": 48,
+                        "id": 49,
                         "output_name": "output_paired_coll"
                     }
                 ]
@@ -1182,8 +1204,8 @@
                 }
             }
         },
-        "50": {
-            "id": 50,
+        "51": {
+            "id": 51,
             "name": "toolshed.g2.bx.psu.edu/repos/devteam/picard/picard_MarkDuplicates/3.1.1.0",
             "type": "tool",
             "label": "mark_duplicates",
@@ -1198,7 +1220,7 @@
             "input_connections": {
                 "inputFile": [
                     {
-                        "id": 49,
+                        "id": 50,
                         "output_name": "bam_output"
                     }
                 ]
@@ -1226,8 +1248,8 @@
                 }
             }
         },
-        "51": {
-            "id": 51,
+        "52": {
+            "id": 52,
             "name": "toolshed.g2.bx.psu.edu/repos/devteam/samtools_stats/samtools_stats/2.0.9",
             "type": "tool",
             "label": "alignment_stats",
@@ -1242,7 +1264,7 @@
             "input_connections": {
                 "input": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile"
                     }
                 ]
@@ -1258,8 +1280,8 @@
                 }
             }
         },
-        "52": {
-            "id": 52,
+        "53": {
+            "id": 53,
             "name": "toolshed.g2.bx.psu.edu/repos/devteam/picard/picard_BedToIntervalList/3.1.1.0",
             "type": "tool",
             "label": "target_intervals",
@@ -1296,8 +1318,8 @@
                 }
             }
         },
-        "53": {
-            "id": 53,
+        "54": {
+            "id": 54,
             "name": "toolshed.g2.bx.psu.edu/repos/devteam/picard/picard_CollectHsMetrics/3.1.1",
             "type": "tool",
             "label": "hs_metrics",
@@ -1312,19 +1334,19 @@
             "input_connections": {
                 "inputFile": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile"
                     }
                 ],
                 "baitFile": [
                     {
-                        "id": 52,
+                        "id": 53,
                         "output_name": "outFile"
                     }
                 ],
                 "targetFile": [
                     {
-                        "id": 52,
+                        "id": 53,
                         "output_name": "outFile"
                     }
                 ]
@@ -1347,8 +1369,8 @@
                 }
             }
         },
-        "54": {
-            "id": 54,
+        "55": {
+            "id": 55,
             "name": "toolshed.g2.bx.psu.edu/repos/iuc/mosdepth/mosdepth/0.3.14+galaxy0",
             "type": "tool",
             "label": "target_coverage",
@@ -1363,7 +1385,7 @@
             "input_connections": {
                 "input_alignment": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile"
                     }
                 ],
@@ -1424,8 +1446,8 @@
                 }
             }
         },
-        "55": {
-            "id": 55,
+        "56": {
+            "id": 56,
             "name": "wes_cnv",
             "type": "tool",
             "label": "cnv_calling",
@@ -1440,13 +1462,13 @@
             "input_connections": {
                 "sample": [
                     {
-                        "id": 54,
+                        "id": 55,
                         "output_name": "output_regions_bed"
                     }
                 ],
                 "panel": [
                     {
-                        "id": 54,
+                        "id": 55,
                         "output_name": "output_regions_bed"
                     }
                 ],
@@ -1515,8 +1537,8 @@
                 }
             }
         },
-        "56": {
-            "id": 56,
+        "57": {
+            "id": 57,
             "name": "toolshed.g2.bx.psu.edu/repos/iuc/mosdepth/mosdepth/0.3.14+galaxy0",
             "type": "tool",
             "label": "coding_coverage",
@@ -1531,7 +1553,7 @@
             "input_connections": {
                 "input_alignment": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile"
                     }
                 ],
@@ -1580,8 +1602,8 @@
                 }
             }
         },
-        "57": {
-            "id": 57,
+        "58": {
+            "id": 58,
             "name": "toolshed.g2.bx.psu.edu/repos/devteam/freebayes/freebayes/1.3.10+galaxy1",
             "type": "tool",
             "label": "variant_calling",
@@ -1596,7 +1618,7 @@
             "input_connections": {
                 "reference_source|batchmode|input_bams": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile"
                     }
                 ],
@@ -1625,8 +1647,8 @@
                 }
             }
         },
-        "58": {
-            "id": 58,
+        "59": {
+            "id": 59,
             "name": "wes_mito",
             "type": "tool",
             "label": "mito_calling",
@@ -1641,7 +1663,7 @@
             "input_connections": {
                 "bam": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile"
                     }
                 ],
@@ -1693,8 +1715,8 @@
                 }
             }
         },
-        "59": {
-            "id": 59,
+        "60": {
+            "id": 60,
             "name": "wes_hla",
             "type": "tool",
             "label": "hla_typing",
@@ -1709,7 +1731,7 @@
             "input_connections": {
                 "bam": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile"
                     }
                 ],
@@ -1756,8 +1778,8 @@
                 }
             }
         },
-        "60": {
-            "id": 60,
+        "61": {
+            "id": 61,
             "name": "wes_mosaic",
             "type": "tool",
             "label": "mosaic_scan",
@@ -1772,7 +1794,7 @@
             "input_connections": {
                 "bam": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile"
                     }
                 ],
@@ -1790,7 +1812,7 @@
                 ],
                 "germline": [
                     {
-                        "id": 57,
+                        "id": 58,
                         "output_name": "output_vcf"
                     }
                 ],
@@ -1808,7 +1830,7 @@
                 ],
                 "pon": [
                     {
-                        "id": 45,
+                        "id": 46,
                         "output_name": "output"
                     }
                 ]
@@ -1842,8 +1864,8 @@
                 }
             }
         },
-        "61": {
-            "id": 61,
+        "62": {
+            "id": 62,
             "name": "wes_kir",
             "type": "tool",
             "label": "kir_typing",
@@ -1858,7 +1880,7 @@
             "input_connections": {
                 "bam": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile"
                     }
                 ],
@@ -1870,7 +1892,7 @@
                 ],
                 "hla": [
                     {
-                        "id": 59,
+                        "id": 60,
                         "output_name": "summary"
                     }
                 ]
@@ -1904,8 +1926,64 @@
                 }
             }
         },
-        "62": {
-            "id": 62,
+        "63": {
+            "id": 63,
+            "name": "wes_cyp2d6",
+            "type": "tool",
+            "label": "cyp2d6_copies",
+            "annotation": "CYP2D6 copy number (gene deletion *5, duplications, *68 hybrids) from the CYP2D6/CYP2D7 reads at their paralogous sites against the kit reference (local tool tools/wes_cyp2d6).",
+            "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null, \"bam\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"kit\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\"}",
+            "tool_id": "wes_cyp2d6",
+            "tool_version": "0.1.0+galaxy0",
+            "position": {
+                "top": 1680,
+                "left": 1340
+            },
+            "input_connections": {
+                "bam": [
+                    {
+                        "id": 51,
+                        "output_name": "outFile"
+                    }
+                ],
+                "kit": [
+                    {
+                        "id": 43,
+                        "output_name": "output"
+                    }
+                ]
+            },
+            "inputs": [],
+            "outputs": [],
+            "workflow_outputs": [
+                {
+                    "label": "cyp2d6_summary",
+                    "output_name": "summary"
+                },
+                {
+                    "label": "cyp2d6_sites",
+                    "output_name": "sites"
+                }
+            ],
+            "post_job_actions": {
+                "RenameDatasetActionsummary": {
+                    "action_type": "RenameDatasetAction",
+                    "output_name": "summary",
+                    "action_arguments": {
+                        "newname": "CYP2D6 copy number"
+                    }
+                },
+                "RenameDatasetActionsites": {
+                    "action_type": "RenameDatasetAction",
+                    "output_name": "sites",
+                    "action_arguments": {
+                        "newname": "CYP2D6 paralogous sites"
+                    }
+                }
+            }
+        },
+        "64": {
+            "id": 64,
             "name": "wes_yhaplo",
             "type": "tool",
             "label": "y_haplogroup",
@@ -1920,7 +1998,7 @@
             "input_connections": {
                 "bam": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile"
                     }
                 ],
@@ -1960,8 +2038,8 @@
                 }
             }
         },
-        "63": {
-            "id": 63,
+        "65": {
+            "id": 65,
             "type": "subworkflow",
             "label": "tertiary",
             "annotation": "Tertiary analysis of each sample's VCF (embedded workflow \"WES tertiary analysis from VCF (v2)\").",
@@ -1973,7 +2051,7 @@
             "input_connections": {
                 "Variant calls (VCF)": [
                     {
-                        "id": 57,
+                        "id": 58,
                         "output_name": "output_vcf",
                         "input_subworkflow_step_id": 0
                     }
@@ -2134,42 +2212,42 @@
                 ],
                 "Aligned reads (BAM)": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "outFile",
                         "input_subworkflow_step_id": 13
                     }
                 ],
                 "Per-target coverage (mosdepth thresholds)": [
                     {
-                        "id": 54,
+                        "id": 55,
                         "output_name": "output_thresholds_bed",
                         "input_subworkflow_step_id": 14
                     }
                 ],
                 "Coverage summary (mosdepth)": [
                     {
-                        "id": 54,
+                        "id": 55,
                         "output_name": "output_summary",
                         "input_subworkflow_step_id": 15
                     }
                 ],
                 "Coding-exon coverage (mosdepth thresholds)": [
                     {
-                        "id": 56,
+                        "id": 57,
                         "output_name": "output_thresholds_bed",
                         "input_subworkflow_step_id": 16
                     }
                 ],
                 "Copy-number calls (wes_cnv TSV)": [
                     {
-                        "id": 55,
+                        "id": 56,
                         "output_name": "calls",
                         "input_subworkflow_step_id": 27
                     }
                 ],
                 "Copy-number summary (wes_cnv JSON)": [
                     {
-                        "id": 55,
+                        "id": 56,
                         "output_name": "summary",
                         "input_subworkflow_step_id": 28
                     }
@@ -2246,14 +2324,14 @@
                 ],
                 "Mitochondrial calls (wes_mito TSV)": [
                     {
-                        "id": 58,
+                        "id": 59,
                         "output_name": "calls",
                         "input_subworkflow_step_id": 39
                     }
                 ],
                 "Mitochondrial summary (wes_mito JSON)": [
                     {
-                        "id": 58,
+                        "id": 59,
                         "output_name": "summary",
                         "input_subworkflow_step_id": 40
                     }
@@ -2288,58 +2366,65 @@
                 ],
                 "HLA types (wes_hla summary)": [
                     {
-                        "id": 59,
+                        "id": 60,
                         "output_name": "summary",
                         "input_subworkflow_step_id": 45
                     }
                 ],
                 "HLA outside calls (PharmCAT TSV)": [
                     {
-                        "id": 59,
+                        "id": 60,
                         "output_name": "outside_calls",
                         "input_subworkflow_step_id": 46
                     }
                 ],
                 "Y haplogroup (wes_yhaplo summary)": [
                     {
-                        "id": 62,
+                        "id": 64,
                         "output_name": "summary",
                         "input_subworkflow_step_id": 47
                     }
                 ],
                 "KIR genes (wes_kir summary)": [
                     {
-                        "id": 61,
+                        "id": 62,
                         "output_name": "summary",
                         "input_subworkflow_step_id": 48
                     }
                 ],
-                "Gene panels (PanelApp snapshot)": [
+                "CYP2D6 copy number (wes_cyp2d6 JSON)": [
                     {
-                        "id": 43,
-                        "output_name": "output",
+                        "id": 63,
+                        "output_name": "summary",
                         "input_subworkflow_step_id": 49
                     }
                 ],
-                "Panels to apply": [
+                "Gene panels (PanelApp snapshot)": [
                     {
                         "id": 44,
                         "output_name": "output",
                         "input_subworkflow_step_id": 50
                     }
                 ],
+                "Panels to apply": [
+                    {
+                        "id": 45,
+                        "output_name": "output",
+                        "input_subworkflow_step_id": 51
+                    }
+                ],
                 "Mosaic calls (wes_mosaic TSV)": [
                     {
-                        "id": 60,
+                        "id": 61,
                         "output_name": "calls",
-                        "input_subworkflow_step_id": 51
+                        "input_subworkflow_step_id": 52
                     }
                 ],
                 "Mosaic summary (wes_mosaic JSON)": [
                     {
-                        "id": 60,
+                        "id": 61,
                         "output_name": "summary",
-                        "input_subworkflow_step_id": 52
+                        "input_subworkflow_step_id": 53
                     }
                 ]
             },
@@ -2409,7 +2494,7 @@
                     "tertiary-analysis"
                 ],
                 "license": "MIT",
-                "release": "0.21",
+                "release": "0.22",
                 "uuid": "78531b7b-9f58-49a0-8829-d8f09d35d038",
                 "comments": [],
                 "steps": {
@@ -3493,6 +3578,28 @@
                     },
                     "49": {
                         "id": 49,
+                        "name": "CYP2D6 copy number (wes_cyp2d6 JSON)",
+                        "type": "data_input",
+                        "label": "CYP2D6 copy number (wes_cyp2d6 JSON)",
+                        "annotation": "The summary (JSON) of the CYP2D6 copy-number tool (wes_cyp2d6) on the sample's reads: CYP2D6 copies (deletion, duplication) in the pharmacogenomics section.",
+                        "tool_state": "{\"name\": \"CYP2D6 copy number (wes_cyp2d6 JSON)\", \"optional\": true, \"format\": [\"json\"]}",
+                        "position": {
+                            "top": 5880,
+                            "left": 0
+                        },
+                        "input_connections": {},
+                        "inputs": [
+                            {
+                                "name": "CYP2D6 copy number (wes_cyp2d6 JSON)",
+                                "description": ""
+                            }
+                        ],
+                        "outputs": [],
+                        "workflow_outputs": [],
+                        "post_job_actions": {}
+                    },
+                    "50": {
+                        "id": 50,
                         "name": "Gene panels (PanelApp snapshot)",
                         "type": "data_input",
                         "label": "Gene panels (PanelApp snapshot)",
@@ -3513,8 +3620,8 @@
                         "workflow_outputs": [],
                         "post_job_actions": {}
                     },
-                    "50": {
-                        "id": 50,
+                    "51": {
+                        "id": 51,
                         "name": "Panels to apply",
                         "type": "parameter_input",
                         "label": "Panels to apply",
@@ -3535,8 +3642,8 @@
                         "workflow_outputs": [],
                         "post_job_actions": {}
                     },
-                    "51": {
-                        "id": 51,
+                    "52": {
+                        "id": 52,
                         "name": "Mosaic calls (wes_mosaic TSV)",
                         "type": "data_input",
                         "label": "Mosaic calls (wes_mosaic TSV)",
@@ -3557,8 +3664,8 @@
                         "workflow_outputs": [],
                         "post_job_actions": {}
                     },
-                    "52": {
-                        "id": 52,
+                    "53": {
+                        "id": 53,
                         "name": "Mosaic summary (wes_mosaic JSON)",
                         "type": "data_input",
                         "label": "Mosaic summary (wes_mosaic JSON)",
@@ -3579,8 +3686,8 @@
                         "workflow_outputs": [],
                         "post_job_actions": {}
                     },
-                    "53": {
-                        "id": 53,
+                    "54": {
+                        "id": 54,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/samtools_faidx/samtools_faidx/1.22+galaxy1",
                         "type": "tool",
                         "label": "chrom_sizes",
@@ -3611,8 +3718,8 @@
                             }
                         }
                     },
-                    "54": {
-                        "id": 54,
+                    "55": {
+                        "id": 55,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/bedtools/bedtools_slopbed/2.31.1+galaxy1",
                         "type": "tool",
                         "label": "pad_targets",
@@ -3633,7 +3740,7 @@
                             ],
                             "genome_file_opts|genome": [
                                 {
-                                    "id": 53,
+                                    "id": 54,
                                     "output_name": "output"
                                 }
                             ],
@@ -3662,8 +3769,8 @@
                             }
                         }
                     },
-                    "55": {
-                        "id": 55,
+                    "56": {
+                        "id": 56,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_norm/bcftools_norm/1.24+galaxy0",
                         "type": "tool",
                         "label": "normalize",
@@ -3707,8 +3814,8 @@
                             }
                         }
                     },
-                    "56": {
-                        "id": 56,
+                    "57": {
+                        "id": 57,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_filter/bcftools_filter/1.24+galaxy0",
                         "type": "tool",
                         "label": "target_filter",
@@ -3723,13 +3830,13 @@
                         "input_connections": {
                             "input_file": [
                                 {
-                                    "id": 55,
+                                    "id": 56,
                                     "output_name": "output_file"
                                 }
                             ],
                             "sec_restrict|regions|regions_file": [
                                 {
-                                    "id": 54,
+                                    "id": 55,
                                     "output_name": "output"
                                 }
                             ],
@@ -3758,8 +3865,8 @@
                             }
                         }
                     },
-                    "57": {
-                        "id": 57,
+                    "58": {
+                        "id": 58,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
                         "type": "tool",
                         "label": "clinvar_annotation",
@@ -3774,7 +3881,7 @@
                         "input_connections": {
                             "input_file": [
                                 {
-                                    "id": 56,
+                                    "id": 57,
                                     "output_name": "output_file"
                                 }
                             ],
@@ -3803,8 +3910,8 @@
                             }
                         }
                     },
-                    "58": {
-                        "id": 58,
+                    "59": {
+                        "id": 59,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
                         "type": "tool",
                         "label": "population_annotation",
@@ -3819,7 +3926,7 @@
                         "input_connections": {
                             "input_file": [
                                 {
-                                    "id": 57,
+                                    "id": 58,
                                     "output_name": "output_file"
                                 }
                             ],
@@ -3848,8 +3955,8 @@
                             }
                         }
                     },
-                    "59": {
-                        "id": 59,
+                    "60": {
+                        "id": 60,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
                         "type": "tool",
                         "label": "missense_annotation",
@@ -3864,7 +3971,7 @@
                         "input_connections": {
                             "input_file": [
                                 {
-                                    "id": 58,
+                                    "id": 59,
                                     "output_name": "output_file"
                                 }
                             ],
@@ -3893,8 +4000,8 @@
                             }
                         }
                     },
-                    "60": {
-                        "id": 60,
+                    "61": {
+                        "id": 61,
                         "name": "spliceai_score",
                         "type": "tool",
                         "label": "splice_prediction",
@@ -3909,7 +4016,7 @@
                         "input_connections": {
                             "input": [
                                 {
-                                    "id": 59,
+                                    "id": 60,
                                     "output_name": "output_file"
                                 }
                             ],
@@ -3938,8 +4045,8 @@
                             }
                         }
                     },
-                    "61": {
-                        "id": 61,
+                    "62": {
+                        "id": 62,
                         "name": "pharmcat_pgx",
                         "type": "tool",
                         "label": "pharmacogenomics",
@@ -3999,8 +4106,8 @@
                             }
                         }
                     },
-                    "62": {
-                        "id": 62,
+                    "63": {
+                        "id": 63,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/snpeff/snpEff/5.4+galaxy0",
                         "type": "tool",
                         "label": "functional_annotation",
@@ -4015,7 +4122,7 @@
                         "input_connections": {
                             "input": [
                                 {
-                                    "id": 60,
+                                    "id": 61,
                                     "output_name": "output"
                                 }
                             ],
@@ -4073,8 +4180,8 @@
                             }
                         }
                     },
-                    "63": {
-                        "id": 63,
+                    "64": {
+                        "id": 64,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/snpsift/snpSift_filter/5.4.0c+galaxy1",
                         "type": "tool",
                         "label": "prioritize",
@@ -4089,7 +4196,7 @@
                         "input_connections": {
                             "input": [
                                 {
-                                    "id": 62,
+                                    "id": 63,
                                     "output_name": "snpeff_output"
                                 }
                             ],
@@ -4118,8 +4225,8 @@
                             }
                         }
                     },
-                    "64": {
-                        "id": 64,
+                    "65": {
+                        "id": 65,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/snpsift/snpSift_extractFields/5.4.0c+galaxy1",
                         "type": "tool",
                         "label": "candidate_table",
@@ -4134,7 +4241,7 @@
                         "input_connections": {
                             "input": [
                                 {
-                                    "id": 63,
+                                    "id": 64,
                                     "output_name": "output"
                                 }
                             ]
@@ -4157,8 +4264,8 @@
                             }
                         }
                     },
-                    "65": {
-                        "id": 65,
+                    "66": {
+                        "id": 66,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/snpsift/snpSift_extractFields/5.4.0c+galaxy1",
                         "type": "tool",
                         "label": "annotated_table",
@@ -4173,7 +4280,7 @@
                         "input_connections": {
                             "input": [
                                 {
-                                    "id": 62,
+                                    "id": 63,
                                     "output_name": "snpeff_output"
                                 }
                             ]
@@ -4196,8 +4303,8 @@
                             }
                         }
                     },
-                    "66": {
-                        "id": 66,
+                    "67": {
+                        "id": 67,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_stats/bcftools_stats/1.24+galaxy0",
                         "type": "tool",
                         "label": "variant_stats",
@@ -4212,7 +4319,7 @@
                         "input_connections": {
                             "input_file": [
                                 {
-                                    "id": 62,
+                                    "id": 63,
                                     "output_name": "snpeff_output"
                                 }
                             ]
@@ -4235,8 +4342,8 @@
                             }
                         }
                     },
-                    "67": {
-                        "id": 67,
+                    "68": {
+                        "id": 68,
                         "name": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_roh/bcftools_roh/1.24+galaxy1",
                         "type": "tool",
                         "label": "runs_of_homozygosity",
@@ -4251,7 +4358,7 @@
                         "input_connections": {
                             "input_file": [
                                 {
-                                    "id": 62,
+                                    "id": 63,
                                     "output_name": "snpeff_output"
                                 }
                             ]
@@ -4274,15 +4381,15 @@
                             }
                         }
                     },
-                    "68": {
-                        "id": 68,
+                    "69": {
+                        "id": 69,
                         "name": "wes_clinical_report",
                         "type": "tool",
                         "label": "clinical_report",
                         "annotation": "Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report; install it on the Galaxy server, see README).",
-                        "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null, \"affected_parents\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"artefacts\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"bam\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"clingen_dosage\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"clingen_regions\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"clinvar_protein\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"cnv_calls\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"cnv_summary\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"collins_dosage\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"constraint\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"coverage_summary\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"erepo\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"father_bam\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"father_cnv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"father_vcf\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gencc\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gene_coverage\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gene_disease\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gnomad_cnv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gnomad_coverage\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"hla\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"hpo_annotations\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"hpo_genes\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"hpo_terms\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"kir\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mane\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mave\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"max_af\": \"\\\"0.01\\\"\", \"max_candidates\": \"\\\"60\\\"\", \"min_ref_depth\": \"\\\"15\\\"\", \"mito_json\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mito_tsv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mosaic_json\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mosaic_tsv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mother_bam\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mother_cnv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mother_vcf\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"panel_ids\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"panel_scope\": \"\\\"flag\\\"\", \"panels\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"pext\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"pharmcat\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"previous_tsv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"reference\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"roh\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"sample_name\": \"\\\"\\\"\", \"target_coverage\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"uniprot_features\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"vcep_rules\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"vcf\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"yhaplo\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\"}",
+                        "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null, \"affected_parents\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"artefacts\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"bam\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"clingen_dosage\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"clingen_regions\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"clinvar_protein\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"cnv_calls\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"cnv_summary\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"collins_dosage\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"constraint\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"coverage_summary\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"cyp2d6\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"erepo\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"father_bam\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"father_cnv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"father_vcf\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gencc\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gene_coverage\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gene_disease\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gnomad_cnv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gnomad_coverage\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"hla\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"hpo_annotations\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"hpo_genes\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"hpo_terms\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"kir\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mane\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mave\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"max_af\": \"\\\"0.01\\\"\", \"max_candidates\": \"\\\"60\\\"\", \"min_ref_depth\": \"\\\"15\\\"\", \"mito_json\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mito_tsv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mosaic_json\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mosaic_tsv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mother_bam\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mother_cnv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"mother_vcf\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"panel_ids\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"panel_scope\": \"\\\"flag\\\"\", \"panels\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"pext\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"pharmcat\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"previous_tsv\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"reference\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"roh\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"sample_name\": \"\\\"\\\"\", \"target_coverage\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"uniprot_features\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"vcep_rules\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"vcf\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"yhaplo\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\"}",
                         "tool_id": "wes_clinical_report",
-                        "tool_version": "0.21.0+galaxy0",
+                        "tool_version": "0.22.0+galaxy0",
                         "position": {
                             "top": 300,
                             "left": 2380
@@ -4290,7 +4397,7 @@
                         "input_connections": {
                             "vcf": [
                                 {
-                                    "id": 62,
+                                    "id": 63,
                                     "output_name": "snpeff_output"
                                 }
                             ],
@@ -4302,13 +4409,13 @@
                             ],
                             "roh": [
                                 {
-                                    "id": 67,
+                                    "id": 68,
                                     "output_name": "output_file"
                                 }
                             ],
                             "pharmcat": [
                                 {
-                                    "id": 61,
+                                    "id": 62,
                                     "output_name": "calls"
                                 }
                             ],
@@ -4540,27 +4647,33 @@
                                     "output_name": "output"
                                 }
                             ],
-                            "panels": [
+                            "cyp2d6": [
                                 {
                                     "id": 49,
                                     "output_name": "output"
                                 }
                             ],
-                            "panel_ids": [
+                            "panels": [
                                 {
                                     "id": 50,
                                     "output_name": "output"
                                 }
                             ],
-                            "mosaic_tsv": [
+                            "panel_ids": [
                                 {
                                     "id": 51,
                                     "output_name": "output"
                                 }
                             ],
-                            "mosaic_json": [
+                            "mosaic_tsv": [
                                 {
                                     "id": 52,
+                                    "output_name": "output"
+                                }
+                            ],
+                            "mosaic_json": [
+                                {
+                                    "id": 53,
                                     "output_name": "output"
                                 }
                             ]
@@ -4608,8 +4721,8 @@
                 }
             }
         },
-        "64": {
-            "id": 64,
+        "66": {
+            "id": 66,
             "name": "toolshed.g2.bx.psu.edu/repos/iuc/multiqc/multiqc/1.35+galaxy5",
             "type": "tool",
             "label": "multiqc",
@@ -4624,43 +4737,43 @@
             "input_connections": {
                 "results_0|software_cond|output_0|input": [
                     {
-                        "id": 47,
+                        "id": 48,
                         "output_name": "output"
                     }
                 ],
                 "results_1|software_cond|input": [
                     {
-                        "id": 48,
+                        "id": 49,
                         "output_name": "report_json"
                     }
                 ],
                 "results_2|software_cond|output_0|input": [
                     {
-                        "id": 50,
+                        "id": 51,
                         "output_name": "metrics_file"
                     }
                 ],
                 "results_2|software_cond|output_1|input": [
                     {
-                        "id": 53,
+                        "id": 54,
                         "output_name": "outFile"
                     }
                 ],
                 "results_3|software_cond|output_0|type|input": [
                     {
-                        "id": 51,
+                        "id": 52,
                         "output_name": "output"
                     }
                 ],
                 "results_4|software_cond|input": [
                     {
-                        "id": 63,
+                        "id": 65,
                         "output_name": "variant_stats"
                     }
                 ],
                 "results_5|software_cond|input": [
                     {
-                        "id": 63,
+                        "id": 65,
                         "output_name": "snpeff_csv_stats"
                     }
                 ]
