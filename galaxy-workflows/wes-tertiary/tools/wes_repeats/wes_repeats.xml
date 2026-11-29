@@ -15,6 +15,12 @@ python3 '$__tool_directory__/wes_repeats.py'
     --bam input.bam
     --reference reference.fa
     --sex '$sex'
+    #if $adv.catalog:
+        --catalog '$adv.catalog'
+    #end if
+    #if $adv.loci:
+        --loci '$adv.loci'
+    #end if
     --threads \${GALAXY_SLOTS:-2}
     --tsv '$repeats'
     --json '$summary'
@@ -27,6 +33,10 @@ python3 '$__tool_directory__/wes_repeats.py'
             <option value="female">Female</option>
             <option value="male">Male</option>
         </param>
+        <section name="adv" title="Other catalogue (testing)" expanded="false">
+            <param name="catalog" type="data" format="json" optional="true" label="ExpansionHunter catalogue" help="Default: the bundled STRchive catalogue (GRCh38, Ensembl names)."/>
+            <param name="loci" type="data" format="tabular" optional="true" label="Repeat table" help="Default: the bundled table (statuses from the validation)."/>
+        </section>
     </inputs>
     <outputs>
         <data name="repeats" format="tabular" label="${tool.name} on ${on_string}: repeats"/>
@@ -34,10 +44,14 @@ python3 '$__tool_directory__/wes_repeats.py'
     </outputs>
     <tests>
         <test expect_num_outputs="2">
-            <!-- HG001 (NA12878) IDT exome reads at HTT and ATXN1, with the reference of those regions -->
+            <!-- HG001 (NA12878) IDT exome reads at ATXN1 (+-3 kb) moved to contig t, with that region as the reference -->
             <param name="bam" value="repeats.bam" ftype="bam"/>
             <param name="reference" value="repeats_ref.fa" ftype="fasta"/>
             <param name="sex" value="female"/>
+            <section name="adv">
+                <param name="catalog" value="repeats_catalog.json" ftype="json"/>
+                <param name="loci" value="repeats_loci.tsv" ftype="tabular"/>
+            </section>
             <output name="repeats" ftype="tabular">
                 <assert_contents>
                     <has_text_matching expression="SCA1_ATXN1\tATXN1\t.*\tscreened\t31/32"/>

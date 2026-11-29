@@ -129,13 +129,15 @@ def main(argv=None):
     ap.add_argument("--sex", default="auto", choices=("auto", "female", "male"))
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--expansionhunter", default="ExpansionHunter")
+    ap.add_argument("--catalog", default=CATALOG, help="ExpansionHunter catalogue (default: the bundled STRchive one)")
+    ap.add_argument("--loci", default=LOCI, help="repeat table (default: the bundled data/repeat_loci.tsv)")
     ap.add_argument("--tsv", required=True)
     ap.add_argument("--json", required=True)
     a = ap.parse_args(argv)
     t0 = time.time()
     sex = sex_of(a.bam) if a.sex == "auto" else a.sex
-    loci = load_loci()
-    rows = rows_from(run(a.bam, a.reference, sex, a.threads, a.expansionhunter), loci)
+    loci = load_loci(a.loci)
+    rows = rows_from(run(a.bam, a.reference, sex, a.threads, a.expansionhunter, a.catalog), loci)
     with open(a.tsv, "w") as f:
         f.write("\t".join(COLS) + "\n")
         for r in rows:
