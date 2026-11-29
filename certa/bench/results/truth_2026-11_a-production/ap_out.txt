@@ -1,0 +1,25 @@
+BUILD_OK
+CERTA_EXIT=0
+FAIL count: 0
+== 06:18:38 HG005 baseline --bio (4M pairs)
+== 06:20:05 HG005 --bio-calibrated (4M pairs)
+== 06:21:29 report
+DONE
+Mates: 39,968,164; with a GRCh38 truth 30,127,192; no linear truth 8,776; other (excluded or not labelled) 9,832,196.
+
+**Placement (mates with a truth).** Misplaced: in the SAM file, not at the truth.
+
+| Aligner | in SAM % | at truth % | misplaced | MAPQ ≥ 1 | ≥ 20 | ≥ 40 | ≥ 60 |
+|---|---|---|---|---|---|---|---|
+| hg005-bio | 19.913 | 19.897 | 4,746 | 4,726 | 1,665 | 785 | 441 |
+| hg005-calibrated | 19.913 | 19.897 | 4,746 | 4,726 | 1,462 | 383 | 234 |
+
+**Avoidable errors**: misplaced mates that some other aligner placed at the truth (the rest no aligner placed there), by MAPQ.
+
+| Aligner | misplaced | MAPQ ≥ 1 | ≥ 20 | ≥ 40 | ≥ 60 |
+|---|---|---|---|---|---|
+| hg005-bio | 0 | 0 | 0 | 0 | 0 |
+| hg005-calibrated | 0 | 0 | 0 | 0 | 0 |
+
+**Placed against misplaced as the MAPQ threshold falls** (mates with a truth; placed / misplaced).
+
