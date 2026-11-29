@@ -1,0 +1,7 @@
+loading references + catalogs + chain...
+phantom loci: 69
+precomputing copy catalog (lift CHM13 SDs)...
+catalog copies: 58,818
+catalog copies (non-redundant) across loci: 933
+EM missing-copy (CHM13-only copy or phantom): 11,992 reads | no-linear-truth 88 (0.73%) | misplaced 77 (0.64%)
+EM reference-copy: 2,030 reads | no-linear-truth 1 (0.05%) | misplaced 6 (0.30%)
