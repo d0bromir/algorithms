@@ -109,7 +109,7 @@ def relations(path):
             if a.startswith("Gene|") and b.startswith("Disease|MESH:"):
                 g = a[5:]
                 if g.isdigit():
-                    rel[(g, b[8:])].add(t[0])
+                    rel[(g, b[8:])].add(t[0])  # b[8:] = "MESH:D..."
     return rel
 
 
@@ -120,7 +120,8 @@ def disease_names(path, wanted):
             t = line.split("\t", 4)
             if len(t) > 3 and t[2] in wanted:
                 names[t[2]][t[3].split("|")[0].strip().lower()] += 1
-    return {k: c.most_common(1)[0][0] for k, c in names.items()}
+    # the longest of the three most frequent mentions: the most frequent one is often an abbreviation or a fragment
+    return {k: max((m for m, _n in c.most_common(3)), key=len) for k, c in names.items()}
 
 
 def main(argv=None):
@@ -152,12 +153,12 @@ def main(argv=None):
     for g in top:
         top[g] = sorted(top[g], reverse=True)[:TOP_DISEASES]
     print(f"relations: {len(rel):,} gene-disease pairs; {time.time() - t0:.0f} s", flush=True)
-    names = disease_names(a.disease, {"MESH:" + d for v in top.values() for _n, d in v})
+    names = disease_names(a.disease, {d for v in top.values() for _n, d in v})
     with gzip.open(os.path.join(a.out, "pubtator_genes.tsv.gz"), "wt") as f:
         f.write("#symbol\tncbi_gene\tarticles\ttop_diseases (MeSH|name|articles)\n")
         for g, s in sorted(sym.items(), key=lambda x: x[1]):
             if cnt.get(g) or top.get(g):
-                ds = ";".join(f"{d}|{names.get('MESH:' + d, '')}|{k}" for k, d in top.get(g, []))
+                ds = ";".join(f"{d}|{names.get(d, '')}|{k}" for k, d in top.get(g, []))
                 f.write(f"{s}\t{g}\t{cnt.get(g, 0)}\t{ds}\n")
     print(f"done in {time.time() - t0:.0f} s; {len(names):,} disease names", flush=True)
 
