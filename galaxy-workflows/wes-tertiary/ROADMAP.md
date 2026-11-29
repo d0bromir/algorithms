@@ -35,7 +35,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.25 | Repeat expansions (`wes_repeats`) | this release |
+| 0.25 | Repeat expansions (`wes_repeats`) | #83 |
 | 0.24 | Sample identity and contamination (`wes_identity`) | #81 |
 | 0.23 | Literature offline (PubTator3) | #79 |
 | 0.22 | CYP2D6 copy number (`wes_cyp2d6`) | #78 |
