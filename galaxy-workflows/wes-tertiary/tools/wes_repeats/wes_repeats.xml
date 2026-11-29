@@ -1,5 +1,5 @@
 <tool id="wes_repeats" name="Repeat expansions" version="0.1.0+galaxy0" profile="23.0">
-    <description>disease repeats an exome can size (ExpansionHunter, STRchive loci)</description>
+    <description>disease repeats an exome can size (ExpansionHunter, gnomAD repeats, STRchive ranges)</description>
     <requirements>
         <requirement type="package" version="5.0.0">expansionhunter</requirement>
         <requirement type="package" version="1.22">samtools</requirement>
@@ -67,13 +67,16 @@ python3 '$__tool_directory__/wes_repeats.py'
     <help><![CDATA[
 **What it does**
 
-Sizes the disease-causing repeats of the STRchive catalogue (Dashnow lab, MIT; https://github.com/dashnowlab/STRchive) with ExpansionHunter 5 (Illumina,
-Apache-2.0) and states, per repeat, what an exome can say (README section 4m and section 7):
+Sizes 86 disease-causing repeats as gnomAD defines them (CC0) with ExpansionHunter 5 (Illumina, Apache-2.0), with the
+ranges of STRchive (Dashnow lab, MIT; https://github.com/dashnowlab/STRchive), and states, per repeat, what an exome
+can say (README sections 4m and 7):
 
-* **screened**: sized reliably from exomes (1000 Genomes exomes against the same people's genomes), STRchive's ranges fit
-  the counts in healthy people, and simulated expansions were flagged: normal, *possible expansion* (above the
-  normal maximum) or *pathogenic range*;
-* **sizes only**: sized reliably, without a classification (an expansion is not excluded);
+* **screened** (19 repeats, among them HTT, ATXN1, ATXN2, ATN1, DMPK, JPH3, PPP2R2B and TBP): sized reliably from
+  exomes of this kit (GIAB exomes against genomes, Mendelian checks), STRchive's ranges fit gnomAD's counts, and
+  simulated expansions were flagged: normal, *possible expansion* (above the normal maximum or gnomAD's 99.5th
+  percentile) or *pathogenic range*;
+* **sizes only** (20 repeats, among them AR, ATXN3, CACNA1A and PABPN1): sized reliably, without a classification (an
+  expansion is not excluded);
 * **not assessable**: an exome does not cover the repeat (FMR1, C9orf72, FXN, RFC1 and others).
 
 Expansions longer than a read (about 50 units of a triplet) are often underestimated. A possible expansion needs a

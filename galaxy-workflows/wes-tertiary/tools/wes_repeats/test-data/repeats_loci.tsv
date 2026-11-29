@@ -1,3 +1,3 @@
 # test table
-#variant	locus	gene	disease	inheritance	normal_max	pathogenic_min	status	validation
-SCA1_ATXN1	SCA1_ATXN1	ATXN1	Spinocerebellar ataxia type 1	AD	35	39	screened	
+#variant	locus	gene	disease	inheritance	normal_max	pathogenic_min	flag_above	status	validation
+SCA1_ATXN1	SCA1_ATXN1	ATXN1	Spinocerebellar ataxia type 1	AD	35	39	35	screened	

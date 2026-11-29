@@ -1,0 +1,90 @@
+# STRchive 213b602f291e (MIT) and gnomAD STR genotypes 2026-07-20 (CC0): repeats as gnomAD defines them; ranges from STRchive where its region is the same; status from tests/repeats_eval.py (README section 7)
+#variant	locus	gene	disease	inheritance	normal_max	pathogenic_min	flag_above	status	validation
+ABCD3	ABCD3	ABCD3	OPDM5	AD	44	118	44	sizes only	gnomAD 32,652 alleles: 0.00 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 12
+AFF2	AFF2	AFF2	Intellectual developmental disorder, Fragile X intellectual disability	XR				not assessable	
+AFF3	AFF3	AFF3	FRA2A	AD	20	300	47	not assessable	gnomAD 32,624 alleles: 8.66 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 47
+AR	AR	AR	Spinal and bulbar muscular atrophy, Kennedy Disease	XR				sizes only	
+ARX_1	ARX_1	ARX_1	EIEE1	XR	16	17	16	not assessable	gnomAD 23,136 alleles: 0.30 % above the normal maximum, 0.30 % in the pathogenic range, 99.5th percentile 16
+ARX_2	ARX_2	ARX_2	PRTS	XR	12	20	14	screened	gnomAD 23,113 alleles: 0.52 % above the normal maximum, 0.47 % in the pathogenic range, 99.5th percentile 14
+ATN1	ATN1	ATN1	DRPLA	AD	35	48	35	screened	gnomAD 32,648 alleles: 0.01 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 26
+ATXN1	ATXN1	ATXN1	SCA1	AD	35	39	37	screened	gnomAD 32,652 alleles: 2.59 % above the normal maximum, 0.10 % in the pathogenic range, 99.5th percentile 37
+ATXN10	ATXN10	ATXN10	SCA10	AD	32	800	32	not assessable	gnomAD 32,648 alleles: 0.09 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 20
+ATXN2	ATXN2	ATXN2	SCA2	AD,AR	28	35	29	screened	gnomAD 32,650 alleles: 0.70 % above the normal maximum, 0.01 % in the pathogenic range, 99.5th percentile 29
+ATXN3	ATXN3	ATXN3	Spinocerebellar ataxia type 3/Machado-Joseph disease	AD				sizes only	
+ATXN7	ATXN7	ATXN7	SCA7	AD	27	37	27	sizes only	gnomAD 32,638 alleles: 0.02 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 14
+ATXN7_GCC	ATXN7_GCC	ATXN7	Spinocerebellar ataxia type 7	AD				not assessable	
+ATXN8OS	ATXN8OS	ATXN8OS	Spinocerebellar ataxia type 8	AD				not assessable	
+ATXN8OS_CTA	ATXN8OS_CTA	ATXN8OS	Spinocerebellar ataxia type 8	AD				not assessable	
+BCLAF3	BCLAF3	BCLAF3	FRAXG	XR	23	482	23	not assessable	gnomAD 23,138 alleles: 0.30 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 22
+BEAN1	BEAN1	BEAN1	Spinocerebellar ataxia type 31	AD				not assessable	
+C11ORF80	C11ORF80	C11ORF80						sizes only	
+C9ORF72	C9ORF72	C9ORF72						not assessable	
+CACNA1A	CACNA1A	CACNA1A	SCA6	AD	18	21	18	sizes only	gnomAD 32,642 alleles: 0.01 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 14
+CBL	CBL	CBL	JBS	AD	79	101	79	sizes only	gnomAD 32,652 alleles: 0.00 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 24
+CNBP	CNBP	CNBP	DM2	AD	26	75	28	not assessable	gnomAD 32,652 alleles: 0.86 % above the normal maximum, 0.02 % in the pathogenic range, 99.5th percentile 28
+CNBP_CA	CNBP_CA	CNBP	Myotonic dystrophy type 2	AD				not assessable	
+CNBP_CAGA	CNBP_CAGA	CNBP	Myotonic dystrophy type 2	AD				not assessable	
+COMP	COMP	COMP	EDM1, PSACH	AD	5	6	5	screened	gnomAD 32,652 alleles: 0.01 % above the normal maximum, 0.01 % in the pathogenic range, 99.5th percentile 5
+CSNK1E	CSNK1E	CSNK1E	Progressive Myoclonic Epilepsy and Developmental and Epileptic Encephalopathy	AD				not assessable	
+CSTB	CSTB	CSTB	EPM1	AR	3	30	4	not assessable	gnomAD 32,650 alleles: 0.59 % above the normal maximum, 0.04 % in the pathogenic range, 99.5th percentile 4
+DAB1	DAB1	DAB1	Spinocerebellar ataxia type 37	AD				not assessable	
+DIP2B	DIP2B	DIP2B	FRA12A	AD	23	273	35	not assessable	gnomAD 32,652 alleles: 2.39 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 35
+DMD	DMD	DMD	DMD	XR	33	59	111	not assessable	gnomAD 23,068 alleles: 6.49 % above the normal maximum, 6.21 % in the pathogenic range, 99.5th percentile 111
+DMPK	DMPK	DMPK	DM1	AD	34	50	34	screened	gnomAD 32,652 alleles: 0.14 % above the normal maximum, 0.02 % in the pathogenic range, 99.5th percentile 29
+EIF4A3	EIF4A3	EIF4A3	Richieri-Costa-Pereira syndrome	AR				sizes only	
+EP400	EP400	EP400	Spinocerebellar ataxia	AD				sizes only	
+FAM193B	FAM193B	FAM193B	OPDM	AD	50	194	50	not assessable	gnomAD 28,064 alleles: 0.33 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 42
+FGF14	FGF14	FGF14	SCA27B	AD	179	320	179	not assessable	gnomAD 32,628 alleles: 0.02 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 126
+FMR1	FMR1	FMR1	FXS, FXTAS, POF1	XD	44	201	56	not assessable	gnomAD 23,098 alleles: 1.51 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 56
+FOXL2	FOXL2	FOXL2	BPES	AD,AR	14	15	14	screened	gnomAD 32,646 alleles: 0.14 % above the normal maximum, 0.14 % in the pathogenic range, 99.5th percentile 14
+FRA10AC1	FRA10AC1	FRA10AC1						not assessable	
+FRA10AC1_CCA	FRA10AC1_CCA	FRA10AC1						not assessable	
+FXN	FXN	FXN	Friedreich ataxia	AR				not assessable	
+FXN_A	FXN_A	FXN	Friedreich ataxia	AR				not assessable	
+GIPC1	GIPC1	GIPC1	OPDM2	AD	32	73	34	not assessable	gnomAD 32,650 alleles: 0.56 % above the normal maximum, 0.04 % in the pathogenic range, 99.5th percentile 34
+GLS	GLS	GLS	GDPAG	AR	38	680	38	sizes only	gnomAD 32,652 alleles: 0.02 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 24
+HOXA13_1	HOXA13_1	HOXA13_1	HFG-I	AD	14	22	78	sizes only	gnomAD 32,622 alleles: 6.12 % above the normal maximum, 5.74 % in the pathogenic range, 99.5th percentile 78
+HOXA13_2	HOXA13_2	HOXA13_2	HFG-II	AD	12	18	88	not assessable	gnomAD 32,618 alleles: 7.79 % above the normal maximum, 7.68 % in the pathogenic range, 99.5th percentile 88
+HOXA13_3	HOXA13_3	HOXA13_3	HFG-III	AD	18	22	71	not assessable	gnomAD 32,632 alleles: 3.96 % above the normal maximum, 3.17 % in the pathogenic range, 99.5th percentile 71
+HOXD13	HOXD13	HOXD13	SPD1	AD	15	22	15	screened	gnomAD 32,650 alleles: 0.09 % above the normal maximum, 0.01 % in the pathogenic range, 99.5th percentile 15
+HTT	HTT	HTT	HD	AD	26	36	31	screened	gnomAD 32,652 alleles: 2.62 % above the normal maximum, 0.06 % in the pathogenic range, 99.5th percentile 31
+HTT_CCG	HTT_CCG	HTT	Huntington disease	AD				not assessable	
+JPH3	JPH3	JPH3	HDL2	AD	28	40	28	screened	gnomAD 32,652 alleles: 0.10 % above the normal maximum, 0.01 % in the pathogenic range, 99.5th percentile 27
+LRP12	LRP12	LRP12	OPDM1	AD	45	50	45	not assessable	gnomAD 32,646 alleles: 0.01 % above the normal maximum, 0.01 % in the pathogenic range, 99.5th percentile 17
+MARCHF6	MARCHF6	MARCHF6	Familial adult myoclonic epilepsy type 3	AD				not assessable	
+NAXE	NAXE	NAXE	NME	AR	7	200	7	screened	gnomAD 28,070 alleles: 0.19 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 7
+NIPA1	NIPA1	NIPA1	ALS	AD	10	11	10	not assessable	gnomAD 32,644 alleles: 0.14 % above the normal maximum, 0.14 % in the pathogenic range, 99.5th percentile 10
+NOP56	NOP56	NOP56	SCA36	AD	14	650	14	sizes only	gnomAD 32,650 alleles: 0.01 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 11
+NOP56_CGCCTG	NOP56_CGCCTG	NOP56	Spinocerebellar ataxia type 36	AD				sizes only	
+NOTCH2NLA	NOTCH2NLA	NOTCH2NLA						sizes only	
+NOTCH2NLC	NOTCH2NLC	NOTCH2NLC	NIID	AD	37	66	37	sizes only	gnomAD 32,556 alleles: 0.33 % above the normal maximum, 0.02 % in the pathogenic range, 99.5th percentile 34
+NUTM2B-AS1	NUTM2B-AS1	NUTM2B-AS1	OPML1	AD	16	161	17	screened	gnomAD 32,614 alleles: 1.20 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 17
+PABPN1	PABPN1	PABPN1	Oculopharyngeal muscular dystrophy	AD,AR				sizes only	
+PHOX2B	PHOX2B	PHOX2B	CCHS	AD	20	26	20	not assessable	gnomAD 32,652 alleles: 0.43 % above the normal maximum, 0.32 % in the pathogenic range, 99.5th percentile 20
+PPP2R2B	PPP2R2B	PPP2R2B	SCA12	AD	32	51	32	screened	gnomAD 32,652 alleles: 0.02 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 20
+PRDM12	PRDM12	PRDM12	HSAN-VIII	AR	14	18	14	not assessable	gnomAD 32,646 alleles: 0.21 % above the normal maximum, 0.02 % in the pathogenic range, 99.5th percentile 14
+PRE-MIR7-2	PRE-MIR7-2	PRE-MIR7-2	CHNG3	AD	4	5	4	not assessable	gnomAD 28,070 alleles: 0.01 % above the normal maximum, 0.01 % in the pathogenic range, 99.5th percentile 4
+PRNP	PRNP	PRNP	Creutzfeldt-Jakob disease and Gerstmann-Straussler-Scheinker syndrome	AD				sizes only	
+PRNP_CCTCAGGGCGGTGGTGGCTGGGGGCAG	PRNP_CCTCAGGGCGGTGGTGGCTGGGGGCAG	PRNP	Creutzfeldt-Jakob disease and Gerstmann-Straussler-Scheinker syndrome	AD				sizes only	
+RAI1	RAI1	RAI1	Familial adult myoclonic epilepsy type 8	AD				not assessable	
+RAPGEF2	RAPGEF2	RAPGEF2	FAME7	AD	59	60	59	not assessable	gnomAD 32,656 alleles: 0.06 % above the normal maximum, 0.06 % in the pathogenic range, 99.5th percentile 38
+RFC1	RFC1	RFC1	CANVAS	AR	11	400	83	not assessable	gnomAD 32,650 alleles: 51.70 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 83
+RILPL1	RILPL1	RILPL1	OPDM4	AD	16	120	16	not assessable	gnomAD 32,646 alleles: 0.05 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 13
+RUNX2	RUNX2	RUNX2	Cleidocranial dysplasia	AD				sizes only	
+SAMD12	SAMD12	SAMD12	Familial adult myoclonic epilepsy type 1	AD				not assessable	
+SOX3	SOX3	SOX3	XLID, PHPX	XR	15	22	35	sizes only	gnomAD 23,146 alleles: 0.58 % above the normal maximum, 0.52 % in the pathogenic range, 99.5th percentile 35
+STARD7	STARD7	STARD7	Familial adult myoclonic epilepsy 2	AD				not assessable	
+TBP	TBP	TBP	SCA17	AD	40	49	40	screened	gnomAD 32,652 alleles: 0.32 % above the normal maximum, 0.01 % in the pathogenic range, 99.5th percentile 40
+TBX1	TBX1	TBX1	TOF	AD	15	25	15	screened	gnomAD 32,648 alleles: 0.29 % above the normal maximum, 0.16 % in the pathogenic range, 99.5th percentile 15
+TCF4	TCF4	TCF4	FECD3	AD	39	51	92	not assessable	gnomAD 32,650 alleles: 2.90 % above the normal maximum, 2.40 % in the pathogenic range, 99.5th percentile 92
+THAP11	THAP11	THAP11	SCA51	AD	38	45	38	screened	gnomAD 32,652 alleles: 0.02 % above the normal maximum, 0.01 % in the pathogenic range, 99.5th percentile 37
+TMEM185A	TMEM185A	TMEM185A						not assessable	
+TMEM185A_CGCCGT	TMEM185A_CGCCGT	TMEM185A						not assessable	
+TNRC6A	TNRC6A	TNRC6A	Familial adult myoclonic epilepsy type 6	AD				not assessable	
+VWA1	VWA1	VWA1	HMNR7	AR	2	3	2	not assessable	gnomAD 32,652 alleles: 0.04 % above the normal maximum, 0.04 % in the pathogenic range, 99.5th percentile 2
+XYLT1	XYLT1	XYLT1	Baratela-Scott Syndrome/Desbuquois dysplasia 2	AR				not assessable	
+YEATS2	YEATS2	YEATS2	FAME4	AD	999	1000	999	not assessable	gnomAD 32,642 alleles: 0.00 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 51
+ZFHX3	ZFHX3	ZFHX3	SCA4	AD	26	46	26	screened	gnomAD 32,650 alleles: 0.07 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 23
+ZIC2	ZIC2	ZIC2	HPE5	AD	15	25	17	screened	gnomAD 32,650 alleles: 0.81 % above the normal maximum, 0.16 % in the pathogenic range, 99.5th percentile 17
+ZIC3	ZIC3	ZIC3	VACTERLX	XR	10	12	11	screened	gnomAD 23,148 alleles: 0.68 % above the normal maximum, 0.48 % in the pathogenic range, 99.5th percentile 11
+ZNF713	ZNF713	ZNF713	FRA7A	AD	22	450	28	not assessable	gnomAD 32,650 alleles: 1.09 % above the normal maximum, 0.00 % in the pathogenic range, 99.5th percentile 28

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Repeat expansions in an exome: ExpansionHunter 5 on the STRchive disease loci, with what an exome can assess.
+"""Repeat expansions in an exome: ExpansionHunter 5 on the disease repeats, with what an exome can assess.
 
-ExpansionHunter (Illumina, Apache-2.0) sizes the repeats of the STRchive catalogue (Dashnow lab, MIT; data/
-strchive_catalog.grch38.json, Ensembl chromosome names). data/repeat_loci.tsv says, per repeat, what the validation
-on 1000 Genomes exomes against the same people's genomes found (tests/repeats_eval.py, README section 7):
-* screened: sized reliably from an exome, STRchive's normal / pathogenic ranges fit the catalogue's counts in healthy
-  people, and simulated expansions were flagged; each genotype is classified normal, possible expansion (an allele
-  above the normal maximum) or in the pathogenic range. Expansions longer than the reads are often underestimated,
+ExpansionHunter (Illumina, Apache-2.0) sizes the 86 disease repeats as gnomAD v3.1.3 defines them (data/
+repeat_catalog.grch38.json, CC0; gnomAD published these repeats' genotypes for 18,511 genomes), with the normal and
+pathogenic ranges of STRchive (Dashnow lab, MIT) where STRchive defines the repeat over the same region.
+data/repeat_loci.tsv says, per repeat, what the validation found (data/build_repeat_loci.py, tests/repeats_eval.py,
+README section 7; GIAB exomes of the workflow's kit against genomes, Mendelian checks, simulated expansions):
+* screened: sized reliably from an exome, STRchive's ranges fit gnomAD's counts (at most 0.5 % of its alleles in
+  the pathogenic range), and simulated expansions were flagged; each genotype is classified normal, possible
+  expansion (an allele above the normal maximum or gnomAD's 99.5th percentile, the higher, so that at most 0.5 % of
+  healthy alleles are flagged) or in the pathogenic range. Expansions longer than the reads are often underestimated,
   so a possible expansion needs a targeted test (repeat-primed PCR);
 * sizes only: sized reliably, but the ranges do not fit the counts or simulated expansions were missed: sizes
   without a classification, and an expansion is not excluded;
@@ -29,7 +32,7 @@ import time
 
 VERSION = "0.1.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
-CATALOG = os.path.join(HERE, "data", "strchive_catalog.grch38.json")
+CATALOG = os.path.join(HERE, "data", "repeat_catalog.grch38.json")
 LOCI = os.path.join(HERE, "data", "repeat_loci.tsv")
 COLS = ["variant", "gene", "disease", "inheritance", "status", "genotype", "confidence_interval", "normal_max",
         "pathogenic_min", "class", "spanning_reads", "flanking_reads", "inrepeat_reads", "locus_coverage", "note"]
@@ -41,9 +44,9 @@ def load_loci(path=LOCI):
         if line.startswith("#"):
             continue
         t = line.rstrip("\n").split("\t")
-        r = dict(zip(["variant", "locus", "gene", "disease", "inheritance", "normal_max", "pathogenic_min", "status",
-                      "validation"], t))
-        for k in ("normal_max", "pathogenic_min"):
+        r = dict(zip(["variant", "locus", "gene", "disease", "inheritance", "normal_max", "pathogenic_min",
+                      "flag_above", "status", "validation"], t))
+        for k in ("normal_max", "pathogenic_min", "flag_above"):
             r[k] = int(r[k]) if r[k] not in ("", "None") else None
         out[r["variant"]] = r
     return out
@@ -57,10 +60,12 @@ def sex_of(bam):
     return "male" if x and y / x > 0.02 else "female"
 
 
-def classify(alleles, nmax, pmin):
-    if nmax is None or pmin is None:
+def classify(alleles, flag, pmin):
+    """normal / possible expansion (above flag: the normal maximum or gnomAD's 99.5th percentile, the higher) /
+    pathogenic range (STRchive's pathogenic minimum)."""
+    if flag is None or pmin is None:
         return ""
-    cls = ["pathogenic range" if a >= pmin else ("possible expansion" if a > nmax else "normal") for a in alleles]
+    cls = ["pathogenic range" if a >= pmin else ("possible expansion" if a > flag else "normal") for a in alleles]
     order = {"normal": 0, "possible expansion": 1, "pathogenic range": 2}
     return max(cls, key=lambda c: order[c])
 
@@ -95,7 +100,8 @@ def rows_from(eh_json, loci):
             al = [int(x) for x in g.split("/")] if g else []
             irr = total(var.get("CountsOfInrepeatReads"))
             st = meta["status"]
-            cls = classify(al, meta["normal_max"], meta["pathogenic_min"]) if st == "screened" and al else ""
+            flag = meta["flag_above"] if meta["flag_above"] is not None else meta["normal_max"]
+            cls = classify(al, flag, meta["pathogenic_min"]) if st == "screened" and al else ""
             note = []
             if irr:
                 note.append(f"{irr} reads entirely inside the repeat: an allele longer than the reads (size estimated)")

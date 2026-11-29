@@ -10,7 +10,7 @@ run with BWA-MEM (GRCh38 primary assembly), as the workflow aligns, and merged w
 reads at the locus (a heterozygote). ExpansionHunter then sizes the repeat. Reported: the larger allele called,
 whether it is in the pathogenic range, and the reads that lie entirely in the repeat.
 
-    repeats_simulate.py --catalog strchive_catalog.grch38.json --loci repeat_loci.tsv --reference ref.fa
+    repeats_simulate.py --catalog repeat_catalog.grch38.json --loci repeat_loci.tsv --reference ref.fa
         --bwa-index Homo_sapiens.GRCh38.dna.primary_assembly.fa --bams DIR --out DIR --eh ExpansionHunter --bwa bwa
 """
 import argparse
@@ -49,8 +49,8 @@ def main(argv=None):
     loci = [l.rstrip("\n").split("\t") for l in open(a.loci) if not l.startswith("#")]
     cases = []
     for t in loci:
-        vid, _loc, gene, _dis, _inh, nmax, pmin, status = t[:8]
-        if status != "interpretable" or vid not in cat or pmin in ("", "None"):
+        vid, _loc, gene, _dis, _inh, nmax, pmin, _flag, status = t[:9]
+        if status not in ("interpretable", "screened", "candidate") or vid not in cat or pmin in ("", "None"):
             continue
         x, reg = cat[vid]
         mot = motif_of(x["LocusStructure"]) if len(x["LocusStructure"].split(")")) <= 2 else None

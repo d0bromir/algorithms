@@ -11,13 +11,13 @@ rep = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rep)
 
 LOCI = """# test
-#variant\tlocus\tgene\tdisease\tinheritance\tnormal_max\tpathogenic_min\tstatus\tvalidation
-HD_HTT_4:1-2\tHD_HTT\tHTT\tHuntington disease\tAD\t26\t36\tscreened\t
-HD_HTT_4:3-4\tHD_HTT\tHTT\tHuntington disease\tAD\t\t\tsizes only\t
-SCA1_ATXN1\tSCA1_ATXN1\tATXN1\tSCA1\tAD\t35\t39\tscreened\t
-SCA2_ATXN2\tSCA2_ATXN2\tATXN2\tSCA2\tAD\t28\t35\tscreened\t
-SCA3_ATXN3\tSCA3_ATXN3\tATXN3\tSCA3\tAD\t44\t60\tsizes only\t
-FXS_FMR1\tFXS_FMR1\tFMR1\tFragile X syndrome\tXD\t44\t200\tnot assessable\t
+#variant\tlocus\tgene\tdisease\tinheritance\tnormal_max\tpathogenic_min\tflag_above\tstatus\tvalidation
+HD_HTT_4:1-2\tHD_HTT\tHTT\tHuntington disease\tAD\t26\t36\t27\tscreened\t
+HD_HTT_4:3-4\tHD_HTT\tHTT\tHuntington disease\tAD\t\t\t\tsizes only\t
+SCA1_ATXN1\tSCA1_ATXN1\tATXN1\tSCA1\tAD\t35\t39\t36\tscreened\t
+SCA2_ATXN2\tSCA2_ATXN2\tATXN2\tSCA2\tAD\t28\t35\t28\tscreened\t
+SCA3_ATXN3\tSCA3_ATXN3\tATXN3\tSCA3\tAD\t44\t60\t44\tsizes only\t
+FXS_FMR1\tFXS_FMR1\tFMR1\tFragile X syndrome\tXD\t44\t200\t\tnot assessable\t
 """
 
 

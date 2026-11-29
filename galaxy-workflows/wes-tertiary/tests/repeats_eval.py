@@ -1,123 +1,112 @@
 #!/usr/bin/env python3
-"""Evaluate repeat sizing from exomes (ExpansionHunter with the STRchive catalogue) against the same people's genomes.
+"""Evaluate repeat sizing from exomes (ExpansionHunter 5 with the gnomAD repeat definitions) and set each status.
 
-Panel: the 1000 Genomes people of tests/haplogroup_panel_1kg.tsv; tests/repeats_fetch.sh fetched the reads of the
-STRchive loci (+-1.5 kb) from each GRCh38 exome CRAM and 30x genome CRAM. ExpansionHunter 5 runs on both with the
-STRchive hg38 catalogue; the genome call is the truth (ExpansionHunter's validated setting).
-Per locus, on the tuning half (even panel positions) and reported on the held-out half (odd):
-* assessable from an exome: exome call rate >= --min-call-rate and both alleles within one repeat unit of the genome
-  call in >= --min-concordance of the samples called in both;
-* interpretable with STRchive's ranges: at most --max-above-normal of the genome alleles of these (healthy)
-  people above STRchive's NormalMax (otherwise the catalogue counts and the ranges disagree at that locus, e.g. a
-  region wider than the tract the ranges refer to).
+Exomes: the GIAB exomes of the workflow's own kit (IDT, 2x151 bp; --giab: ExpansionHunter JSONs with
+tools/wes_repeats/data/repeat_catalog.grch38.json). The 1000 Genomes exomes (76-101 bp reads, 2010-2012) are not
+used: a repeat longer than the read cannot be spanned, so they do not represent current exomes.
+Truth: gnomAD v3.1.3's ExpansionHunter genotypes (--gnomad, CC0) of the PCR-free genomes of NA12891 and NA12892 (HG001's
+parents, the GIAB exomes with a gnomAD genome; same repeat definitions), and HG001's Mendelian consistency with them.
+A repeat is
+* assessable: typed in all but at most one GIAB exome, no parent's exome genotype more than one unit from the
+  genome's (at least one compared), and no Mendelian error in HG001 (each allele within one unit of an allele of
+  each parent);
+* screened: also with STRchive ranges on the same region, at most 0.5 % of gnomAD's alleles in the pathogenic
+  range (ranges that fit the counts), and simulated expansions (--simulation, tests/repeats_simulate.py) flagged in
+  >= 3 of 4 in the tuning backgrounds HG003 and HG006 (larger allele above the flag threshold, or reads inside the
+  repeat); the NA12892 background is held out;
+* sizes only: assessable but not screened; not assessable: the rest.
 
-    repeats_eval.py --eh ExpansionHunter --catalog STRchive.hg38.expansionhunter.json --ranges STRchive.hg38.stranger.json
-        --reference GRCh38_full_analysis_set_plus_decoy_hla.fa --panel panel.tsv --bams DIR --out DIR
+    repeats_eval.py --giab DIR --gnomad gnomAD_STR_genotypes.tsv.gz --loci repeat_loci.tsv --simulation simulate.json
+        --out repeats_eval.json
 """
 import argparse
 import collections
-import concurrent.futures
+import glob
+import gzip
 import json
 import os
-import statistics
-import subprocess
-import time
+import re
+
+PARENTS = ("NA12891", "NA12892")
 
 
-def run_eh(eh, bam, ref, cat, prefix):
-    if not os.path.exists(prefix + ".json"):
-        t0 = time.time()
-        subprocess.run([eh, "--reads", bam, "--reference", ref, "--variant-catalog", cat, "--output-prefix", prefix,
-                        "--threads", "2"], capture_output=True, check=False)
-        open(prefix + ".time", "w").write(f"{time.time() - t0:.2f}\n")
-    if not os.path.exists(prefix + ".json"):
-        return {}
-    d = json.load(open(prefix + ".json"))
+def parse_eh(path):
     out = {}
-    for loc, v in d.get("LocusResults", {}).items():
+    for _loc, v in json.load(open(path)).get("LocusResults", {}).items():
         for vid, var in v.get("Variants", {}).items():
             g = var.get("Genotype")
-            if g:
-                out[vid] = sorted(int(x) for x in g.split("/"))
+            sp = sum(int(b) for _a, b in re.findall(r"\((\d+), (\d+)\)", var.get("CountsOfSpanningReads", "") or ""))
+            out[vid] = (sorted(int(x) for x in g.split("/")) if g else None, sp)
     return out
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    for k in ("eh", "catalog", "ranges", "reference", "panel", "bams", "out"):
+    for k in ("giab", "gnomad", "loci", "simulation", "out"):
         ap.add_argument("--" + k, required=True)
-    ap.add_argument("--min-call-rate", type=float, default=0.8)
-    ap.add_argument("--min-concordance", type=float, default=0.9)
-    ap.add_argument("--max-above-normal", type=float, default=0.02)
-    ap.add_argument("--workers", type=int, default=16)
     a = ap.parse_args(argv)
-    os.makedirs(a.out, exist_ok=True)
-    ranges = {x["LocusId"]: x for x in json.load(open(a.ranges))}
-    vids = {}
-    for x in json.load(open(a.catalog)):
-        ids = x.get("VariantId") or [x["LocusId"]]
-        for v in (ids if isinstance(ids, list) else [ids]):
-            vids[v] = x["LocusId"]
-    panel = [l.split("\t")[0] for l in open(a.panel) if l.strip()]
-    jobs = [(s, k) for s in panel for k in ("ex", "wgs") if os.path.exists(os.path.join(a.bams, f"{s}.{k}.bam.bai"))]
-    calls = collections.defaultdict(dict)
-    with concurrent.futures.ThreadPoolExecutor(a.workers) as ex:
-        futs = {ex.submit(run_eh, a.eh, os.path.join(a.bams, f"{s}.{k}.bam"), a.reference, a.catalog,
-                          os.path.join(a.out, f"{s}.{k}")): (s, k) for s, k in jobs}
-        for f in concurrent.futures.as_completed(futs):
-            s, k = futs[f]
-            calls[k][s] = f.result()
-    both = [s for s in panel if s in calls["ex"] and s in calls["wgs"]]
-    secs = [float(open(os.path.join(a.out, f"{s}.ex.time")).read()) for s in both
-            if os.path.exists(os.path.join(a.out, f"{s}.ex.time"))]
-    print(f"{len(both)} people with exome and genome slices; ExpansionHunter on an exome slice: median "
-          f"{statistics.median(secs):.1f} s" if secs else "")
-    half = {"tuning": [s for i, s in enumerate(both) if i % 2 == 0], "held-out": [s for i, s in enumerate(both) if i % 2 == 1]}
-
-    def stats(vid, people):
-        n = len(people)
-        g = [calls["wgs"][s].get(vid) for s in people]
-        e = [calls["ex"][s].get(vid) for s in people]
-        called = [(x, y) for x, y in zip(e, g) if x and y]
-        conc = sum(1 for x, y in called if all(abs(p - q) <= 1 for p, q in zip(x, y)))
-        exact = sum(1 for x, y in called if x == y)
-        locus = vids.get(vid, vid)
-        nmax = (ranges.get(locus) or {}).get("NormalMax")
-        alle = [v for x in g if x for v in x]
-        above = sum(1 for v in alle if nmax is not None and v > nmax) / len(alle) if alle and nmax is not None else None
-        return {"exome_call_rate": sum(1 for x in e if x) / n, "genome_call_rate": sum(1 for x in g if x) / n,
-                "within1": conc / len(called) if called else None, "exact": exact / len(called) if called else None,
-                "n_both": len(called), "above_normal": above, "normal_max": nmax,
-                "pathologic_min": (ranges.get(locus) or {}).get("PathologicMin")}
-
-    sel = {}
-    for vid in sorted(vids):
-        t = stats(vid, half["tuning"])
-        ok = t["exome_call_rate"] >= a.min_call_rate and t["within1"] is not None and t["within1"] >= a.min_concordance \
-            and t["n_both"] >= 10
-        interp = ok and t["above_normal"] is not None and t["above_normal"] <= a.max_above_normal
-        sel[vid] = (ok, interp, t)
-    print(f"== chosen on the tuning half: {sum(v[0] for v in sel.values())} of {len(sel)} repeats assessable from "
-          f"these exomes, {sum(v[1] for v in sel.values())} of them interpretable with STRchive's ranges")
-    print("repeat                         | tuning: exome calls, within 1 unit | held-out: exome calls, within 1, exact"
-          " | genome alleles above normal | status")
+    ex = {os.path.basename(p)[:-5]: parse_eh(p) for p in glob.glob(os.path.join(a.giab, "*.json"))}
+    gn = collections.defaultdict(dict)
+    with gzip.open(a.gnomad, "rt") as f:
+        ix = {h: i for i, h in enumerate(f.readline().rstrip("\n").split("\t"))}
+        for line in f:
+            t = line.rstrip("\n").split("\t")
+            sid = t[ix["PublicSampleId"]] if len(t) > ix["PublicSampleId"] else ""
+            if sid in PARENTS and t[ix["Allele1"]].isdigit():
+                al = [int(t[ix["Allele1"]])] + ([int(t[ix["Allele2"]])] if t[ix["Allele2"]].isdigit() else [])
+                gn[sid][t[ix["Id"]]] = (sorted(al), t[ix["Filter"]])
+    loci = {}
+    for l in open(a.loci):
+        if l.startswith("#"):
+            continue
+        t = l.rstrip("\n").split("\t")
+        loci[t[0]] = {"gene": t[2], "nmax": t[5], "pmin": t[6], "flag": t[7], "validation": t[9]}
+    sim = collections.defaultdict(list)
+    if os.path.exists(a.simulation):
+        for b, vid, _g, _pmin, _size, big, _gt, _ci, irr in json.load(open(a.simulation)):
+            fl = loci.get(vid, {}).get("flag")
+            hit = (big is not None and fl not in ("", None) and big > int(fl)) or irr > 0
+            sim[(vid, b in ("HG003", "HG006"))].append(hit)
     rows = []
-    for vid, (ok, interp, t) in sorted(sel.items(), key=lambda x: (not x[1][0], x[0])):
-        h = stats(vid, half["held-out"])
-        status = "interpretable" if interp else ("sizes only (ranges disagree)" if ok else "not assessable")
-        rows.append({"variant": vid, "locus": vids[vid], "status": status, "tuning": t, "held_out": h})
-        if ok or t["exome_call_rate"] > 0.3:
-            f = lambda x: "-" if x is None else f"{100 * x:.0f}%"
-            print(f"{vid:30s} | {f(t['exome_call_rate'])}, {f(t['within1'])} | {f(h['exome_call_rate'])}, "
-                  f"{f(h['within1'])}, {f(h['exact'])} (n={h['n_both']}) | {f(h['above_normal'])} | {status}")
-    for part in ("held-out",):
-        oks = [r for r in rows if r["status"] != "not assessable"]
-        pooled = [r["held_out"] for r in oks if r["held_out"]["within1"] is not None]
-        n = sum(x["n_both"] for x in pooled)
-        w = sum(x["within1"] * x["n_both"] for x in pooled)
-        print(f"{part}: {len(oks)} assessable repeats; {w:.0f}/{n} calls ({100 * w / max(1, n):.1f} %) within one unit "
-              "of the genome")
-    json.dump(rows, open(os.path.join(a.out, "repeats_eval.json"), "w"), indent=1)
+    for vid, m in sorted(loci.items()):
+        typed = sum(1 for s in ex.values() if (s.get(vid) or (None,))[0])
+        par = []
+        for p in PARENTS:
+            e, g = (ex.get(p, {}).get(vid) or (None,))[0], (gn[p].get(vid) or (None,))[0]
+            par.append(None if not e or not g or len(e) != len(g) else all(abs(x - y) <= 1 for x, y in zip(e, g)))
+        child = (ex.get("HG001", {}).get(vid) or (None,))[0]
+        mom, dad = (ex.get("NA12892", {}).get(vid) or (None,))[0], (ex.get("NA12891", {}).get(vid) or (None,))[0]
+        mend = None
+        if child and mom and dad and len(child) == 2:
+            fits = lambda c, pa: any(abs(c - x) <= 1 for x in pa)
+            mend = (fits(child[0], mom) and fits(child[1], dad)) or (fits(child[0], dad) and fits(child[1], mom))
+        # few exomes have a genome truth: no observed disagreement, at least one parent confirmed, no Mendelian error
+        assess = typed >= len(ex) - 1 and False not in par and True in par and mend is not False
+        m_path = re.search(r"([\d.]+) % in the pathogenic range", m["validation"] or "")
+        ranges_ok = m["pmin"] not in ("", None) and m_path is not None and float(m_path.group(1)) <= 0.5
+        s_t, s_h = sim.get((vid, True), []), sim.get((vid, False), [])
+        flagged = len(s_t) >= 2 and sum(s_t) >= 0.75 * len(s_t)
+        status = "screened" if assess and ranges_ok and flagged else ("sizes only" if assess else "not assessable")
+        rows.append({"variant": vid, "gene": m["gene"], "status": status, "giab_typed": f"{typed}/{len(ex)}",
+                     "parents_vs_genome": par, "mendelian": mend, "ranges": ranges_ok,
+                     "simulated_tuning": f"{sum(s_t)}/{len(s_t)}", "simulated_held_out": f"{sum(s_h)}/{len(s_h)}",
+                     "flag_above": m["flag"], "pathogenic_min": m["pmin"]})
+    show = [r for r in rows if r["status"] != "not assessable" or r["giab_typed"].split("/")[0] not in ("0", "1")]
+    print("repeat          status          GIAB typed | parents vs genome | HG001 Mendelian | ranges fit | "
+          "simulated flagged (tuning; held-out)")
+    for r in sorted(show, key=lambda r: ({"screened": 0, "sizes only": 1}.get(r["status"], 2), r["variant"])):
+        print(f"{r['variant']:15s} {r['status']:15s} {r['giab_typed']:>5s} | {r['parents_vs_genome']} | {r['mendelian']} "
+              f"| {r['ranges']} | {r['simulated_tuning']}; {r['simulated_held_out']}")
+    c = collections.Counter(r["status"] for r in rows)
+    pv = [x for r in rows if r["status"] != "not assessable" for x in r["parents_vs_genome"] if x is not None]
+    allpv = [x for r in rows if r["giab_typed"].split("/")[0] not in ("0", "1") for x in r["parents_vs_genome"] if x is not None]
+    print(f"status: {dict(c)}; typed repeats with both a parent's exome and genome genotype: {sum(allpv)}/{len(allpv)} "
+          "within one unit")
+    scr = [r for r in rows if r["status"] == "screened"]
+    h = [tuple(map(int, r["simulated_held_out"].split("/"))) for r in scr]
+    print(f"screened repeats, simulated expansions in the held-out background: {sum(x for x, _ in h)}/"
+          f"{sum(y for _, y in h)} flagged")
+    json.dump(rows, open(a.out, "w"), indent=1)
 
 
 if __name__ == "__main__":
