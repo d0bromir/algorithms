@@ -1,0 +1,61 @@
+<tool id="wes_cyp2d6" name="CYP2D6 copy number" version="0.1.0+galaxy0" profile="23.0">
+    <description>gene deletion (*5), duplications and *68 hybrids from an exome</description>
+    <requirements>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_cyp2d6.py' --help | head -1</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$bam' input.bam &&
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+python3 '$__tool_directory__/wes_cyp2d6.py'
+    --bam input.bam
+    #if $kit:
+        --kit-reference '$kit'
+    #end if
+    --tsv '$sites'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample; all mapping qualities are used."/>
+        <param name="kit" type="data" format="tabular" optional="true" label="CYP2D6 kit reference"
+               help="Built once from the laboratory's exomes of the same capture kit (wes_cyp2d6.py --build-reference kit.tsv a.bam b.bam ..., README section 4j). Without it the call is uncalibrated and the report does not state a copy number."/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="sites" format="tabular" label="${tool.name} on ${on_string}: paralogous sites"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <param name="bam" value="cyp2d6.bam" ftype="bam"/>
+            <param name="kit" value="cyp2d6_kit.tsv" ftype="tabular"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;calibrated&quot;: true"/>
+                    <has_text text="&quot;copies&quot;:"/>
+                </assert_contents>
+            </output>
+            <output name="sites" ftype="tabular">
+                <assert_contents>
+                    <has_text text="pos_cyp2d6"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Counts the copies of CYP2D6 in an exome: a deletion of the whole gene (*5), duplications (*1x2, *2x2, *4x2 ...) and
+the *68 hybrid (CYP2D6 exon 1 on a CYP2D7 body, usually as *68+*4). CYP2D6 and its pseudogene CYP2D7 are 97 %
+identical; at 117 sites where they differ (from Cyrius, Illumina, Apache-2.0) the reads of both genes are counted
+at both positions, and the CYP2D6/CYP2D7 read odds against the kit reference give the CYP2D6 copies.
+
+Star alleles defined by small variants (*4, *10, *41 ...) are not determined here, so the metaboliser status
+follows only for no copy (poor metaboliser) or with the small-variant alleles of the same gene.
+
+**Validation** (README section 7): 1000 Genomes exomes against Cyrius on the same people's 30x genomes.
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1038/s41397-020-00205-5</citation>
+    </citations>
+</tool>
