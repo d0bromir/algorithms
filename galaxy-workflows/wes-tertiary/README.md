@@ -58,7 +58,7 @@ addition follows:
 | `system` | Installs bcftools, bedtools, samtools, tabix, curl, gawk and python3-venv with apt (`--conda`: into a conda environment instead) |
 | `venv` | Creates a Python environment with Ephemeris and BioBlend (`$VENV`, default `~/wes-venv`) |
 | `tools` | Installs the [`tools.yml`](tools.yml) repositories with Ephemeris; already-installed repositories are skipped |
-| `local-tools` | Copies the ten local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
+| `local-tools` | Copies the eleven local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
 | `workflows` | Imports both `.ga` files; with `--update`, adds a new version to workflows already present |
 | `data` | Downloads and builds the section 2 files into `--data-dir`, with a `MANIFEST.tsv` (source, date, size) |
 | `upload` | Uploads the `MANIFEST.tsv` files into a new history and runs *SnpEff download* there |
@@ -366,6 +366,7 @@ The tables show the genotype columns of the first sample (`GEN[0]`); change them
 | `target_mean_depth` | ✔ | | Mean depth per target (mosdepth regions): the input of the CNV calls; collect these as the laboratory's CNV reference panel |
 | `hla_types`, `hla_summary` | ✔ | | HLA class I and II alleles (two fields, quality, G-group equivalents), CPIC pharmacogenomic HLA alleles, HLA disease associations (section 4c) |
 | `mito_calls`, `mito_summary` | ✔ | | mtDNA variants and heteroplasmy; the summary also holds the **mtDNA haplogroup** (HaploGrep3, section 4d) |
+| `cyp2d6_summary`, `cyp2d6_sites` | ✔ | | **CYP2D6 copy number**: deletion (*5), duplications, *68 hybrid (section 4j) |
 | `kir_genes`, `kir_summary` | ✔ | | **KIR genes**: presence, alleles (three digits), A/B genotype, centromeric/telomeric motifs, B-content group, KIR-HLA ligand pairs (section 4e) |
 | `yhaplo_summary`, `yhaplo_lineage` | ✔ | | **Y-chromosome haplogroup** (Yleaf: YFull and ISOGG names, markers, QC) and the derived nodes from the root (section 4d) |
 | `cnv_calls`, `cnv_targets`, `cnv_summary` | ✔ | | Copy-number calls (deletions, duplications with genes, confidence), per-target ratios (for plots and as a parent's input) and a JSON summary (noise, chromosome dosage, sex chromosomes) |
@@ -636,6 +637,36 @@ Since release 0.21 a gene counts as a disease gene for the candidates when GenCC
 gene-disease table **or the HPO annotations** (an OMIM or Orphanet disease) link it to a disease; its inheritance
 comes from the HPO disease when GenCC and the curated table give none. Genes described after GenCC's last curation
 were missed before (73 of the 773 diseases of the benchmark).
+
+## 4j. CYP2D6 copy number
+
+The **CYP2D6** tool (`tools/wes_cyp2d6`, in the FASTQ workflow) counts the copies of CYP2D6: a deletion of the whole
+gene (*5), duplications (*1x2, *2x2, *4x2 ...) and the *68 hybrid (CYP2D6 exon 1 on a CYP2D7 body, usually *68+*4).
+CYP2D6 and its pseudogene CYP2D7 are about 97 % identical and many exome reads there have mapping quality 0, so the
+tool reads the BAM itself with all mapping qualities. At 117 sites where the genes differ (the paralogous sites of
+Cyrius, Illumina, Apache-2.0) it counts the reads of each gene at both genes' positions, so that a read counts for
+the gene it came from wherever the aligner placed it. Exome baits prefer CYP2D6 over CYP2D7 fragments, so the
+CYP2D6/CYP2D7 read odds are compared with a **kit reference**: the median odds at each site, and the median
+CYP2D6 + CYP2D7 exon depth against the coding exons of chr22:40.7-43.5 Mb, of the laboratory's exomes of the same
+capture kit (assumed two copies of each gene; the median tolerates the minority with other copy numbers). Build it
+once, from at least 15 exomes of that kit (30 or more is slightly better; a reference that mixes kits fails,
+section 7):
+
+```
+python3 tools/wes_cyp2d6/wes_cyp2d6.py --build-reference cyp2d6_kit.tsv exome1.bam exome2.bam ...
+```
+
+and give it to the FASTQ workflow (input *CYP2D6 kit reference*). The copies are the mean of the read-odds and the
+depth estimates, a *68 is inferred where exon 1 carries more CYP2D6 than the gene body, and the cut-offs between
+copy numbers were set on half of a 1000 Genomes panel. Without the kit reference the call is marked uncalibrated
+and the report does not state a copy number. The report (section 7) states the copies and what they mean for the
+metaboliser status (no copy: poor metaboliser; one: intermediate or poor; three or more: possibly ultrarapid),
+with the CPIC drugs; star alleles defined by small variants (*4, *10, *41 ...) are not determined.
+
+| Output | Content |
+|---|---|
+| *CYP2D6 copy number* (JSON) | Copies, estimate, read-odds and depth estimates, *68 hybrid count, per-region copies, sites used |
+| *CYP2D6 paralogous sites* | Reads of each gene at each site, CYP2D6 fraction, copies |
 
 ## 5. Filters and how to change them
 
@@ -1393,6 +1424,49 @@ unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 wit
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
 
+### CYP2D6 copy number (wes_cyp2d6 0.1.0, report 0.22.0)
+
+**Truth**: Cyrius (Chen et al., Pharmacogenomics J 2021; 99.3 % concordant with GeT-RM/PacBio truth) on the
+1000 Genomes 30x genomes, its 2,504 per-sample genotypes (Table S3 of the preprint's supplement). Full CYP2D6
+copies: *5 counts 0, xN counts N, the *68 and *13-type hybrids 0 (they lack the CYP2D6 body), *36-type copies 1.
+**Panel** (`tests/cyp2d6_fetch.sh`, `tests/cyp2d6_eval.py`): the 722 samples whose passing genotype has a deletion,
+duplication or hybrid and 722 others at random; 1,441 have a GRCh38 exome CRAM, of which chr22:40.6-43.6 Mb was
+fetched. The 1000 Genomes exomes come from several capture kits, so each exome was calibrated with the K tuning
+exomes of the most similar control-exon depth profile (never itself), as a laboratory builds one reference from
+its exomes of one kit. Settings were chosen on the tuning half (even positions) by exact calls: the mean of the
+read-odds and depth estimates, at least 20 reads per site, K = 60, *68 threshold 0.6, cut-offs 0.35 / 1.1 / 2.3 /
+3.45 / 5.25.
+
+| Held-out half (720 exomes) | Result |
+|---|---|
+| Exact CYP2D6 copy number (0, 1, 2, 3, 4, 5+) | 620/720 (86.1 %); tuning half 87.5 % |
+| Deletion (< 2 copies) found / false | 85/94 (90.4 %) / 4 of 626 (0.6 %) |
+| Duplication (> 2 copies) found / false | 167/209 (79.9 %) / 17 of 511 (3.3 %) |
+| *68 hybrid found / false | 46/53 (86.8 %) / 77 of 667 (11.5 %): shown as possible, low confidence |
+| CYP2D7 3' end (*36) | not detected (the exon 9 sites are rarely covered by exomes) |
+| Time; memory | 0.6 s per exome (median; 0.2-0.3 s on the GIAB BAMs); 12 MB |
+
+Errors concentrate in East Asian populations (CDX, CHB, CHS: about 50-65 % exact), where *36+*10 tandems are
+common and three-copy genotypes were often called two. How many exomes the kit reference needs (held-out half, each
+exome against its K most similar tuning exomes, cut-offs refitted for each K):
+
+| Kit reference | Exact copies | Deletions found / false | Duplications found / false |
+|---|---|---|---|
+| 5 exomes | 77.2 % | 80.9 % / 1.8 % | 74.2 % / 6.8 % |
+| 10 exomes | 82.1 % | 91.5 % / 2.4 % | 75.1 % / 3.9 % |
+| 15 exomes | 85.3 % | 90.4 % / 0.5 % | 78.5 % / 2.9 % |
+| 30 exomes | 85.8 % | 93.6 % / 0.6 % | 80.4 % / 3.9 % |
+| 60 exomes | 86.7 % | 94.7 % / 0.5 % | 79.9 % / 3.5 % |
+| all 721 tuning exomes (several kits mixed) | 60.7 % | 50.0 % / 2.1 % | 18.2 % / 3.1 % |
+
+The reference must come from exomes of the same capture kit; from about 15 exomes on the results level off.
+
+**GIAB IDT exomes** (the workflow's alignments, each against a kit reference of the other six): HG001 (NA12878,
+GeT-RM *3/*68+*4) was called two copies with a *68, correctly; HG003, HG004, HG006, HG007, NA12891 and NA12892 have
+no independent truth here (2, 3, 4, 3, 2 and 2 copies). A six-exome reference is below the 15 recommended. On
+Galaxy, `wes_cyp2d6` on the HG001 exome took 5 s (two copies and a *68), and the VCF workflow 0.22 with its summary
+ran 16/16 jobs ok in 820 s; the report's pharmacogenomics section and the plain-language summary state the copies.
+
 ### Ranked candidate genes (report 0.21.0)
 
 **Published patients** (`tests/ranking_eval.py`): phenopacket-store 0.1.27 (Monarch Initiative, CC BY 4.0) holds
@@ -1763,7 +1837,9 @@ simulated patients only, and the PanelApp snapshot is as current as the last upd
 it ranks only genes with a reported variant, so a cause the exome misses (section 8) cannot appear. The plain-language summary is fixed wording from
 rules; it states what the report found, not a clinical interpretation, and lists at most five candidates, de novo
 or mosaic variants by name (the rest are counted). Runs of homozygosity from an exome do not show parental
-relatedness unless the total is well above the GIAB range (6–187 Mb). Mosaic variants are found reliably only from about 10–20 %
+relatedness unless the total is well above the GIAB range (6–187 Mb). CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes
+exomes of several kits, misses about 20 % of duplications and does not see *36-type conversions or star alleles
+defined by small variants. Mosaic variants are found reliably only from about 10–20 %
 allele fraction at exome depth (SNVs in the coding exons only; the panel of normals has three exomes; the
 consequence of a call is not annotated); every call needs orthogonal confirmation. KIR typing gives gene content,
 not copy number; KIR2DL5A and KIR2DL5B are the genes most often called present
