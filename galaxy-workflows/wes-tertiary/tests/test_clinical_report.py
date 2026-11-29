@@ -1094,6 +1094,24 @@ def test_literature():
         == ["X:p.Q414VfsX25"]
 
 
+def test_tissue_expression():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    extra = ["--hpo-genes", os.path.join(DATA, "p2g.txt"), "--hpo-terms", "HP:0001250",
+             "--hpo-annotations", os.path.join(DATA, "phenotype.hpoa"), "--summary-txt", txt]
+    base, _ = run_report(extra)
+    rows, html = run_report(extra + ["--expression", os.path.join(DATA, "expression.tsv"),
+                                     "--hpo-organs", os.path.join(DATA, "hpo_organs.tsv")])
+    rk = lambda rs: [r["gene"] for r in rs if r["category"] == "ranked_gene"]
+    assert rk(rows) == rk(base), "expression is context: the ranking does not change"
+    assert "Expression (GTEx v10, median TPM)" in html and "<b>low</b> in the patient's organs (brain 0.2 TPM)" in html
+    genep = [r for r in rows if r["category"] == "ranked_gene" and r["gene"] == "GENEP"][0]
+    assert "GTEx brain 0.2 TPM (low), highest liver 30.0" in " ".join(genep.values())
+    assert "GENEP is little expressed in adult brain, nerve tissue (GTEx), which does not exclude it." in \
+        " ".join(open(txt).read().split())
+    _, html = run_report()
+    assert "Expression (GTEx" not in html
+
+
 def test_identity_and_contamination():
     txt = os.path.join(tempfile.mkdtemp(), "s.txt")
     rows, html = run_report(["--identity", os.path.join(DATA, "identity_summary.json"), "--summary-txt", txt])

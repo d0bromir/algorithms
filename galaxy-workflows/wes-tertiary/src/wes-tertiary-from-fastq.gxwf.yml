@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.25"
+release: "0.26"
 license: MIT
 tags:
   - WES
@@ -304,6 +304,21 @@ inputs:
       Articles per gene and the diseases the literature relates to it, from PubTator3 (data/build_pubtator.py);
       shown in the ranked candidate genes.
     position: {left: 0, top: 6120}
+  "Tissue expression (GTEx organs TSV)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      GTEx v10 gene median TPM per organ (GTEx Portal, open access), built by data/build_expression.py; shown next to
+      the ranked candidate genes for the organs of the patient's phenotype.
+    position: {left: 0, top: 6600}
+  "HPO terms to organs (TSV)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      HPO terms mapped to the GTEx organs of their organ systems (hp.obo, data/build_expression.py).
+    position: {left: 0, top: 6720}
   "Mitochondrial frequencies (gnomAD chrM VCF)":
     type: data
     format: [vcf_bgzip, vcf]
@@ -949,6 +964,8 @@ steps:
       "Functional assays (MaveDB TSV)": "Functional assays (MaveDB TSV)"
       "Literature: variants (PubTator3 TSV)": "Literature: variants (PubTator3 TSV)"
       "Literature: genes (PubTator3 TSV)": "Literature: genes (PubTator3 TSV)"
+      "Tissue expression (GTEx organs TSV)": "Tissue expression (GTEx organs TSV)"
+      "HPO terms to organs (TSV)": "HPO terms to organs (TSV)"
       "Mitochondrial calls (wes_mito TSV)": mito_calling/calls
       "Mitochondrial summary (wes_mito JSON)": mito_calling/summary
       "Population CNVs (gnomAD exome CNV VCF)": "Population CNVs (gnomAD exome CNV VCF)"
