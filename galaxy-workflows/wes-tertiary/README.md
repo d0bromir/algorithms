@@ -678,7 +678,8 @@ with the protein or cDNA change (tmVar3's one-letter form: p.V600E, p.Q435X, p.Q
 from the bulk files of PubTator3 (NCBI, public domain): variant mentions (tmVar3), gene mentions (GNorm2) and
 gene-disease relations (BioREx), with the disease names of MeSH 2025 (NLM; for newer MeSH IDs the most frequent
 mention); only the counts and the ten newest
-PMIDs are kept (variants 21 MB, genes 0.4 MB). Nothing is queried at run time. An article is context, not evidence:
+PMIDs are kept (variants about 20 MB, genes 0.7 MB); articles that mention more than 500 variants (catalogues)
+are not counted. Nothing is queried at run time. An article is context, not evidence:
 the report does not use it for the ACMG classification or the ranking.
 
 ## 5. Filters and how to change them
@@ -1440,21 +1441,26 @@ disease-gene calls into the findings table.
 ### Literature (report 0.23.0, PubTator3 November 2026)
 
 **Against ClinVar** (`tests/pubtator_eval.py`): ClinVar GRCh38 variants of at most 50 bp in one gene, looked up as the
-report does (rsID; gene:p. for missense variants), with the full PubTator3 article sets.
+report does (rsID; gene:p. for missense variants), with the full PubTator3 article sets. Without any filter, half of
+the well-reviewed benign variants had an article: catalogues (supplementary tables of sequencing, frequency and
+association studies) mention hundreds of thousands of variants each. Articles that mention more than a limit of
+variants were therefore not counted; the limit was chosen after this sweep (the build's default had been 50):
 
-| ClinVar variants | With at least one article | Median articles |
-|---|---|---|
-| Pathogenic / likely pathogenic, ≥ 1 star (297,054) | 33.8 % | 4 |
-| Pathogenic / likely pathogenic, ≥ 2 stars (93,742) | 64.7 % | 5 |
-| Benign / likely benign, ≥ 1 star (1,241,989) | 19.9 % | 1 |
-| Benign / likely benign, ≥ 2 stars (315,314) | 49.4 % | 1 |
+| Articles not counted | Catalogue articles | P/LP ≥ 2 stars with an article | B/LB ≥ 2 stars with an article | ClinVar-cited articles of P/LP found |
+|---|---|---|---|---|
+| none | 0 | 64.7 % | 49.4 % | 42.6 % |
+| **> 500 variants (used)** | 70 | **58.4 %** | **12.1 %** | **28.6 %** |
+| > 100 variants | 2,194 | 52.9 % | 11.0 % | 23.0 % |
+| > 50 variants | 8,608 | 49.2 % | 9.7 % | 19.7 % |
+| > 20 variants | 35,558 | 41.9 % | 7.1 % | 14.3 % |
 
-Of the 887,824 articles ClinVar cites for pathogenic variants (var_citations.txt), PubTator3 links 42.6 % to the same
-variant (it sees abstracts and the open-access full texts only); 36.1 % of the cited variants have at least one of
-their cited articles found. Almost all matches come through rsIDs (gene:HGVS adds 1.3 points). An article is
-therefore context for the analyst: half of the well-reviewed benign variants have one too, mostly frequency and
-association studies (median one article). Build: 8 min 44 s and 4.0 GB, reading the PubTator3 files streamed
-(mutation, gene, relation and disease files, about 3 GB); the report reads only the rows of its own variants.
+The 70 largest catalogues made most of the benign variants look published; below 500, each step removed more of the
+pathogenic variants' literature than of the benign ones'. With the limit of 500: pathogenic / likely pathogenic
+variants of ≥ 1 star 28.5 % with an article (median 3), benign ≥ 1 star 4.5 % (median 1). ClinVar cites many
+catalogues too, so PubTator3 then finds 28.6 % of ClinVar's cited articles (it also sees abstracts and open-access
+full texts only). Almost all matches come through rsIDs (gene:HGVS adds 1-2 points). An article stays context, not
+evidence. Build: about 7-10 min and 4.0-4.4 GB, reading the PubTator3 files streamed (about 3 GB) and the MeSH names;
+evaluation 2 min 24 s and 3.6 GB; the report reads only the rows of its own variants.
 
 ### CYP2D6 copy number (wes_cyp2d6 0.1.0, report 0.22.0)
 

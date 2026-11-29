@@ -5748,10 +5748,10 @@ def build(args):
     if args.literature_variants:
         R.h("<li>Literature: articles that mention a variant (by its rsID or its HGVS name and gene) or a gene, found by "
             "PubTator3's text mining of PubMed abstracts and open-access full texts (NCBI). An article is context for the "
-            "analyst, not evidence of pathogenicity: in ClinVar, 65 % of pathogenic and 49 % of benign variants "
-            "(2 stars or more) have one, and PubTator3 finds 43 % of the articles ClinVar cites for pathogenic "
-            "variants (README section 7). The gene's literature diseases come from automatically extracted "
-            "gene-disease relations, not curation.</li>")
+            "analyst, not evidence of pathogenicity: in ClinVar, 58 % of pathogenic and 12 % of benign variants "
+            "(2 stars or more) have one; catalogues that list more than 500 variants are not counted. PubTator3 "
+            "finds 29 % of the articles ClinVar cites for pathogenic variants (README section 7). The gene's "
+            "literature diseases come from automatically extracted gene-disease relations, not curation.</li>")
     R.h("<li>ClinVar classifications change: findings should be re-evaluated against the current ClinVar release "
         "before reporting, and the data periodically reanalysed.</li>")
     if args.previous_tsv:

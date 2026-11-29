@@ -27,6 +27,10 @@ import urllib.request
 
 TOP_PMIDS = 10
 TOP_DISEASES = 5
+# articles that mention more variants than this are catalogues (supplementary tables of sequencing studies,
+# frequency or association screens): not counted for any variant; 500 drops the 70 largest, which made half of the
+# well-reviewed benign ClinVar variants look published (tests/pubtator_eval.py, README section 7)
+MAX_VARIANTS_PER_ARTICLE = 500
 
 
 def stream(path):
@@ -59,6 +63,14 @@ def gene_symbols(mane, hpo):
 
 def newest(pmids):
     return sorted(pmids, key=int, reverse=True)[:TOP_PMIDS]
+
+
+def drop_catalogues(keys, limit=MAX_VARIANTS_PER_ARTICLE):
+    """Remove the PMIDs that mention more than limit distinct variant keys; returns (keys, catalogue PMIDs)."""
+    per = collections.Counter(p for ps in keys.values() for p in ps)
+    cat = {p for p, n in per.items() if n > limit}
+    out = {k: ps - cat for k, ps in keys.items()}
+    return {k: ps for k, ps in out.items() if ps}, cat
 
 
 def variants(path, sym):
@@ -149,11 +161,14 @@ def main(argv=None):
     ap.add_argument("--mane")
     ap.add_argument("--hpo-genes")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--max-variants-per-article", type=int, default=MAX_VARIANTS_PER_ARTICLE)
     a = ap.parse_args(argv)
     t0 = time.time()
     sym = gene_symbols(a.mane, a.hpo_genes)
     print(f"{len(sym):,} NCBI gene IDs with a symbol", flush=True)
     keys, n = variants(a.mutation, sym)
+    keys, cat = drop_catalogues(keys, a.max_variants_per_article)
+    print(f"{len(cat):,} catalogue articles (> {a.max_variants_per_article} variants) not counted", flush=True)
     os.makedirs(a.out, exist_ok=True)
     with gzip.open(os.path.join(a.out, "pubtator_variants.tsv.gz"), "wt") as f:
         f.write("#key\tarticles\tnewest_pmids\n")

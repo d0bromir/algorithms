@@ -41,6 +41,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     for k in ("clinvar", "protein", "citations", "mutation", "mane", "hpo-genes", "report", "build"):
         ap.add_argument("--" + k, required=True)
+    ap.add_argument("--limits", type=int, nargs="*", default=[0, 20, 50, 100, 500])
     a = ap.parse_args(argv)
     t0 = time.time()
     rep, bld = load(a.report, "rep"), load(a.build, "bld")
@@ -67,7 +68,7 @@ def main(argv=None):
                 continue
             keys = ([f"rs{kv['RS']}"] if kv.get("RS") else []) + ([prot[vid]] if vid in prot else [])
             var[vid] = (cls, st, keys)
-    keys, _n = bld.variants(a.mutation, bld.gene_symbols(a.mane, a.hpo_genes))
+    raw, _n = bld.variants(a.mutation, bld.gene_symbols(a.mane, a.hpo_genes))
     cites = collections.defaultdict(set)
     with opener(a.citations) as f:
         f.readline()
@@ -75,7 +76,14 @@ def main(argv=None):
             t = line.rstrip("\n").split("\t")
             if len(t) > 5 and t[4] == "PubMed" and t[1] in var:
                 cites[t[1]].add(t[5])
-    print(f"read in {time.time() - t0:.0f} s; {len(keys):,} PubTator3 keys")
+    for limit in a.limits:
+        keys, cat = bld.drop_catalogues(raw, limit) if limit else (raw, set())
+        print(f"== articles with more than {limit or 'any'} variants dropped: {len(cat):,}; {len(keys):,} keys; "
+              f"{time.time() - t0:.0f} s")
+        report(var, keys, cites)
+
+
+def report(var, keys, cites):
     for cls in ("P/LP", "B/LB"):
         for lo, label in ((1, ">= 1 star"), (2, ">= 2 stars")):
             vs = [(vid, ks) for vid, (c, st, ks) in var.items() if c == cls and st >= lo]
