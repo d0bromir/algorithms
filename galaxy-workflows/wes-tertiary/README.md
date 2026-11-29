@@ -1515,7 +1515,10 @@ How the design came about: with STRchive's own catalogue, its counts and ranges 
 healthy people (AR 32-40 against a pathogenic minimum of 38, PABPN1 above its normal maximum), so the repeat
 definitions are gnomAD's, whose genotypes show whether a range fits; the 99.5th-percentile flag replaced a flag at
 the normal maximum, which would have flagged 2.6 % of healthy ATXN1 and HTT alleles. Expansions longer than the
-reads are sized too short in about a third of the simulations: they are flagged, not reliably classified.
+reads are sized too short in about a third of the simulations: they are flagged, not reliably classified. On
+Galaxy, `wes_repeats` on the HG001 exome took 13 s (39 repeats assessable, 36 called, none flagged), and the VCF
+workflow 0.25 with its outputs ran 16/16 jobs ok in 821 s; the plain-language summary names the repeats an exome
+cannot assess (all 339 finding rows stated).
 
 ### Sample identity and contamination (wes_identity 0.1.0, report 0.24.0)
 
