@@ -1,0 +1,71 @@
+<tool id="wes_repeats" name="Repeat expansions" version="0.1.0+galaxy0" profile="23.0">
+    <description>disease repeats an exome can size (ExpansionHunter, STRchive loci)</description>
+    <requirements>
+        <requirement type="package" version="5.0.0">expansionhunter</requirement>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_repeats.py' --help | head -1</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$bam' input.bam &&
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+ln -s '$reference' reference.fa &&
+samtools faidx reference.fa &&
+python3 '$__tool_directory__/wes_repeats.py'
+    --bam input.bam
+    --reference reference.fa
+    --sex '$sex'
+    --threads \${GALAXY_SLOTS:-2}
+    --tsv '$repeats'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample."/>
+        <param name="reference" type="data" format="fasta" label="Reference genome (FASTA)"/>
+        <param name="sex" type="select" label="Sex (for the X-linked repeats)">
+            <option value="auto" selected="true">From the reads (chrY / chrX)</option>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+        </param>
+    </inputs>
+    <outputs>
+        <data name="repeats" format="tabular" label="${tool.name} on ${on_string}: repeats"/>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- HG001 (NA12878) IDT exome reads at HTT and ATXN1, with the reference of those regions -->
+            <param name="bam" value="repeats.bam" ftype="bam"/>
+            <param name="reference" value="repeats_ref.fa" ftype="fasta"/>
+            <param name="sex" value="female"/>
+            <output name="repeats" ftype="tabular">
+                <assert_contents>
+                    <has_text_matching expression="SCA1_ATXN1\tATXN1\t.*\tscreened\t31/32"/>
+                </assert_contents>
+            </output>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;pathogenic_range&quot;: []"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Sizes the disease-causing repeats of the STRchive catalogue (Dashnow lab, MIT; https://github.com/dashnowlab/STRchive) with ExpansionHunter 5 (Illumina,
+Apache-2.0) and states, per repeat, what an exome can say (README section 4m and section 7):
+
+* **screened**: sized reliably from exomes (1000 Genomes exomes against the same people's genomes), STRchive's ranges fit
+  the counts in healthy people, and simulated expansions were flagged: normal, *possible expansion* (above the
+  normal maximum) or *pathogenic range*;
+* **sizes only**: sized reliably, without a classification (an expansion is not excluded);
+* **not assessable**: an exome does not cover the repeat (FMR1, C9orf72, FXN, RFC1 and others).
+
+Expansions longer than a read (about 50 units of a triplet) are often underestimated. A possible expansion needs a
+targeted test (repeat-primed PCR); a normal result does not exclude a long expansion.
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1093/bioinformatics/btz431</citation>
+    </citations>
+</tool>

@@ -4,11 +4,12 @@
 ExpansionHunter (Illumina, Apache-2.0) sizes the repeats of the STRchive catalogue (Dashnow lab, MIT; data/
 strchive_catalog.grch38.json, Ensembl chromosome names). data/repeat_loci.tsv says, per repeat, what the validation
 on 1000 Genomes exomes against the same people's genomes found (tests/repeats_eval.py, README section 7):
-* interpretable: sized reliably from an exome and STRchive's normal / pathogenic ranges fit the catalogue's counts;
-  each allele is classified normal, intermediate (between the normal maximum and the pathogenic minimum) or in the
-  pathogenic range;
-* sizes only: sized reliably, but the ranges do not fit the counts (the catalogue region differs from the tract the
-  ranges describe): the sizes are reported without a classification;
+* screened: sized reliably from an exome, STRchive's normal / pathogenic ranges fit the catalogue's counts in healthy
+  people, and simulated expansions were flagged; each genotype is classified normal, possible expansion (an allele
+  above the normal maximum) or in the pathogenic range. Expansions longer than the reads are often underestimated,
+  so a possible expansion needs a targeted test (repeat-primed PCR);
+* sizes only: sized reliably, but the ranges do not fit the counts or simulated expansions were missed: sizes
+  without a classification, and an expansion is not excluded;
 * not assessable: an exome rarely covers the repeat (intronic or untranslated repeats, GC-rich promoters): listed,
   so that a negative report is not read as an exclusion (FMR1, C9orf72, FXN, RFC1 among them).
 Reads entirely inside a repeat (ExpansionHunter's in-repeat reads) mean an allele longer than the reads; its size
@@ -59,8 +60,8 @@ def sex_of(bam):
 def classify(alleles, nmax, pmin):
     if nmax is None or pmin is None:
         return ""
-    cls = ["pathogenic range" if a >= pmin else ("intermediate" if a > nmax else "normal") for a in alleles]
-    order = {"normal": 0, "intermediate": 1, "pathogenic range": 2}
+    cls = ["pathogenic range" if a >= pmin else ("possible expansion" if a > nmax else "normal") for a in alleles]
+    order = {"normal": 0, "possible expansion": 1, "pathogenic range": 2}
     return max(cls, key=lambda c: order[c])
 
 
@@ -94,7 +95,7 @@ def rows_from(eh_json, loci):
             al = [int(x) for x in g.split("/")] if g else []
             irr = total(var.get("CountsOfInrepeatReads"))
             st = meta["status"]
-            cls = classify(al, meta["normal_max"], meta["pathogenic_min"]) if st == "interpretable" and al else ""
+            cls = classify(al, meta["normal_max"], meta["pathogenic_min"]) if st == "screened" and al else ""
             note = []
             if irr:
                 note.append(f"{irr} reads entirely inside the repeat: an allele longer than the reads (size estimated)")
@@ -113,9 +114,10 @@ def rows_from(eh_json, loci):
             rows.append({"variant": vid, "gene": meta["gene"], "disease": meta["disease"],
                          "inheritance": meta["inheritance"], "status": meta["status"], "genotype": "",
                          "confidence_interval": "", "normal_max": meta["normal_max"],
-                         "pathogenic_min": meta["pathogenic_min"], "class": "not called", "spanning_reads": 0,
+                         "pathogenic_min": meta["pathogenic_min"],
+                         "class": "" if meta["status"] == "not assessable" else "not called", "spanning_reads": 0,
                          "flanking_reads": 0, "inrepeat_reads": 0, "locus_coverage": 0, "note": "no reads"})
-    order = {"pathogenic range": 0, "intermediate": 1, "": 2, "normal": 3, "not called": 4}
+    order = {"pathogenic range": 0, "possible expansion": 1, "": 2, "normal": 3, "not called": 4}
     rows.sort(key=lambda r: (r["status"] == "not assessable", order.get(r["class"], 5), r["gene"]))
     return rows
 
@@ -144,8 +146,9 @@ def main(argv=None):
            "pathogenic_range": [{k: r[k] for k in ("gene", "disease", "genotype", "confidence_interval", "inheritance",
                                                     "pathogenic_min", "note")}
                                 for r in rows if r["class"] == "pathogenic range"],
-           "intermediate": [{k: r[k] for k in ("gene", "disease", "genotype", "normal_max", "pathogenic_min")}
-                            for r in rows if r["class"] == "intermediate"],
+           "possible_expansion": [{k: r[k] for k in ("gene", "disease", "genotype", "confidence_interval", "inheritance",
+                                                      "normal_max", "pathogenic_min", "note")}
+                                  for r in rows if r["class"] == "possible expansion"],
            "not_called": sorted({r["gene"] for r in assessed if not r["genotype"]}),
            "not_assessable": sorted({r["gene"] for r in rows if r["status"] == "not assessable"}),
            "seconds": round(time.time() - t0, 1)}

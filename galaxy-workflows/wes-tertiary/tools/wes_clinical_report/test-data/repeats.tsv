@@ -1,0 +1,5 @@
+variant	gene	disease	inheritance	status	genotype	confidence_interval	normal_max	pathogenic_min	class	spanning_reads	flanking_reads	inrepeat_reads	locus_coverage	note
+HD_HTT_4:3074876-3074927	HTT	Huntington disease	AD	screened	17/41	17-17/39-44	26	36	pathogenic range	12	8	3	24.0	3 reads entirely inside the repeat: an allele longer than the reads (size estimated)
+SCA1_ATXN1	ATXN1	Spinocerebellar ataxia type 1	AD	screened	30/31	30-30/31-31	35	39	normal	120	10	0	160.0	
+SCA3_ATXN3	ATXN3	Spinocerebellar ataxia type 3	AD	sizes only	14/23	14-14/23-23				70	9	0	22.0	
+FXS_FMR1	FMR1	Fragile X syndrome	XD	not assessable			44	200		0	0	0	0	an exome rarely covers this repeat

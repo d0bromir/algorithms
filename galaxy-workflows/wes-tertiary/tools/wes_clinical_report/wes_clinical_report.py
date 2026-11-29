@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.24.0"
+VERSION = "0.25.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3085,6 +3085,51 @@ def kir_section(R, kir):
                                           ", ".join(g["gene"] for g in present))))
 
 
+def repeats_section(R, tsv, js):
+    """Repeat expansions (wes_repeats: ExpansionHunter on the STRchive loci an exome can assess). Returns the genes
+    an exome cannot assess (for the limits), or None without the tool's output."""
+    R.h("<h3>Repeat expansions</h3>")
+    if not tsv:
+        R.h("<p class='none'>Not analysed: no repeat sizing given (wes_repeats on the aligned reads). Repeat "
+            "expansions (Huntington disease, spinocerebellar ataxias, myotonic dystrophy, fragile X ...) are not "
+            "visible to the variant caller.</p>")
+        return None
+    rows = list(csv.DictReader(opener(tsv), delimiter="\t"))
+    summ = json.load(opener(js)) if js else {}
+    shown = [r for r in rows if r["status"] != "not assessable"]
+    hits = [r for r in shown if r["class"] in ("pathogenic range", "possible expansion")]
+    na = sorted({r["gene"] for r in rows if r["status"] == "not assessable"})
+    R.h(f"<p class='small'>{esc(summ.get('tool', 'wes_repeats'))} (ExpansionHunter 5, STRchive loci; sex "
+        f"{esc(summ.get('sex', '?'))}): {len(shown)} repeats an exome can size; repeats marked <i>screened</i> are "
+        "classified against STRchive's ranges. Validated on 1000 Genomes exomes against the same people's genomes and "
+        "on simulated expansions (README section 7): expansions longer than the reads (about 50 units of a "
+        "triplet) are often underestimated, so a normal result does not exclude a long expansion and a possible "
+        "expansion needs a targeted test (repeat-primed PCR). Not assessable from an exome: "
+        + esc(", ".join(na)) + ".</p>")
+    if hits:
+        R.h("<div class='box alert'><b>Possible repeat expansion</b>: " + "; ".join(
+            esc(f"{r['gene']} {r['genotype']} (normal up to {r['normal_max']}, pathogenic from {r['pathogenic_min']}; "
+                f"{r['disease']}, {r['inheritance']})") for r in hits)
+            + ". Confirm by repeat-primed PCR or a validated repeat assay before any clinical conclusion.</div>")
+    R.table(["Gene", "Repeat", "Genotype (repeat units)", "Normal up to / pathogenic from", "Result", "Reads (spanning, "
+             "flanking, in repeat)"],
+            [[f"<b>{esc(r['gene'])}</b><br><span class='small'>{esc(r['disease'])} ({esc(r['inheritance'])})</span>",
+              esc(r["variant"]), esc(r["genotype"] or "-") + (f"<br><span class='small'>CI {esc(r['confidence_interval'])}"
+                                                              "</span>" if r["confidence_interval"] else ""),
+              esc(f"{r['normal_max']} / {r['pathogenic_min']}") if r["normal_max"] else "-",
+              tag(r["class"] or ("sizes only" if r["status"] == "sizes only" else "-"),
+                  "t-red" if r["class"] == "pathogenic range" else ("t-amb" if r["class"] in ("possible expansion",
+                                                                                            "not called") else
+                                                                    "t-grn" if r["class"] == "normal" else ""))
+              + (f"<br><span class='small'>{esc(r['note'])}</span>" if r["note"] else ""),
+              f"{esc(r['spanning_reads'])}, {esc(r['flanking_reads'])}, {esc(r['inrepeat_reads'])}"] for r in shown])
+    for r in hits:
+        R.rows.append(("repeat_expansion" if r["class"] == "pathogenic range" else "repeat_possible", None,
+                       (r["gene"], r["genotype"], f"{r['disease']} ({r['inheritance']}); normal up to {r['normal_max']}, "
+                                                  f"pathogenic from {r['pathogenic_min']}")))
+    return na
+
+
 def mosaic_section(R, tsv, js, gencc):
     """Possible mosaic SNVs (wes_mosaic): disease genes first; every call needs orthogonal confirmation."""
     R.h("<h3>Possible mosaic variants</h3>")
@@ -3817,7 +3862,7 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
               "kir_genotype", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
-              "sample_relative")
+              "sample_relative", "repeat_expansion", "repeat_possible")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -4027,6 +4072,11 @@ def plain_sections(R, F):
     for i, _v, note in by["mito_candidate"]:
         s.append(Stmt(f"A rare mitochondrial tRNA variant predicted harmful: {note[0]} {_pct(note[1])}.", "low",
                       "review", [i]))
+    for cat, what in (("repeat_expansion", "in the pathogenic range"), ("repeat_possible", "above the normal range")):
+        for i, _v, note in by[cat]:
+            s.append(Stmt(f"A repeat in {note[0]} is {what} ({note[1]} repeat units; {note[2]}).",
+                          "moderate" if cat == "repeat_expansion" else "low",
+                          "yes, by repeat-primed PCR or a validated repeat assay", [i]))
     mos = by["mosaic_candidate"]
     for i, _v, note in mos[:PLAIN_TOP]:
         s.append(Stmt(f"A possible mosaic variant (carried by only some of the cells) in the disease gene {note[0]}: "
@@ -5149,6 +5199,7 @@ def build(args):
 
     # copy-number variants and chromosome dosage
     mosaic_section(R, args.mosaic_tsv, args.mosaic_json, K.gencc)
+    repeat_na = repeats_section(R, args.repeats_tsv, args.repeats_json)
     R.h("<h2>4. Copy-number variants and chromosome dosage</h2>")
     if not args.cnv_calls:
         R.h("<p class='none'>Not analysed: no copy-number calls given (the FASTQ workflow calls them from the "
@@ -5892,7 +5943,10 @@ def build(args):
          "sf_genes": len(ACMG_SF), "sf_low": [g for g in low_rel if g in ACMG_SF],
          "pgx_not_assessed": na_pgx, "roh_mb": (sum(s_[3] for s_ in roh if s_[3] >= 1_000_000) / 1e6) if roh else None,
          "not_given": not_given, "low_genes": low_rel,
-         "not_detected": "structural rearrangements, repeat expansions (e.g. FMR1, HTT, C9orf72), most changes outside "
+         "not_detected": "structural rearrangements, "
+                         + (f"repeat expansions at {', '.join(repeat_na)} (an exome does not cover them) and long "
+                            "expansions elsewhere" if repeat_na else "repeat expansions (e.g. FMR1, HTT, C9orf72)")
+                         + ", most changes outside "
                          "the exons (deep intronic and regulatory), methylation and imprinting defects, genes with "
                          "near-identical copies (e.g. SMN1/SMN2, CYP21A2, PMS2, GBA1), CYP2D6 copy number"
                          + ("" if args.cnv_calls and not cnv_status else ", copy-number changes")
@@ -6050,6 +6104,8 @@ def main(argv=None):
                                                   "variant (rsID, gene:HGVS)")
     ap.add_argument("--literature-genes", help="PubTator3 gene table (data/build_pubtator.py): articles per gene and "
                                                "the diseases the literature relates to it")
+    ap.add_argument("--repeats-tsv", help="wes_repeats repeat sizes (TSV)")
+    ap.add_argument("--repeats-json", help="wes_repeats summary (JSON)")
     ap.add_argument("--identity", help="wes_identity summary (JSON): DNA contamination, kinship with other samples")
     ap.add_argument("--cyp2d6", help="wes_cyp2d6 summary (JSON): CYP2D6 copy number (deletion, duplication)")
     ap.add_argument("--panels", help="PanelApp snapshot (data/build_panelapp.py): gene panels of Genomics England and "
