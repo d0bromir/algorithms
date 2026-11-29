@@ -113,7 +113,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `mave_evidence.tsv.gz` | MaveDB bulk download (Zenodo 20840937), `data/build_mavedb.py` | CC0 | PS3 / BS3 | 0.11 |
 | `gnomad.v4.1.cnv.all.vcf.gz` | gnomAD v4.1 exome CNVs | CC0 | CNV frequencies (4O) | 0.11 |
 | `uniprot_features.tsv.gz` | UniProtKB/Swiss-Prot, `data/build_uniprot_features.py` | CC BY 4.0 | protein features | 0.11 |
-| `pubtator_variants.tsv.gz`, `pubtator_genes.tsv.gz` | PubTator3 bulk files (NCBI; mutation, gene, relation, disease), `data/build_pubtator.py`, monthly | public domain | literature | 0.23 |
+| `pubtator_variants.tsv.gz`, `pubtator_genes.tsv.gz` | PubTator3 bulk files (NCBI; mutation, gene, relation, disease) and MeSH 2025 names (NLM), `data/build_pubtator.py`, monthly | public domain | literature | 0.23 |
 | `cyp2d6_kit.tsv` (laboratory's own) | `wes_cyp2d6.py --build-reference` on ≥ 15 of the laboratory's exomes of one capture kit | laboratory data | CYP2D6 calibration | 0.22 |
 | `mosaic_pon.vcf` (laboratory's own) | `wes_mosaic --all` scans of the laboratory's unrelated exomes, `data/build_mosaic_pon.py` | laboratory data | mosaic artefact sites | 0.19 |
 | `gnomad.v3.1.chrM.vcf.gz` | gnomAD v3.1 chrM | CC0 | mtDNA frequencies | 0.11 |

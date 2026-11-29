@@ -361,10 +361,12 @@ stage_data() {
         local PT=https://ftp.ncbi.nlm.nih.gov/pub/lu/PubTator3
         python3 "$HERE/data/build_pubtator.py" --mutation "$PT/mutation2pubtator3.gz" --gene "$PT/gene2pubtator3.gz" \
             --relation "$PT/relation2pubtator3.gz" --disease "$PT/disease2pubtator3.gz" \
-            --mane "MANE.GRCh38.v$MANE_V.summary.txt.gz" --hpo-genes phenotype_to_genes.txt --out .
+            --mane "MANE.GRCh38.v$MANE_V.summary.txt.gz" --hpo-genes phenotype_to_genes.txt \
+            --mesh https://nlmpubs.nlm.nih.gov/projects/mesh/2025/asciimesh/d2025.bin \
+            --mesh https://nlmpubs.nlm.nih.gov/projects/mesh/2025/asciimesh/c2025.bin --out .
     fi
     manifest pubtator_variants.tsv.gz tabular "PubTator3 (NCBI, public domain; monthly) variant mentions (tmVar3) via data/build_pubtator.py"
-    manifest pubtator_genes.tsv.gz tabular "PubTator3 (NCBI, public domain; monthly) gene mentions and gene-disease relations via data/build_pubtator.py"
+    manifest pubtator_genes.tsv.gz tabular "PubTator3 (NCBI, public domain; monthly) gene mentions and gene-disease relations, MeSH 2025 names (NLM, public domain), via data/build_pubtator.py"
     manifest gene_disease.tsv tabular "ClinGen gene-disease validity (CC0), G2P (CC0), Orphanet (CC BY 4.0) via data/build_gene_disease.py"
     local GS=https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all
     if [[ ! -s GRCh38_segdups.bed ]]; then  # Ensembl names, like the reference

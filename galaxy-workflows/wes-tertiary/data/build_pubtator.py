@@ -8,11 +8,12 @@ pubtator_genes.tsv.gz: gene symbol -> NCBI gene ID, number of articles that ment
 diseases most often related to it in the literature (BioREx gene-disease relations; MeSH ID, name, articles).
 
 Inputs are the PubTator3 files mutation2pubtator3.gz, gene2pubtator3.gz, relation2pubtator3.gz and
-disease2pubtator3.gz (local paths or https URLs, streamed), and the gene ID -> symbol maps of MANE (#NCBI_GeneID,
-symbol) and HPO phenotype_to_genes.txt (ncbi_gene_id, gene_symbol).
+disease2pubtator3.gz (local paths or https URLs, streamed), the gene ID -> symbol maps of MANE (#NCBI_GeneID,
+symbol) and HPO phenotype_to_genes.txt (ncbi_gene_id, gene_symbol), and the MeSH names (NLM ASCII MeSH d*.bin and
+c*.bin, public domain); a MeSH ID newer than those files is named by its most frequent PubTator3 mention.
 
     build_pubtator.py --mutation m.gz --gene g.gz --relation r.gz --disease d.gz --mane MANE.summary.txt.gz
-        --hpo-genes phenotype_to_genes.txt --out DIR
+        --hpo-genes phenotype_to_genes.txt --mesh d2025.bin --mesh c2025.bin --out DIR
 """
 import argparse
 import collections
@@ -120,14 +121,31 @@ def disease_names(path, wanted):
             t = line.split("\t", 4)
             if len(t) > 3 and t[2] in wanted:
                 names[t[2]][t[3].split("|")[0].strip().lower()] += 1
-    # the longest of the three most frequent mentions: the most frequent one is often an abbreviation or a fragment
-    return {k: max((m for m, _n in c.most_common(3)), key=len) for k, c in names.items()}
+    return {k: c.most_common(1)[0][0] for k, c in names.items()}
+
+
+def mesh_names(paths):
+    """MeSH ID -> name from NLM's ASCII MeSH files (d*.bin descriptors: MH; c*.bin supplementary concepts: NM)."""
+    out = {}
+    for p in paths or ():
+        name = None
+        with (urllib.request.urlopen(p, timeout=600) if p.startswith("http") else open(p, "rb")) as raw:
+            for b in raw:
+                line = b.decode("utf-8", "replace").rstrip("\r\n")
+                if line == "*NEWRECORD":
+                    name = None
+                elif line.startswith(("MH = ", "NM = ")):
+                    name = line[5:]
+                elif line.startswith("UI = ") and name:
+                    out["MESH:" + line[5:]] = name
+    return out
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     for k in ("mutation", "gene", "relation", "disease"):
         ap.add_argument("--" + k, required=True)
+    ap.add_argument("--mesh", action="append", help="NLM ASCII MeSH file (d2025.bin, c2025.bin); repeatable")
     ap.add_argument("--mane")
     ap.add_argument("--hpo-genes")
     ap.add_argument("--out", required=True)
@@ -153,7 +171,11 @@ def main(argv=None):
     for g in top:
         top[g] = sorted(top[g], reverse=True)[:TOP_DISEASES]
     print(f"relations: {len(rel):,} gene-disease pairs; {time.time() - t0:.0f} s", flush=True)
-    names = disease_names(a.disease, {d for v in top.values() for _n, d in v})
+    wanted = {d for v in top.values() for _n, d in v}
+    names = mesh_names(a.mesh)
+    print(f"MeSH: {len(names):,} names", flush=True)
+    missing = wanted - set(names)
+    names.update(disease_names(a.disease, missing))  # IDs newer than the MeSH files: the most frequent mention
     with gzip.open(os.path.join(a.out, "pubtator_genes.tsv.gz"), "wt") as f:
         f.write("#symbol\tncbi_gene\tarticles\ttop_diseases (MeSH|name|articles)\n")
         for g, s in sorted(sym.items(), key=lambda x: x[1]):

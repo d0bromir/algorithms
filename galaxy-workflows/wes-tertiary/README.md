@@ -676,7 +676,8 @@ monthly), each reported variant shows the number of articles that mention it and
 often relates to it. A variant is matched by its rsID (as PubTator3's tmVar3 normalised the mention) and by its gene
 with the protein or cDNA change (tmVar3's one-letter form: p.V600E, p.Q435X, p.Q414VfsX25). The tables are built
 from the bulk files of PubTator3 (NCBI, public domain): variant mentions (tmVar3), gene mentions (GNorm2) and
-gene-disease relations (BioREx), with disease names from the disease mentions; only the counts and the ten newest
+gene-disease relations (BioREx), with the disease names of MeSH 2025 (NLM; for newer MeSH IDs the most frequent
+mention); only the counts and the ten newest
 PMIDs are kept (variants 21 MB, genes 0.4 MB). Nothing is queried at run time. An article is context, not evidence:
 the report does not use it for the ACMG classification or the ranking.
 
