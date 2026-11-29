@@ -1,0 +1,10 @@
+{
+ "tool": "wes_cyp2d6 0.1.0",
+ "sites": 117,
+ "sites_used": 64,
+ "calibrated": true,
+ "copies": 1,
+ "copies_estimate": 0.93,
+ "hybrid_68": 0,
+ "method": "mean"
+}

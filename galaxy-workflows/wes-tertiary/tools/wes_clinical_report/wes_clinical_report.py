@@ -3046,6 +3046,43 @@ def load_hla(path):
         return json.load(f)
 
 
+CYP2D6_DRUGS = ("codeine, tramadol, tamoxifen, ondansetron, tricyclic antidepressants, atomoxetine, "
+                "vortioxetine and others (CPIC)")
+
+
+def cyp2d6_section(R, s):
+    """CYP2D6 copy number (wes_cyp2d6 summary) inside the pharmacogenomics section; True when a calibrated call was
+    given. Star alleles defined by small variants are not determined, so the metaboliser status follows from the
+    copy number only for no copy (poor) and is otherwise stated as what the copy number allows."""
+    R.h("<h3>CYP2D6 copy number</h3>")
+    if not s:
+        R.h("<p class='none'>Not analysed: no CYP2D6 copy number given (wes_cyp2d6 on the aligned reads).</p>")
+        return False
+    if not s.get("calibrated") or s.get("copies") is None:
+        R.h(f"<p class='none'>{esc(s.get('tool', 'wes_cyp2d6'))}: copy number not reported ("
+            + esc(s.get("note") or "no kit reference: the capture's preference for CYP2D6 over CYP2D7 is not corrected")
+            + ").</p>")
+        return False
+    cn = s["copies"]
+    imp = {0: "poor metaboliser (no CYP2D6 gene, *5/*5)",
+           1: "one gene copy (*5 deletion on one chromosome): intermediate or poor metaboliser, depending on the "
+              "remaining allele"}.get(cn, "no deletion or duplication (two copies): the metaboliser status depends "
+                                          "on the star alleles, not determined here" if cn == 2 else
+                                    f"duplication ({cn} copies): ultrarapid metaboliser if the duplicated allele is "
+                                    "functional, otherwise normal or intermediate")
+    R.h(f"<p class='small'>{esc(s.get('tool', ''))}: CYP2D6 and CYP2D7 reads at {s.get('sites_used', 0)} paralogous "
+        "sites against the laboratory's kit reference. Validated on 720 1000 Genomes exomes held out from tuning "
+        "(Cyrius on the same people's genomes): exact copy number 86 %, deletions found 90 % (0.6 % false), "
+        "duplications 80 % (3.3 % false); CYP2D7 3' conversions (*36) are not seen in an exome (README section 7). "
+        "Confirm by a CYP2D6 genotyping assay before prescribing.</p>")
+    R.table(["Gene", "Copies", "Estimate", "What it means", "Affected drugs"],
+            [["<b>CYP2D6</b>", tag(str(cn), "t-grn" if cn == 2 else "t-amb"), f"{s.get('copies_estimate', '')}",
+              esc(imp) + (f"<br><span class='small'>{esc('possible *68 hybrid (CYP2D6 exon 1 on a CYP2D7 body), usually *68+*4: not counted; low confidence')}</span>"
+                          if s.get("hybrid_68") else ""), esc(CYP2D6_DRUGS)]])
+    R.rows.append(("pgx", None, ("CYP2D6", f"{cn} gene copies (wes_cyp2d6)", imp)))
+    return True
+
+
 def hla_section(R, hla):
     """HLA types and HLA pharmacogenomic / disease-association alleles (wes_hla), inside the pharmacogenomics section."""
     R.h("<h3>HLA alleles</h3>")
@@ -5137,6 +5174,10 @@ def build(args):
     na_pgx = NOT_ASSESSED_PGX.replace("MT-RNR1 (aminoglycosides; mitochondrial genome), ", "") if mito_sum         else NOT_ASSESSED_PGX
     if hla:
         na_pgx = na_pgx.replace("HLA-A/HLA-B alleles (abacavir, carbamazepine, allopurinol...), ", "")
+    if cyp2d6_section(R, load_hla(args.cyp2d6)):
+        na_pgx = na_pgx.replace("CYP2D6 (gene conversions/duplications with CYP2D7; codeine, tramadol, tamoxifen, "
+                                "ondansetron...), ", "CYP2D6 star alleles defined by small variants and CYP2D7 3' "
+                                "conversions (*36), ")
     R.h(f"<p class='small'><b>Not assessed by this exome pipeline:</b> {esc(na_pgx)}"
         + (" (MT-RNR1: section 10)" if mito_sum else "") + ".</p>")
     hla_section(R, hla)
@@ -5876,6 +5917,7 @@ def main(argv=None):
     ap.add_argument("--hla", help="wes_hla summary (JSON): HLA types, pharmacogenomic HLA alleles, disease associations")
     ap.add_argument("--yhaplo", help="wes_yhaplo summary (JSON): Y-chromosome haplogroup")
     ap.add_argument("--kir", help="wes_kir summary (JSON): KIR gene content, genotype, B content, HLA ligands")
+    ap.add_argument("--cyp2d6", help="wes_cyp2d6 summary (JSON): CYP2D6 copy number (deletion, duplication)")
     ap.add_argument("--panels", help="PanelApp snapshot (data/build_panelapp.py): gene panels of Genomics England and "
                                      "PanelApp Australia")
     ap.add_argument("--panel-ids", help="panels to apply, comma separated: test codes (R169), ge:ID, au:ID or names")

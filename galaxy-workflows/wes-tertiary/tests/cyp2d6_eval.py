@@ -24,7 +24,10 @@ import json
 import math
 import os
 import re
-import resource
+try:
+    import resource
+except ImportError:  # Windows
+    resource = None
 import statistics
 import time
 
@@ -205,7 +208,8 @@ def main(argv=None):
                 pops[o[1]].append(o[4]["copies"] == min(o[3][0], 5))
         worst = sorted(pops.items(), key=lambda x: sum(x[1]) / len(x[1]))[:3]
         print("   lowest populations:", ", ".join(f"{k} {sum(v)}/{len(v)}" for k, v in worst))
-    print(f"peak memory {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB")
+    if resource:
+        print(f"peak memory {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB")
 
 
 if __name__ == "__main__":

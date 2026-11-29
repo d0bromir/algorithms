@@ -32,16 +32,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SITES = os.path.join(HERE, "data", "cyp2d6_sites.tsv")
 EXONS = os.path.join(HERE, "data", "cyp2d6_exons.tsv")
 CONTROLS = os.path.join(HERE, "data", "control_exons.bed")
-MIN_SITE_READS = 10   # reads at a paralogous site (both positions) for it to count
+MIN_SITE_READS = 20   # reads at a paralogous site (both positions) for it to count
 MIN_SITES = 3         # sites with enough reads for a call
 GROUPS = {"5'": ("upstream_exon1", "exon1"),
           "middle": ("intron1", "exon2", "intron2", "exon3", "intron3", "exon4", "intron4", "exon5", "intron5",
                      "exon6", "intron6", "exon7", "intron7", "exon8", "intron8"),
           "3'": ("exon9", "downstream_exon9")}
 # chosen on the tuning half of the 1000 Genomes panel (tests/cyp2d6_eval.py, README section 7)
-METHOD = "psv"       # psv: CYP2D6/CYP2D7 read odds; depth: total copies from exon depth; mean: both
-CUTS = (0.5, 1.5, 2.5, 3.5, 4.5)  # estimate -> copies 0, 1, 2, 3, 4, 5+
-HYB68 = 1.0          # CYP2D6 copies 5' minus middle that mark a *68 (CYP2D6 exon 1 on a CYP2D7 body)
+METHOD = "mean"      # psv: CYP2D6/CYP2D7 read odds; depth: total copies from exon depth; mean: both
+CUTS = (0.35, 1.1, 2.3, 3.45, 5.25)  # estimate -> copies 0, 1, 2, 3, 4, 5+
+HYB68 = 0.6          # CYP2D6 copies 5' minus middle that mark a *68 (CYP2D6 exon 1 on a CYP2D7 body)
 HYBRID_DIFF = 0.6    # middle minus 3' copies that mark a CYP2D6 copy with a CYP2D7 3' end
 
 

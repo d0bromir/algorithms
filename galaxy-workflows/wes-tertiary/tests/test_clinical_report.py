@@ -1056,3 +1056,17 @@ def test_gene_ranking():
     assert ranked[0] == "GENEP", "the phenotype-matched likely pathogenic candidate ranks first"
     assert "<h2>Most likely diagnoses: candidate genes ranked</h2>" in html
     assert html.index("Most likely diagnoses") < html.index("<h2>1. Sample and data quality</h2>")
+
+
+def test_cyp2d6_copy_number():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--cyp2d6", os.path.join(DATA, "cyp2d6_summary.json"), "--summary-txt", txt])
+    sec = html.split("<h3>CYP2D6 copy number</h3>")[1].split("<h3>")[0]
+    assert "one gene copy (*5 deletion on one chromosome)" in sec and "exact copy number 86 %" in sec
+    assert ("pgx", "CYP2D6") in {(r["category"], r["gene"]) for r in rows}
+    assert "CYP2D6 star alleles defined by small variants" in html, "not-assessed note narrowed"
+    assert "CYP2D6 1 gene copies (wes_cyp2d6): one gene copy" in " ".join(open(txt).read().split())
+    rows, html = run_report(["--cyp2d6", os.path.join(DATA, "cyp2d6_uncalibrated.json")])
+    sec = html.split("<h3>CYP2D6 copy number</h3>")[1].split("<h3>")[0]
+    assert "copy number not reported" in sec and ("pgx", "CYP2D6") not in {(r["category"], r["gene"]) for r in rows}
+    assert "CYP2D6 (gene conversions/duplications with CYP2D7" in html

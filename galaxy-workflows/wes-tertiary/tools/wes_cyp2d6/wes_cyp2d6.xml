@@ -27,12 +27,15 @@ python3 '$__tool_directory__/wes_cyp2d6.py'
     </outputs>
     <tests>
         <test expect_num_outputs="2">
+            <!-- HG001 (NA12878, *3/*68+*4: two CYP2D6 copies and a *68) chr22:42.0-42.3 Mb, IDT exome; kit reference
+                 from six other GIAB IDT exomes -->
             <param name="bam" value="cyp2d6.bam" ftype="bam"/>
             <param name="kit" value="cyp2d6_kit.tsv" ftype="tabular"/>
             <output name="summary" ftype="json">
                 <assert_contents>
                     <has_text text="&quot;calibrated&quot;: true"/>
-                    <has_text text="&quot;copies&quot;:"/>
+                    <has_text text="&quot;copies&quot;: 2,"/>
+                    <has_text text="&quot;hybrid_68&quot;: 1"/>
                 </assert_contents>
             </output>
             <output name="sites" ftype="tabular">
