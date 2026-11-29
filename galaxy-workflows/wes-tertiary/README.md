@@ -1518,7 +1518,10 @@ log score + log P; T in 0.1-10 TPM, P in 1 (no penalty) to 0.03, chosen on the t
 So expression is shown next to the ranked genes and in the TSV row, not used in the score. The genes the
 variant evidence and phenotype already rank first are seldom little expressed; the ones that are (2-3 % of
 disease genes below 1 TPM in the affected organs, for example genes of developmental disorders measured in adult
-tissue) would be pushed down. Report time with the two tables: under 0.1 s more.
+tissue) would be pushed down. On Galaxy, the VCF workflow 0.26 on HG001 (phenotype HP:0001250, HP:0001263; organs
+brain and nerve) ran 16/16 jobs ok in 838 s; the report job took 39 s (40 s for 0.25), its ten ranked genes are
+in the same order as with 0.25 and each shows its brain expression (all at least 6 TPM, none low), and the
+plain-language summary states all 339 finding rows.
 
 ### Repeat expansions (wes_repeats 0.1.0, report 0.25.0)
 
