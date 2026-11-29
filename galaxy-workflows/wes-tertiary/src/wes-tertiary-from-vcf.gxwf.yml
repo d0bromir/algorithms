@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from VCF (v2)
-release: "0.21"
+release: "0.22"
 license: MIT
 tags:
   - WES
@@ -383,6 +383,14 @@ inputs:
       The summary (JSON) of the KIR tool (wes_kir) on the sample's reads: KIR gene content, A/B genotype, B-content
       group and KIR-HLA ligand pairs for the report.
     position: {left: 0, top: 5760}
+  "CYP2D6 copy number (wes_cyp2d6 JSON)":
+    type: data
+    format: [json]
+    optional: true
+    doc: >-
+      The summary (JSON) of the CYP2D6 copy-number tool (wes_cyp2d6) on the sample's reads: CYP2D6 copies (deletion,
+      duplication) in the pharmacogenomics section.
+    position: {left: 0, top: 5880}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -811,7 +819,7 @@ steps:
       Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report;
       install it on the Galaxy server, see README).
     tool_id: wes_clinical_report
-    tool_version: 0.21.0+galaxy0
+    tool_version: 0.22.0+galaxy0
     position: {left: 2380, top: 300}
     in:
       vcf: functional_annotation/snpeff_output
@@ -856,6 +864,7 @@ steps:
       hla: "HLA types (wes_hla summary)"
       yhaplo: "Y haplogroup (wes_yhaplo summary)"
       kir: "KIR genes (wes_kir summary)"
+      cyp2d6: "CYP2D6 copy number (wes_cyp2d6 JSON)"
       panels: "Gene panels (PanelApp snapshot)"
       panel_ids: "Panels to apply"
       mosaic_tsv: "Mosaic calls (wes_mosaic TSV)"

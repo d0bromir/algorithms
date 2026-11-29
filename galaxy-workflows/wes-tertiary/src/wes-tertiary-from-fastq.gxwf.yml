@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.21"
+release: "0.22"
 license: MIT
 tags:
   - WES
@@ -345,6 +345,14 @@ inputs:
       data stage downloads it): KIR gene content of the sample's reads with T1K. Without it the KIR genes are not
       typed.
     position: {left: 0, top: 5620}
+  "CYP2D6 kit reference (wes_cyp2d6)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Built once from the laboratory's exomes of this capture kit (wes_cyp2d6.py --build-reference, README section
+      4j). Without it the CYP2D6 copy number is not reported.
+    position: {left: 0, top: 5740}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -399,6 +407,10 @@ outputs:
     outputSource: kir_typing/genes
   kir_summary:
     outputSource: kir_typing/summary
+  cyp2d6_summary:
+    outputSource: cyp2d6_copies/summary
+  cyp2d6_sites:
+    outputSource: cyp2d6_copies/sites
   mosaic_calls:
     outputSource: mosaic_scan/calls
   mosaic_summary:
@@ -796,6 +808,20 @@ steps:
       genes: {rename: "KIR genes"}
       summary: {rename: "KIR summary"}
 
+  cyp2d6_copies:
+    doc: >-
+      CYP2D6 copy number (gene deletion *5, duplications, *68 hybrids) from the CYP2D6/CYP2D7 reads at their
+      paralogous sites against the kit reference (local tool tools/wes_cyp2d6).
+    tool_id: wes_cyp2d6
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1340, top: 1680}
+    in:
+      bam: mark_duplicates/outFile
+      kit: "CYP2D6 kit reference (wes_cyp2d6)"
+    out:
+      summary: {rename: "CYP2D6 copy number"}
+      sites: {rename: "CYP2D6 paralogous sites"}
+
   y_haplogroup:
     doc: >-
       Y-chromosome haplogroup with Yleaf (YFull and ISOGG trees) from the Y reads, after a Y/X read-ratio check
@@ -869,6 +895,7 @@ steps:
       "HLA outside calls (PharmCAT TSV)": hla_typing/outside_calls
       "Y haplogroup (wes_yhaplo summary)": y_haplogroup/summary
       "KIR genes (wes_kir summary)": kir_typing/summary
+      "CYP2D6 copy number (wes_cyp2d6 JSON)": cyp2d6_copies/summary
       "Gene panels (PanelApp snapshot)": "Gene panels (PanelApp snapshot)"
       "Panels to apply": "Panels to apply"
       "Mosaic calls (wes_mosaic TSV)": mosaic_scan/calls
