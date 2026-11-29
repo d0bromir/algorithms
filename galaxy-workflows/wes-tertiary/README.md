@@ -1478,7 +1478,10 @@ HG006, HG003 + HG007: at least 30 reads per site, error rate 0.1 %) and reported
 
 Mean absolute error 0.32 percentage points on the held-out mixtures (0.25 on the tuning ones); the seven pure exomes
 0.0-0.1 %. Mixtures of exactly 2 % were estimated at 1.9-2.0 %, at the reporting threshold. Time and memory: the pileup
-of a whole exome's sites 2.1 s (median), the whole evaluation 5 min 33 s and 17 MB.
+of a whole exome's sites 2.1 s (median), the whole evaluation 5 min 33 s and 17 MB. On Galaxy, `wes_identity` on
+HG001 with the six other exomes' fingerprints took 7 s (contamination 0.07 %, both parents found, the others
+unrelated); the VCF workflow 0.24 with its summary ran 16/16 jobs ok in 836 s, and the report and the plain-language
+summary state the two relatives (all 339 finding rows stated).
 
 ### Literature (report 0.23.0, PubTator3 November 2026)
 
