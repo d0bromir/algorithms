@@ -35,7 +35,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.23 | Literature offline (PubTator3) | this release |
+| 0.23 | Literature offline (PubTator3) | #79 |
 | 0.22 | CYP2D6 copy number (`wes_cyp2d6`) | #78 |
 | 0.21 | Candidate genes ranked by variant evidence and phenotype | #75 |
 | 0.20 | Plain-language summary (report section 14 and a text output) | #73 |
