@@ -58,7 +58,7 @@ addition follows:
 | `system` | Installs bcftools, bedtools, samtools, tabix, curl, gawk and python3-venv with apt (`--conda`: into a conda environment instead) |
 | `venv` | Creates a Python environment with Ephemeris and BioBlend (`$VENV`, default `~/wes-venv`) |
 | `tools` | Installs the [`tools.yml`](tools.yml) repositories with Ephemeris; already-installed repositories are skipped |
-| `local-tools` | Copies the eleven local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
+| `local-tools` | Copies the twelve local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
 | `workflows` | Imports both `.ga` files; with `--update`, adds a new version to workflows already present |
 | `data` | Downloads and builds the section 2 files into `--data-dir`, with a `MANIFEST.tsv` (source, date, size) |
 | `upload` | Uploads the `MANIFEST.tsv` files into a new history and runs *SnpEff download* there |
@@ -366,6 +366,7 @@ The tables show the genotype columns of the first sample (`GEN[0]`); change them
 | `target_mean_depth` | ✔ | | Mean depth per target (mosdepth regions): the input of the CNV calls; collect these as the laboratory's CNV reference panel |
 | `hla_types`, `hla_summary` | ✔ | | HLA class I and II alleles (two fields, quality, G-group equivalents), CPIC pharmacogenomic HLA alleles, HLA disease associations (section 4c) |
 | `mito_calls`, `mito_summary` | ✔ | | mtDNA variants and heteroplasmy; the summary also holds the **mtDNA haplogroup** (HaploGrep3, section 4d) |
+| `identity_summary`, `identity_fingerprint` | ✔ | | **DNA contamination**, duplicates and relatives among the laboratory's samples; the fingerprint to keep (section 4l) |
 | `cyp2d6_summary`, `cyp2d6_sites` | ✔ | | **CYP2D6 copy number**: deletion (*5), duplications, *68 hybrid (section 4j) |
 | `kir_genes`, `kir_summary` | ✔ | | **KIR genes**: presence, alleles (three digits), A/B genotype, centromeric/telomeric motifs, B-content group, KIR-HLA ligand pairs (section 4e) |
 | `yhaplo_summary`, `yhaplo_lineage` | ✔ | | **Y-chromosome haplogroup** (Yleaf: YFull and ISOGG names, markers, QC) and the derived nodes from the root (section 4d) |
@@ -681,6 +682,25 @@ mention); only the counts and the ten newest
 PMIDs are kept (variants about 20 MB, genes 0.7 MB); articles that mention more than 500 variants (catalogues)
 are not counted. Nothing is queried at run time. An article is context, not evidence:
 the report does not use it for the ACMG classification or the ranking.
+
+## 4l. Sample identity and contamination
+
+The **identity** tool (`tools/wes_identity`, in the FASTQ workflow) reads the sample at 5,341 common coding SNVs
+(`tools/wes_identity/data/identity_sites.tsv`: gnomAD v4.1 allele frequency 0.2-0.8, PASS, autosomal, in canonical
+coding exons, outside segmental duplications, at least 100 kb apart) and gives:
+
+* the **DNA contamination**: the share of reads from another person, by maximum likelihood (at each site the
+  sample's and the contaminant's genotypes are hidden, each with its Hardy-Weinberg prior from the gnomAD frequency;
+  VerifyBamID's model without ancestry). From 2 % the report warns that allele fractions, heterozygous calls and
+  mosaic variants are unreliable;
+* a **genotype fingerprint** (TSV), and the **kinship** with the fingerprints of other samples given (input
+  *Fingerprints of other samples*, a list of this tool's fingerprint outputs from the laboratory's runs): KING-robust
+  kinship over the sites both called, about 0.5 for the same person (duplicate or sample swap), 0.25 for
+  first-degree relatives. Keep each sample's fingerprint; giving the earlier ones with every run checks each new
+  sample against all of them.
+
+The report states the contamination and any duplicate or relative in section 1 and in the plain-language summary;
+the trio's parentage check (parents' VCFs) stays as before. Time: 2 s per exome (pileup of the sites), 16 MB.
 
 ## 5. Filters and how to change them
 
@@ -1438,6 +1458,31 @@ unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 wit
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
 
+### Sample identity and contamination (wes_identity 0.1.0, report 0.24.0)
+
+GIAB exomes (the workflow's IDT alignments: HG001 and her parents NA12891 and NA12892, HG003 and HG004, HG006 and
+HG007; `tests/identity_eval.py`).
+
+**Kinship**: all 34 pairs of the seven exomes and two independent halves of HG001's reads (a duplicate) were
+classified as expected: HG001 with each parent 0.243 and 0.254 (first degree), the two halves 0.500 (same
+person), and every unrelated pair, the spouses included, unrelated.
+
+**Contamination**: the reads at the sites of one exome mixed with another, unrelated one's at 1, 2, 5, 10 and 20 %
+(truth = the realised share of the second person's reads). The settings were chosen on two tuning pairs (HG001 +
+HG006, HG003 + HG007: at least 30 reads per site, error rate 0.1 %) and reported on two other pairs:
+
+| Held-out mixture | 0 % | 1 % | 2 % | 5 % | 10 % | 20 % |
+|---|---|---|---|---|---|---|
+| HG004 + NA12891 | 0.04 % | 1.04 % | 1.98 % | 4.95 % | 9.80 % | 19.07 % |
+| NA12892 + HG007 | 0.00 % | 0.81 % | 1.98 % | 5.36 % | 10.90 % | 21.20 % |
+
+Mean absolute error 0.32 percentage points on the held-out mixtures (0.25 on the tuning ones); the seven pure exomes
+0.0-0.1 %. Mixtures of exactly 2 % were estimated at 1.9-2.0 %, at the reporting threshold. Time and memory: the pileup
+of a whole exome's sites 2.1 s (median), the whole evaluation 5 min 33 s and 17 MB. On Galaxy, `wes_identity` on
+HG001 with the six other exomes' fingerprints took 7 s (contamination 0.07 %, both parents found, the others
+unrelated); the VCF workflow 0.24 with its summary ran 16/16 jobs ok in 836 s, and the report and the plain-language
+summary state the two relatives (all 339 finding rows stated).
+
 ### Literature (report 0.23.0, PubTator3 November 2026)
 
 **Against ClinVar** (`tests/pubtator_eval.py`): ClinVar GRCh38 variants of at most 50 bp in one gene, looked up as the
@@ -1878,7 +1923,9 @@ simulated patients only, and the PanelApp snapshot is as current as the last upd
 it ranks only genes with a reported variant, so a cause the exome misses (section 8) cannot appear. The plain-language summary is fixed wording from
 rules; it states what the report found, not a clinical interpretation, and lists at most five candidates, de novo
 or mosaic variants by name (the rest are counted). Runs of homozygosity from an exome do not show parental
-relatedness unless the total is well above the GIAB range (6–187 Mb). Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
+relatedness unless the total is well above the GIAB range (6–187 Mb). Contamination is estimated against gnomAD's global allele frequencies: a contaminant of a population far from
+the sample's, or contamination by a relative, is under- or misestimated; kinship needs the other samples'
+fingerprints. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
 and a mention is not evidence of pathogenicity. CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes
 exomes of several kits, misses about 20 % of duplications and does not see *36-type conversions or star alleles
 defined by small variants. Mosaic variants are found reliably only from about 10–20 %
