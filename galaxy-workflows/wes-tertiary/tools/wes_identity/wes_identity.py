@@ -28,8 +28,10 @@ import time
 VERSION = "0.1.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITES = os.path.join(HERE, "data", "identity_sites.tsv")
-MIN_DEPTH = 15     # reads for a site to count (fingerprint and contamination)
-ERROR = 0.005      # per-read error in the contamination model
+# chosen on the tuning mixtures of GIAB exomes (tests/identity_eval.py, README section 7)
+MIN_DEPTH = 30     # reads for a site to count in the contamination estimate
+ERROR = 0.001      # per-read error in the contamination model
+GT_MIN_DEPTH = 15  # reads for a site's genotype in the fingerprint (kinship validated with 15)
 HET_LOW, HET_HIGH = 0.15, 0.85  # fingerprint genotype: alt fraction below / between / above
 # KING kinship cut-offs (Manichaikul et al. 2010)
 KING = ((0.354, "same person (duplicate, sample swap or identical twin)"), (0.177, "first-degree relative"),
@@ -144,7 +146,7 @@ def contamination(data, min_depth=MIN_DEPTH, error=ERROR):
     return (0.0, f0) if f0 >= fa else (round(al, 4), fa)
 
 
-def genotypes(data, min_depth=MIN_DEPTH):
+def genotypes(data, min_depth=GT_MIN_DEPTH):
     out = {}
     for s, r, a in data:
         n = r + a

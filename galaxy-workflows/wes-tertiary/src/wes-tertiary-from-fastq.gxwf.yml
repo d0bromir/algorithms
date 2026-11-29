@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.23"
+release: "0.24"
 license: MIT
 tags:
   - WES
@@ -361,6 +361,14 @@ inputs:
       data stage downloads it): KIR gene content of the sample's reads with T1K. Without it the KIR genes are not
       typed.
     position: {left: 0, top: 5620}
+  "Fingerprints of other samples (wes_identity)":
+    type: collection
+    collection_type: list
+    optional: true
+    doc: >-
+      The fingerprint outputs of the identity tool for the laboratory's other samples (this run and earlier ones):
+      duplicates, sample swaps and relatives are reported. Without it only the contamination is estimated.
+    position: {left: 0, top: 6240}
   "CYP2D6 kit reference (wes_cyp2d6)":
     type: data
     format: [tabular]
@@ -425,6 +433,10 @@ outputs:
     outputSource: kir_typing/summary
   cyp2d6_summary:
     outputSource: cyp2d6_copies/summary
+  identity_summary:
+    outputSource: sample_identity/summary
+  identity_fingerprint:
+    outputSource: sample_identity/fingerprint
   cyp2d6_sites:
     outputSource: cyp2d6_copies/sites
   mosaic_calls:
@@ -824,6 +836,20 @@ steps:
       genes: {rename: "KIR genes"}
       summary: {rename: "KIR summary"}
 
+  sample_identity:
+    doc: >-
+      DNA contamination (maximum likelihood at 5,341 common coding SNVs), a genotype fingerprint and the kinship with
+      other samples' fingerprints (local tool tools/wes_identity).
+    tool_id: wes_identity
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1340, top: 1820}
+    in:
+      bam: mark_duplicates/outFile
+      others: "Fingerprints of other samples (wes_identity)"
+    out:
+      summary: {rename: "Sample identity"}
+      fingerprint: {rename: "Genotype fingerprint"}
+
   cyp2d6_copies:
     doc: >-
       CYP2D6 copy number (gene deletion *5, duplications, *68 hybrids) from the CYP2D6/CYP2D7 reads at their
@@ -914,6 +940,7 @@ steps:
       "Y haplogroup (wes_yhaplo summary)": y_haplogroup/summary
       "KIR genes (wes_kir summary)": kir_typing/summary
       "CYP2D6 copy number (wes_cyp2d6 JSON)": cyp2d6_copies/summary
+      "Sample identity (wes_identity JSON)": sample_identity/summary
       "Gene panels (PanelApp snapshot)": "Gene panels (PanelApp snapshot)"
       "Panels to apply": "Panels to apply"
       "Mosaic calls (wes_mosaic TSV)": mosaic_scan/calls

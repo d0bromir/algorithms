@@ -61,7 +61,9 @@ Reads the sample's DNA at 5,341 common coding SNVs (gnomAD v4.1 allele frequency
 * a **fingerprint** (the genotypes), and the **kinship** with the fingerprints of other samples given
   (KING-robust): a duplicate or sample swap (about 0.5), first-, second- or third-degree relatives.
 
-Validation (README section 7): GIAB exomes with known pedigrees and in-silico mixtures of two exomes.
+Validation (README section 7): GIAB exomes with known pedigrees: all 34 pairs classified correctly (parent-child
+0.24-0.26, duplicate 0.50); in-silico mixtures of two exomes held out from tuning: contamination estimated within
+0.3 percentage points on average from 1 to 20 %, pure exomes 0.0-0.1 %. Reported as contaminated from 2 %.
     ]]></help>
     <citations>
         <citation type="doi">10.1093/bioinformatics/btq559</citation>

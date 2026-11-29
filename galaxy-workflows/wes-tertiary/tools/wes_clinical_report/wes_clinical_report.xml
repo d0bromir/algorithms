@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.23.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.24.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -156,6 +156,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $cyp2d6:
         --cyp2d6 '$cyp2d6'
     #end if
+    #if $identity:
+        --identity '$identity'
+    #end if
     #if $mosaic_tsv:
         --mosaic-tsv '$mosaic_tsv'
     #end if
@@ -275,6 +278,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="The summary (JSON) of the Y-chromosome haplogroup tool (wes_yhaplo), shown with the genetic sex in section 1; a Y haplogroup in a genetically female sample (or none in a male) is flagged."/>
         <param name="kir" type="data" format="json" optional="true" label="KIR genes (wes_kir summary)"
                help="The summary (JSON) of the KIR tool (wes_kir): KIR gene content, A/B genotype, B-content group and KIR-HLA ligand pairs, shown in section 8."/>
+        <param name="identity" type="data" format="json" optional="true" label="Sample identity (wes_identity JSON)"
+               help="The summary of the identity tool (wes_identity): DNA contamination and duplicates / relatives among the laboratory's samples, in section 1."/>
         <param name="cyp2d6" type="data" format="json" optional="true" label="CYP2D6 copy number (wes_cyp2d6 JSON)"
                help="The summary of the CYP2D6 copy-number tool (wes_cyp2d6): deletion (*5) or duplication, in section 7 (only calibrated calls)."/>
         <param name="mosaic_tsv" type="data" format="tabular" optional="true" label="Mosaic calls (wes_mosaic TSV)"
