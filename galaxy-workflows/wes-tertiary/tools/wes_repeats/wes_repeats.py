@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Repeat expansions in an exome: ExpansionHunter 5 on the STRchive disease loci, with what an exome can assess.
+
+ExpansionHunter (Illumina, Apache-2.0) sizes the repeats of the STRchive catalogue (Dashnow lab, MIT; data/
+strchive_catalog.grch38.json, Ensembl chromosome names). data/repeat_loci.tsv says, per repeat, what the validation
+on 1000 Genomes exomes against the same people's genomes found (tests/repeats_eval.py, README section 7):
+* interpretable: sized reliably from an exome and STRchive's normal / pathogenic ranges fit the catalogue's counts;
+  each allele is classified normal, intermediate (between the normal maximum and the pathogenic minimum) or in the
+  pathogenic range;
+* sizes only: sized reliably, but the ranges do not fit the counts (the catalogue region differs from the tract the
+  ranges describe): the sizes are reported without a classification;
+* not assessable: an exome rarely covers the repeat (intronic or untranslated repeats, GC-rich promoters): listed,
+  so that a negative report is not read as an exclusion (FMR1, C9orf72, FXN, RFC1 among them).
+Reads entirely inside a repeat (ExpansionHunter's in-repeat reads) mean an allele longer than the reads; its size
+is an estimate with a wide confidence interval.
+
+    wes_repeats.py --bam s.bam --reference ref.fa [--sex auto|female|male] --tsv repeats.tsv --json summary.json
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+VERSION = "0.1.0"
+HERE = os.path.dirname(os.path.abspath(__file__))
+CATALOG = os.path.join(HERE, "data", "strchive_catalog.grch38.json")
+LOCI = os.path.join(HERE, "data", "repeat_loci.tsv")
+COLS = ["variant", "gene", "disease", "inheritance", "status", "genotype", "confidence_interval", "normal_max",
+        "pathogenic_min", "class", "spanning_reads", "flanking_reads", "inrepeat_reads", "locus_coverage", "note"]
+
+
+def load_loci(path=LOCI):
+    out = {}
+    for line in open(path):
+        if line.startswith("#"):
+            continue
+        t = line.rstrip("\n").split("\t")
+        r = dict(zip(["variant", "locus", "gene", "disease", "inheritance", "normal_max", "pathogenic_min", "status",
+                      "validation"], t))
+        for k in ("normal_max", "pathogenic_min"):
+            r[k] = int(r[k]) if r[k] not in ("", "None") else None
+        out[r["variant"]] = r
+    return out
+
+
+def sex_of(bam):
+    """female / male from the reads on X and Y (samtools idxstats)."""
+    res = subprocess.run(["samtools", "idxstats", bam], capture_output=True, text=True, check=True).stdout
+    n = {t[0].replace("chr", ""): int(t[2]) for t in (l.split("\t") for l in res.splitlines()) if len(t) > 2}
+    x, y = n.get("X", 0), n.get("Y", 0)
+    return "male" if x and y / x > 0.02 else "female"
+
+
+def classify(alleles, nmax, pmin):
+    if nmax is None or pmin is None:
+        return ""
+    cls = ["pathogenic range" if a >= pmin else ("intermediate" if a > nmax else "normal") for a in alleles]
+    order = {"normal": 0, "intermediate": 1, "pathogenic range": 2}
+    return max(cls, key=lambda c: order[c])
+
+
+def total(s):
+    return sum(int(b) for _a, b in re.findall(r"\((\d+), (\d+)\)", s or ""))
+
+
+def run(bam, reference, sex, threads, eh="ExpansionHunter", catalog=CATALOG):
+    d = tempfile.mkdtemp()
+    try:
+        res = subprocess.run([eh, "--reads", bam, "--reference", reference, "--variant-catalog", catalog, "--sex", sex,
+                              "--output-prefix", os.path.join(d, "eh"), "--threads", str(threads)],
+                             capture_output=True, text=True)
+        if res.returncode:
+            sys.exit(res.stderr[-2000:])
+        return json.load(open(os.path.join(d, "eh.json")))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def rows_from(eh_json, loci):
+    rows = []
+    seen = set()
+    for loc, v in eh_json.get("LocusResults", {}).items():
+        for vid, var in v.get("Variants", {}).items():
+            meta = loci.get(vid)
+            if not meta:
+                continue
+            seen.add(vid)
+            g = var.get("Genotype")
+            al = [int(x) for x in g.split("/")] if g else []
+            irr = total(var.get("CountsOfInrepeatReads"))
+            st = meta["status"]
+            cls = classify(al, meta["normal_max"], meta["pathogenic_min"]) if st == "interpretable" and al else ""
+            note = []
+            if irr:
+                note.append(f"{irr} reads entirely inside the repeat: an allele longer than the reads (size estimated)")
+            if st == "not assessable":
+                note.append("an exome rarely covers this repeat")
+            rows.append({"variant": vid, "gene": meta["gene"], "disease": meta["disease"],
+                         "inheritance": meta["inheritance"], "status": st, "genotype": g or "",
+                         "confidence_interval": var.get("GenotypeConfidenceInterval", "") or "",
+                         "normal_max": meta["normal_max"], "pathogenic_min": meta["pathogenic_min"],
+                         "class": cls if g else ("not called" if st != "not assessable" else ""),
+                         "spanning_reads": total(var.get("CountsOfSpanningReads")),
+                         "flanking_reads": total(var.get("CountsOfFlankingReads")), "inrepeat_reads": irr,
+                         "locus_coverage": round(v.get("Coverage", 0) or 0, 1), "note": "; ".join(note)})
+    for vid, meta in loci.items():
+        if vid not in seen:
+            rows.append({"variant": vid, "gene": meta["gene"], "disease": meta["disease"],
+                         "inheritance": meta["inheritance"], "status": meta["status"], "genotype": "",
+                         "confidence_interval": "", "normal_max": meta["normal_max"],
+                         "pathogenic_min": meta["pathogenic_min"], "class": "not called", "spanning_reads": 0,
+                         "flanking_reads": 0, "inrepeat_reads": 0, "locus_coverage": 0, "note": "no reads"})
+    order = {"pathogenic range": 0, "intermediate": 1, "": 2, "normal": 3, "not called": 4}
+    rows.sort(key=lambda r: (r["status"] == "not assessable", order.get(r["class"], 5), r["gene"]))
+    return rows
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--bam", required=True)
+    ap.add_argument("--reference", required=True)
+    ap.add_argument("--sex", default="auto", choices=("auto", "female", "male"))
+    ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--expansionhunter", default="ExpansionHunter")
+    ap.add_argument("--tsv", required=True)
+    ap.add_argument("--json", required=True)
+    a = ap.parse_args(argv)
+    t0 = time.time()
+    sex = sex_of(a.bam) if a.sex == "auto" else a.sex
+    loci = load_loci()
+    rows = rows_from(run(a.bam, a.reference, sex, a.threads, a.expansionhunter), loci)
+    with open(a.tsv, "w") as f:
+        f.write("\t".join(COLS) + "\n")
+        for r in rows:
+            f.write("\t".join("" if r[c] is None else str(r[c]) for c in COLS) + "\n")
+    assessed = [r for r in rows if r["status"] != "not assessable"]
+    res = {"tool": f"wes_repeats {VERSION}", "expansionhunter": "5.0.0", "catalogue": "STRchive", "sex": sex,
+           "repeats": len(rows), "assessable": len(assessed), "called": sum(1 for r in assessed if r["genotype"]),
+           "pathogenic_range": [{k: r[k] for k in ("gene", "disease", "genotype", "confidence_interval", "inheritance",
+                                                    "pathogenic_min", "note")}
+                                for r in rows if r["class"] == "pathogenic range"],
+           "intermediate": [{k: r[k] for k in ("gene", "disease", "genotype", "normal_max", "pathogenic_min")}
+                            for r in rows if r["class"] == "intermediate"],
+           "not_called": sorted({r["gene"] for r in assessed if not r["genotype"]}),
+           "not_assessable": sorted({r["gene"] for r in rows if r["status"] == "not assessable"}),
+           "seconds": round(time.time() - t0, 1)}
+    with open(a.json, "w") as f:
+        json.dump(res, f, indent=1)
+        f.write("\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
