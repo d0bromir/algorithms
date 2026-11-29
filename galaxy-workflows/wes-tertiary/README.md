@@ -1460,7 +1460,10 @@ variants of ≥ 1 star 28.5 % with an article (median 3), benign ≥ 1 star 4.5 
 catalogues too, so PubTator3 then finds 28.6 % of ClinVar's cited articles (it also sees abstracts and open-access
 full texts only). Almost all matches come through rsIDs (gene:HGVS adds 1-2 points). An article stays context, not
 evidence. Build: about 7-10 min and 4.0-4.4 GB, reading the PubTator3 files streamed (about 3 GB) and the MeSH names;
-evaluation 2 min 24 s and 3.6 GB; the report reads only the rows of its own variants.
+evaluation 2 min 24 s and 3.6 GB; the report reads only the rows of its own variants. The VCF workflow 0.23 on
+HG001 with both tables ran 16/16 jobs ok in 835 s: 18 reported variants with articles (27 before catalogues were
+dropped; the variants that had only a catalogue entry, such as two large sequencing-study tables, no longer show
+one), and the plain-language summary states all 337 finding rows.
 
 ### CYP2D6 copy number (wes_cyp2d6 0.1.0, report 0.22.0)
 
