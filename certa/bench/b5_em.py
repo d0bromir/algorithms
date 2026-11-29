@@ -233,7 +233,7 @@ def main():
         reads = loci[loc][:300]
         # catalog: GRCh38 ref copy (empty divergence) + CHM13 copies lifting here
         profiles = [frozenset()]   # c0 = reference
-        for chrom2, ss, ee in chm_sd.get(c, []):
+        for ss, ee in chm_sd.get(c, []):
             # CHM13 SD region on the same chrom; lift to GRCh38, keep if overlaps locus
             div = lift_divergence(by_q, hs1, hg38, c, ss, ee)
             if div and any(ls <= p < le for p in div):
