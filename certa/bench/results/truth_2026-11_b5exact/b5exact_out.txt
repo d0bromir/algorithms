@@ -1,0 +1,14 @@
+loading references + catalogs + chain...
+phantom loci: 69
+precomputing exact-copy catalog (lift CHM13 SDs with bases)...
+catalog copies: 58,818
+catalog copies (non-redundant) across loci: 933
+
+exact-copy phantom-offset sweep; nolin in phantom loci = 89
+ph_offset | missing | nolin | precision% | recall% | enrichment
+     -4.0 |   5,538 |    79 |      1.43 |    88.8 |   12.1x
+     -3.0 |   7,045 |    85 |      1.21 |    95.5 |   21.0x
+     -2.0 |   9,005 |    87 |      0.97 |    97.8 |   24.2x
+     -1.5 |  10,473 |    88 |      0.84 |    98.9 |   29.8x
+     -1.0 |  11,992 |    88 |      0.73 |    98.9 |   14.9x
+     -0.5 |  13,598 |    89 |      0.65 |   100.0 |    infx
