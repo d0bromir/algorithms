@@ -240,36 +240,50 @@ def main():
     phantom_loci = phantom_loci[:a.max_loci]
     print(f"phantom loci: {len(phantom_loci)}", flush=True)
 
-    # Precompute the sequence-resolved copy catalog ONCE: lift every CHM13 SD
-    # region to GRCh38 with its divergence profile; index by GRCh38 contig/pos.
-    print("precomputing copy catalog (lift CHM13 SDs)...", flush=True)
-    catalog = defaultdict(list)   # contig -> [(ts, te, div)]
-    for chrom in chm_sd:
-        for ss, ee in chm_sd[chrom]:
-            for tname, ts, te, div in lift_divergence(by_q, hs1, hg38, chrom, ss, ee):
-                if div:
-                    catalog[tname].append((ts, te, div))
-    for tname in catalog:
-        catalog[tname].sort()
-    print(f"catalog copies: {sum(len(v) for v in catalog.values()):,}", flush=True)
-
-    # Build per-locus (reads, profiles) once.
-    loci_data = []
-    n_copies_total = 0
-    for loc in phantom_loci:
-        c, ls, le = loc
-        reads = loci[loc][:300]
-        profiles = [frozenset()]   # c0 = GRCh38 reference (empty divergence)
-        for ts, te, div in catalog.get(c, []):
-            if ts < le and te > ls:
-                d = frozenset(p for p in div if ls <= p < le)
-                if d:
-                    profiles.append(d)
-        profiles = list(dict.fromkeys(profiles))
-        n_copies_total += len(profiles)
-        loci_data.append((reads, profiles))
+    # Cache per-locus (reads, profiles) so calibration sweeps skip the heavy
+    # catalog precompute (inputs fixed during calibration).
+    import os
+    import pickle
+    cache_path = f"/dev/shm/a2/b5_loci_cache_{a.max_loci}_{a.K}_{a.N}.pkl"
+    loci_data = n_copies_total = nolin_total = None
+    if os.path.exists(cache_path):
+        try:
+            with open(cache_path, "rb") as f:
+                loci_data, n_copies_total, nolin_total = pickle.load(f)
+            print(f"loaded cached loci_data: {len(loci_data)} loci, {n_copies_total} copies", flush=True)
+        except Exception:
+            loci_data = None
+    if loci_data is None:
+        # Precompute the sequence-resolved copy catalog: lift every CHM13 SD
+        # region to GRCh38 with its divergence profile; index by contig/pos.
+        print("precomputing copy catalog (lift CHM13 SDs)...", flush=True)
+        catalog = defaultdict(list)   # contig -> [(ts, te, div)]
+        for chrom in chm_sd:
+            for ss, ee in chm_sd[chrom]:
+                for tname, ts, te, div in lift_divergence(by_q, hs1, hg38, chrom, ss, ee):
+                    if div:
+                        catalog[tname].append((ts, te, div))
+        for tname in catalog:
+            catalog[tname].sort()
+        print(f"catalog copies: {sum(len(v) for v in catalog.values()):,}", flush=True)
+        loci_data = []
+        n_copies_total = 0
+        for loc in phantom_loci:
+            c, ls, le = loc
+            reads = loci[loc][:300]
+            profiles = [frozenset()]   # c0 = GRCh38 reference (empty divergence)
+            for ts, te, div in catalog.get(c, []):
+                if ts < le and te > ls:
+                    d = frozenset(p for p in div if ls <= p < le)
+                    if d:
+                        profiles.append(d)
+            profiles = list(dict.fromkeys(profiles))
+            n_copies_total += len(profiles)
+            loci_data.append((reads, profiles))
+        nolin_total = sum(1 for reads, _ in loci_data for i, m, mm in reads if cls[i, m] == 1)
+        with open(cache_path, "wb") as f:
+            pickle.dump((loci_data, n_copies_total, nolin_total), f)
     print(f"catalog copies (non-redundant) across loci: {n_copies_total}")
-    nolin_total = sum(1 for reads, _ in loci_data for i, m, mm in reads if cls[i, m] == 1)
 
     def run(pen_miss, pen_extra, ph_scale, ph_offset):
         missing, ref = set(), set()
@@ -306,15 +320,15 @@ def main():
         return nm, nolin_m, prec, rec, enrich
 
     if a.sweep:
-        print(f"\nphantom-offset sweep (pen_miss={a.pen_miss} pen_extra={a.pen_extra} ph_scale={a.ph_scale}); "
+        print(f"\nphantom-offset sweep (pen_miss={a.pen_miss} pen_extra={a.pen_extra} ph_scale={a.phantom_scale}); "
               f"nolin in phantom loci = {nolin_total}")
         print("ph_offset | missing | nolin | precision% | recall% | enrichment")
         for off in [-4.0, -3.0, -2.0, -1.5, -1.0, -0.5, 0.0]:
-            missing, ref = run(a.pen_miss, a.pen_extra, a.ph_scale, off)
+            missing, ref = run(a.pen_miss, a.pen_extra, a.phantom_scale, off)
             nm, nolin_m, prec, rec, enrich = stats(missing, ref)
             print(f"{off:9.1f} | {nm:7,} | {nolin_m:5,} | {prec:9.2f} | {rec:7.1f} | {enrich:6.1f}x")
     else:
-        missing, ref = run(a.pen_miss, a.pen_extra, a.ph_scale, a.phantom_offset)
+        missing, ref = run(a.pen_miss, a.pen_extra, a.phantom_scale, a.phantom_offset)
         nm, nolin_m, prec, rec, enrich = stats(missing, ref)
         print(f"\nEM missing-copy: {nm:,} reads | nolin {nolin_m:,} | precision {prec:.2f}% | "
               f"recall {rec:.1f}% | enrichment {enrich:.1f}x")
