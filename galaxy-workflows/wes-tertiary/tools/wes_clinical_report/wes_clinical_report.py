@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.23.0"
+VERSION = "0.24.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3127,6 +3127,7 @@ def load_hla(path):
         return json.load(f)
 
 
+IDENTITY_CONTAMINATED = 0.02  # contamination reported as a quality warning (wes_identity CONTAMINATED)
 CYP2D6_DRUGS = ("codeine, tramadol, tamoxifen, ondansetron, tricyclic antidepressants, atomoxetine, "
                 "vortioxetine and others (CPIC)")
 
@@ -3815,7 +3816,8 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "cnv_uncertain_significance", "cnv_likely_benign", "cnv_benign", "upd", "mosaic_candidate", "mito_pathogenic", "mito_candidate",
               "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
-              "kir_genotype", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene")
+              "kir_genotype", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
+              "sample_relative")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -3908,6 +3910,15 @@ def plain_sections(R, F):
                                                               "told apart from missing data.")))
     for w in F.get("warnings", []):
         s.append(Stmt("Quality warning: " + w, "", "check before relying on the results"))
+    for i, _v, note in by["sample_contamination"]:
+        s.append(Stmt(f"About {note[1]} of the DNA comes from another person (contamination).", "moderate",
+                      "repeat the sample if a result depends on it", [i]))
+    rel = by["sample_relative"]
+    if rel:
+        s.append(Stmt("The genotypes relate this sample to other samples of the laboratory: "
+                      + "; ".join(f"{n[1]} ({n[2]})" for _i, _v, n in rel) + ". A duplicate means a sample mix-up or "
+                      "the same person tested twice; a relative is expected only for family members tested together.",
+                      "high", "check against the sample records", [i for i, _v, _n in rel]))
     if F.get("hpo"):
         s.append(Stmt("The search was guided by the patient's features: " + ", ".join(F["hpo"]) + "."))
     else:
@@ -4982,6 +4993,25 @@ def build(args):
     if qc.get("pct_20X") is not None and qc["pct_20X"] < 90:
         warn.append(f"Only {qc['pct_20X']:.0f}% of target bases reach 20x (clinical exomes usually require >= 90-95%): "
                     "absence of findings is not reliable in poorly covered genes (see section 12).")
+    idt = load_hla(args.identity)  # wes_identity summary (JSON)
+    if idt:
+        con = idt.get("contamination")
+        R.h(f"<p>DNA contamination ({esc(idt.get('tool', 'wes_identity'))}, {idt.get('sites_used', 0):,} common SNVs): "
+            f"<b>{100 * con:.1f}%</b> of the reads from another person" if con is not None else
+            "<p>DNA contamination: not estimated (too few reads at the identity sites)")
+        R.h(f"; sample identity checked against {idt.get('compared', 0)} other samples' fingerprints"
+            + (": " + "; ".join(esc(f"{r['sample']}: {r['relation']} (kinship {r['kinship']:.2f})")
+                                for r in idt.get("related", [])) if idt.get("related") else
+               (": no duplicate and no relative" if idt.get("compared") else "") ) + ".</p>")
+        if con is not None and con >= IDENTITY_CONTAMINATED:
+            warn.append(f"DNA contamination of about {100 * con:.0f}%: allele fractions, heterozygous calls and mosaic "
+                        "variants are unreliable; repeat the extraction or the library if the result matters.")
+            R.rows.append(("sample_contamination", None, ("", f"{100 * con:.1f}%", "another person's DNA in the sample")))
+        for r in idt.get("related", []):
+            R.rows.append(("sample_relative", None, ("", r["sample"], f"{r['relation']} (kinship {r['kinship']:.2f})")))
+            if r["relation"].startswith("same person"):
+                warn.append(f"The genotypes match sample {r['sample']}: the same person (duplicate, sample swap or "
+                            "identical twin). Check the sample identities.")
     if warn:
         R.h("<div class='box warn'>" + "<br>".join(esc(w) for w in warn) + "</div>")
 
@@ -6020,6 +6050,7 @@ def main(argv=None):
                                                   "variant (rsID, gene:HGVS)")
     ap.add_argument("--literature-genes", help="PubTator3 gene table (data/build_pubtator.py): articles per gene and "
                                                "the diseases the literature relates to it")
+    ap.add_argument("--identity", help="wes_identity summary (JSON): DNA contamination, kinship with other samples")
     ap.add_argument("--cyp2d6", help="wes_cyp2d6 summary (JSON): CYP2D6 copy number (deletion, duplication)")
     ap.add_argument("--panels", help="PanelApp snapshot (data/build_panelapp.py): gene panels of Genomics England and "
                                      "PanelApp Australia")

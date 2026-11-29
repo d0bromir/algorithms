@@ -1,0 +1,70 @@
+<tool id="wes_identity" name="Sample identity and contamination" version="0.1.0+galaxy0" profile="23.0">
+    <description>DNA contamination, genotype fingerprint and kinship with other samples</description>
+    <requirements>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_identity.py' --help | head -1</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$bam' input.bam &&
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+python3 '$__tool_directory__/wes_identity.py'
+    --bam input.bam
+    #if $sample:
+        --sample '$sample'
+    #end if
+    #if $others:
+        --fingerprints
+        #for $f in $others:
+            '$f'
+        #end for
+    #end if
+    --threads \${GALAXY_SLOTS:-4}
+    --fingerprint '$fingerprint'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample."/>
+        <param name="sample" type="text" value="" optional="true" label="Sample name" help="Default: the SM tag of the BAM's read group."/>
+        <param name="others" type="data" format="tabular" multiple="true" optional="true" label="Fingerprints of other samples"
+               help="The fingerprint outputs of this tool for the laboratory's other samples (this run and earlier ones): duplicates, sample swaps and relatives are reported."/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="fingerprint" format="tabular" label="${tool.name} on ${on_string}: fingerprint"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- HG001 (NA12878) reads at the identity sites of chr1-2, IDT exome; NA12891 (her father) fingerprint -->
+            <param name="bam" value="identity.bam" ftype="bam"/>
+            <param name="others" value="identity_father.tsv" ftype="tabular"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;relation&quot;: &quot;first-degree relative&quot;"/>
+                    <has_text text="&quot;contaminated&quot;: false"/>
+                </assert_contents>
+            </output>
+            <output name="fingerprint" ftype="tabular">
+                <assert_contents>
+                    <has_text text="##sample=HG001"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Reads the sample's DNA at 5,341 common coding SNVs (gnomAD v4.1 allele frequency 0.2-0.8) and reports:
+
+* **contamination**: the share of the reads that come from another person, by maximum likelihood over the allele
+  fractions (the contaminant taken as a random member of the gnomAD population, as VerifyBamID's FREEMIX);
+* a **fingerprint** (the genotypes), and the **kinship** with the fingerprints of other samples given
+  (KING-robust): a duplicate or sample swap (about 0.5), first-, second- or third-degree relatives.
+
+Validation (README section 7): GIAB exomes with known pedigrees and in-silico mixtures of two exomes.
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1093/bioinformatics/btq559</citation>
+        <citation type="doi">10.1101/gr.246934.118</citation>
+    </citations>
+</tool>

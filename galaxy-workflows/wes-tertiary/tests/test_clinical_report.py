@@ -1092,3 +1092,17 @@ def test_literature():
                                        "hgvs_c": "c.1799T>A"})()) == ["rs113488022", "BRAF:p.V600E", "BRAF:c.1799T>A"]
     assert rep.lit_keys(type("V", (), {"rs": "", "gene": "X", "hgvs_p": "p.Gln414ValfsTer25", "hgvs_c": ""})()) \
         == ["X:p.Q414VfsX25"]
+
+
+def test_identity_and_contamination():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--identity", os.path.join(DATA, "identity_summary.json"), "--summary-txt", txt])
+    sec = html.split("<h2>1. Sample and data quality</h2>")[1].split("<h2>")[0]
+    assert "<b>4.3%</b> of the reads from another person" in sec and "LAB0042: same person" in sec
+    assert "DNA contamination of about 4%" in sec and "The genotypes match sample LAB0042" in sec
+    cats = {r["category"] for r in rows}
+    assert {"sample_contamination", "sample_relative"} <= cats
+    text = " ".join(open(txt).read().split())
+    assert "About 4.3% of the DNA comes from another person" in text and "LAB0042 (same person" in text
+    rows, html = run_report()
+    assert "DNA contamination (" not in html
