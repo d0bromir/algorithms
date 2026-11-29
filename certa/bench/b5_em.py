@@ -96,15 +96,17 @@ def parse_chains(path):
 
 
 def lift_divergence(by_q, hs1, hg38, chrom, qs, qe):
-    """GRCh38 positions where a CHM13 copy [qs,qe) differs from GRCh38 (chain base
-    correspondence). Returns a frozenset of GRCh38 divergence positions."""
-    div = set()
+    """Per GRCh38 target of a CHM13 copy [qs,qe): (contig, ts, te, divergence
+    frozenset) via chain base correspondence. One entry per chain target."""
+    out = []
     qchrom = "chr" + chrom if ("chr" + chrom) in hs1 else chrom
     if qchrom not in hs1:
-        return frozenset()
+        return out
     qseq = hs1[qchrom]
+    comp = {"A": "T", "T": "A", "C": "G", "G": "C"}
     for ch in by_q.get(qchrom, []):
-        tseq = hg38.get(norm(ch["tName"]))
+        tname = norm(ch["tName"])
+        tseq = hg38.get(tname)
         if tseq is None:
             continue
         a, b = qs, qe
@@ -112,23 +114,31 @@ def lift_divergence(by_q, hs1, hg38, chrom, qs, qe):
             a, b = ch["qSize"] - qe, ch["qSize"] - qs
         qpos = ch["qStart"]
         tpos = ch["tStart"]
+        div = set()
+        tmin = tmax = None
         for size, dt, dq in ch["blocks"]:
             ov_s, ov_e = max(a, qpos), min(b, qpos + size)
             if ov_s < ov_e:
+                ts0 = tpos + (ov_s - qpos)
+                te0 = tpos + (ov_e - qpos)
+                tmin = ts0 if tmin is None else min(tmin, ts0)
+                tmax = te0 if tmax is None else max(tmax, te0)
                 for k in range(ov_s - qpos, ov_e - qpos):
                     qp = qpos + k
                     tp = tpos + k
                     qb = qseq[qp] if qp < len(qseq) else "N"
                     tb = tseq[tp] if tp < len(tseq) else "N"
                     if ch["qMinus"]:
-                        qb = {"A": "T", "T": "A", "C": "G", "G": "C"}.get(qb, "N")
+                        qb = comp.get(qb, "N")
                     if qb != "N" and tb != "N" and qb != tb:
                         div.add(tp)
             qpos += size + dq
             tpos += size + dt
             if qpos >= b:
                 break
-    return frozenset(div)
+        if tmin is not None:
+            out.append((tname, tmin, tmax, frozenset(div)))
+    return out
 
 
 def mismatches(seq, ref, rpos, cigar):
@@ -225,20 +235,32 @@ def main():
     phantom_loci = phantom_loci[:a.max_loci]
     print(f"phantom loci: {len(phantom_loci)}", flush=True)
 
+    # Precompute the sequence-resolved copy catalog ONCE: lift every CHM13 SD
+    # region to GRCh38 with its divergence profile; index by GRCh38 contig/pos.
+    print("precomputing copy catalog (lift CHM13 SDs)...", flush=True)
+    catalog = defaultdict(list)   # contig -> [(ts, te, div)]
+    for chrom in chm_sd:
+        for ss, ee in chm_sd[chrom]:
+            for tname, ts, te, div in lift_divergence(by_q, hs1, hg38, chrom, ss, ee):
+                if div:
+                    catalog[tname].append((ts, te, div))
+    for tname in catalog:
+        catalog[tname].sort()
+    print(f"catalog copies: {sum(len(v) for v in catalog.values()):,}", flush=True)
+
     missing = set()
     ref_assigned = set()
     n_copies_total = 0
     for loc in phantom_loci:
         c, ls, le = loc
         reads = loci[loc][:300]
-        # catalog: GRCh38 ref copy (empty divergence) + CHM13 copies lifting here
-        profiles = [frozenset()]   # c0 = reference
-        for ss, ee in chm_sd.get(c, []):
-            # CHM13 SD region on the same chrom; lift to GRCh38, keep if overlaps locus
-            div = lift_divergence(by_q, hs1, hg38, c, ss, ee)
-            if div and any(ls <= p < le for p in div):
-                profiles.append(div)
-        # non-redundant: dedup identical profiles
+        # catalog copies overlapping this locus (GRCh38 ref copy = empty divergence)
+        profiles = [frozenset()]
+        for ts, te, div in catalog.get(c, []):
+            if ts < le and te > ls:
+                d = frozenset(p for p in div if ls <= p < le)
+                if d:
+                    profiles.append(d)
         profiles = list(dict.fromkeys(profiles))
         n_copies_total += len(profiles)
         # EM over reads x copies (+ phantom = last index)
