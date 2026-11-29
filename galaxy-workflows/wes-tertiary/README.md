@@ -58,7 +58,7 @@ addition follows:
 | `system` | Installs bcftools, bedtools, samtools, tabix, curl, gawk and python3-venv with apt (`--conda`: into a conda environment instead) |
 | `venv` | Creates a Python environment with Ephemeris and BioBlend (`$VENV`, default `~/wes-venv`) |
 | `tools` | Installs the [`tools.yml`](tools.yml) repositories with Ephemeris; already-installed repositories are skipped |
-| `local-tools` | Copies the twelve local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
+| `local-tools` | Copies the thirteen local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
 | `workflows` | Imports both `.ga` files; with `--update`, adds a new version to workflows already present |
 | `data` | Downloads and builds the section 2 files into `--data-dir`, with a `MANIFEST.tsv` (source, date, size) |
 | `upload` | Uploads the `MANIFEST.tsv` files into a new history and runs *SnpEff download* there |
@@ -366,6 +366,7 @@ The tables show the genotype columns of the first sample (`GEN[0]`); change them
 | `target_mean_depth` | ✔ | | Mean depth per target (mosdepth regions): the input of the CNV calls; collect these as the laboratory's CNV reference panel |
 | `hla_types`, `hla_summary` | ✔ | | HLA class I and II alleles (two fields, quality, G-group equivalents), CPIC pharmacogenomic HLA alleles, HLA disease associations (section 4c) |
 | `mito_calls`, `mito_summary` | ✔ | | mtDNA variants and heteroplasmy; the summary also holds the **mtDNA haplogroup** (HaploGrep3, section 4d) |
+| `repeats_tsv`, `repeats_summary` | ✔ | | **Repeat expansions** at the disease repeats an exome can size, with those it cannot (section 4m) |
 | `identity_summary`, `identity_fingerprint` | ✔ | | **DNA contamination**, duplicates and relatives among the laboratory's samples; the fingerprint to keep (section 4l) |
 | `cyp2d6_summary`, `cyp2d6_sites` | ✔ | | **CYP2D6 copy number**: deletion (*5), duplications, *68 hybrid (section 4j) |
 | `kir_genes`, `kir_summary` | ✔ | | **KIR genes**: presence, alleles (three digits), A/B genotype, centromeric/telomeric motifs, B-content group, KIR-HLA ligand pairs (section 4e) |
@@ -701,6 +702,33 @@ coding exons, outside segmental duplications, at least 100 kb apart) and gives:
 
 The report states the contamination and any duplicate or relative in section 1 and in the plain-language summary;
 the trio's parentage check (parents' VCFs) stays as before. Time: 2 s per exome (pileup of the sites), 16 MB.
+
+## 4m. Repeat expansions
+
+The **repeat** tool (`tools/wes_repeats`, in the FASTQ workflow) sizes the disease repeats with ExpansionHunter 5
+(Illumina, Apache-2.0): the 86 repeats as gnomAD v3.1.3 defines them (`data/repeat_catalog.grch38.json`; gnomAD
+published their genotypes for 18,511 genomes, CC0), with the normal and pathogenic ranges of STRchive (Dashnow lab,
+MIT) where STRchive defines the repeat over the same region (both ends within 6 bp). `data/build_repeat_loci.py`
+builds the two data files; `tools/wes_repeats/data/repeat_loci.tsv` states each repeat's status (section 7):
+
+* **screened** (19): ARX (PRTS), ATN1, ATXN1, ATXN2, COMP, DMPK, FOXL2, HOXD13, HTT, JPH3, NAXE,
+  NUTM2B-AS1, PPP2R2B, TBP, TBX1, THAP11, ZFHX3, ZIC2, ZIC3. Each genotype is *normal*, a *possible expansion* (an
+  allele above the normal maximum or gnomAD's 99.5th percentile, whichever is higher, so that at most 0.5 % of
+  healthy alleles are flagged) or in the *pathogenic range*;
+* **sizes only** (20, among them AR, ATXN3, ATXN7, CACNA1A, PABPN1, SOX3, NOTCH2NLC): sized reliably, without a
+  classification (the ranges do not fit the counts or simulated expansions were missed);
+* **not assessable** (49, among them FMR1, C9orf72, FXN, RFC1, CNBP, NOP56's large expansions): an exome does not
+  cover the repeat; the report names them so that a negative result is not read as an exclusion.
+
+Reads entirely inside a repeat mean an allele longer than the reads, whose size is an estimate. A possible
+expansion needs a targeted test (repeat-primed PCR); a normal result does not exclude a long expansion. The report
+shows the table and a box for any possible expansion; the plain-language summary states it. Time: about 2.5 s and
+55 MB per exome.
+
+| Output | Content |
+|---|---|
+| *Repeat sizes* | Per repeat: gene, disease, inheritance, status, genotype and confidence interval, ranges, result, reads (spanning, flanking, in repeat) |
+| *Repeat summary* (JSON) | Sex used, repeats assessed and called, possible expansions, repeats in the pathogenic range, repeats not assessable |
 
 ## 5. Filters and how to change them
 
@@ -1458,6 +1486,40 @@ unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 wit
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
 
+### Repeat expansions (wes_repeats 0.1.0, report 0.25.0)
+
+**Exomes**: the GIAB exomes of the workflow's kit (IDT, 2x151 bp; `tests/repeats_eval.py`). The older 1000 Genomes
+exomes (76-101 bp reads) were tried and dropped: a repeat longer than the read cannot be spanned, so they do not
+represent current exomes. **Truth**: gnomAD's ExpansionHunter genotypes of the PCR-free genomes of NA12891 and
+NA12892 (same repeat definitions), and HG001's Mendelian consistency with them. **Expansions**: no exome of a
+patient was available, so heterozygous expansions were simulated (`tests/repeats_simulate.py`): the reference
+flanks around the repeat expanded just inside the pathogenic range and far beyond a read, wgsim reads at half the
+locus's exome depth, aligned with BWA-MEM and merged with half of a GIAB exome's reads (tuning backgrounds HG003 and
+HG006, held out NA12892).
+
+A repeat is *assessable* when typed in at least 6 of the 7 exomes, no parent's exome genotype is more than one unit
+from the genome's and HG001 has no Mendelian error; *screened* when it also has STRchive ranges that fit gnomAD (at
+most 0.5 % of its alleles in the pathogenic range) and its simulated expansions were flagged in at least 3 of 4 in
+the tuning backgrounds.
+
+| | Result |
+|---|---|
+| Repeats | 86 typed by the catalogue: 19 screened, 20 sizes only, 49 not assessable (2 with alternative motifs not typed) |
+| Parents' exome genotypes vs genome (typed repeats) | 87/103 within one unit (all of the screened and sizes-only ones) |
+| Simulated expansions, screened repeats, held-out background | just inside the pathogenic range: 17/19 flagged (12 called in the pathogenic range); far beyond a read: 17/19 flagged (12 in range) |
+| Same, tuning backgrounds | 37/38 and 36/38 flagged |
+| Healthy GIAB exomes (7 people, 266 screened alleles) | 1 flagged: HG003 ATXN2 30 repeats, an intermediate allele (27-33, ALS risk); no allele in a pathogenic range |
+| Time; memory | 2.2-3.0 s per exome; 55 MB |
+
+How the design came about: with STRchive's own catalogue, its counts and ranges disagreed at several repeats in
+healthy people (AR 32-40 against a pathogenic minimum of 38, PABPN1 above its normal maximum), so the repeat
+definitions are gnomAD's, whose genotypes show whether a range fits; the 99.5th-percentile flag replaced a flag at
+the normal maximum, which would have flagged 2.6 % of healthy ATXN1 and HTT alleles. Expansions longer than the
+reads are sized too short in about a third of the simulations: they are flagged, not reliably classified. On
+Galaxy, `wes_repeats` on the HG001 exome took 13 s (39 repeats assessable, 36 called, none flagged), and the VCF
+workflow 0.25 with its outputs ran 16/16 jobs ok in 821 s; the plain-language summary names the repeats an exome
+cannot assess (all 339 finding rows stated).
+
 ### Sample identity and contamination (wes_identity 0.1.0, report 0.24.0)
 
 GIAB exomes (the workflow's IDT alignments: HG001 and her parents NA12891 and NA12892, HG003 and HG004, HG006 and
@@ -1923,7 +1985,9 @@ simulated patients only, and the PanelApp snapshot is as current as the last upd
 it ranks only genes with a reported variant, so a cause the exome misses (section 8) cannot appear. The plain-language summary is fixed wording from
 rules; it states what the report found, not a clinical interpretation, and lists at most five candidates, de novo
 or mosaic variants by name (the rest are counted). Runs of homozygosity from an exome do not show parental
-relatedness unless the total is well above the GIAB range (6–187 Mb). Contamination is estimated against gnomAD's global allele frequencies: a contaminant of a population far from
+relatedness unless the total is well above the GIAB range (6–187 Mb). Repeat expansions: 19 repeats are screened from an exome and 20 only sized; FMR1, C9orf72, FXN, RFC1 and 45 others are
+not assessable, long expansions are underestimated, and every possible expansion needs a targeted test.
+Contamination is estimated against gnomAD's global allele frequencies: a contaminant of a population far from
 the sample's, or contamination by a relative, is under- or misestimated; kinship needs the other samples'
 fingerprints. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
 and a mention is not evidence of pathogenicity. CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes

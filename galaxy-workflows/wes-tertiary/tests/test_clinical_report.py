@@ -1106,3 +1106,18 @@ def test_identity_and_contamination():
     assert "About 4.3% of the DNA comes from another person" in text and "LAB0042 (same person" in text
     rows, html = run_report()
     assert "DNA contamination (" not in html
+
+
+def test_repeat_expansions():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--repeats-tsv", os.path.join(DATA, "repeats.tsv"), "--repeats-json",
+                             os.path.join(DATA, "repeats_summary.json"), "--summary-txt", txt])
+    sec = html.split("<h3>Repeat expansions</h3>")[1].split("<h2>")[0]
+    assert "Possible repeat expansion</b>: HTT 17/41" in sec and "Not assessable from an exome: FMR1" in sec
+    assert "SCA3_ATXN3" in sec and "FXS_FMR1" not in sec, "unassessable repeats are named, not tabulated"
+    assert ("repeat_expansion", "HTT") in {(r["category"], r["gene"]) for r in rows}
+    text = " ".join(open(txt).read().split())
+    assert "A repeat in HTT is in the pathogenic range (17/41 repeat units" in text
+    assert "repeat expansions at FMR1 (an exome does not cover them)" in text
+    _rows, html0 = run_report()
+    assert "Not analysed: no repeat sizing given" in html0

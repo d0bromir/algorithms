@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.24"
+release: "0.25"
 license: MIT
 tags:
   - WES
@@ -435,6 +435,10 @@ outputs:
     outputSource: cyp2d6_copies/summary
   identity_summary:
     outputSource: sample_identity/summary
+  repeats_tsv:
+    outputSource: repeat_sizing/repeats
+  repeats_summary:
+    outputSource: repeat_sizing/summary
   identity_fingerprint:
     outputSource: sample_identity/fingerprint
   cyp2d6_sites:
@@ -836,6 +840,22 @@ steps:
       genes: {rename: "KIR genes"}
       summary: {rename: "KIR summary"}
 
+  repeat_sizing:
+    doc: >-
+      Repeat expansions at the STRchive disease loci an exome can size (ExpansionHunter 5; local tool
+      tools/wes_repeats).
+    tool_id: wes_repeats
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1340, top: 1960}
+    in:
+      bam: mark_duplicates/outFile
+      reference: "Reference genome (FASTA)"
+    state:
+      sex: auto
+    out:
+      repeats: {rename: "Repeat sizes"}
+      summary: {rename: "Repeat summary"}
+
   sample_identity:
     doc: >-
       DNA contamination (maximum likelihood at 5,341 common coding SNVs), a genotype fingerprint and the kinship with
@@ -941,6 +961,8 @@ steps:
       "KIR genes (wes_kir summary)": kir_typing/summary
       "CYP2D6 copy number (wes_cyp2d6 JSON)": cyp2d6_copies/summary
       "Sample identity (wes_identity JSON)": sample_identity/summary
+      "Repeat sizes (wes_repeats TSV)": repeat_sizing/repeats
+      "Repeat summary (wes_repeats JSON)": repeat_sizing/summary
       "Gene panels (PanelApp snapshot)": "Gene panels (PanelApp snapshot)"
       "Panels to apply": "Panels to apply"
       "Mosaic calls (wes_mosaic TSV)": mosaic_scan/calls
