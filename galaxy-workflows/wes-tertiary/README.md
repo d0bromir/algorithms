@@ -668,6 +668,20 @@ with the CPIC drugs; star alleles defined by small variants (*4, *10, *41 ...) a
 | *CYP2D6 copy number* (JSON) | Copies, estimate, read-odds and depth estimates, *68 hybrid count, per-region copies, sites used |
 | *CYP2D6 paralogous sites* | Reads of each gene at each site, CYP2D6 fraction, copies |
 
+## 4k. Literature
+
+With the two PubTator3 tables (`data/build_pubtator.py`; `install.sh data` builds them and `update.sh` refreshes them
+monthly), each reported variant shows the number of articles that mention it and links to the three newest
+(PubMed IDs), and each ranked gene the number of articles that mention the gene and the diseases the literature most
+often relates to it. A variant is matched by its rsID (as PubTator3's tmVar3 normalised the mention) and by its gene
+with the protein or cDNA change (tmVar3's one-letter form: p.V600E, p.Q435X, p.Q414VfsX25). The tables are built
+from the bulk files of PubTator3 (NCBI, public domain): variant mentions (tmVar3), gene mentions (GNorm2) and
+gene-disease relations (BioREx), with the disease names of MeSH 2025 (NLM; for newer MeSH IDs the most frequent
+mention); only the counts and the ten newest
+PMIDs are kept (variants about 20 MB, genes 0.7 MB); articles that mention more than 500 variants (catalogues)
+are not counted. Nothing is queried at run time. An article is context, not evidence:
+the report does not use it for the ACMG classification or the ranking.
+
 ## 5. Filters and how to change them
 
 Both filters are workflow parameters, so you can change them on the run form without editing the workflow.
@@ -1424,6 +1438,33 @@ unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 wit
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
 
+### Literature (report 0.23.0, PubTator3 November 2026)
+
+**Against ClinVar** (`tests/pubtator_eval.py`): ClinVar GRCh38 variants of at most 50 bp in one gene, looked up as the
+report does (rsID; gene:p. for missense variants), with the full PubTator3 article sets. Without any filter, half of
+the well-reviewed benign variants had an article: catalogues (supplementary tables of sequencing, frequency and
+association studies) mention hundreds of thousands of variants each. Articles that mention more than a limit of
+variants were therefore not counted; the limit was chosen after this sweep (the build's default had been 50):
+
+| Articles not counted | Catalogue articles | P/LP ≥ 2 stars with an article | B/LB ≥ 2 stars with an article | ClinVar-cited articles of P/LP found |
+|---|---|---|---|---|
+| none | 0 | 64.7 % | 49.4 % | 42.6 % |
+| **> 500 variants (used)** | 70 | **58.4 %** | **12.1 %** | **28.6 %** |
+| > 100 variants | 2,194 | 52.9 % | 11.0 % | 23.0 % |
+| > 50 variants | 8,608 | 49.2 % | 9.7 % | 19.7 % |
+| > 20 variants | 35,558 | 41.9 % | 7.1 % | 14.3 % |
+
+The 70 largest catalogues made most of the benign variants look published; below 500, each step removed more of the
+pathogenic variants' literature than of the benign ones'. With the limit of 500: pathogenic / likely pathogenic
+variants of ≥ 1 star 28.5 % with an article (median 3), benign ≥ 1 star 4.5 % (median 1). ClinVar cites many
+catalogues too, so PubTator3 then finds 28.6 % of ClinVar's cited articles (it also sees abstracts and open-access
+full texts only). Almost all matches come through rsIDs (gene:HGVS adds 1-2 points). An article stays context, not
+evidence. Build: about 7-10 min and 4.0-4.4 GB, reading the PubTator3 files streamed (about 3 GB) and the MeSH names;
+evaluation 2 min 24 s and 3.6 GB; the report reads only the rows of its own variants. The VCF workflow 0.23 on
+HG001 with both tables ran 16/16 jobs ok in 835 s: 18 reported variants with articles (27 before catalogues were
+dropped; the variants that had only a catalogue entry, such as two large sequencing-study tables, no longer show
+one), and the plain-language summary states all 337 finding rows.
+
 ### CYP2D6 copy number (wes_cyp2d6 0.1.0, report 0.22.0)
 
 **Truth**: Cyrius (Chen et al., Pharmacogenomics J 2021; 99.3 % concordant with GeT-RM/PacBio truth) on the
@@ -1837,7 +1878,8 @@ simulated patients only, and the PanelApp snapshot is as current as the last upd
 it ranks only genes with a reported variant, so a cause the exome misses (section 8) cannot appear. The plain-language summary is fixed wording from
 rules; it states what the report found, not a clinical interpretation, and lists at most five candidates, de novo
 or mosaic variants by name (the rest are counted). Runs of homozygosity from an exome do not show parental
-relatedness unless the total is well above the GIAB range (6–187 Mb). CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes
+relatedness unless the total is well above the GIAB range (6–187 Mb). Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
+and a mention is not evidence of pathogenicity. CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes
 exomes of several kits, misses about 20 % of duplications and does not see *36-type conversions or star alleles
 defined by small variants. Mosaic variants are found reliably only from about 10–20 %
 allele fraction at exome depth (SNVs in the coding exons only; the panel of normals has three exomes; the

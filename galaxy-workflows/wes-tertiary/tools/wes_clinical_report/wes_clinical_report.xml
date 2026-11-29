@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.22.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.23.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -132,6 +132,12 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $mave:
         --mave '$mave'
     #end if
+    #if $literature_variants:
+        --literature-variants '$literature_variants'
+    #end if
+    #if $literature_genes:
+        --literature-genes '$literature_genes'
+    #end if
     #if $mito_tsv:
         --mito-tsv '$mito_tsv'
     #end if
@@ -255,6 +261,10 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="gnomad.v4.1.cnv.all.vcf.gz (CC0): population frequency of each CNV call; benign evidence 4O when an ancestry group has it at 1 % or more."/>
         <param name="collins_dosage" type="data" format="tabular,tsv,txt" optional="true" label="Predicted dosage sensitivity (Collins et al. 2022)"
                help="Collins_rCNV_2022.dosage_sensitivity_scores.tsv.gz (https://zenodo.org/records/6347673, CC BY 4.0): pHaplo/pTriplo of the genes in a copy-number variant."/>
+        <param name="literature_variants" type="data" format="tabular" optional="true" label="Literature: variants (PubTator3)"
+               help="Built with data/build_pubtator.py from the PubTator3 bulk files (NCBI, public domain): articles and newest PMIDs per variant (rsID, gene:HGVS), shown with each reported variant."/>
+        <param name="literature_genes" type="data" format="tabular" optional="true" label="Literature: genes (PubTator3)"
+               help="Built with data/build_pubtator.py: articles per gene and its literature diseases, shown in the ranked candidate genes."/>
         <param name="mave" type="data" format="tabular,tsv,txt" optional="true" label="Functional assays (MaveDB, calibrated)"
                help="Built with data/build_mavedb.py from the MaveDB bulk download (CC0): PS3/BS3 at the strength of the assay's ACMG calibration."/>
         <param name="mito_tsv" type="data" format="tabular" optional="true" label="Mitochondrial calls (wes_mito)"/>
