@@ -1,0 +1,53 @@
+loading references + catalogs + chain...
+genes: KMT2C chr7:152,134,921-152,436,656, KCNJ18 chr17:21,692,522-21,704,612, MAP2K3 chr17:21,284,671-21,315,240, DUSP22 chr6:291,629-369,379, FANCD2 chr3:10,026,369-10,101,937, GPRIN2 chr10:46,541,735-46,557,569, KCNJ12 chr17:21,376,208-21,419,870
+gene-overlapping segdup loci with reads: 12
+lifting CHM13 copies onto gene loci...
+gene-locus catalog copies: 206
+
+per-locus detail:
+locus | genes | reads | nolin | copies | phantom(K/N)
+chr17:21,304,469-21,351,656 | MAP2K3 | 137 | 4 | 5 | False
+chr17:21,399,777-21,526,179 | KCNJ12 | 300 | 0 | 18 | False
+chr17:21,687,226-21,795,643 | KCNJ18 | 300 | 0 | 50 | False
+chr3:10,024,259-10,026,786 | FANCD2 | 14 | 0 | 2 | False
+chr3:10,042,731-10,074,351 | FANCD2 | 99 | 0 | 3 | False
+chr3:10,090,656-10,091,913 | FANCD2 | 1 | 0 | 1 | False
+chr7:152,204,334-152,292,473 | KMT2C | 240 | 0 | 3 | False
+chr7:152,297,768-152,303,980 | KMT2C | 20 | 0 | 2 | False
+chr7:152,367,630-152,369,020 | KMT2C | 1 | 0 | 2 | False
+chr7:152,376,304-152,395,765 | KMT2C | 88 | 0 | 6 | False
+chr7:152,407,526-152,416,667 | KMT2C | 22 | 0 | 2 | False
+chr7:152,429,461-152,454,433 | KMT2C | 55 | 0 | 2 | False
+
+=== phantom-offset -4.0 ===
+gene/total             | missing | nolin |    prec% |   rec% | enrich
+KMT2C                  |      8 |    0 |     0.00 |    0.0 |    infx
+KCNJ18                 |     15 |    0 |     0.00 |    0.0 |    infx
+MAP2K3                 |     11 |    0 |     0.00 |    0.0 |    0.0x
+DUSP22                 |      0 |    0 |     0.00 |    0.0 |    infx
+FANCD2                 |      3 |    0 |     0.00 |    0.0 |    infx
+GPRIN2                 |      0 |    0 |     0.00 |    0.0 |    infx
+KCNJ12                 |      6 |    0 |     0.00 |    0.0 |    infx
+ALL (dedup)            |     43 |    0 |     0.00 |    0.0 |    0.0x
+
+=== phantom-offset -2.0 ===
+gene/total             | missing | nolin |    prec% |   rec% | enrich
+KMT2C                  |     16 |    0 |     0.00 |    0.0 |    infx
+KCNJ18                 |     50 |    0 |     0.00 |    0.0 |    infx
+MAP2K3                 |     42 |    3 |     7.14 |   75.0 |    6.8x
+DUSP22                 |      0 |    0 |     0.00 |    0.0 |    infx
+FANCD2                 |      7 |    0 |     0.00 |    0.0 |    infx
+GPRIN2                 |      0 |    0 |     0.00 |    0.0 |    infx
+KCNJ12                 |     24 |    0 |     0.00 |    0.0 |    infx
+ALL (dedup)            |    139 |    3 |     2.16 |   75.0 |   24.6x
+
+=== phantom-offset -1.5 ===
+gene/total             | missing | nolin |    prec% |   rec% | enrich
+KMT2C                  |     20 |    0 |     0.00 |    0.0 |    infx
+KCNJ18                 |     67 |    0 |     0.00 |    0.0 |    infx
+MAP2K3                 |     50 |    4 |     8.00 |  100.0 |    infx
+DUSP22                 |      0 |    0 |     0.00 |    0.0 |    infx
+FANCD2                 |      9 |    0 |     0.00 |    0.0 |    infx
+GPRIN2                 |      0 |    0 |     0.00 |    0.0 |    infx
+KCNJ12                 |     32 |    0 |     0.00 |    0.0 |    infx
+ALL (dedup)            |    178 |    4 |     2.25 |  100.0 |    infx
