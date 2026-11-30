@@ -36,6 +36,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
+| 0.27 | SMN1/SMN2 copy number (`wes_smn`) | #87 |
 | 0.26 | Tissue expression of the ranked genes (GTEx v10); shown, not scored | #85 |
 | 0.25 | Repeat expansions (`wes_repeats`) | #83 |
 | 0.24 | Sample identity and contamination (`wes_identity`) | #81 |
