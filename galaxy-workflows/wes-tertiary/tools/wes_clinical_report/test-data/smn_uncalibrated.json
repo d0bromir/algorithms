@@ -1,0 +1,10 @@
+{
+ "tool": "wes_smn 0.1.0",
+ "c840_reads": 60,
+ "smn1_fraction": 0.5,
+ "control_depth": 44.0,
+ "calibrated": false,
+ "smn1_copies": null,
+ "smn2_copies": null,
+ "call": "SMN1 present; copies not determined"
+}

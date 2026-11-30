@@ -1,0 +1,13 @@
+{
+ "tool": "wes_smn 0.1.0",
+ "c840_reads": 64,
+ "smn1_fraction": 0.333,
+ "control_depth": 45.0,
+ "calibrated": true,
+ "smn1_estimate": 1.08,
+ "smn2_estimate": 2.16,
+ "smn1_copies": 1,
+ "smn2_copies": 2,
+ "call": "one SMN1 copy",
+ "smn2_note": "2 SMN2 copies"
+}

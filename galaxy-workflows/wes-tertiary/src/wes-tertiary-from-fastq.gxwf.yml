@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.26"
+release: "0.27"
 license: MIT
 tags:
   - WES
@@ -392,6 +392,14 @@ inputs:
       Built once from the laboratory's exomes of this capture kit (wes_cyp2d6.py --build-reference, README section
       4j). Without it the CYP2D6 copy number is not reported.
     position: {left: 0, top: 5740}
+  "SMN kit reference (wes_smn)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Built once from the laboratory's exomes of this capture kit (wes_smn.py --build-reference, README section 4o).
+      Without it only the absence of SMN1 is reported, not the carrier status.
+    position: {left: 0, top: 6840}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -458,6 +466,10 @@ outputs:
     outputSource: sample_identity/fingerprint
   cyp2d6_sites:
     outputSource: cyp2d6_copies/sites
+  smn_summary:
+    outputSource: smn_copies/summary
+  smn_sites:
+    outputSource: smn_copies/sites
   mosaic_calls:
     outputSource: mosaic_scan/calls
   mosaic_summary:
@@ -899,6 +911,20 @@ steps:
       summary: {rename: "CYP2D6 copy number"}
       sites: {rename: "CYP2D6 paralogous sites"}
 
+  smn_copies:
+    doc: >-
+      SMN1/SMN2 copy number (spinal muscular atrophy, SMA carrier) from the SMN1/SMN2 reads at exon 7 and the SMN exon
+      depth against the kit reference (local tool tools/wes_smn).
+    tool_id: wes_smn
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1340, top: 1880}
+    in:
+      bam: mark_duplicates/outFile
+      kit: "SMN kit reference (wes_smn)"
+    out:
+      summary: {rename: "SMN1/SMN2 copy number"}
+      sites: {rename: "SMN1/SMN2 sites"}
+
   y_haplogroup:
     doc: >-
       Y-chromosome haplogroup with Yleaf (YFull and ISOGG trees) from the Y reads, after a Y/X read-ratio check
@@ -977,6 +1003,7 @@ steps:
       "Y haplogroup (wes_yhaplo summary)": y_haplogroup/summary
       "KIR genes (wes_kir summary)": kir_typing/summary
       "CYP2D6 copy number (wes_cyp2d6 JSON)": cyp2d6_copies/summary
+      "SMN1/SMN2 copy number (wes_smn JSON)": smn_copies/summary
       "Sample identity (wes_identity JSON)": sample_identity/summary
       "Repeat sizes (wes_repeats TSV)": repeat_sizing/repeats
       "Repeat summary (wes_repeats JSON)": repeat_sizing/summary

@@ -743,6 +743,37 @@ genes, adding that this does not exclude it: GTEx samples adult tissues, and a g
 can still cause the condition. Expression is context and does not change the rank: as a ranking penalty it did
 not help (section 7).
 
+## 4o. SMN1 and SMN2 copy number (spinal muscular atrophy)
+
+The **SMN** tool (`tools/wes_smn`, in the FASTQ workflow) counts the copies of SMN1 and SMN2. No SMN1 (both
+chromosomes without it, usually by deletion of exon 7) causes most spinal muscular atrophy (SMA); one SMN1 copy makes
+a carrier (about 1 in 40-60 people). The genes differ at c.840C>T in exon 7 (SMN1 C, SMN2 T) and a few nearby bases
+(SMNCopyNumberCaller, Illumina, Apache-2.0: `tools/wes_smn/data/smn_sites.tsv`, built with `data/build_smn_data.py`).
+Many reads there have mapping quality 0, so the tool counts every read at both genes' positions: the SMN1 share of
+the reads at c.840 needs no calibration, and a share near 0 means no SMN1 whatever the depth. The total copies come
+from the depth of SMN exon 7 (both genes) against the coding exons of chr5 outside the SMA region, compared with a
+**kit reference** built once from at least 30 of the laboratory's exomes of the same capture kit (most people have
+two SMN1 copies, so each reference exome gives the depth of one copy as its depth times its SMN1 share over 2; the
+median over the exomes tolerates the others):
+
+```
+python3 tools/wes_smn/wes_smn.py --build-reference smn_kit.tsv exome1.bam exome2.bam ...
+```
+
+Give it to the FASTQ workflow (input *SMN kit reference*). Copies are stated only with at least 100 reads at c.840:
+with fewer, one copy (carrier) cannot be told from two reliably (section 7), so the report says the copies were not
+called and only the absence of SMN1 is reported. Without the kit reference, too, only the absence of SMN1 is
+reported. The report shows the result in section 6 (carrier status), with an alert box when no SMN1 is found, and
+the plain-language summary states it (no SMN1: consistent with SMA; one: carrier; two or more: not a carrier of an
+SMN1 deletion). Not detected: an SMN1 duplicated on one chromosome with none on the other ("2+0", a silent carrier,
+seen as two copies) and SMN1 point mutations other than c.840 (those are in the variant calls). Confirm by MLPA or
+qPCR.
+
+| Output | Content |
+|---|---|
+| *SMN1/SMN2 copy number* (JSON) | SMN1 and SMN2 copies, estimates, SMN1 share and reads at c.840, the call |
+| *SMN1/SMN2 sites* | Reads of each gene at each differing site |
+
 ## 5. Filters and how to change them
 
 Both filters are workflow parameters, so you can change them on the run form without editing the workflow.
@@ -1499,6 +1530,39 @@ unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 wit
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
 
+### SMN1 and SMN2 copy number (wes_smn 0.1.0, report 0.27.0)
+
+**Truth**: the 1000 Genomes samples of Chen et al. (Genet Med 2020; medRxiv 19006635 supplement): MLPA or digital
+PCR (Table S2) where available (1,109 samples), otherwise SMNCopyNumberCaller on the same person's 30x genome
+(Table S12; 1,381). **Exomes**: their 1000 Genomes GRCh38 exomes (several capture kits, 76-101 bp reads), read
+remotely over the SMN exons, exon 7-8 and the control exons (`tests/smn_eval.py`; 2,490 exomes, median 202 reads at
+c.840). Each exome was calibrated against the K tuning exomes with the most similar control-exon depth profile, as a
+laboratory builds one kit reference. Settings (sites, depth exons, reads, K and the cut-offs) were chosen on the
+tuning half (even positions of the sorted samples, 1,245) and every result is reported on the held-out half (1,245).
+
+| | Held out (1,245 exomes) |
+|---|---|
+| Copies stated (at least 100 reads at c.840) | 1,006 (81 %) |
+| SMN1 copies exact | 957/1,006 (95.1 %); against MLPA / digital PCR 441/465 |
+| Carriers (one SMN1) | 13 of the 15 stated found; 6 more had too few reads |
+| False carrier calls | 2/991 (0.2 %) |
+| SMN2 copies exact | 1,139/1,233 (92.4 %) |
+| Time; memory | 1.4 s per exome slice (11-14 s on a whole GIAB exome BAM); under 100 MB |
+
+**The read threshold**, chosen on the tuning half by thinning the c.840 reads: false carrier calls were 0 of 1,229
+with 120 or more reads, 1 with 80-100, 4 with 60 and 9-16 with 40 (kit references of 30 and 60 exomes). Held out, a
+15-exome kit reference gave 2 false carrier calls at full depth against 0 with 60, so the README asks for 30 or more.
+**How the design came about**: the first scoring had no read threshold and its settings were chosen before the
+thinning check; after the check the threshold was added and the settings were chosen again on the tuning half
+(the reported numbers are from that second choice, with the threshold counting c.840 reads only).
+
+**The workflow's kit** (GIAB IDT exomes, 2x151 bp, control depth about 45x here): 45-74 reads at c.840, so no copy
+number is stated for any of the seven. That is correct for NA12891: an earlier version without the threshold called
+him a carrier, and SMNCopyNumberCaller on his 30x genome (1000 Genomes, run here with `tests/smn_genome_truth.sh`)
+gives 2 SMN1 and 1 SMN2. The GIAB novoalign genomes of HG003-HG007 could not serve as truth: the caller saw about half
+the expected SMN reads (raw total copies 0.25-0.47). A laboratory exome with about twice this depth should reach the
+threshold.
+
 ### Tissue expression (report 0.26.0, GTEx v10)
 
 **Question**: does a penalty for genes little expressed in the organs of the patient's phenotype rank the disease
@@ -2026,7 +2090,7 @@ relatedness unless the total is well above the GIAB range (6–187 Mb). Repeat e
 not assessable, long expansions are underestimated, and every possible expansion needs a targeted test.
 Contamination is estimated against gnomAD's global allele frequencies: a contaminant of a population far from
 the sample's, or contamination by a relative, is under- or misestimated; kinship needs the other samples'
-fingerprints. Tissue expression is GTEx's adult tissues: a gene expressed only during development or in a tissue GTEx does not sample (eye, inner ear, cartilage) shows as low without being excluded. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
+fingerprints. SMN1 copies need a kit reference and at least 100 reads at exon 7 (an exome at about 45x, like the GIAB IDT exomes, has fewer): otherwise only a complete absence of SMN1 is reported, and a '2+0' silent carrier looks like two copies. Tissue expression is GTEx's adult tissues: a gene expressed only during development or in a tissue GTEx does not sample (eye, inner ear, cartilage) shows as low without being excluded. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
 and a mention is not evidence of pathogenicity. CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes
 exomes of several kits, misses about 20 % of duplications and does not see *36-type conversions or star alleles
 defined by small variants. Mosaic variants are found reliably only from about 10–20 %

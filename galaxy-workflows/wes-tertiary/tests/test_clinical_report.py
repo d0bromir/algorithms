@@ -1094,6 +1094,25 @@ def test_literature():
         == ["X:p.Q414VfsX25"]
 
 
+def test_smn_copy_number():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--smn", os.path.join(DATA, "smn_summary.json"), "--summary-txt", txt])
+    sec = html.split("<h3>SMN1 copy number (spinal muscular atrophy)</h3>")[1].split("<h2>")[0]
+    assert "one SMN1 copy: SMA carrier" in sec and "c.840C&gt;T; 64 reads" in sec
+    assert ("smn_carrier", "SMN1") in {(r["category"], r["gene"]) for r in rows}
+    plain = " ".join(open(txt).read().split())
+    assert "Carrier of spinal muscular atrophy: one copy of the SMN1 gene (1 copies; SMN2 2 copies" in plain
+    assert "e.g. CYP21A2, PMS2 exons 11-15, GBA1; SMN1 copy number: section 6" in html, "SMN1 no longer 'not detected'"
+    rows, html = run_report(["--smn", os.path.join(DATA, "smn_absent.json"), "--summary-txt", txt])
+    assert "<b>No SMN1 copy detected</b>" in html and ("smn_absent", "SMN1") in {(r["category"], r["gene"]) for r in rows}
+    assert "No copy of the SMN1 gene was detected" in " ".join(open(txt).read().split())
+    rows, html = run_report(["--smn", os.path.join(DATA, "smn_uncalibrated.json")])
+    assert "SMN1 copy number not reported" in html and not [r for r in rows if r["category"].startswith("smn_")]
+    assert "e.g. SMN1/SMN2, CYP21A2" in html
+    _, html = run_report()
+    assert "Not analysed: no SMN1/SMN2 copy number given" in html
+
+
 def test_tissue_expression():
     txt = os.path.join(tempfile.mkdtemp(), "s.txt")
     extra = ["--hpo-genes", os.path.join(DATA, "p2g.txt"), "--hpo-terms", "HP:0001250",

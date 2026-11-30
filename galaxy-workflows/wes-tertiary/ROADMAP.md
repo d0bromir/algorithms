@@ -27,6 +27,7 @@ an analysis (and [`COMPONENTS.md`](COMPONENTS.md) with it). Agreed 2026-11-28.
 | 6 | Sample identity and contamination | Contamination estimate and relatedness / sample-swap check with local resources | GIAB trios (expected relatedness), in-silico contaminated mixtures | done (0.24), README sections 4l and 7 |
 | 7 | Repeat expansions (ExpansionHunter) | The disease repeats an exome captures, with the loci that cannot be assessed named | GIAB samples and any public positive controls; the report lists FMR1 and others as not assessed | done (0.25), README sections 4m and 7 |
 | 8 | Tissue expression context (GTEx medians) | Whether a candidate gene is expressed in the organ the phenotype points to | Effect on the ranking of item 3 | done (0.26): no gain as a penalty, so shown only |
+| 9 | SMN1/SMN2 copy number from exome depth | Spinal muscular atrophy status and SMA carrier status (SMN1 copies), SMN2 copies as a modifier; the report no longer lists SMN1 as not detected where the kit is calibrated | Public exomes with genome-based SMN1/SMN2 copy numbers as truth (tuning and held-out samples), accuracy of 0, 1, 2+ SMN1 copies; time and memory | done (0.27), README sections 4o and 7 |
 
 Not planned: polygenic risk scores (an exome lacks the genome-wide variants they need), OMIM and HGMD (licences),
 MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration).

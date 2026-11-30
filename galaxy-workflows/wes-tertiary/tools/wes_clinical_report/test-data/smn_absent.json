@@ -1,0 +1,10 @@
+{
+ "tool": "wes_smn 0.1.0",
+ "c840_reads": 58,
+ "smn1_fraction": 0.0,
+ "control_depth": 44.0,
+ "calibrated": false,
+ "smn1_copies": 0,
+ "smn2_copies": null,
+ "call": "no SMN1 exon 7 detected"
+}
