@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.25.0"
+VERSION = "0.26.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -2175,6 +2175,79 @@ def gene_lit_html(g):
     return (f"{n:,} articles" + ("".join(f"<br><span class='small'>{esc(name or mesh)} ({k})</span>" for mesh, name, k in ds[:3])))
 
 
+# ============================================================================ tissue expression (GTEx v10)
+# Shown next to the ranked genes only: as a ranking penalty (a gene little expressed in the organs of the patient's
+# phenotype ranked lower) it did not help in the phenopacket benchmark (tests/expression_eval.py, README section 7):
+# the disease gene itself was below 1 TPM in its patient's organs in 2-3 % of patients, and no threshold and penalty
+# raised the tuning half's top 1.
+EXPR = {}  # gene -> {organ: median TPM, the highest of the organ's GTEx v10 tissues}
+EXPR_LOW = 1.0  # TPM: "little expressed" (GTEx adult tissues; developmental expression is not captured)
+
+
+def load_expression(path, genes):
+    out = {}
+    if not path:
+        return out
+    with opener(path) as f:
+        organs = None
+        for line in f:
+            if line.startswith("#gene"):
+                organs = line.rstrip("\n").split("\t")[1:]
+            elif not line.startswith("#") and organs:
+                t = line.rstrip("\n").split("\t")
+                if t[0] in genes:
+                    out[t[0]] = dict(zip(organs, map(float, t[1:])))
+    return out
+
+
+def load_hpo_organs(path, terms):
+    """organs of the patient's HPO terms (data/build_expression.py hpo_organs.tsv)."""
+    if not path or not terms:
+        return []
+    org = set()
+    for line in opener(path):
+        t = line.rstrip("\n").split("\t")
+        if t[0] in terms and len(t) > 1:
+            org |= set(t[1].split(","))
+    return sorted(org)
+
+
+def gene_expression(g, organs):
+    """(highest TPM in the patient's organs or None, that organ, highest organ overall, its TPM); None without data."""
+    e = EXPR.get(g)
+    if not e:
+        return None
+    top = max(e, key=e.get)
+    if organs:
+        o = max(organs, key=lambda x: e.get(x, 0))
+        return e.get(o, 0), o, top, e[top]
+    return None, "", top, e[top]
+
+
+def expression_html(g, organs):
+    x = gene_expression(g, organs)
+    if not x:
+        return ""
+    tpm, o, top, ttop = x
+    if tpm is None:
+        return f"highest: {esc(top)} {ttop:.1f} TPM"
+    s = f"{esc(o)} {tpm:.1f} TPM"
+    if tpm < EXPR_LOW:
+        s = f"<b>low</b> in the patient's organs ({s})"
+    return s + (f"<br><span class='small'>highest: {esc(top)} {ttop:.1f}</span>" if top != o else "")
+
+
+def expression_text(g, organs):
+    x = gene_expression(g, organs)
+    if not x:
+        return ""
+    tpm, o, top, ttop = x
+    if tpm is None:
+        return f"GTEx highest {top} {ttop:.1f} TPM"
+    return f"GTEx {o} {tpm:.1f} TPM" + (" (low)" if tpm < EXPR_LOW else "") + (f", highest {top} {ttop:.1f}"
+                                                                              if top != o else "")
+
+
 def variant_literature(v, gene=None):
     """(articles, newest PMIDs) over the variant's keys (rsID and HGVS mentions counted apart, PMIDs merged)."""
     pm = {}
@@ -3989,7 +4062,10 @@ def plain_sections(R, F):
                       + "; ".join(f"{k + 1}. {n[0]}" + (f" ({R.rank_features[n[0]]['disease']})"
                                                        if R.rank_features[n[0]].get("disease") else "")
                                   for k, n in enumerate(top))
-                      + (f"; {len(rk) - 3} more genes ranked in the report" if len(rk) > 3 else "") + ".",
+                      + (f"; {len(rk) - 3} more genes ranked in the report" if len(rk) > 3 else "") + "."
+                      + ("".join(f" {n[0]} is little expressed in adult {', '.join(R.expr_organs)} tissue (GTEx), "
+                                 "which does not exclude it." for _i, _v, n in rk[:3]
+                                 if R.rank_features[n[0]].get("expression_low"))),
                       RANK_CONFIDENCE, "the ranking guides review; it is not a diagnosis", [i for i, _v, _n in rk]))
     for i, v, note in by["diagnostic"]:
         cond = _plain_condition(v)
@@ -5892,6 +5968,12 @@ def build(args):
             f["disease"] = hpoa.get(b[0][1], {}).get("name", b[0][1]) if b and b[0][0] > 0 else ""
     R.rank_features = feats
     R.ranked = rank_genes(feats)
+    EXPR.clear()
+    EXPR.update(load_expression(args.expression, set(feats)))
+    R.expr_organs = load_hpo_organs(args.hpo_organs, hpo_terms)
+    for g, f in feats.items():
+        x = gene_expression(g, R.expr_organs)
+        f["expression_low"] = bool(x and x[0] is not None and x[0] < EXPR_LOW)
     rh = ["<h2>Most likely diagnoses: candidate genes ranked</h2><p class='small'>Every gene with a diagnostic, "
           "review, candidate, de novo, carrier or secondary-finding variant, ranked by its variant evidence and"
           + (" the patient's phenotype" if hpo_terms else " (no HPO terms given) its variant evidence only")
@@ -5899,7 +5981,13 @@ def build(args):
           "framework of the point system, prior 0.1) or its ClinVar class, the best variant of the gene (two variants "
           "in a recessive gene), reduced when the genotype does not fit the inheritance. Phenotype: the share of the "
           "patient's phenotype that the gene's best-matching disease explains. A guide for the analyst, not a "
-          "diagnosis (validation: README section 7).</p>"]
+          "diagnosis (validation: README section 7)."
+          + (" Expression: the gene's GTEx v10 median TPM in the organs of the patient's phenotype ("
+             + esc(", ".join(R.expr_organs)) + "), the highest of each organ's tissues; <b>low</b> below "
+             f"{EXPR_LOW:g} TPM. Adult tissues only: a gene active only during development can still cause the "
+             "condition, so expression is context and does not change the rank." if EXPR and R.expr_organs else
+             " Expression: the gene's highest GTEx v10 median TPM (no organ among the patient's terms)." if EXPR
+             else "") + "</p>"]
     rows = []
     for k, (sc, g) in enumerate(R.ranked[:RANK_TOP], 1):
         f = feats[g]
@@ -5911,17 +5999,19 @@ def build(args):
                      "<br>".join(esc(f"{v.hgvs_p or v.hgvs_c} ({v.zyg})") for v in vs[:3]),
                      f"{vprob:.2f}" + ("" if any(e[1] for e in f["entries"]) else
                                        "<br><span class='small'>genotype does not fit the inheritance</span>"),
-                     f"{sc:.2f}", gene_lit_html(g)])
+                     f"{sc:.2f}", gene_lit_html(g)] + ([expression_html(g, R.expr_organs)] if EXPR else []))
     for k, (sc, g) in enumerate(R.ranked, 1):
         f = feats[g]
         vprob, ph = rank_parts(f)
         R.rows.append(("ranked_gene", None, (g, f"rank {k}", f"score {sc:.2f}; variant probability {vprob:.2f}"
                                              + (f"; phenotype {ph:.2f} {f.get('disease', '')}" if ph is not None else "")
-                                             + ("" if any(e[1] for e in f["entries"]) else "; genotype does not fit"))))
+                                             + ("" if any(e[1] for e in f["entries"]) else "; genotype does not fit")
+                                             + (f"; {expression_text(g, R.expr_organs)}" if g in EXPR else ""))))
     R.parts.insert(mark_section, "".join(rh) + (
         "<table><thead><tr>" + "".join(f"<th>{x}</th>" for x in ("Rank", "Gene", "Best-matching disease",
                                                                   "Variants", "Variant probability", "Score",
-                                                                  "Literature (PubTator3)"))
+                                                                  "Literature (PubTator3)")
+                                                         + (("Expression (GTEx v10, median TPM)",) if EXPR else ()))
         + "</tr></thead><tbody>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
         + "</tbody></table>" if rows else "<p class='none'>No candidate genes.</p>"))
     low_rel = []
@@ -6104,6 +6194,10 @@ def main(argv=None):
                                                   "variant (rsID, gene:HGVS)")
     ap.add_argument("--literature-genes", help="PubTator3 gene table (data/build_pubtator.py): articles per gene and "
                                                "the diseases the literature relates to it")
+    ap.add_argument("--expression", help="GTEx v10 median TPM per gene and organ (data/build_expression.py "
+                    "gene_organ_expression.tsv.gz): shown next to the ranked genes")
+    ap.add_argument("--hpo-organs", help="HPO term -> organs (data/build_expression.py hpo_organs.tsv): the organs "
+                    "of the patient's phenotype for --expression")
     ap.add_argument("--repeats-tsv", help="wes_repeats repeat sizes (TSV)")
     ap.add_argument("--repeats-json", help="wes_repeats summary (JSON)")
     ap.add_argument("--identity", help="wes_identity summary (JSON): DNA contamination, kinship with other samples")

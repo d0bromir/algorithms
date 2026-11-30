@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.25.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.26.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -138,6 +138,12 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $literature_genes:
         --literature-genes '$literature_genes'
     #end if
+    #if $expression:
+        --expression '$expression'
+    #end if
+    #if $hpo_organs:
+        --hpo-organs '$hpo_organs'
+    #end if
     #if $mito_tsv:
         --mito-tsv '$mito_tsv'
     #end if
@@ -274,6 +280,10 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="Built with data/build_pubtator.py from the PubTator3 bulk files (NCBI, public domain): articles and newest PMIDs per variant (rsID, gene:HGVS), shown with each reported variant."/>
         <param name="literature_genes" type="data" format="tabular" optional="true" label="Literature: genes (PubTator3)"
                help="Built with data/build_pubtator.py: articles per gene and its literature diseases, shown in the ranked candidate genes."/>
+        <param name="expression" type="data" format="tabular" optional="true" label="Tissue expression (GTEx v10 per organ)"
+               help="gene_organ_expression.tsv.gz, built with data/build_expression.py from the GTEx v10 gene median TPM (open access): shown next to the ranked candidate genes."/>
+        <param name="hpo_organs" type="data" format="tabular" optional="true" label="HPO terms to organs"
+               help="hpo_organs.tsv, built with data/build_expression.py from hp.obo: the organs of the patient's phenotype for the expression column."/>
         <param name="mave" type="data" format="tabular,tsv,txt" optional="true" label="Functional assays (MaveDB, calibrated)"
                help="Built with data/build_mavedb.py from the MaveDB bulk download (CC0): PS3/BS3 at the strength of the assay's ACMG calibration."/>
         <param name="mito_tsv" type="data" format="tabular" optional="true" label="Mitochondrial calls (wes_mito)"/>

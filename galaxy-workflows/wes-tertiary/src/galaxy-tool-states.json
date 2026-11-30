@@ -624,6 +624,9 @@
       "erepo": {
         "__class__": "ConnectedValue"
       },
+      "expression": {
+        "__class__": "ConnectedValue"
+      },
       "father_bam": {
         "__class__": "ConnectedValue"
       },
@@ -655,6 +658,9 @@
         "__class__": "ConnectedValue"
       },
       "hpo_genes": {
+        "__class__": "ConnectedValue"
+      },
+      "hpo_organs": {
         "__class__": "ConnectedValue"
       },
       "hpo_terms": {
@@ -747,7 +753,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.25.0+galaxy0"
+    "tool_version": "0.26.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/tertiary/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
@@ -1464,6 +1470,9 @@
       "erepo": {
         "__class__": "ConnectedValue"
       },
+      "expression": {
+        "__class__": "ConnectedValue"
+      },
       "father_bam": {
         "__class__": "ConnectedValue"
       },
@@ -1495,6 +1504,9 @@
         "__class__": "ConnectedValue"
       },
       "hpo_genes": {
+        "__class__": "ConnectedValue"
+      },
+      "hpo_organs": {
         "__class__": "ConnectedValue"
       },
       "hpo_terms": {
@@ -1587,7 +1599,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.25.0+galaxy0"
+    "tool_version": "0.26.0+galaxy0"
   },
   "WES tertiary analysis from VCF (v2)/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",

@@ -25,6 +25,7 @@ Release 0.25 (2026-11-29). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.26 | 2026-11-29 | Tissue expression of the ranked genes in the organs of the patient's phenotype (GTEx v10 medians, HPO organ systems); shown, not scored | Tissue expression |
 | release 0.25 | 2026-11-29 | Repeat expansions (local tool `wes_repeats`, ExpansionHunter 5): 19 disease repeats screened, 20 sized, the rest named as not assessable | Repeat expansions |
 | release 0.24 | 2026-11-29 | Sample identity and contamination (local tool `wes_identity`): DNA contamination, genotype fingerprint, kinship with the laboratory's other samples | Sample identity |
 | release 0.23 | 2026-11-29 | Literature offline: articles per reported variant and per ranked gene, with the gene's literature diseases, from PubTator3 bulk files | Literature |
@@ -118,6 +119,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `gnomad.v4.1.cnv.all.vcf.gz` | gnomAD v4.1 exome CNVs | CC0 | CNV frequencies (4O) | 0.11 |
 | `uniprot_features.tsv.gz` | UniProtKB/Swiss-Prot, `data/build_uniprot_features.py` | CC BY 4.0 | protein features | 0.11 |
 | `pubtator_variants.tsv.gz`, `pubtator_genes.tsv.gz` | PubTator3 bulk files (NCBI; mutation, gene, relation, disease) and MeSH 2025 names (NLM), `data/build_pubtator.py`, monthly | public domain | literature | 0.23 |
+| `gene_organ_expression.tsv.gz`, `hpo_organs.tsv` | GTEx v10 gene median TPM (GTEx Portal), HPO `hp.obo`; `data/build_expression.py` | GTEx open access (cite the GTEx Consortium); HPO terms of use | expression of ranked genes | 0.26 |
 | `cyp2d6_kit.tsv` (laboratory's own) | `wes_cyp2d6.py --build-reference` on ≥ 15 of the laboratory's exomes of one capture kit | laboratory data | CYP2D6 calibration | 0.22 |
 | `mosaic_pon.vcf` (laboratory's own) | `wes_mosaic --all` scans of the laboratory's unrelated exomes, `data/build_mosaic_pon.py` | laboratory data | mosaic artefact sites | 0.19 |
 | `gnomad.v3.1.chrM.vcf.gz` | gnomAD v3.1 chrM | CC0 | mtDNA frequencies | 0.11 |

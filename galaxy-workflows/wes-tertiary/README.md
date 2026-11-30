@@ -730,6 +730,19 @@ shows the table and a box for any possible expansion; the plain-language summary
 | *Repeat sizes* | Per repeat: gene, disease, inheritance, status, genotype and confidence interval, ranges, result, reads (spanning, flanking, in repeat) |
 | *Repeat summary* (JSON) | Sex used, repeats assessed and called, possible expansions, repeats in the pathogenic range, repeats not assessable |
 
+## 4n. Tissue expression
+
+The ranked candidate genes (section 4i) show each gene's expression in the organs of the patient's phenotype:
+GTEx v10 median TPM (GTEx Portal, open access), the highest of each organ's tissues (`data/build_expression.py`
+builds `gene_organ_expression.tsv.gz`; `install.sh data` downloads the 9 MB median file). The organs come from the
+patient's HPO terms: `hpo_organs.tsv` maps every term under an organ system of `hp.obo` to GTEx organs (nervous
+system to brain and nerve, cardiovascular to heart and artery, musculature to skeletal muscle, and so on); eye,
+ear, skeleton, growth and other systems GTEx does not sample give no organ, and the column then shows the gene's
+highest organ. Below 1 TPM a gene is marked **low**, and the plain-language summary says so for the first three
+genes, adding that this does not exclude it: GTEx samples adult tissues, and a gene active only during development
+can still cause the condition. Expression is context and does not change the rank: as a ranking penalty it did
+not help (section 7).
+
 ## 5. Filters and how to change them
 
 Both filters are workflow parameters, so you can change them on the run form without editing the workflow.
@@ -1486,6 +1499,30 @@ unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 wit
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
 
+### Tissue expression (report 0.26.0, GTEx v10)
+
+**Question**: does a penalty for genes little expressed in the organs of the patient's phenotype rank the disease
+gene higher? **Data**: the 2,883 published patients of the ranking benchmark (phenopacket-store spiked into GIAB
+exomes, every ranked gene's features saved; tuning and held-out halves by disease, section "Ranked candidate
+genes"), evaluated offline with `tests/expression_eval.py`: a gene below T TPM in all of the patient's organs gets
+log score + log P; T in 0.1-10 TPM, P in 1 (no penalty) to 0.03, chosen on the tuning half.
+
+| | Tuning (1,449) | Held out (1,434) |
+|---|---|---|
+| Patients with a GTEx organ among their terms | 1,359 | 1,322 |
+| Disease gene below 1 TPM in its patient's organs (below 10 TPM) | 23 (204) | 34 (180) |
+| Current ranking: disease gene first; in the first five | 91.3 %; 97.5 % | 91.7 %; 96.0 % |
+| Best penalty on the tuning half | none: every penalty lowered top 1 (T 1 TPM, P 0.3: 1,318 against 1,323) | unchanged (also checked at T 0.3-3, P 0.3-0.5) |
+| Time; memory | evaluation 6 s, 250 MB; building the tables 4.3 s, 115 MB | |
+
+So expression is shown next to the ranked genes and in the TSV row, not used in the score. The genes the
+variant evidence and phenotype already rank first are seldom little expressed; the ones that are (2-3 % of
+disease genes below 1 TPM in the affected organs, for example genes of developmental disorders measured in adult
+tissue) would be pushed down. On Galaxy, the VCF workflow 0.26 on HG001 (phenotype HP:0001250, HP:0001263; organs
+brain and nerve) ran 16/16 jobs ok in 838 s; the report job took 39 s (40 s for 0.25), its ten ranked genes are
+in the same order as with 0.25 and each shows its brain expression (all at least 6 TPM, none low), and the
+plain-language summary states all 339 finding rows.
+
 ### Repeat expansions (wes_repeats 0.1.0, report 0.25.0)
 
 **Exomes**: the GIAB exomes of the workflow's kit (IDT, 2x151 bp; `tests/repeats_eval.py`). The older 1000 Genomes
@@ -1989,7 +2026,7 @@ relatedness unless the total is well above the GIAB range (6–187 Mb). Repeat e
 not assessable, long expansions are underestimated, and every possible expansion needs a targeted test.
 Contamination is estimated against gnomAD's global allele frequencies: a contaminant of a population far from
 the sample's, or contamination by a relative, is under- or misestimated; kinship needs the other samples'
-fingerprints. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
+fingerprints. Tissue expression is GTEx's adult tissues: a gene expressed only during development or in a tissue GTEx does not sample (eye, inner ear, cartilage) shows as low without being excluded. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
 and a mention is not evidence of pathogenicity. CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes
 exomes of several kits, misses about 20 % of duplications and does not see *36-type conversions or star alleles
 defined by small variants. Mosaic variants are found reliably only from about 10–20 %

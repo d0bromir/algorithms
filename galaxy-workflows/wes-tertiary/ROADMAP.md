@@ -26,7 +26,7 @@ an analysis (and [`COMPONENTS.md`](COMPONENTS.md) with it). Agreed 2026-11-28.
 | 5 | Literature evidence offline | Publications that mention each reported variant and gene (PubTator3 bulk download) | Share of ClinVar P/LP variants with a publication; time and size | done (0.23), README sections 4k and 7 |
 | 6 | Sample identity and contamination | Contamination estimate and relatedness / sample-swap check with local resources | GIAB trios (expected relatedness), in-silico contaminated mixtures | done (0.24), README sections 4l and 7 |
 | 7 | Repeat expansions (ExpansionHunter) | The disease repeats an exome captures, with the loci that cannot be assessed named | GIAB samples and any public positive controls; the report lists FMR1 and others as not assessed | done (0.25), README sections 4m and 7 |
-| 8 | Tissue expression context (GTEx medians) | Whether a candidate gene is expressed in the organ the phenotype points to | Effect on the ranking of item 3 | planned |
+| 8 | Tissue expression context (GTEx medians) | Whether a candidate gene is expressed in the organ the phenotype points to | Effect on the ranking of item 3 | done (0.26): no gain as a penalty, so shown only |
 
 Not planned: polygenic risk scores (an exome lacks the genome-wide variants they need), OMIM and HGMD (licences),
 MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration).
@@ -35,6 +35,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
+| 0.26 | Tissue expression of the ranked genes (GTEx v10); shown, not scored | #85 |
 | 0.25 | Repeat expansions (`wes_repeats`) | #83 |
 | 0.24 | Sample identity and contamination (`wes_identity`) | #81 |
 | 0.23 | Literature offline (PubTator3) | #79 |

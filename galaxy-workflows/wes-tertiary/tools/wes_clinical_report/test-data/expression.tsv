@@ -1,0 +1,4 @@
+# GTEx v10 median TPM, highest tissue per organ
+#gene	brain	nerve	liver
+GENEP	0.20	0.10	30.00
+PLN	2.00	5.00	1.00

@@ -367,6 +367,15 @@ stage_data() {
     fi
     manifest pubtator_variants.tsv.gz tabular "PubTator3 (NCBI, public domain; monthly) variant mentions (tmVar3) via data/build_pubtator.py"
     manifest pubtator_genes.tsv.gz tabular "PubTator3 (NCBI, public domain; monthly) gene mentions and gene-disease relations, MeSH 2025 names (NLM, public domain), via data/build_pubtator.py"
+    if [[ ! -s gene_organ_expression.tsv.gz || ! -s hpo_organs.tsv ]]; then
+        echo "  gene_organ_expression.tsv.gz, hpo_organs.tsv <- GTEx v10 gene median TPM (9 MB) and hp.obo (11 MB)"
+        fetch https://storage.googleapis.com/adult-gtex/bulk-gex/v10/rna-seq/GTEx_Analysis_v10_RNASeQCv2.4.2_gene_median_tpm.gct.gz gtex_v10_median_tpm.gct.gz
+        fetch "$HPO/hp.obo" hp.obo
+        python3 "$HERE/data/build_expression.py" --gtex gtex_v10_median_tpm.gct.gz --hpo hp.obo --out .
+        rm -f gtex_v10_median_tpm.gct.gz hp.obo
+    fi
+    manifest gene_organ_expression.tsv.gz tabular "GTEx v10 gene median TPM (GTEx Portal open access) per organ via data/build_expression.py"
+    manifest hpo_organs.tsv tabular "HPO hp.obo (${hpo_v:-release unknown}) terms -> GTEx organs via data/build_expression.py"
     manifest gene_disease.tsv tabular "ClinGen gene-disease validity (CC0), G2P (CC0), Orphanet (CC BY 4.0) via data/build_gene_disease.py"
     local GS=https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all
     if [[ ! -s GRCh38_segdups.bed ]]; then  # Ensembl names, like the reference
