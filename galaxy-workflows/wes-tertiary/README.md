@@ -1561,7 +1561,10 @@ number is stated for any of the seven. That is correct for NA12891: an earlier v
 him a carrier, and SMNCopyNumberCaller on his 30x genome (1000 Genomes, run here with `tests/smn_genome_truth.sh`)
 gives 2 SMN1 and 1 SMN2. The GIAB novoalign genomes of HG003-HG007 could not serve as truth: the caller saw about half
 the expected SMN reads (raw total copies 0.25-0.47). A laboratory exome with about twice this depth should reach the
-threshold.
+threshold. On Galaxy, `wes_smn` on the HG001 exome (with a demonstration kit reference from the six other
+GIAB IDT exomes) took 16 s and withheld the copies (72 reads); the VCF workflow 0.27 with its summary ran 16/16
+jobs ok in 974 s (report 43 s), the report names the reason in section 6, keeps SMN1/SMN2 among what was not
+assessed, and the plain-language summary states all 339 finding rows.
 
 ### Tissue expression (report 0.26.0, GTEx v10)
 
