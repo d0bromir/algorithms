@@ -211,7 +211,7 @@ def estimate(rows, ratios, norm, kit=None, site_set=None, depth_exons=None, min_
     c840_reads = share(rows, "c840", 1)[1]
     if n1 and c840_reads < (carrier_min_reads or CARRIER_MIN_READS):
         # too few reads at exon 7 to tell one copy from two reliably: the estimate is kept, the copies are not called
-        res.update(smn1_copies=None, smn2_copies=None, smn1_copies_low_depth=n1,
+        res.update(smn1_copies=None, smn2_copies=None, smn1_copies_low_depth=n1, smn2_note="",
                    call=f"SMN1 present; copies not called: {c840_reads} reads at c.840 (exon 7), fewer than the "
                         f"{carrier_min_reads or CARRIER_MIN_READS} needed to tell one copy (carrier) from two",
                    note=f"{c840_reads} reads at SMN1/SMN2 c.840 (at least {carrier_min_reads or CARRIER_MIN_READS} needed for "
