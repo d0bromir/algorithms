@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from VCF (v2)
-release: "0.26"
+release: "0.27"
 license: MIT
 tags:
   - WES
@@ -444,6 +444,14 @@ inputs:
       The summary (JSON) of the CYP2D6 copy-number tool (wes_cyp2d6) on the sample's reads: CYP2D6 copies (deletion,
       duplication) in the pharmacogenomics section.
     position: {left: 0, top: 5880}
+  "SMN1/SMN2 copy number (wes_smn JSON)":
+    type: data
+    format: [json]
+    optional: true
+    doc: >-
+      The summary (JSON) of the SMN1/SMN2 copy-number tool (wes_smn) on the sample's reads: spinal muscular atrophy
+      and SMA carrier status in the carrier section.
+    position: {left: 0, top: 6840}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -872,7 +880,7 @@ steps:
       Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report;
       install it on the Galaxy server, see README).
     tool_id: wes_clinical_report
-    tool_version: 0.26.0+galaxy0
+    tool_version: 0.27.0+galaxy0
     position: {left: 2380, top: 300}
     in:
       vcf: functional_annotation/snpeff_output
@@ -922,6 +930,7 @@ steps:
       yhaplo: "Y haplogroup (wes_yhaplo summary)"
       kir: "KIR genes (wes_kir summary)"
       cyp2d6: "CYP2D6 copy number (wes_cyp2d6 JSON)"
+      smn: "SMN1/SMN2 copy number (wes_smn JSON)"
       identity: "Sample identity (wes_identity JSON)"
       repeats_tsv: "Repeat sizes (wes_repeats TSV)"
       repeats_json: "Repeat summary (wes_repeats JSON)"

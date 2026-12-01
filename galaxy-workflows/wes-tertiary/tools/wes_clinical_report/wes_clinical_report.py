@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.26.0"
+VERSION = "0.27.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3283,6 +3283,48 @@ def cyp2d6_section(R, s):
     return True
 
 
+SMN_VALIDATION = ("validated on 1,245 1000 Genomes exomes held out from tuning, against MLPA or the same people's "
+                  "genomes: with at least 100 reads at exon 7 (81 % of them) SMN1 copies exact in 95 %, carriers found 13 of "
+                  "15, false carrier calls 0.2 %; README section 7")
+
+
+def smn_section(R, s):
+    """SMN1/SMN2 copy number (wes_smn summary) inside the carrier section: no SMN1 (spinal muscular atrophy), one
+    (carrier), two or more. True when SMN1 was assessed (a calibrated call, or no SMN1 seen at exon 7)."""
+    R.h("<h3>SMN1 copy number (spinal muscular atrophy)</h3>")
+    if not s:
+        R.h("<p class='none'>Not analysed: no SMN1/SMN2 copy number given (wes_smn on the aligned reads). The variant "
+            "caller cannot see the SMN1 deletion that causes most spinal muscular atrophy.</p>")
+        return False
+    n1, n2 = s.get("smn1_copies"), s.get("smn2_copies")
+    if n1 is None:
+        R.h(f"<p class='none'>{esc(s.get('tool', 'wes_smn'))}: SMN1 copy number not reported ("
+            + esc(s.get("note") or "SMN1 present at exon 7; no kit reference, so one copy (carrier) and two copies "
+                                   "cannot be told apart") + ").</p>")
+        return False
+    R.h(f"<p class='small'>{esc(s.get('tool', ''))}: reads of SMN1 and SMN2 at the exon 7 base that tells them apart "
+        f"(c.840C&gt;T; {s.get('c840_reads', 0)} reads, SMN1 share {s.get('smn1_fraction')}) and the depth of the SMN "
+        f"exons against the laboratory's kit reference ({esc(SMN_VALIDATION)}). An SMN1 duplicated on one chromosome "
+        "with none on the other ('2+0', a silent carrier) looks like two copies, and SMN1 point mutations other than "
+        "exon 7 are in the variant calls. Confirm by MLPA or qPCR.</p>")
+    if n1 == 0:
+        R.h("<div class='box alert'><b>No SMN1 copy detected</b>: consistent with spinal muscular atrophy (SMN1 "
+            "absent on both chromosomes)" + (f"; {n2} SMN2 copies (more SMN2 copies usually mean a milder type)"
+                                             if n2 is not None else "")
+            + ". Confirm by MLPA or qPCR before any clinical conclusion.</div>")
+    what = ("no SMN1: consistent with spinal muscular atrophy" if n1 == 0 else
+            "one SMN1 copy: SMA carrier (one chromosome without SMN1)" if n1 == 1 else
+            f"{n1}{'+' if n1 >= 4 else ''} SMN1 copies: not a carrier of an SMN1 deletion")
+    R.table(["Gene", "Copies", "Estimate", "What it means"],
+            [["<b>SMN1</b>", tag(str(n1), "t-red" if n1 == 0 else "t-amb" if n1 == 1 else "t-grn"),
+              f"{s.get('smn1_estimate', '')}", esc(what)]]
+            + ([["SMN2", str(n2), f"{s.get('smn2_estimate', '')}", "modifier: with no SMN1, more SMN2 copies usually "
+                 "mean a milder type"]] if n2 is not None else []))
+    R.rows.append(("smn_absent" if n1 == 0 else "smn_carrier" if n1 == 1 else "smn_copy_number", None,
+                   ("SMN1", f"{n1} copies" + (f"; SMN2 {n2} copies" if n2 is not None else ""), what)))
+    return True
+
+
 def hla_section(R, hla):
     """HLA types and HLA pharmacogenomic / disease-association alleles (wes_hla), inside the pharmacogenomics section."""
     R.h("<h3>HLA alleles</h3>")
@@ -3935,7 +3977,8 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
               "kir_genotype", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
-              "sample_relative", "repeat_expansion", "repeat_possible")
+              "sample_relative", "repeat_expansion", "repeat_possible", "smn_absent", "smn_carrier",
+              "smn_copy_number")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -4148,6 +4191,10 @@ def plain_sections(R, F):
     for i, _v, note in by["mito_candidate"]:
         s.append(Stmt(f"A rare mitochondrial tRNA variant predicted harmful: {note[0]} {_pct(note[1])}.", "low",
                       "review", [i]))
+    for i, _v, note in by["smn_absent"]:
+        s.append(Stmt(f"No copy of the SMN1 gene was detected ({note[1]}): consistent with spinal muscular atrophy. "
+                      "More SMN2 copies usually mean a milder type.", "moderate",
+                      "yes, by MLPA or qPCR before any clinical conclusion", [i]))
     for cat, what in (("repeat_expansion", "in the pathogenic range"), ("repeat_possible", "above the normal range")):
         for i, _v, note in by[cat]:
             s.append(Stmt(f"A repeat in {note[0]} is {what} ({note[1]} repeat units; {note[2]}).",
@@ -4216,6 +4263,14 @@ def plain_sections(R, F):
                       "usually healthy; a child is at risk (1 in 4) only if the partner carries a disease-causing "
                       "variant in the same gene." + (f" ({note})" if note else ""), _plain_conf(v),
                       "before family-planning decisions", [i]))
+    for i, _v, note in by["smn_carrier"]:
+        s.append(Stmt(f"Carrier of spinal muscular atrophy: one copy of the SMN1 gene ({note[1]}; most people have "
+                      "two). Carriers are healthy; a child is at risk (1 in 4) only if the partner is also a carrier.",
+                      "moderate", "yes, by MLPA or qPCR, and testing of the partner", [i]))
+    for i, _v, note in by["smn_copy_number"]:
+        s.append(Stmt(f"Spinal muscular atrophy carrier screening: {note[1]} of SMN1, so not a carrier of an SMN1 "
+                      "deletion (an SMN1 duplicated on one chromosome with none on the other cannot be excluded).",
+                      "moderate", "", [i]))
     if not car:
         s.append(Stmt("No carrier status for a recessive condition was found among the variants classified in "
                       "ClinVar.", "moderate"))
@@ -5395,6 +5450,7 @@ def build(args):
              for v in carrier])
     for v in carrier:
         R.rows.append(("carrier", v, with_origin(v, carrier_note.get(v.key(), ""))))
+    smn_done = smn_section(R, load_hla(args.smn))
 
     # PGx
     R.h("<h2>7. Pharmacogenomics</h2><p class='small'>Single-nucleotide star alleles of CPIC genes, read at fixed "
@@ -5421,7 +5477,8 @@ def build(args):
     na_pgx = NOT_ASSESSED_PGX.replace("MT-RNR1 (aminoglycosides; mitochondrial genome), ", "") if mito_sum         else NOT_ASSESSED_PGX
     if hla:
         na_pgx = na_pgx.replace("HLA-A/HLA-B alleles (abacavir, carbamazepine, allopurinol...), ", "")
-    if cyp2d6_section(R, load_hla(args.cyp2d6)):
+    cyp2d6_done = cyp2d6_section(R, load_hla(args.cyp2d6))
+    if cyp2d6_done:
         na_pgx = na_pgx.replace("CYP2D6 (gene conversions/duplications with CYP2D7; codeine, tramadol, tamoxifen, "
                                 "ondansetron...), ", "CYP2D6 star alleles defined by small variants and CYP2D7 3' "
                                 "conversions (*36), ")
@@ -5895,7 +5952,8 @@ def build(args):
            if args.cnv_calls and not cnv_status else "copy-number variants and exon deletions/duplications, ")
         + "structural variants, repeat expansions (e.g. FMR1, HTT, C9orf72), mitochondrial DNA variants, deep intronic and most "
         "regulatory variants, low-level mosaicism, methylation/imprinting defects, variants in segmental duplications "
-        "and pseudogene regions (e.g. SMN1/SMN2, CYP21A2, PMS2 exons 11-15, GBA1), and genes or exons with low coverage. "
+        "and pseudogene regions (e.g. " + ("" if smn_done else "SMN1/SMN2, ") + "CYP21A2, PMS2 exons 11-15, GBA1"
+        + ("; SMN1 copy number: section 6" if smn_done else "") + "), and genes or exons with low coverage. "
         "A negative report does not exclude a genetic diagnosis.</li>")
     R.h("<li>The automated ACMG/AMP class uses only the evidence a VCF and the knowledge files support. Functional "
         "studies (PS3/BS3)" + (" other than calibrated MaveDB assays" if args.mave else "") + ", case counts (PS4), segregation (PP1/BS4), an alternative cause (BP5)"
@@ -6038,7 +6096,8 @@ def build(args):
                             "expansions elsewhere" if repeat_na else "repeat expansions (e.g. FMR1, HTT, C9orf72)")
                          + ", most changes outside "
                          "the exons (deep intronic and regulatory), methylation and imprinting defects, genes with "
-                         "near-identical copies (e.g. SMN1/SMN2, CYP21A2, PMS2, GBA1), CYP2D6 copy number"
+                         "near-identical copies (e.g. " + ("" if smn_done else "SMN1/SMN2, ")
+                         + "CYP21A2, PMS2, GBA1)" + ("" if cyp2d6_done else ", CYP2D6 copy number")
                          + ("" if args.cnv_calls and not cnv_status else ", copy-number changes")
                          + ("" if args.mosaic_tsv else ", low-level mosaicism")
                          + ", and single-exon deletions or duplications"}
@@ -6201,6 +6260,7 @@ def main(argv=None):
     ap.add_argument("--repeats-tsv", help="wes_repeats repeat sizes (TSV)")
     ap.add_argument("--repeats-json", help="wes_repeats summary (JSON)")
     ap.add_argument("--identity", help="wes_identity summary (JSON): DNA contamination, kinship with other samples")
+    ap.add_argument("--smn", help="wes_smn summary (JSON): SMN1/SMN2 copy number (spinal muscular atrophy, carrier)")
     ap.add_argument("--cyp2d6", help="wes_cyp2d6 summary (JSON): CYP2D6 copy number (deletion, duplication)")
     ap.add_argument("--panels", help="PanelApp snapshot (data/build_panelapp.py): gene panels of Genomics England and "
                                      "PanelApp Australia")

@@ -25,6 +25,7 @@ Release 0.25 (2026-11-29). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.27 | 2026-11-30 | SMN1/SMN2 copy number (local tool `wes_smn`): spinal muscular atrophy and SMA carrier status, against a kit reference | SMN1 and SMN2 copy number |
 | release 0.26 | 2026-11-29 | Tissue expression of the ranked genes in the organs of the patient's phenotype (GTEx v10 medians, HPO organ systems); shown, not scored | Tissue expression |
 | release 0.25 | 2026-11-29 | Repeat expansions (local tool `wes_repeats`, ExpansionHunter 5): 19 disease repeats screened, 20 sized, the rest named as not assessable | Repeat expansions |
 | release 0.24 | 2026-11-29 | Sample identity and contamination (local tool `wes_identity`): DNA contamination, genotype fingerprint, kinship with the laboratory's other samples | Sample identity |
@@ -80,6 +81,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_repeats` | 0.1.0 | expansionhunter 5.0.0, samtools 1.22, python 3.12 | ExpansionHunter: Apache-2.0; repeats from gnomAD v3.1.3 (CC0), ranges from STRchive (MIT), `data/build_repeat_loci.py` | 0.25 |
 | `wes_identity` | 0.1.0 | samtools 1.22, python 3.12 | this repository; sites from gnomAD v4.1 (CC0) | 0.24 |
 | `wes_cyp2d6` | 0.1.0 | samtools 1.22, python 3.12 | this repository; paralogous sites from Cyrius v1.1.1 (Apache-2.0) | 0.22 |
+| `wes_smn` | 0.1.0 | samtools 1.22, python 3.12 | this repository; SMN1/SMN2 sites from SMNCopyNumberCaller (Apache-2.0) | 0.27 |
 
 Tested on aarch64 (Ubuntu, Galaxy 26.2); every requirement also has a bioconda/conda-forge build for x86-64.
 SpliceAI's TensorFlow 2.19 is the only aarch64 build and needs numpy 1.26.
@@ -120,6 +122,8 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `uniprot_features.tsv.gz` | UniProtKB/Swiss-Prot, `data/build_uniprot_features.py` | CC BY 4.0 | protein features | 0.11 |
 | `pubtator_variants.tsv.gz`, `pubtator_genes.tsv.gz` | PubTator3 bulk files (NCBI; mutation, gene, relation, disease) and MeSH 2025 names (NLM), `data/build_pubtator.py`, monthly | public domain | literature | 0.23 |
 | `gene_organ_expression.tsv.gz`, `hpo_organs.tsv` | GTEx v10 gene median TPM (GTEx Portal), HPO `hp.obo`; `data/build_expression.py` | GTEx open access (cite the GTEx Consortium); HPO terms of use | expression of ranked genes | 0.26 |
+| `smn_kit.tsv` (laboratory's own) | `wes_smn.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | SMN1/SMN2 calibration | 0.27 |
+| `tools/wes_smn/data/smn_sites.tsv`, `smn_exons.tsv`, `control_exons.bed` | SMNCopyNumberCaller `data/SMN_SNP_38.txt` (Illumina), Ensembl canonical CDS, GRCh38 segmental duplications; `data/build_smn_data.py` | Apache-2.0 (sites) | SMN1/SMN2 sites and exons | 0.27 |
 | `cyp2d6_kit.tsv` (laboratory's own) | `wes_cyp2d6.py --build-reference` on ≥ 15 of the laboratory's exomes of one capture kit | laboratory data | CYP2D6 calibration | 0.22 |
 | `mosaic_pon.vcf` (laboratory's own) | `wes_mosaic --all` scans of the laboratory's unrelated exomes, `data/build_mosaic_pon.py` | laboratory data | mosaic artefact sites | 0.19 |
 | `gnomad.v3.1.chrM.vcf.gz` | gnomAD v3.1 chrM | CC0 | mtDNA frequencies | 0.11 |

@@ -1,0 +1,9 @@
+# wes_smn 0.1.0 kit reference from 6 exomes of one capture kit: per SMN exon, the depth (SMN1 + SMN2, relative to the chr5 control exons) of one copy, median of r f / 2
+exon	exon1	0.91263
+exon	exon2a	0.70038
+exon	exon2b	0.66095
+exon	exon3	0.74679
+exon	exon4	1.02444
+exon	exon5	1.28724
+exon	exon6	0.44028
+exon	exon7	0.47657
