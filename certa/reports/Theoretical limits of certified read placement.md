@@ -3,7 +3,10 @@
 **Status:** publication-grade statements for the PhD thesis. Prior-art
 verdicts below were confirmed by a skeptical literature check (2026-11-21,
 ~30 searches + full-text reads of MAQ, Qtip, Locityper, minibwa, Q100,
-BWA-MEM source `bwamem.c`, bwa-mem3 docs). Verdicts: **PUBLISHED** (cite, do
+BWA-MEM source `bwamem.c`, bwa-mem3 docs). **Update 2026-12-01:** the Pillar B
+missing-copy empirical programme (B1–B8, PRs #69–#89) consolidated into Limits 5
+and 6 (production validation, aggregate-vs-per-read separation, catalog-resolution
+invariance, two-signals scope, deployable abstention annotation). Verdicts: **PUBLISHED** (cite, do
 not claim), **PARTIALLY** (content known, formalisation/packaging new),
 **LIKELY NOVEL** (no direct prior art found). Re-run a bioRxiv/arXiv sweep
 before submission — late-2026 preprints cannot be ruled out.
@@ -217,6 +220,26 @@ adding it reduces MAPQ in copy-deficit loci by an amount governed by `δ`,
 posterior. This is the BWA-PSSM structure with a *paralog-shaped* (not
 i.i.d.-random) alternative.
 
+**Empirical validation (Pillar A production, PR #77).** The calibrated preset
+(`δ = 0.006`, `π_∅ = 0.003` inside copy-deficit loci, `π_unique = 0` outside;
+`--bio-calibrated --bio-phantom-bed`) fitted on HG002 transfers to held-out
+HG005 (4M pairs, 39.97M mates): confident misplaced mates **MAPQ ≥ 40:
+785 → 383 (−51%)**, **≥ 60: 441 → 234 (−47%)**, with placements byte-identical
+(MAPQ-only, certificate-safe). HG002 fit: ≥ 40 909 → 356 (−61%). The reduction
+is broad across strata (HG005 ≥ 20: lowmap_segdup 1462 → 1276, segdup
+1258 → 1072, difficult 1552 → 1366), not confined to a few loci.
+
+**Scope clarification — two distinct signals (B7, PR #88).** The phantom
+posterior's benefit is *broad paralog-ambiguity down-weighting*: its track is the
+full segdup annotation (7,432 loci / 166.9 Mb). Focusing the track on the 69
+aggregate missing-copy loci from the B5 EM (4.27 Mb, 2.6% of the territory)
+reduces HG005 confident errors by only **~1%** (785 → 777) vs −51% for the broad
+track. Hence the Limit-5 posterior fixes **confident misplacement to *present*
+copies** (the Limit-3 reference class, `cls==0`), **not** abstention on the
+**missing-copy class** (`cls==1`, Limit 6). The two signals live at different
+loci and are complementary, not interchangeable: a missing-copy enrichment track
+is not a substitute paralog-ambiguity track, and vice versa.
+
 **Prior art — PARTIALLY; the specific term is LIKELY NOVEL (strongest theory
 candidate).** The general idea is published **as a suggestion**: Qtip (2017)
 states verbatim that "category 1 errors could be included in our model, e.g.
@@ -258,10 +281,88 @@ cannot mean a better per-read score in SDs; it means certified abstention +
 cross-read copy resolution. The SDrecall authors' caution is the empirical
 statement of this limit.
 
-**Prior art — PARTIALLY (formalisation new).** SDrecall (2026,
-DOI 10.1186/s13059-025-03928-5) and SD genotyping (Locityper, Parascopy,
-Paraphase) embody the difficulty empirically; no formal identifiability
-statement was found. State it as a lemma motivated by these, not a discovery.
+### Empirical confirmation — the Pillar B missing-copy programme (B1–B8)
+
+A systematic programme (PRs #69–#89) tested every route to the missing-copy
+class on the GIAB HG002 Q100 diploid truth (test B; `cls==1` = no-linear-truth,
+the gold missing-copy label). It confirms this limit quantitatively and separates
+what is recoverable (aggregate) from what is not (per-read).
+
+**Proposition (aggregate recoverability).** Let a locus harbor an unseen copy
+`c∅` with divergence profile `D∅` (GRCh38 positions where `c∅` differs). A single
+read with `L < d` cannot identify `c∅` per-read, but the joint mismatch pattern
+across `n` reads concentrates on `D∅`; a copy-level mixture model (EM over a
+sequence-resolved catalog `{G, c_i}` plus a phantom copy) assigns reads to `c∅`
+with growing posterior confidence as `n` grows. **Measured no-linear-truth
+enrichment** (precision of the missing-copy call ÷ precision of the
+reference-assigned class):
+
+| route | nolin enrichment | PR |
+|---|---|---|
+| B6 per-read CHM13 mapping (minimap2 `-x sr`) | **0×** (111/2,908 mapped; discordant reads 0% nolin) | #76 |
+| B4+B5 coarse collapse anchoring (locus copy-counts) | <1× (inverted) | #73/#74 |
+| B5 hard haplotype clustering | 11.5× | #75 |
+| **B5 copy-level EM + sequence-resolved catalog** | **14.6×** (0.73% vs 0.05%) | #80 |
+| B5 EM, calibrated phantom prior (offset −2.0 / −1.5) | **24.2× / 29.8×** | #82 |
+
+The aggregate signal is the informative one; per-read mapping to a *complete*
+reference (CHM13) carries **no** missing-copy signal, exactly as the
+identifiability statement predicts.
+
+**Corollary (catalog-resolution invariance of the per-read ceiling).** Replacing
+chain-lifted divergence profiles with **exact copy bases** (verifying
+`read_base == copy_base` at every divergence position via chain base
+correspondence, `b5_exact.py`) leaves **every per-read assignment unchanged** at
+every phantom offset (PR #84). At a divergence position a read from a copy already
+carries that copy's base, so the divergence-set heuristic was not blunt about base
+identity. The per-read precision ceiling is therefore governed by **read length vs
+diagnostic-site spacing** (information-theoretic), **not** by catalog sequence
+resolution: better copy sequences (HPRC2 haplotypes, exact alignments) cannot raise
+per-read precision. Only a different modality (long/linked reads) or population
+haplotype-frequency priors can.
+
+**Observation (canonical genes are low-power; signal is diffuse).** The FixItFelix
+collapsed genes (KMT2C, KCNJ18, MAP2K3, DUSP22, FANCD2, GPRIN2, KCNJ12) carry
+**≤ 4 no-linear-truth reads total** in HG002 test B (all near MAP2K3; 0 elsewhere),
+confirmed independent of the segdup annotation (PR #86). At ~0.4× coverage the
+sample rarely uses the missing paralogs at these specific genes; the genome-wide
+signal (89 nolin reads / 69 phantom loci) is **diffuse across many loci**, not
+concentrated at the canonical examples. Where signal exists (MAP2K3) the EM
+recovers 75–100% of gold reads at ~7–8% precision — mechanism confirmed, but a
+precise per-read precision estimate needs deeper coverage or a carrier sample.
+
+**Deployable form (B8, PR #89).** The aggregate signal is emitted as a
+**truth-free locus-level abstention annotation** (`b8_annotate.py`): per-locus
+`missing_fraction` (BED score) + optional per-read missing-copy posterior. On
+HG002: 69 loci, 9,005/14,022 reads flagged (64.2%), graded `missing_fraction`
+0.07–1.0; reproduces the calibrated EM (24.2×). High-fraction loci are biologically
+plausible (Y ampliconic, chr16:34.5 Mb, chr10:41.8 Mb). This is the Limit-6
+abstention output — distinct from the Limit-5 MAPQ posterior (B7).
+
+**Absolute precision stays low (the ceiling).** Even calibrated, per-read
+precision is ~1% (most segdup reads are correctly placed); the deployable quantity
+is the **aggregate enrichment / locus abstention**, not a sharp per-read copy call.
+This is the identifiability limit made quantitative: aggregation recovers the
+*class* (14.6–29.8× enrichment) but cannot manufacture per-read identifiability
+that the read length does not contain.
+
+**Prior art — PARTIALLY (formalisation new); the empirical programme is LIKELY
+NOVEL.** SDrecall (2026, DOI 10.1186/s13059-025-03928-5) and SD genotyping
+(Locityper, Parascopy, Paraphase) embody the difficulty empirically; no formal
+identifiability statement was found. State the lemma as motivated by these, not a
+discovery. **What the Pillar B programme adds (new empirical results):** (i) the
+*quantitative aggregate-vs-per-read separation* on real reads with diploid truth
+(0× per-read → 14.6–29.8× aggregate enrichment); (ii) the *catalog-resolution
+invariance* negative result (exact copy bases leave per-read assignments unchanged
+⇒ the ceiling is information-theoretic, not reference-resolution); (iii) the
+*two-signals distinction* (missing-copy enrichment ≠ paralog-ambiguity, with the
+focused-track −1% vs broad-track −51% contrast); and (iv) a *truth-free deployable
+locus-abstention annotation*. Parascopy/Paraphase/Locityper genotype *known* copies
+from a database; none emits a genome-wide, truth-free missing-copy abstention
+signal from aggregate short-read EM, nor reports the invariance negative result.
+Position the empirical contribution against these and SDrecall; the identifiability
+*principle* is known, the *quantitative confirmation + invariance + separation +
+deployable annotation* are new.
 
 ---
 
@@ -348,7 +449,11 @@ differs in presentation, not concept.
 | 3b missed/tie/reference truth-score oracle | new diagnostic | **LIKELY NOVEL** |
 | 4 own-genome confidence ceiling (~3/M) | new measurement | **LIKELY NOVEL** (empirical) |
 | 5 locus-specific phantom-copy posterior | new model term | **LIKELY NOVEL** (strongest theory; position vs Qtip/Locityper) |
+| 5a production validation (−51% HG005) + two-signals scope | new measurement | **LIKELY NOVEL** (empirical; PR #77/#88) |
 | 6 SD identifiability | formalisation | PARTIALLY |
+| 6a aggregate-vs-per-read separation (0× → 14.6–29.8×) | new measurement | **LIKELY NOVEL** (empirical; PR #76/#80/#82) |
+| 6b catalog-resolution invariance of the ceiling | new negative result | **LIKELY NOVEL** (exact bases ≡ heuristic; PR #84) |
+| 6c truth-free missing-copy abstention annotation | new deployable output | **LIKELY NOVEL** (application; PR #89) |
 | 7 adaptive-determinism invariant | engineering theorem | PARTIALLY (system paper) |
 | 8 break-even cost model | restatement | restatement |
 | 9 SETH-hardness | published | PUBLISHED |
@@ -365,6 +470,17 @@ CP keyed on mappability/SD strata, cf. Papangelou et al., *Front. Bioinform.*
 the truth-score oracle decomposition (Limit 3b), and the real-read
 GRCh38-projected diploid-truth placement benchmark with a missing-copy
 abstention stratum + the ~3/M confidence ceiling (Limits 4/6-benchmark).
+**The Pillar B missing-copy programme (Limits 5a/6a–6c)** adds a coherent
+empirical arc publishable as a unit: the production phantom-posterior validation
+(−51% held-out confident errors, MAPQ-only) with the *two-signals scope* result;
+the *aggregate-vs-per-read separation* (0× per-read → 14.6–29.8× aggregate); the
+*catalog-resolution-invariance* negative result proving the per-read ceiling is
+information-theoretic (exact copy bases ≡ divergence heuristic); and the
+*truth-free deployable locus-abstention annotation*. Together these turn the
+identifiability limit (Limit 6) from a qualitative caution into a quantitative,
+actionable statement: **aggregation recovers the missing-copy class; per-read
+copy identity is bounded by read length, and no improvement in copy-sequence
+resolution can lift that bound.**
 
 **The benchmark claim must be qualified.** The placement report's unqualified
 "no per-read placement benchmark exists" is **false as stated**: VerityMap
