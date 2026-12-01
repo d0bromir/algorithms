@@ -1,0 +1,8 @@
+b8_annotate: all tests passed
+loading references + catalogs + chain...
+phantom (copy-deficit) loci: 69
+lifting CHM13 copies onto phantom loci (RAM-restricted)...
+phantom-locus catalog copies: 2,344
+wrote b8/hg002.loci.bed / .summary.tsv / .reads.tsv
+
+validation vs truth (offset -2.0): missing 9,005 | nolin 87 | precision 0.97% | recall 97.8% | enrichment 24.2x
