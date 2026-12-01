@@ -1,4 +1,4 @@
-<tool id="wes_cnv" name="Exome CNV calls" version="0.1.0+galaxy0" profile="23.0">
+<tool id="wes_cnv" name="Exome CNV calls" version="0.2.0+galaxy0" profile="23.0">
     <description>deletions, duplications and chromosome dosage from target read depth against a same-kit panel</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -32,6 +32,10 @@ python3 '$__tool_directory__/wes_cnv.py'
     #if $segdups:
         --segdups '$segdups'
     #end if
+    #if $missing_copy:
+        --missing-copy '$missing_copy'
+        --mc-threshold $advanced.mc_threshold
+    #end if
     --min-depth $advanced.min_depth
     --p-cnv $advanced.p_cnv
     --min-bf $advanced.min_bf
@@ -53,12 +57,16 @@ python3 '$__tool_directory__/wes_cnv.py'
                help="The coding-region BED of the workflows: the genes and exons each CNV covers."/>
         <param name="segdups" type="data" format="bed" optional="true" label="Segmental duplications (BED)"
                help="E.g. GIAB GRCh38_segdups.bed.gz: calls with most targets inside are marked low confidence."/>
+        <param name="missing_copy" type="data" format="bed" optional="true" label="Missing-copy / copy-deficit loci (BED, evidence score in column 5)"
+               help="CERTA b8_annotate.py *.loci.bed (score = missing_fraction x 1000): a call touching a locus scored at or above the threshold below is marked low confidence, because reads there may originate from an unseen paralog. A more precise abstention signal than the broad segmental-duplication track."/>
         <section name="advanced" title="Advanced" expanded="false">
             <param name="min_depth" type="float" value="20" min="1" label="Minimum panel depth of a target"/>
             <param name="p_cnv" type="float" value="0.0001" min="1e-8" max="0.1" label="Probability that a CNV starts at a target"
                    help="Higher finds more small CNVs and more false ones."/>
             <param name="min_bf" type="float" value="3" min="0" label="Minimum log10 Bayes factor of a reported call"/>
             <param name="pcs" type="integer" value="1" min="0" max="5" label="Principal components of the panel removed (batch effects)"/>
+            <param name="mc_threshold" type="float" value="0.5" min="0" max="1" label="Missing-copy evidence threshold (missing_fraction)"
+                   help="A CNV call touching a copy-deficit locus with missing_fraction at or above this is marked low confidence."/>
         </section>
     </inputs>
     <outputs>
@@ -115,8 +123,12 @@ the sample with a panel of samples of the same kit (read-depth CNV calling, as i
 
 *Calls*: one row per CNV: position, DEL/DUP, copy number, targets, mean ratio, log10 Bayes factor, the fraction of
 targets in segmental duplications, panel samples showing the same change (common CNVs or systematic artefacts),
-confidence, and the genes as GENE:k/n (k of the gene's n coding exons). **high** confidence: >= 3 targets, mostly
-outside segmental duplications, not seen in the panel, log10 BF >= 5.
+confidence, the genes as GENE:k/n (k of the gene's n coding exons), and the mean missing-copy evidence over the
+call's targets. **high** confidence: >= 3 targets, mostly outside segmental duplications, no missing-copy evidence,
+not seen in the panel, log10 BF >= 5. The optional *missing-copy* BED (CERTA b8_annotate.py copy-deficit loci,
+evidence score in column 5) down-weights calls touching a locus whose missing_fraction is at or above the threshold:
+reads there may originate from an unseen paralog, so a depth-based CNV is unreliable — a more precise abstention
+signal than the broad segmental-duplication track.
 
 *Per-target ratios*: for plots, and as the parents' input of the clinical report (their read depth at the
 proband's CNVs).
