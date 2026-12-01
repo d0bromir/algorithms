@@ -73,7 +73,7 @@ def run(sample_events, sex="female", n_panel=6, extra=()):
             continue
         t = line.rstrip("\n").split("\t")
         rows.append({"chrom": t[1], "start": int(t[2]), "type": t[5], "cn": int(t[6]), "targets": int(t[8]),
-                     "confidence": t[13]})
+                     "confidence": t[13], "missing_copy_fraction": float(t[15])})
     return rows, json.load(open(summ))
 
 
@@ -111,3 +111,34 @@ def test_fixed_width_gc_bins():
     ratio = np.concatenate([np.ones(5000), np.full(200, 0.7)])
     corr = cnv.fixed_width_correction(ratio, gc)
     assert abs(corr[-1] - 0.7) < 1e-6 and abs(corr[0] - 1.0) < 1e-6, "GC extremes keep their own bin"
+
+
+def test_missing_copy_abstention():
+    # a heterozygous deletion on chr2 targets 100-107 (positions 3,500,000-3,540,000)
+    ev = [("2", 100, 8, 0.5)]
+    rows, _ = run(ev)
+    base = next(r for r in rows if r["chrom"] == "2")
+    assert base["confidence"] == "high" and base["missing_copy_fraction"] == 0.0
+
+    d = tempfile.mkdtemp()
+    mc = os.path.join(d, "mc.bed")  # B8-style annotation: score 1000 = missing_fraction 1.0
+    with open(mc, "w") as f:
+        f.write("2\t3500000\t3540000\tmc_0\t1000\t.\n")
+    rows, _ = run(ev, extra=("--missing-copy", mc))
+    het = next(r for r in rows if r["chrom"] == "2")
+    assert het["confidence"].startswith("low") and "missing-copy evidence" in het["confidence"], het
+    assert het["missing_copy_fraction"] > 0.5, het
+
+    # an annotation on another chromosome must not down-weight this call
+    mc2 = os.path.join(d, "mc_other.bed")
+    with open(mc2, "w") as f:
+        f.write("5\t3500000\t3540000\tmc_1\t1000\t.\n")
+    rows, _ = run(ev, extra=("--missing-copy", mc2))
+    assert next(r for r in rows if r["chrom"] == "2")["confidence"] == "high"
+
+    # a sub-threshold score does not down-weight (default threshold 0.5)
+    mc3 = os.path.join(d, "mc_low.bed")
+    with open(mc3, "w") as f:
+        f.write("2\t3500000\t3540000\tmc_2\t200\t.\n")
+    rows, _ = run(ev, extra=("--missing-copy", mc3))
+    assert next(r for r in rows if r["chrom"] == "2")["confidence"] == "high"

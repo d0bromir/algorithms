@@ -30,7 +30,7 @@ import sys
 
 import numpy as np
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 PAR = {"X": [(10000, 2781479), (155701382, 156030895)], "Y": [(10000, 2781479), (56887902, 57217415)]}
 AUTOSOMES = [str(i) for i in range(1, 23)]
 
@@ -219,6 +219,12 @@ def main(argv=None):
     ap.add_argument("--genes", help="BED of coding exons with the gene symbol in column 4 (annotation)")
     ap.add_argument("--segdups", help="BED of segmental duplications (e.g. GIAB GRCh38_segdups.bed.gz): calls with most "
                                       "of their targets inside are marked low confidence")
+    ap.add_argument("--missing-copy", help="BED of copy-deficit loci with a missing-copy evidence score in column 5 "
+                                           "(0-1000, e.g. CERTA b8_annotate.py *.loci.bed, score = missing_fraction x "
+                                           "1000): a call touching a locus scored >= --mc-threshold is marked low "
+                                           "confidence (reads there may originate from an unseen paralog)")
+    ap.add_argument("--mc-threshold", type=float, default=0.5, help="missing_fraction (0-1) above which a copy-deficit "
+                                                                   "locus down-weights a CNV call's confidence")
     ap.add_argument("--min-depth", type=float, default=20.0)
     ap.add_argument("--max-panel-cv", type=float, default=0.35)
     ap.add_argument("--p-cnv", type=float, default=1e-4)
@@ -240,7 +246,7 @@ def main(argv=None):
         [os.path.basename(p).split(".")[0] for p in panel_files]
     keep = [(p, n) for p, n in zip(panel_files, pnames) if n != name and os.path.realpath(p) != os.path.realpath(a.sample)]
     cols = ["sample", "chrom", "start", "end", "length_bp", "type", "copy_number", "normal_copies", "targets",
-            "mean_ratio", "log10_bf", "segdup_fraction", "panel_carriers", "confidence", "genes"]
+            "mean_ratio", "log10_bf", "segdup_fraction", "panel_carriers", "confidence", "genes", "missing_copy_fraction"]
     if len(keep) < 3:  # not an error: a run with too few samples gets an empty, explained result
         msg = f"not analysed: {len(keep)} panel samples other than {name} (at least 3 of the same kit are needed)"
         with open(a.calls, "w") as f:
@@ -421,6 +427,24 @@ def main(argv=None):
             j = np.searchsorted(st, mid, side="right") - 1
             in_sd[sel] = (j >= 0) & (en[np.maximum(j, 0)] > mid)
 
+    mc = np.zeros(T)  # per-target missing-copy evidence (0-1), max over overlapping copy-deficit loci
+    if a.missing_copy:
+        mci = {}
+        with opener(a.missing_copy) as f:
+            for line in f:
+                t = line.split("\t")
+                if len(t) >= 3 and not line.startswith(("#", "track")):
+                    score = float(t[4]) / 1000.0 if len(t) >= 5 and t[4] not in (".", "") else 1.0
+                    mci.setdefault(norm_chrom(t[0]), []).append((int(t[1]), int(t[2]), score))
+        for c, v in mci.items():
+            sel = np.where(chrom == c)[0]
+            if not len(sel):
+                continue
+            mid = (start[sel] + end[sel]) // 2
+            for s, e, sc in v:
+                hit = (mid >= s) & (mid < e)
+                mc[sel[hit]] = np.maximum(mc[sel[hit]], sc)
+
     def panel_carriers(tidx, is_del):
         """Panel samples whose depth over the call's targets moves the same way (common CNV or systematic artefact)."""
         n = 0
@@ -431,12 +455,15 @@ def main(argv=None):
         return n
 
     def confidence(c):
-        """high: >= 3 targets, mostly outside segmental duplications, not seen in the panel, log10 BF >= 5."""
+        """high: >= 3 targets, mostly outside segmental duplications, no missing-copy evidence, not seen in the
+        panel, log10 BF >= 5."""
         why = []
         if c["targets"] < 3:
             why.append(f"{c['targets']} target{'s' if c['targets'] > 1 else ''}")
         if c["segdup_fraction"] >= 0.5:
             why.append("segmental duplication")
+        if c.get("mc_max", 0.0) >= a.mc_threshold:
+            why.append("missing-copy evidence")
         if c["panel_carriers"] >= 2:
             why.append(f"also in {c['panel_carriers']} panel samples")
         if c["log10_bf"] < 5:
@@ -464,6 +491,8 @@ def main(argv=None):
                         "segdup_fraction": round(float(np.mean(in_sd[idx[i:j + 1]])), 2),
                         "panel_carriers": panel_carriers(idx[i:j + 1], path[i] < normal),
                         "genes": ",".join(genes_in(c, s_, e_)),
+                        "missing_copy_fraction": round(float(np.mean(mc[idx[i:j + 1]])), 2),
+                        "mc_max": float(np.max(mc[idx[i:j + 1]])),
                     })
                     calls[-1]["confidence"] = confidence(calls[-1])
             i = j + 1
