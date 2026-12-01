@@ -1,0 +1,52 @@
+BUILD_OK
+CERTA_EXIT=0
+FAIL count: 0
+== 20:37:00 EM copy-deficit track
+loading GRCh38 + segdups...
+segdup loci with reads: 7011
+em copy-deficit track: 69 loci, 4,273,921 bp (pad 150) -> em_track.bed
+== 20:38:54 HG002 baseline --bio
+== 20:41:00 HG002 segdup track (production)
+== 20:43:06 HG002 EM track
+== 20:44:56 HG005 baseline --bio
+== 20:46:22 HG005 segdup track (production)
+== 20:47:47 HG005 EM track
+DONE
+===== HG002 =====
+Mates: 39,887,166; with a GRCh38 truth 31,931,012; no linear truth 10,899; other (excluded or not labelled) 7,945,255.
+
+**Placement (mates with a truth).** Misplaced: in the SAM file, not at the truth.
+
+| Aligner | in SAM % | at truth % | misplaced | MAPQ ≥ 1 | ≥ 20 | ≥ 40 | ≥ 60 |
+|---|---|---|---|---|---|---|---|
+| hg002-bio | 20.077 | 20.061 | 5,004 | 4,986 | 1,770 | 909 | 627 |
+| hg002-segdups | 20.077 | 20.061 | 5,004 | 4,986 | 1,614 | 356 | 242 |
+| hg002-em | 20.077 | 20.061 | 5,004 | 4,986 | 1,760 | 891 | 616 |
+
+**Avoidable errors**: misplaced mates that some other aligner placed at the truth (the rest no aligner placed there), by MAPQ.
+
+| Aligner | misplaced | MAPQ ≥ 1 | ≥ 20 | ≥ 40 | ≥ 60 |
+|---|---|---|---|---|---|
+| hg002-bio | 0 | 0 | 0 | 0 | 0 |
+| hg002-segdups | 0 | 0 | 0 | 0 | 0 |
+| hg002-em | 0 | 0 | 0 | 0 | 0 |
+
+===== HG005 =====
+Mates: 39,968,164; with a GRCh38 truth 30,127,192; no linear truth 8,776; other (excluded or not labelled) 9,832,196.
+
+**Placement (mates with a truth).** Misplaced: in the SAM file, not at the truth.
+
+| Aligner | in SAM % | at truth % | misplaced | MAPQ ≥ 1 | ≥ 20 | ≥ 40 | ≥ 60 |
+|---|---|---|---|---|---|---|---|
+| hg005-bio | 19.913 | 19.897 | 4,746 | 4,726 | 1,665 | 785 | 441 |
+| hg005-segdups | 19.913 | 19.897 | 4,746 | 4,726 | 1,462 | 383 | 234 |
+| hg005-em | 19.913 | 19.897 | 4,746 | 4,726 | 1,649 | 777 | 436 |
+
+**Avoidable errors**: misplaced mates that some other aligner placed at the truth (the rest no aligner placed there), by MAPQ.
+
+| Aligner | misplaced | MAPQ ≥ 1 | ≥ 20 | ≥ 40 | ≥ 60 |
+|---|---|---|---|---|---|
+| hg005-bio | 0 | 0 | 0 | 0 | 0 |
+| hg005-segdups | 0 | 0 | 0 | 0 | 0 |
+| hg005-em | 0 | 0 | 0 | 0 | 0 |
+
