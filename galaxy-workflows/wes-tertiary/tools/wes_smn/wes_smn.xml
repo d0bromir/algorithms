@@ -1,4 +1,4 @@
-<tool id="wes_smn" name="SMN1/SMN2 copy number" version="0.1.0+galaxy0" profile="23.0">
+<tool id="wes_smn" name="SMN1/SMN2 copy number" version="0.2.0+galaxy0" profile="23.0">
     <description>spinal muscular atrophy and SMA carrier status from an exome</description>
     <requirements>
         <requirement type="package" version="1.22">samtools</requirement>
@@ -13,6 +13,10 @@ python3 '$__tool_directory__/wes_smn.py'
     #if $kit:
         --kit-reference '$kit'
     #end if
+    #if $missing_copy:
+        --missing-copy '$missing_copy'
+        --mc-threshold $mc_threshold
+    #end if
     --tsv '$sites'
     --json '$summary'
     ]]></command>
@@ -20,6 +24,10 @@ python3 '$__tool_directory__/wes_smn.py'
         <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample; all mapping qualities are used."/>
         <param name="kit" type="data" format="tabular" optional="true" label="SMN kit reference"
                help="Built once from at least 30 of the laboratory's exomes of the same capture kit (wes_smn.py --build-reference kit.tsv a.bam b.bam ..., README section 4o). Without it only the absence of SMN1 is reported; one and two copies (carrier or not) cannot be told apart."/>
+        <param name="missing_copy" type="data" format="bed" optional="true" label="Missing-copy / copy-deficit loci (BED, evidence score in column 5)"
+               help="CERTA b8_annotate.py *.loci.bed (score = missing_fraction x 1000): if the SMN locus overlaps a locus scored at or above the threshold below, the call is flagged with missing-copy evidence (an unseen SMN paralog may contribute reads), so the copies should be confirmed by MLPA or qPCR."/>
+        <param name="mc_threshold" type="float" value="0.5" min="0" max="1" label="Missing-copy evidence threshold (missing_fraction)"
+               help="At or above this missing_fraction the SMN call is flagged for confirmation."/>
     </inputs>
     <outputs>
         <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
@@ -56,6 +64,11 @@ positions, which gives the SMN1 share; the depth of the SMN exons against the ki
 
 An SMN1 duplicated on one chromosome with none on the other ('2+0', a silent carrier) looks like two copies, and
 SMN1 point mutations other than exon 7 are in the variant calls. Confirm by MLPA or qPCR.
+
+The optional *missing-copy* BED (CERTA b8_annotate.py copy-deficit loci, evidence score in column 5) adds an
+independent flag: if the SMN locus overlaps a locus whose missing_fraction is at or above the threshold, the summary
+gains a missing_copy_note and the call is marked for confirmation, because aggregate short-read evidence indicates an
+unseen SMN paralog may contribute reads there.
 
 **Validation** (README section 7): 1000 Genomes exomes against MLPA and SMNCopyNumberCaller on the same people's
 genomes; GIAB exomes of the workflow's kit against their genomes.

@@ -21,6 +21,7 @@ copies), and SMN1 point mutations other than the exon 7 base (small variants are
 """
 import argparse
 import collections
+import gzip
 import json
 import os
 import statistics
@@ -29,7 +30,7 @@ import sys
 import tempfile
 import time
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITES = os.path.join(HERE, "data", "smn_sites.tsv")
 EXONS = os.path.join(HERE, "data", "smn_exons.tsv")
@@ -219,10 +220,51 @@ def estimate(rows, ratios, norm, kit=None, site_set=None, depth_exons=None, min_
     return res
 
 
-def analyse(bam, reference=None, kit=None):
+def mc_evidence(path, chrom, start, end):
+    """Max missing-copy evidence (0-1) over copy-deficit loci overlapping [start, end) on chrom.
+
+    path: a BED with the evidence score in column 5 (0-1000, e.g. CERTA b8_annotate.py *.loci.bed,
+    score = missing_fraction x 1000)."""
+    chrom = chrom[3:] if chrom.startswith("chr") else chrom
+    op = gzip.open if path.endswith(".gz") else open
+    best = 0.0
+    with op(path, "rt") as f:
+        for line in f:
+            t = line.split("\t")
+            if len(t) < 3 or line.startswith(("#", "track", "browser")):
+                continue
+            c = t[0][3:] if t[0].startswith("chr") else t[0]
+            if c != chrom:
+                continue
+            s, e = int(t[1]), int(t[2])
+            if s < end and e > start:
+                sc = float(t[4]) / 1000.0 if len(t) >= 5 and t[4] not in (".", "") else 1.0
+                best = max(best, sc)
+    return best
+
+
+def flag_missing_copy(res, mc, threshold=0.5):
+    """Add the missing-copy evidence to a call result; at/above the threshold, flag the call for confirmation."""
+    res["missing_copy_fraction"] = round(mc, 2)
+    if mc >= threshold:
+        res["missing_copy_note"] = (f"aggregate missing-copy evidence at the SMN locus (missing_fraction {mc:.2f}): "
+                                    "an unseen SMN paralog may contribute reads, so copy numbers are uncertain; "
+                                    "confirm by MLPA or qPCR")
+        res["call"] = res.get("call", "") + "; missing-copy evidence at this locus — confirm copies"
+    else:
+        res["missing_copy_note"] = ""
+    return res
+
+
+def analyse(bam, reference=None, kit=None, missing_copy=None, mc_threshold=0.5):
     t0 = time.time()
     rows, ratios, norm = measure(bam, reference)
     res = estimate(rows, ratios, norm, kit)
+    if missing_copy:
+        pfx = prefix_of(bam, reference)
+        pos = [s[0] for s in load_sites()] + [s[2] for s in load_sites()]
+        mc = mc_evidence(missing_copy, pfx + "5", min(pos), max(pos) + 1)
+        flag_missing_copy(res, mc, mc_threshold)
     res["seconds"] = round(time.time() - t0, 1)
     return res, rows
 
@@ -252,6 +294,11 @@ def main(argv=None):
     ap.add_argument("--bam")
     ap.add_argument("--reference")
     ap.add_argument("--kit-reference")
+    ap.add_argument("--missing-copy", help="BED of copy-deficit loci with a missing-copy evidence score in column 5 "
+                                           "(0-1000, e.g. CERTA b8_annotate.py *.loci.bed): if the SMN locus overlaps a "
+                                           "locus scored >= --mc-threshold, the call is flagged for confirmation")
+    ap.add_argument("--mc-threshold", type=float, default=0.5, help="missing_fraction (0-1) above which the SMN call "
+                                                                   "is flagged with missing-copy evidence")
     ap.add_argument("--tsv")
     ap.add_argument("--json")
     ap.add_argument("--build-reference", metavar="OUT")
@@ -260,7 +307,7 @@ def main(argv=None):
     if a.build_reference:
         build_reference(a.build_reference, a.bams, a.reference)
         return
-    res, rows = analyse(a.bam, a.reference, load_kit(a.kit_reference))
+    res, rows = analyse(a.bam, a.reference, load_kit(a.kit_reference), a.missing_copy, a.mc_threshold)
     if a.tsv:
         with open(a.tsv, "w") as f:
             cols = ["pos_smn1", "pos_smn2", "annotation", "smn1_reads", "smn2_reads"]

@@ -2,6 +2,7 @@
 """Tests of the CYP2D6 copy-number tool (tools/wes_cyp2d6) and its evaluation's truth parser, without samtools."""
 import importlib.util
 import os
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -60,3 +61,27 @@ def test_uncalibrated_and_too_few_sites():
     assert not r["calibrated"] and "uncalibrated" in r["call"]
     r = cyp.estimate(rows([("exon3", 1.0)] * 2, reads=5), {}, 50.0, None)
     assert r["copies"] is None and r["call"] == "not determined"
+
+
+def test_missing_copy_flag():
+    sites = [("exon1", 1.0)] * 4 + [("exon3", 1.0)] * 8
+    kit = {"site": {r["pos_cyp2d6"]: cyp.odds(r) for r in rows(sites)},
+           "exon": {f"exon{i}": 1.0 for i in range(1, 10)}}
+    ratios = {f"exon{i}": 1.0 for i in range(1, 10)}
+    r = cyp.estimate(rows(sites), ratios, 50.0, kit)
+    assert r["copies"] == 2 and "missing_copy_fraction" not in r
+    cyp.flag_missing_copy(r, 0.8, 0.5)
+    assert r["missing_copy_fraction"] == 0.8 and r["missing_copy_note"] and "missing-copy evidence" in r["call"]
+    assert "two CYP2D6 copies" in r["call"], "the clinical call is preserved"
+    r2 = cyp.estimate(rows(sites), ratios, 50.0, kit)
+    cyp.flag_missing_copy(r2, 0.3, 0.5)
+    assert r2["missing_copy_fraction"] == 0.3 and r2["missing_copy_note"] == "" and "missing-copy" not in r2["call"]
+
+    d = tempfile.mkdtemp()
+    mc = os.path.join(d, "mc.bed")  # B8-style annotation over the CYP2D6 locus (chr22:~42.1 Mb)
+    with open(mc, "w") as f:
+        f.write("22\t42120000\t42130000\tmc_0\t1000\t.\n")
+    assert cyp.mc_evidence(mc, "chr22", 42125000, 42126000) == 1.0
+    assert cyp.mc_evidence(mc, "22", 42125000, 42126000) == 1.0, "chr prefix normalized"
+    assert cyp.mc_evidence(mc, "chr22", 42200000, 42201000) == 0.0, "no overlap"
+    assert cyp.mc_evidence(mc, "chr5", 42125000, 42126000) == 0.0, "wrong chromosome"
