@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("wes_smn", os.path.join(HERE, "..", "tools", "wes_smn", "wes_smn.py"))
@@ -55,3 +56,23 @@ def test_carrier_needs_reads():
     assert r["smn1_copies"] is None and r["smn1_copies_low_depth"] == 1 and "fewer than the 100" in r["call"]
     r = smn.estimate(rows(0, 60), RATIOS, 40.0, kit())
     assert r["smn1_copies"] == 0, "no SMN1 is called with fewer reads"
+
+
+def test_missing_copy_flag():
+    r = smn.estimate(rows(50, 50), RATIOS, 40.0, kit())
+    assert "not a carrier" in r["call"] and "missing_copy_fraction" not in r
+    smn.flag_missing_copy(r, 0.9, 0.5)
+    assert r["missing_copy_fraction"] == 0.9 and r["missing_copy_note"] and "missing-copy evidence" in r["call"]
+    assert "not a carrier" in r["call"], "the clinical call is preserved"
+    r2 = smn.estimate(rows(50, 50), RATIOS, 40.0, kit())
+    smn.flag_missing_copy(r2, 0.2, 0.5)
+    assert r2["missing_copy_fraction"] == 0.2 and r2["missing_copy_note"] == "" and "missing-copy" not in r2["call"]
+
+    d = tempfile.mkdtemp()
+    mc = os.path.join(d, "mc.bed")  # B8-style annotation over the SMN locus (chr5:~70.95 Mb)
+    with open(mc, "w") as f:
+        f.write("5\t70950000\t70953000\tmc_0\t1000\t.\n")
+    assert smn.mc_evidence(mc, "chr5", 70951000, 70952000) == 1.0
+    assert smn.mc_evidence(mc, "5", 70951000, 70952000) == 1.0, "chr prefix normalized"
+    assert smn.mc_evidence(mc, "chr5", 70960000, 70961000) == 0.0, "no overlap"
+    assert smn.mc_evidence(mc, "chr22", 70951000, 70952000) == 0.0, "wrong chromosome"
