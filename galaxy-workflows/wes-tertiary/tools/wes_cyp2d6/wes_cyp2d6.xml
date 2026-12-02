@@ -1,4 +1,4 @@
-<tool id="wes_cyp2d6" name="CYP2D6 copy number" version="0.2.0+galaxy0" profile="23.0">
+<tool id="wes_cyp2d6" name="CYP2D6 copy number" version="0.2.0+galaxy1" profile="23.0">
     <description>gene deletion (*5), duplications and *68 hybrids from an exome</description>
     <requirements>
         <requirement type="package" version="1.22">samtools</requirement>
@@ -7,7 +7,12 @@
     <version_command>python3 '$__tool_directory__/wes_cyp2d6.py' --help | head -1</version_command>
     <command detect_errors="exit_code"><![CDATA[
 ln -s '$bam' input.bam &&
+## a BAM linked from a read-only disk may have no Galaxy index: use the .bai beside it, else index here
+#if $bam.metadata.bam_index:
 ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+#else:
+if [ -s '${bam}.bai' ]; then ln -s '${bam}.bai' input.bam.bai; else samtools index -@ \${GALAXY_SLOTS:-1} input.bam; fi &&
+#end if
 python3 '$__tool_directory__/wes_cyp2d6.py'
     --bam input.bam
     #if $kit:

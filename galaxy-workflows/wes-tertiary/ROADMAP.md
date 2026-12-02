@@ -39,6 +39,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
+| 0.29 | Sequencing runs on the data disk: linked DRAGEN BAMs (BAM tools +galaxy1, report 0.28.1) | #98 |
 | 0.29 | SMA and alpha-thalassaemia couple risks (`wes_couple` 0.2.0) | #95 |
 | 0.28 | Alpha-globin gene copies (`wes_hba`) | #94 |
 | 0.27 | SMN1/SMN2 copy number (`wes_smn`) | #87 |

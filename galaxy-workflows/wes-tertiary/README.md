@@ -346,6 +346,31 @@ The tables show the genotype columns of the first sample (`GEN[0]`); change them
   the built-in index to skip this.
 - FreeBayes runs in parallel per chromosome using the job's `GALAXY_SLOTS`.
 
+### Sequencing runs on the laboratory's data disk (DRAGEN output)
+
+The sequencer's data disk (exFAT, label `data`) is mounted at `/home/mpiuser/data` and bound read-only at
+`/data/seqruns` (both in `/etc/fstab`, `nofail`). Galaxy's `library_import_dir` is `/data/seqruns`, and
+`allow_library_path_paste` is on (admins only). Each run folder holds the FASTQs and, for each sample, DRAGEN's
+outputs: BAM with `.bai`, hard-filtered VCF and gVCF, SV VCF and QC metrics.
+
+- **Reads (BAM).** An admin imports the BAMs into a Data Library *linked*, not copied (*Add datasets → from import
+  directory*, "link to files"; or the fetch API with `link_data_only: true`).
+  - A 13 GB BAM takes about 12 min, because Galaxy reads it once, and no space is used on the system disk.
+  - Galaxy keeps no index for such a BAM, so the read-based tools (+galaxy1) use the `.bai` beside it, or index the
+    BAM in the job if there is none.
+  - DRAGEN BAMs name chromosomes `chr1`…; wes_hla, wes_identity, wes_repeats, wes_smn, wes_hba and wes_cyp2d6
+    handle that. wes_mito, wes_kir and wes_mosaic do not yet.
+- **Variants (VCF).** The VCF workflow uses Ensembl names (`1`, `MT`), so rename DRAGEN's VCF and the kit's target
+  BED first, keeping the primary chromosomes:
+  ```
+  bcftools view -r chr1,…,chrY,chrM 1.hard-filtered.vcf.gz | bcftools annotate --rename-chrs chr2ensembl.txt -Oz -o 1.vcf.gz
+  ```
+  Then drop the `##contig` lines of the other contigs (`bcftools reheader`). A sample of run 261008 (Twist Exome
+  2.5) ran through the VCF workflow 0.29 with its linked BAM in Galaxy.
+- **Copy numbers.** SMN1, alpha-globin and CYP2D6 copies need a kit reference built from at least 30 exomes of the
+  same capture kit (sections 4j, 4o, 4p). Until a Twist Exome 2.5 reference exists, they are reported as not counted
+  (CYP2D6 as uncalibrated).
+
 ## 4. Outputs
 
 | Output | v1 | v2 | Content |
