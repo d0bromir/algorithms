@@ -37,7 +37,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.28 | Alpha-globin gene copies (`wes_hba`) | (this PR) |
+| 0.28 | Alpha-globin gene copies (`wes_hba`) | #94 |
 | 0.27 | SMN1/SMN2 copy number (`wes_smn`) | #87 |
 | 0.26 | Tissue expression of the ranked genes (GTEx v10); shown, not scored | #85 |
 | 0.25 | Repeat expansions (`wes_repeats`) | #83 |

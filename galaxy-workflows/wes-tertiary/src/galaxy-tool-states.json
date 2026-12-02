@@ -46,6 +46,7 @@
       "__page__": 0,
       "__rerun_remap_job_id__": null,
       "advanced": {
+        "mc_threshold": "0.5",
         "min_bf": "3.0",
         "min_depth": "20.0",
         "p_cnv": "0.0001",
@@ -56,6 +57,9 @@
       },
       "genes": {
         "__class__": "ConnectedValue"
+      },
+      "missing_copy": {
+        "__class__": "RuntimeValue"
       },
       "panel": {
         "__class__": "ConnectedValue"
@@ -70,7 +74,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.1.0+galaxy0"
+    "tool_version": "0.2.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/coding_coverage": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/mosdepth/mosdepth/0.3.14+galaxy0",
@@ -117,9 +121,13 @@
       },
       "kit": {
         "__class__": "ConnectedValue"
+      },
+      "mc_threshold": "0.5",
+      "missing_copy": {
+        "__class__": "RuntimeValue"
       }
     },
-    "tool_version": "0.1.0+galaxy0"
+    "tool_version": "0.2.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/fastqc_raw": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/devteam/fastqc/fastqc/0.74+galaxy1",
@@ -155,6 +163,20 @@
       "join_identifier": "_"
     },
     "tool_version": "1.0.0"
+  },
+  "WES tertiary analysis from FASTQ (v1)/hba_copies": {
+    "tool_id": "wes_hba",
+    "tool_state": {
+      "__page__": 0,
+      "__rerun_remap_job_id__": null,
+      "bam": {
+        "__class__": "ConnectedValue"
+      },
+      "kit": {
+        "__class__": "ConnectedValue"
+      }
+    },
+    "tool_version": "0.1.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/hla_typing": {
     "tool_id": "wes_hla",
@@ -496,9 +518,13 @@
       },
       "kit": {
         "__class__": "ConnectedValue"
+      },
+      "mc_threshold": "0.5",
+      "missing_copy": {
+        "__class__": "RuntimeValue"
       }
     },
-    "tool_version": "0.1.0+galaxy0"
+    "tool_version": "0.2.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/target_coverage": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/mosdepth/mosdepth/0.3.14+galaxy0",
@@ -665,6 +691,9 @@
       "gnomad_coverage": {
         "__class__": "ConnectedValue"
       },
+      "hba": {
+        "__class__": "ConnectedValue"
+      },
       "hla": {
         "__class__": "ConnectedValue"
       },
@@ -770,7 +799,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.27.0+galaxy0"
+    "tool_version": "0.28.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/tertiary/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
@@ -1514,6 +1543,9 @@
       "gnomad_coverage": {
         "__class__": "ConnectedValue"
       },
+      "hba": {
+        "__class__": "ConnectedValue"
+      },
       "hla": {
         "__class__": "ConnectedValue"
       },
@@ -1619,7 +1651,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.27.0+galaxy0"
+    "tool_version": "0.28.0+galaxy0"
   },
   "WES tertiary analysis from VCF (v2)/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
