@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.28.0"
+VERSION = "0.28.1"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -1779,6 +1779,19 @@ def run_samtools(args):
     if r.returncode != 0:
         raise SystemExit(f"samtools {' '.join(args[:2])} failed: {r.stderr.strip()[:500]}")
     return r.stdout
+
+
+def bam_prefix(bam, default):
+    """'chr' or '' as the BAM header names chromosome 1; the VCF's own prefix when the header says neither (a DRAGEN
+    BAM uses chr1 although the VCF was renamed to Ensembl names)."""
+    if not bam:
+        return default
+    for line in run_samtools(["view", "-H", bam]).splitlines():
+        if line.startswith("@SQ"):
+            sn = next((f[3:] for f in line.split("\t") if f.startswith("SN:")), "")
+            if sn in ("chr1", "1"):
+                return "chr" if sn == "chr1" else ""
+    return default
 
 
 def site_depths(bam, sites, prefix):
@@ -4503,6 +4516,7 @@ def plain_html(sections):
 
 def build(args):
     sample, contigs, variants, prefix = parse_vcf(args.vcf)
+    bprefix = bam_prefix(args.bam, prefix)  # the BAM may name chromosomes differently from the VCF
     sample = args.sample_name or sample or "sample"
     grch38 = contigs.get("1") == 248956422 if contigs else None
     gencc = load_gencc(args.gencc)
@@ -4553,7 +4567,8 @@ def build(args):
     sex = qc["sex"]
     trio = None
     if args.mother_vcf or args.father_vcf or args.mother_bam or args.father_bam:
-        trio = Trio(args.mother_vcf, args.father_vcf, args.mother_bam, args.father_bam, prefix, args.affected_parents)
+        trio = Trio(args.mother_vcf, args.father_vcf, args.mother_bam, args.father_bam,
+                    bam_prefix(args.mother_bam or args.father_bam, prefix), args.affected_parents)
         if trio.vcf["mother"] is not None or trio.vcf["father"] is not None:
             trio.check(variants)
 
@@ -4649,7 +4664,7 @@ def build(args):
             return None
         k = tuple(sorted((a.key(), b.key())))
         if k not in phase_cache:
-            phase_cache[k] = phase_pair(args.bam, prefix, a, b)
+            phase_cache[k] = phase_pair(args.bam, bprefix, a, b)
         return phase_cache[k]
 
     def second_allele(v, others):
@@ -4936,7 +4951,7 @@ def build(args):
         return None  # off-target
 
     fixed_sites = [(a[3], a[4]) for a in PGX_ALLELES] + [(a[3], a[4]) for a in RISK_ALLELES]
-    depth_at = site_depths(args.bam, fixed_sites, prefix) if (args.bam and grch38) else {}
+    depth_at = site_depths(args.bam, fixed_sites, bprefix) if (args.bam and grch38) else {}
 
     def lookup(chrom, pos, ref, alt):
         """(alt allele copies or None if not assessable, variant, evidence text)."""
