@@ -53,9 +53,9 @@ leaves informative reads unchanged, and gives an intermediate gain where ambigui
   haplotypes and predicts missing genes only via padded panel haplotypes. It does **not** use
   population-frequency priors and is not a missing-copy aggregate EM. Its accuracy is limited by
   panel completeness (33% of haplotypes lack a good LOO representative).
-- **Parascopy** (Prodanov & Bansal 2022, DOI 10.1093/bioinformatics/btac383) — aggregate
-  paralog copy-number + PSV calling with a total-copy constraint; not a frequency-prior
-  per-read assignment.
+- **Parascopy** (Prodanov & Bansal, *Nat. Commun.* 13:3221, 2022,
+  DOI 10.1038/s41467-022-30930-3) — aggregate paralog copy-number + PSV calling with a
+  total-copy constraint; not a frequency-prior per-read assignment.
 - **Paraphase** (PacBio) — HiFi *long-read* paralog haplotypes (different modality).
 - GATK/FreeBayes use population allele-frequency priors for *variant* calling, not paralog
   copy assignment / missing-copy detection.
