@@ -396,9 +396,13 @@ def main(argv=None):
                        + f"</td><td>{(esc(risk) + ' per pregnancy') if risk else '—'}</td><td>{esc(tr) or '—'}</td></tr>"
                        for cat, g, p, txt, risk, resid, tr, cond, detail in cnr) + "</table>")
     else:
-        out.append("<p class='small'>No risk from these genes"
-                   + (" (both partners counted)." if all(len(seen[p]) == 2 for p in "AB") else
-                      ": where a partner's genes were not counted, nothing can be said for that gene.") + "</p>")
+        both = [k for k in ("smn", "hba") if k in CN["A"] and k in CN["B"]]
+        out.append("<p class='small'>"
+                   + ("No couple risk from " + " or ".join({"smn": "SMN1", "hba": "the alpha-globin genes"}[k] for k in both)
+                      + " (counted in both partners). " if both else "")
+                   + "".join({"smn": "SMN1", "hba": "Alpha-globin genes"}[k] + " not counted in both partners: no "
+                             "couple risk can be stated; test them if needed. " for k in ("smn", "hba") if k not in both)
+                   + "</p>")
     out.append("<h2>5. Methods and limits</h2><ul class='small'>"
                "<li>Carrier alleles: ClinVar pathogenic/likely pathogenic (not conflicting, not low-penetrance or risk "
                "factor) or the report's automated P/LP class, high-confidence calls; high-confidence CNV deletions of a "

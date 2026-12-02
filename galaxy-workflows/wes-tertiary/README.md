@@ -1592,7 +1592,7 @@ share people, so they are not independent.
 
 | Couples (pairs) | Screened | At-risk couples found | False at-risk couples | Time / memory |
 |---|---|---|---|---|
-| SMA, held-out half (1,245 exomes) | 505,515 of 774,390 | 78/105, risk exact in all 78 | 27 (0.01 %) | 5 s for all four sets of pairs, 71 MB |
+| SMA, held-out half (1,245 exomes) | 505,515 of 774,390 | 78/105, risk exact in all 78 | 27 (0.01 %) | 5 s for all four sets of pairs, 71 MB; the Galaxy job on two real reports (HG001 0.28 and a DRAGEN exome) 5 s |
 | Alpha-thalassaemia, held-out half (341) | 40,186 of 57,970 | no screened couple at risk: all 174 at-risk couples involve one of the 3 `--/aa` carriers, none of whom was counted | 0 Hb Bart's, 0 HbH | |
 | SMA, tuning half (1,245) | 494,515 of 774,390 | 91/91 | 0 | |
 | Alpha-thalassaemia, tuning half (342) | 41,905 of 58,311 | Hb Bart's 1/3 (3/3 with *to confirm*), HbH 96/156 (144/156 with *to confirm*) | Hb Bart's 0, HbH 6 (0.01 %) | |
