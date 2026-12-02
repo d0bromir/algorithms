@@ -1,0 +1,32 @@
+#ClinVar variation id	name (MANE transcript), from ClinVar esummary at build time
+12150	c.518T>A (p.Ile173Asn)
+12151	c.844G>T (p.Val282Leu)
+12152	c.1069C>T (p.Arg357Trp)
+12153	c.92C>T (p.Pro31Leu)
+12155	c.293-13C>G
+12164	c.332_339del (p.Gly111fs)
+12169	c.955C>T (p.Gln319Ter)
+189145	c.710_719delinsACGAGGAGAA (p.Ile237_Met240delinsAsnGluGluLys)
+193611	c.1265_1319del (p.Leu422fs)
+21072	c.703T>C (p.Ser235Pro)
+242761	c.710T>A (p.Ile237Asn)
+3352806	c.-103A>G
+3383066	c.-126C>T
+3383067	c.-110T>C
+4288	c.1448T>C (p.Leu483Pro)
+4293	c.1342G>C (p.Asp448His)
+4301	c.754T>A (p.Phe252Ile)
+4314	c.680A>G (p.Asn227Ser)
+4318	c.1090G>A (p.Gly364Arg)
+4321	c.259C>T (p.Arg87Trp)
+4682449	c.710_719delinsAGGAGGAGAA (p.Ile237_Met240delinsLysGluGluLys)
+4817710	c.1298del (p.Val433fs)
+4817751	c.334_338del (p.Gln112fs)
+65570	c.475C>T (p.Arg159Trp)
+65611	c.923dup (p.Leu308fs)
+804726	c.332del (p.Gly111fs)
+928835	c.689T>G (p.Val230Gly)
+93445	c.115+1G>A
+93458	c.681T>G (p.Asn227Lys)
+93459	c.721G>A (p.Gly241Arg)
+987867	c.-113G>A

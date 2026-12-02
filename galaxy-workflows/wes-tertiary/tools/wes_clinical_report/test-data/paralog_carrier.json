@@ -1,0 +1,10 @@
+{"tool": "wes_paralog", "version": "0.1.0", "kit_reference_exomes": 40, "control_depth": {"CYP21A2": 61.0, "GBA1": 58.0},
+ "genes": {
+  "CYP21A2": {"paralog": "CYP21A1P", "disease": "congenital adrenal hyperplasia (21-hydroxylase deficiency)",
+              "calibrated": true, "assessed": 11, "disease_sites": 11, "sites": [],
+              "found": [{"site": "CYP21A2:32039080", "name": "c.293-13C>G", "healthy_copies": 0.97,
+                         "healthy_share": 0.31, "copies_missing": 1}],
+              "status": "one copy of c.293-13C>G (carrier)"},
+  "GBA1": {"paralog": "GBAP1", "disease": "Gaucher disease; one copy raises the risk of Parkinson disease",
+           "calibrated": true, "assessed": 12, "disease_sites": 12, "sites": [], "found": [],
+           "status": "no pseudogene-derived disease allele at the 12 sites assessed"}}}

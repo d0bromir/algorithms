@@ -846,6 +846,51 @@ Spring, in the variant calls) and deletions of the HS-40 enhancer alone.
 | *Alpha-globin gene copies* (JSON) | alpha-gene count and estimate, HBQ1/HBM/HBZ estimates, reads over the HBA exons, the call |
 | *Alpha-globin exon depths* | Each exon's depth ratio, the kit's ratio per copy and the copies |
 
+## 4q. CYP21A2 and GBA1: disease alleles copied from the pseudogene
+
+CYP21A2 (21-hydroxylase; congenital adrenal hyperplasia) and its pseudogene CYP21A1P are about 98 % identical, and
+so are GBA1 (Gaucher disease; one copy raises the risk of Parkinson disease) and GBAP1. Most CYP21A2 disease alleles
+are pieces of the pseudogene copied into the gene (gene conversions: c.293-13C>G, p.Ile173Asn, the exon 6 cluster,
+p.Val282Leu, p.Gln319Ter, p.Arg357Trp ...) or a CYP21A1P/CYP21A2 fusion gene (the "30-kb deletion"); GBA1 has
+recombinant alleles such as p.Leu483Pro (the old L444P). Their reads look like the pseudogene's, are placed there or
+get mapping quality 0, and the variant caller misses them.
+
+The **pseudogene alleles** tool (`tools/wes_paralog`, in the FASTQ workflow) works on the aligned reads:
+- **Sites** (`data/paralog_sites.tsv`, built with `build_sites.py` from GRCh38 and ClinVar): every place where gene and
+  pseudogene differ (32 for CYP21A2, 98 for GBA1), and which of them carry a ClinVar pathogenic allele that is the
+  pseudogene's sequence (11 and 12).
+- **Counts.** At each site the read pairs whose sequence between the site's identical anchor bases is the gene's
+  (healthy) or the pseudogene's are counted, wherever the aligner put them and at any mapping quality (no duplicate,
+  secondary or failed reads). A third sequence (a common variant) counts as healthy.
+- **Healthy copies at a disease site**, the mean of two estimates. *Share*: 2 × the site's healthy share / the
+  person's median share over all the gene's sites / the kit's usual ratio of the two at that site (capture favours one
+  copy at some sites); a conversion halves it. *Depth*: the healthy read pairs / the median depth of control exons
+  (coding exons of the same chromosome outside segmental duplications) / the kit's depth per healthy copy; it also
+  drops when a gene copy is deleted. Two is normal, one a carrier, none affected; neighbouring sites down together
+  point to a fusion, a long conversion or a deletion.
+
+It needs a **kit reference**, built once from at least 20 of the laboratory's exomes of the same capture kit:
+
+```
+python3 tools/wes_paralog/wes_paralog.py --build-reference paralog_kit.tsv exome1.bam exome2.bam ...
+```
+
+Give it to the FASTQ workflow (input *Paralog kit reference*); the VCF workflow takes the tool's JSON (input
+*Pseudogene-derived alleles*). A disease site is assessed only with at least 40 read pairs and a kit value for it.
+The report shows the result in section 6 (carrier status), with an alert box when both chromosomes are affected, and
+the plain-language summary states it with its low confidence and the confirmation needed (long-range PCR with
+sequencing; MLPA for CYP21A2 deletions and fusions). **Not detected:** which chromosome carries what when two sites
+are down (the parents tell); a disease allele on a chromosome that also carries a healthy duplicated copy (harmless,
+but looks like a carrier); disease sites with fewer than 40 read pairs (most CYP21A2 promoter sites in most kits);
+PMS2 exons 11-15 (planned). This is a **screen**: held out, it found about half of simulated one-copy CYP21A2
+conversions, 70 % of GBA1 ones and a third of deletions and fusions (section 7), so "none found" does not rule a
+carrier out.
+
+| Output | Content |
+|---|---|
+| *Pseudogene-derived alleles* (JSON) | per gene: the status, sites assessed, the disease alleles found with their healthy-copy estimates |
+| *Pseudogene-derived allele sites* | every site: healthy, pseudogene and other read pairs, the healthy share, the estimates |
+
 ## 5. Filters and how to change them
 
 Both filters are workflow parameters, so you can change them on the run form without editing the workflow.
@@ -1601,6 +1646,75 @@ MUC19, MUC21, SSC5D, DSPP), which the evaluation did not cover: read clusters th
 unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 with these outputs ran 16/16 jobs ok
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
+
+### CYP21A2 and GBA1 pseudogene alleles (wes_paralog 0.1.0, report 0.29.0)
+
+**Truth**: the 231 people of the HPRC release 2 phased assemblies, read remotely from their GRCh38 alignments
+(`tests/paralog_truth.py`). For each haplotype the contig over the gene's region was cut out (split alignments
+stitched through the contig's own coordinates), and the gene ± 200 bp was aligned to it (minimap2 asm20) to find
+every gene-like copy. At each disease site, a copy with the gene's sequence or a third one is healthy; a copy with
+the pseudogene's carries the disease allele. All 462 haplotypes had truth for both genes. CYP21A2 copies per
+haplotype: 2 (370), 1 (47), 3 (42), 4 (3).
+
+**Exomes**: the 104 of those people who also have a 1000 Genomes exome (several capture kits and centres, 76-101 bp
+reads), split into a tuning and a held-out half (52 each), and 300 further 1000 Genomes exomes without truth that,
+with the tuning half, form the pool the kit references are drawn from. Each exome was sliced remotely over the two
+genes, their pseudogenes and the control exons (`tests/paralog_eval.py`). Each was calibrated against the K pool
+exomes with the most similar control-exon depth profile (never itself). Settings (method, K, cut-off, read pairs)
+were chosen on the tuning half by a rule fixed before scoring: at most 2 % of people falsely called, then the most
+simulated carriers found, then the fewest false sites. Chosen: the mean of share and depth, K 20, cut-off 1.1
+healthy copies, 40 read pairs.
+
+Real disease alleles are few: in the held-out half, three people carry a CYP21A2 disease allele and none a GBA1 one.
+Carriers were therefore also **simulated** in the people without one: at one disease site, half of the healthy read
+pairs turned into pseudogene ones (a conversion); all healthy pairs of the gene halved (a deletion); healthy pairs
+halved upstream of the CYP21A2 30-kb deletion junction and pseudogene pairs halved downstream (a fusion).
+
+| Held out (52 people) | CYP21A2 | GBA1 |
+|---|---|---|
+| Disease sites assessed (at least 40 read pairs and a kit value) | 211 of 391 sites | 598 of 611 |
+| Real carriers found | 1 of 1 with a copy missing (HG00232, c.293-13C>G, estimate 0.8) | none to find |
+| Real disease allele beside a second, healthy copy (truth: no copy missing) | 2, not called (correct) | none |
+| People falsely called | 3 of 49 (estimates 0.99-1.02) | 1 of 52 (1.08) |
+| False disease sites | 3 of 391 (0.8 %) | 1 of 611 (0.2 %) |
+| Simulated one-copy conversions found | 205 of 368 (56 %) | 418 of 577 (72 %) |
+| Simulated deletions found | 8 of 49 (16 %) | 18 of 49 (37 %) |
+| Simulated fusions found | 18 of 49 (37 %) | — |
+| Time; memory | remote slice 96 s (median), measurement 2.75 s; under 36 MB | same run |
+
+The tuning half gave 1 of 52 people falsely called (NA20503, c.293-13C>G, estimate 0.96), 55 % and 71 % of
+conversions, 33 % and 35 % of deletions and 39 % of fusions found. Its one real carrier with a missing copy, HG00146
+(the 30-kb deletion), had too few read pairs at the 5' disease sites (5-14) to be assessed.
+
+The three methods at the chosen K, cut-off and read pairs (tuning half):
+
+| Method | People falsely called | Conversions found (CYP21A2; GBA1) | Deletions found (CYP21A2; GBA1) | Fusions found |
+|---|---|---|---|---|
+| Share | 3/52 | 207/347; 419/562 | 2/49; 3/49 | 18/49 |
+| Depth | 4/52 | 199/351; 388/562 | 45/49; 49/49 | 24/49 |
+| Mean of the two (chosen) | 1/52 | 192/347; 398/562 | 16/49; 17/49 | 19/49 |
+
+Depth alone finds nearly every deletion but calls more healthy people carriers; the share alone sees no deletion.
+
+**How the design came about.**
+- **First scoring.** Depth against control exons and a self-normalised estimate did poorly on the mixed-kit exomes.
+  The share and the mean of the two were added after seeing that, and gridded on the tuning half.
+- **Healthy redefined.** At first only the reference sequence counted as healthy. Truth and tool then called people
+  carriers who have the common c.293-13A allele at the intron 2 site; a third sequence now counts as healthy in both.
+- **Fallback removed.** With a kit, sites without a kit value fell back to the person's own share, which gave false
+  calls at the CYP21A2 promoter. They are now not assessed.
+- **Re-scored on the full pool.** The rule first chose the share at cut-off 1.0 when 170 of the 404 exomes were
+  measured (kit pool 118). With all 404 (pool 352) the same rule chose the mean at 1.1; the numbers above are from
+  that second choice.
+- **Simulations thin real counts.** They do not realign reads, and they assume a carrier's pairs split half and half.
+- **The 1000 Genomes exomes are harder than a laboratory's own kit.** Healthy people's estimates at disease sites
+  spread from about 1 to 3, across many centres and chemistries; hence low confidence and a screen, not a diagnosis.
+
+**The workflow's kit** (GIAB IDT exomes, leave-one-out kit references from the other six): no disease allele found in
+any of the seven. CYP21A2 had 1-5 of 11 disease sites assessed, GBA1 11-12 of 12; estimates 1.1-4.0 (CYP21A2) and
+1.6-2.7 (GBA1); 0.9 s and 15 MB per slice. In Galaxy (release 0.30), on the whole HG001 BAM: the tool job 6 s; the VCF
+workflow given its JSON ran 16 jobs in 821 s (report 39 s); section 6 and the plain-language summary state both genes
+(none found, 4 and 12 disease sites assessed, with the screen's sensitivity), and all 342 finding rows are stated.
 
 ### SMA and alpha-thalassaemia couple risks (wes_couple 0.2.0)
 

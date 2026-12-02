@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.29"
+release: "0.30"
 license: MIT
 tags:
   - WES
@@ -408,6 +408,14 @@ inputs:
       Built once from the laboratory's exomes of this capture kit (wes_hba.py --build-reference, README section 4p).
       Without it the alpha-globin genes (alpha-thalassaemia deletions) are not counted.
     position: {left: 0, top: 6980}
+  "Paralog kit reference (wes_paralog)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Built once from the laboratory's exomes of this capture kit (wes_paralog.py --build-reference, README section
+      4q). Without it the healthy share at each CYP21A2 and GBA1 disease site is compared with the sample's own sites only.
+    position: {left: 0, top: 7120}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -482,6 +490,10 @@ outputs:
     outputSource: hba_copies/summary
   hba_exons:
     outputSource: hba_copies/exons
+  paralog_summary:
+    outputSource: paralog_alleles/summary
+  paralog_sites:
+    outputSource: paralog_alleles/sites
   mosaic_calls:
     outputSource: mosaic_scan/calls
   mosaic_summary:
@@ -951,6 +963,20 @@ steps:
       summary: {rename: "Alpha-globin gene copies"}
       exons: {rename: "Alpha-globin exon depths"}
 
+  paralog_alleles:
+    doc: >-
+      CYP21A2 and GBA1 disease alleles copied from their pseudogenes (gene conversions, fusions) from the
+      reads at the sites where gene and pseudogene differ, against the kit reference (local tool tools/wes_paralog).
+    tool_id: wes_paralog
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1340, top: 2100}
+    in:
+      bam: mark_duplicates/outFile
+      kit: "Paralog kit reference (wes_paralog)"
+    out:
+      summary: {rename: "Pseudogene-derived alleles"}
+      sites: {rename: "Pseudogene-derived allele sites"}
+
   y_haplogroup:
     doc: >-
       Y-chromosome haplogroup with Yleaf (YFull and ISOGG trees) from the Y reads, after a Y/X read-ratio check
@@ -1031,6 +1057,7 @@ steps:
       "CYP2D6 copy number (wes_cyp2d6 JSON)": cyp2d6_copies/summary
       "SMN1/SMN2 copy number (wes_smn JSON)": smn_copies/summary
       "Alpha-globin genes (wes_hba JSON)": hba_copies/summary
+      "Pseudogene-derived alleles (wes_paralog JSON)": paralog_alleles/summary
       "Sample identity (wes_identity JSON)": sample_identity/summary
       "Repeat sizes (wes_repeats TSV)": repeat_sizing/repeats
       "Repeat summary (wes_repeats JSON)": repeat_sizing/summary
