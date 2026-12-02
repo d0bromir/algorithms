@@ -1,0 +1,23 @@
+loading references + catalogs + chain...
+phantom loci: 69
+lifting CHM13 catalog onto phantom loci...
+tallying HPRC haplotype copy counts...
+haplotypes: 26
+
+per-locus HPRC copy counts (median / max / f_extra):
+loci with f_extra>0: 35 / 69; mean f_extra (all) = 0.207
+  chr18:10,027-131,692 median=136 max=181 f_extra=0.50
+  chr4:49,093,199-49,336,924 median=228 max=728 f_extra=0.50
+  chr3:75,559,999-75,866,151 median=344 max=377 f_extra=0.50
+  chr20:29,362,183-29,412,507 median=48 max=87 f_extra=0.50
+  chr21:10,325,509-10,414,915 median=62 max=77 f_extra=0.46
+  chrY:11,331,739-11,490,282 median=0 max=124 f_extra=0.27
+  chr10:133,622,566-133,690,422 median=30 max=45 f_extra=0.50
+  chr2:90,205,572-90,402,511 median=447 max=513 f_extra=0.50
+  chr20:29,045,065-29,125,693 median=25 max=41 f_extra=0.42
+  chr22:10,717,194-10,783,858 median=95 max=99 f_extra=0.42
+
+=== EM comparison (offset -2.0; nolin in phantom loci = 89) ===
+mode                   | missing | nolin |   prec% |   rec% | enrich
+uniform (B5)           |   9,005 |    87 |    0.97 |   97.8 |   24.2x
+HPRC frequency prior   |   4,861 |    68 |    1.40 |   76.4 |    6.1x

@@ -52,23 +52,42 @@ def parse_chain_by_target(path):
     return by_t
 
 
-def lift_asm(chs, a, b):
-    out = []
+def build_index(chs):
+    """Precompute per-chain block target/query start arrays for bisect-based lifting."""
+    import bisect
+    idx = []
     for ch in chs:
-        tpos = ch["tStart"]
-        qpos = ch["qStart"]
+        t_starts, t_ends, q_starts = [], [], []
+        tpos, qpos = ch["tStart"], ch["qStart"]
         for size, dt, dq in ch["blocks"]:
-            ov_s, ov_e = max(a, tpos), min(b, tpos + size)
-            if ov_s < ov_e:
-                qs = qpos + (ov_s - tpos)
-                qe = qpos + (ov_e - tpos)
-                if ch["qMinus"]:
-                    qs, qe = ch["qSize"] - qe, ch["qSize"] - qs
-                out.append((em.norm(ch["qName"]), qs, qe))
+            t_starts.append(tpos)
+            t_ends.append(tpos + size)
+            q_starts.append(qpos)
             tpos += size + dt
             qpos += size + dq
-            if tpos >= b:
-                break
+        idx.append({"t_starts": t_starts, "t_ends": t_ends, "q_starts": q_starts,
+                    "qName": em.norm(ch["qName"]), "qSize": ch["qSize"], "qMinus": ch["qMinus"]})
+    return idx
+
+
+def lift_indexed(idx, a, b):
+    import bisect
+    out = []
+    for ch in idx:
+        te = ch["t_ends"]
+        ts = ch["t_starts"]
+        qs_arr = ch["q_starts"]
+        i = bisect.bisect_right(te, a)
+        n = len(ts)
+        while i < n and ts[i] < b:
+            ov_s = a if a > ts[i] else ts[i]
+            ov_e = b if b < te[i] else te[i]
+            qs = qs_arr[i] + (ov_s - ts[i])
+            qe = qs_arr[i] + (ov_e - ts[i])
+            if ch["qMinus"]:
+                qs, qe = ch["qSize"] - qe, ch["qSize"] - qs
+            out.append((ch["qName"], qs, qe))
+            i += 1
     return out
 
 
@@ -87,12 +106,12 @@ def hap_copy_counts(hap_dir, phantom):
         if not (os.path.exists(sd) and os.path.exists(ch)):
             continue
         by_t = parse_chain_by_target(ch)
-        # assembly contig -> GRCh38 chrom (only those hitting a phantom chrom)
-        contig_chrom = {}
+        # assembly contig -> GRCh38 chrom (only those hitting a phantom chrom); bisect index
+        contig_index = {}
         for tname, chs in by_t.items():
             qc = em.norm(chs[0]["qName"])
             if qc in phantom_chroms:
-                contig_chrom[tname] = qc
+                contig_index[tname] = build_index(chs)
         lifted = defaultdict(set)
         with open(sd) as f:
             for line in f:
@@ -103,9 +122,10 @@ def hap_copy_counts(hap_dir, phantom):
                     continue
                 for ci, si, ei in ((0, 1, 2), (9, 10, 11)):
                     ctg = pansn(p[ci])
-                    if ctg not in contig_chrom:
+                    idx = contig_index.get(ctg)
+                    if idx is None:
                         continue
-                    for c, s, e in lift_asm(by_t[ctg], int(p[si]), int(p[ei])):
+                    for c, s, e in lift_indexed(idx, int(p[si]), int(p[ei])):
                         lifted[c].add((s, e))
         for loc in phantom:
             lc, ls, le = loc
@@ -130,65 +150,73 @@ def main():
     ap.add_argument("--phantom-offset", type=float, default=-2.0)
     a = ap.parse_args()
     import numpy as np
-    print("loading references + catalogs + chain...", flush=True)
-    hg38 = em.read_fasta(a.ref)
-    hs1 = em.read_fasta(a.hs1)
-    sd = em.read_bed(a.segdups)
-    chm_sd = em.read_bed(a.chm13_sd)
-    by_q = em.parse_chains(a.chain)
+    import pickle
     cls = np.load(a.truth)["cls"]
-
-    loci = defaultdict(list)
-    with open(a.sam) as f:
-        for line in f:
-            if line[0] == "@":
-                continue
-            p = line.split("\t", 11)
-            flag = int(p[1])
-            if flag & (256 | 2048 | 4):
-                continue
-            c = p[2]
-            if c not in hg38:
-                continue
-            rpos = int(p[3]) - 1
-            loc = em.locus_of(sd, c, rpos)
-            if loc is None:
-                continue
-            mm = em.mismatches(p[9], hg38[c], rpos, em.parse_cigar(p[5]))
-            i = int(p[0][1:])
-            m = 1 if flag & 128 else 0
-            loci[loc].append((i, m, frozenset(mm)))
-    phantom = []
-    for loc, reads in loci.items():
-        if len(reads) < a.N:
-            continue
-        rr = reads[:300]
-        cand = [(idx, mm) for idx, (i, m, mm) in enumerate(rr) if len(mm) >= a.K]
-        assigned = set()
-        found = False
-        for idx, mm in cand:
-            if idx in assigned:
-                continue
-            sharing = [j for j, (i2, m2, mm2) in enumerate(rr) if j != idx and len(mm & mm2) >= a.K]
-            if len(sharing) + 1 >= a.N:
-                found = True
-                for j in [idx] + sharing:
-                    assigned.add(j)
-        if found:
-            phantom.append(loc)
-    phantom = phantom[:a.max_loci]
-    print(f"phantom loci: {len(phantom)}", flush=True)
-
-    print("lifting CHM13 catalog onto phantom loci...", flush=True)
-    catalog = defaultdict(list)
-    for chrom in chm_sd:
-        for ss, ee in chm_sd[chrom]:
-            for tname, ts, te, div in em.lift_divergence(by_q, hs1, hg38, chrom, ss, ee):
-                if not div:
+    cache_path = f"/dev/shm/a2/b9/catalog_cache_{a.max_loci}_{a.K}_{a.N}.pkl"
+    if os.path.exists(cache_path):
+        with open(cache_path, "rb") as f:
+            phantom, catalog, loci = pickle.load(f)
+        print(f"loaded cached catalog: {len(phantom)} phantom loci", flush=True)
+    else:
+        print("loading references + catalogs + chain...", flush=True)
+        hg38 = em.read_fasta(a.ref)
+        hs1 = em.read_fasta(a.hs1)
+        sd = em.read_bed(a.segdups)
+        chm_sd = em.read_bed(a.chm13_sd)
+        by_q = em.parse_chains(a.chain)
+        loci = defaultdict(list)
+        with open(a.sam) as f:
+            for line in f:
+                if line[0] == "@":
                     continue
-                for lc, ls, le in phantom:
-                    if tname == lc and ts < le and te > ls:
-                        catalog[(lc, ls, le)].append((ts, te, div))
+                p = line.split("\t", 11)
+                flag = int(p[1])
+                if flag & (256 | 2048 | 4):
+                    continue
+                c = p[2]
+                if c not in hg38:
+                    continue
+                rpos = int(p[3]) - 1
+                loc = em.locus_of(sd, c, rpos)
+                if loc is None:
+                    continue
+                mm = em.mismatches(p[9], hg38[c], rpos, em.parse_cigar(p[5]))
+                i = int(p[0][1:])
+                m = 1 if flag & 128 else 0
+                loci[loc].append((i, m, frozenset(mm)))
+        phantom = []
+        for loc, reads in loci.items():
+            if len(reads) < a.N:
+                continue
+            rr = reads[:300]
+            cand = [(idx, mm) for idx, (i, m, mm) in enumerate(rr) if len(mm) >= a.K]
+            assigned = set()
+            found = False
+            for idx, mm in cand:
+                if idx in assigned:
+                    continue
+                sharing = [j for j, (i2, m2, mm2) in enumerate(rr) if j != idx and len(mm & mm2) >= a.K]
+                if len(sharing) + 1 >= a.N:
+                    found = True
+                    for j in [idx] + sharing:
+                        assigned.add(j)
+            if found:
+                phantom.append(loc)
+        phantom = phantom[:a.max_loci]
+        print(f"phantom loci: {len(phantom)}", flush=True)
+        print("lifting CHM13 catalog onto phantom loci...", flush=True)
+        catalog = defaultdict(list)
+        for chrom in chm_sd:
+            for ss, ee in chm_sd[chrom]:
+                for tname, ts, te, div in em.lift_divergence(by_q, hs1, hg38, chrom, ss, ee):
+                    if not div:
+                        continue
+                    for lc, ls, le in phantom:
+                        if tname == lc and ts < le and te > ls:
+                            catalog[(lc, ls, le)].append((ts, te, div))
+        loci = {loc: loci[loc][:300] for loc in phantom}
+        with open(cache_path, "wb") as f:
+            pickle.dump((phantom, dict(catalog), loci), f)
 
     print("tallying HPRC haplotype copy counts...", flush=True)
     counts, n_hap = hap_copy_counts(a.hap_dir, phantom)
