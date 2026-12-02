@@ -1,0 +1,21 @@
+=== B9 frequency-prior EM: synthetic benchmark ===
+
+(1) fully-ambiguous locus (3 identical copies), f = [0.10, 0.20, 0.70]:
+    uniform-init EM accuracy   = 0.100  (MAP tie -> copy 0)
+    frequency-prior EM accuracy = 0.700  (MAP -> most frequent copy 2)
+    Bayes-optimal bound: population f_max = 0.700, sample f_max = 0.700
+    gain = 0.600; ceiling intact (accuracy <= sample f_max): True
+
+(2) diagnostic locus (3 distinct copies), same skewed f:
+    uniform-init EM accuracy   = 1.000
+    frequency-prior EM accuracy = 1.000  (prior does not hurt informative reads)
+
+(3) mixed locus (partial ambiguity):
+    uniform-init EM accuracy   = 0.809
+    frequency-prior EM accuracy = 0.899
+
+Verdict: a population-frequency prior realizes the Bayes-optimal MAP guess on
+likelihood-flat (ambiguous) reads, raising expected accuracy toward f_max; it adds
+no information and cannot exceed f_max, so the Limit-6 identifiability ceiling holds.
+Gain is bounded by (f_max - 1/K) x (ambiguous-read fraction) and is largest at shallow
+coverage, where the sample cannot learn reliable weights (the FixItFelix regime).
