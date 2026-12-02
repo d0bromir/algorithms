@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.27.0"
+VERSION = "0.28.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3325,6 +3325,56 @@ def smn_section(R, s):
     return True
 
 
+HBA_VALIDATION = ("validated on 341 1000 Genomes exomes held out from tuning, against the same people's long reads: with at "
+                  "least 600 reads over the HBA exons (83 % of them) the gene count exact in 95 %, deletion carriers found "
+                  "41 of 47, false deletion calls 0.8 %; README section 7")
+HBA_MEANING = {
+    0: "no alpha-globin gene (--/--): consistent with Hb Bart's hydrops fetalis",
+    1: "one alpha-globin gene (--/-a): consistent with HbH disease",
+    2: "two alpha-globin genes: alpha-thalassaemia trait (--/aa in cis or -a/-a in trans)",
+    3: "three alpha-globin genes (-a/aa): silent alpha-thalassaemia carrier",
+    4: "four alpha-globin genes (aa/aa): no alpha-thalassaemia deletion",
+    5: "five or more alpha-globin genes (triplication, e.g. aaa/aa)",
+}
+
+
+def hba_section(R, s):
+    """Alpha-globin gene copies (wes_hba summary) inside the carrier section. True when the genes were counted."""
+    R.h("<h3>Alpha-globin genes (alpha-thalassaemia)</h3>")
+    if not s:
+        R.h("<p class='none'>Not analysed: no alpha-globin gene count given (wes_hba on the aligned reads). The "
+            "variant caller cannot see the HBA1/HBA2 deletions that cause most alpha-thalassaemia.</p>")
+        return False
+    n = s.get("alpha_genes")
+    if n is None:
+        R.h(f"<p class='none'>{esc(s.get('tool', 'wes_hba'))}: alpha-globin genes not counted ("
+            + esc(s.get("note") or s.get("call", "")) + ").</p>")
+        return False
+    n = min(n, 5)
+    cis = s.get("cis")
+    what = HBA_MEANING[n] + ("; HBQ1 deleted on one chromosome, so most likely both genes on one chromosome (--/aa, "
+                             "e.g. --SEA or --MED)" if n == 2 and cis else "")
+    R.h(f"<p class='small'>{esc(s.get('tool', ''))}: the depth of the HBA2 and HBA1 exons together "
+        f"({s.get('hba_reads', 0)} reads) against chromosome 16 control exons and the laboratory's kit reference "
+        f"({esc(HBA_VALIDATION)}). Most people have four genes, two on each chromosome 16. Point variants (e.g. Hb "
+        "Constant Spring) are in the variant calls; deletions of the HS-40 enhancer alone are not seen. Confirm by "
+        "gap-PCR or MLPA.</p>")
+    if n <= 1:
+        R.h(f"<div class='box alert'><b>{esc(HBA_MEANING[n].capitalize())}</b>. Confirm by gap-PCR or MLPA before "
+            "any clinical conclusion.</div>")
+    R.table(["Genes", "Count", "Estimate", "What it means"],
+            [["<b>HBA1 + HBA2</b>", tag(str(n) + ("+" if n == 5 else ""),
+                                       "t-red" if n <= 1 else "t-amb" if n in (2, 3) else "t-grn"),
+              f"{s.get('alpha_estimate', '')}", esc(what)]]
+            + ([["HBQ1", "", f"{s.get('hbq1_estimate')}", "two copies expected; one copy with two alpha genes points "
+                 "to a deletion of both alpha genes on one chromosome"]] if n == 2 and s.get("hbq1_estimate") is not None
+               else []))
+    cat = ("hba_disease" if n <= 1 else "hba_trait" if n == 2 else "hba_carrier" if n == 3 else "hba_copy_number")
+    R.rows.append((cat, None, ("HBA1/HBA2", f"{n}{'+' if n == 5 else ''} alpha-globin genes"
+                               + ("; HBQ1 deleted on one chromosome (cis)" if n == 2 and cis else ""), what)))
+    return True
+
+
 def hla_section(R, hla):
     """HLA types and HLA pharmacogenomic / disease-association alleles (wes_hla), inside the pharmacogenomics section."""
     R.h("<h3>HLA alleles</h3>")
@@ -3978,7 +4028,7 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
               "kir_genotype", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
               "sample_relative", "repeat_expansion", "repeat_possible", "smn_absent", "smn_carrier",
-              "smn_copy_number")
+              "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -4191,6 +4241,9 @@ def plain_sections(R, F):
     for i, _v, note in by["mito_candidate"]:
         s.append(Stmt(f"A rare mitochondrial tRNA variant predicted harmful: {note[0]} {_pct(note[1])}.", "low",
                       "review", [i]))
+    for i, _v, note in by["hba_disease"]:
+        s.append(Stmt(f"Alpha-thalassaemia: {note[1]} (most people have four): {note[2]}.", "moderate",
+                      "yes, by gap-PCR or MLPA, with a blood count and haemoglobin analysis", [i]))
     for i, _v, note in by["smn_absent"]:
         s.append(Stmt(f"No copy of the SMN1 gene was detected ({note[1]}): consistent with spinal muscular atrophy. "
                       "More SMN2 copies usually mean a milder type.", "moderate",
@@ -4267,6 +4320,22 @@ def plain_sections(R, F):
         s.append(Stmt(f"Carrier of spinal muscular atrophy: one copy of the SMN1 gene ({note[1]}; most people have "
                       "two). Carriers are healthy; a child is at risk (1 in 4) only if the partner is also a carrier.",
                       "moderate", "yes, by MLPA or qPCR, and testing of the partner", [i]))
+    for i, _v, note in by["hba_trait"]:
+        s.append(Stmt(f"Alpha-thalassaemia trait: {note[1]} (most people have four). This usually causes at most a "
+                      "mild anaemia with small red cells. If both alpha genes are missing on one chromosome (cis), a "
+                      "child of a partner with the same kind of deletion can have Hb Bart's hydrops fetalis, so the "
+                      "partner should be tested.", "moderate",
+                      "yes, by gap-PCR or MLPA (which also tells cis from trans), and testing of the partner", [i]))
+    for i, _v, note in by["hba_carrier"]:
+        s.append(Stmt(f"Silent carrier of alpha-thalassaemia: {note[1]} (one of the four genes missing). Usually "
+                      "no symptoms; it matters for children only together with a partner who carries a deletion of "
+                      "both alpha genes on one chromosome.", "moderate",
+                      "before family-planning decisions, by gap-PCR; testing of the partner", [i]))
+    for i, _v, note in by["hba_copy_number"]:
+        s.append(Stmt(f"Alpha-thalassaemia carrier screening: {note[1]}, so no alpha-globin gene deletion"
+                      + (" (an extra gene: with a beta-thalassaemia variant it makes the beta-thalassaemia more "
+                         "severe)" if note[1].startswith("5") else "")
+                      + "; point variants in HBA1/HBA2 are in the variant results.", "moderate", "", [i]))
     for i, _v, note in by["smn_copy_number"]:
         s.append(Stmt(f"Spinal muscular atrophy carrier screening: {note[1]} of SMN1, so not a carrier of an SMN1 "
                       "deletion (an SMN1 duplicated on one chromosome with none on the other cannot be excluded).",
@@ -5451,6 +5520,7 @@ def build(args):
     for v in carrier:
         R.rows.append(("carrier", v, with_origin(v, carrier_note.get(v.key(), ""))))
     smn_done = smn_section(R, load_hla(args.smn))
+    hba_done = hba_section(R, load_hla(args.hba))
 
     # PGx
     R.h("<h2>7. Pharmacogenomics</h2><p class='small'>Single-nucleotide star alleles of CPIC genes, read at fixed "
@@ -5952,8 +6022,10 @@ def build(args):
            if args.cnv_calls and not cnv_status else "copy-number variants and exon deletions/duplications, ")
         + "structural variants, repeat expansions (e.g. FMR1, HTT, C9orf72), mitochondrial DNA variants, deep intronic and most "
         "regulatory variants, low-level mosaicism, methylation/imprinting defects, variants in segmental duplications "
-        "and pseudogene regions (e.g. " + ("" if smn_done else "SMN1/SMN2, ") + "CYP21A2, PMS2 exons 11-15, GBA1"
-        + ("; SMN1 copy number: section 6" if smn_done else "") + "), and genes or exons with low coverage. "
+        "and pseudogene regions (e.g. " + ("" if smn_done else "SMN1/SMN2, ") + ("" if hba_done else "HBA1/HBA2, ")
+        + "CYP21A2, PMS2 exons 11-15, GBA1"
+        + ("; " + " and ".join(x for x, d in (("SMN1 copy number", smn_done), ("alpha-globin genes", hba_done)) if d)
+           + ": section 6" if smn_done or hba_done else "") + "), and genes or exons with low coverage. "
         "A negative report does not exclude a genetic diagnosis.</li>")
     R.h("<li>The automated ACMG/AMP class uses only the evidence a VCF and the knowledge files support. Functional "
         "studies (PS3/BS3)" + (" other than calibrated MaveDB assays" if args.mave else "") + ", case counts (PS4), segregation (PP1/BS4), an alternative cause (BP5)"
@@ -6097,6 +6169,7 @@ def build(args):
                          + ", most changes outside "
                          "the exons (deep intronic and regulatory), methylation and imprinting defects, genes with "
                          "near-identical copies (e.g. " + ("" if smn_done else "SMN1/SMN2, ")
+                         + ("" if hba_done else "alpha-globin genes HBA1/HBA2, ")
                          + "CYP21A2, PMS2, GBA1)" + ("" if cyp2d6_done else ", CYP2D6 copy number")
                          + ("" if args.cnv_calls and not cnv_status else ", copy-number changes")
                          + ("" if args.mosaic_tsv else ", low-level mosaicism")
@@ -6261,6 +6334,7 @@ def main(argv=None):
     ap.add_argument("--repeats-json", help="wes_repeats summary (JSON)")
     ap.add_argument("--identity", help="wes_identity summary (JSON): DNA contamination, kinship with other samples")
     ap.add_argument("--smn", help="wes_smn summary (JSON): SMN1/SMN2 copy number (spinal muscular atrophy, carrier)")
+    ap.add_argument("--hba", help="wes_hba summary (JSON): alpha-globin gene copies (alpha-thalassaemia, carrier)")
     ap.add_argument("--cyp2d6", help="wes_cyp2d6 summary (JSON): CYP2D6 copy number (deletion, duplication)")
     ap.add_argument("--panels", help="PanelApp snapshot (data/build_panelapp.py): gene panels of Genomics England and "
                                      "PanelApp Australia")

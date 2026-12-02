@@ -1,0 +1,10 @@
+{
+ "tool": "wes_hba 0.1.0",
+ "hba_reads": 412,
+ "control_depth": 22.0,
+ "calibrated": true,
+ "alpha_genes": null,
+ "call": "alpha-globin genes not counted: 412 reads over the HBA1/HBA2 exons, fewer than the 600 needed",
+ "note": "412 reads over the HBA1/HBA2 exons (at least 600 needed)",
+ "seconds": 0.6
+}

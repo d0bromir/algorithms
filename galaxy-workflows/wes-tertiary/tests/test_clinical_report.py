@@ -1102,13 +1102,13 @@ def test_smn_copy_number():
     assert ("smn_carrier", "SMN1") in {(r["category"], r["gene"]) for r in rows}
     plain = " ".join(open(txt).read().split())
     assert "Carrier of spinal muscular atrophy: one copy of the SMN1 gene (1 copies; SMN2 2 copies" in plain
-    assert "e.g. CYP21A2, PMS2 exons 11-15, GBA1; SMN1 copy number: section 6" in html, "SMN1 no longer 'not detected'"
+    assert "e.g. HBA1/HBA2, CYP21A2, PMS2 exons 11-15, GBA1; SMN1 copy number: section 6" in html, "SMN1 no longer 'not detected'"
     rows, html = run_report(["--smn", os.path.join(DATA, "smn_absent.json"), "--summary-txt", txt])
     assert "<b>No SMN1 copy detected</b>" in html and ("smn_absent", "SMN1") in {(r["category"], r["gene"]) for r in rows}
     assert "No copy of the SMN1 gene was detected" in " ".join(open(txt).read().split())
     rows, html = run_report(["--smn", os.path.join(DATA, "smn_uncalibrated.json")])
     assert "SMN1 copy number not reported" in html and not [r for r in rows if r["category"].startswith("smn_")]
-    assert "e.g. SMN1/SMN2, CYP21A2" in html
+    assert "e.g. SMN1/SMN2, HBA1/HBA2, CYP21A2" in html
     _, html = run_report()
     assert "Not analysed: no SMN1/SMN2 copy number given" in html
 
@@ -1158,3 +1158,22 @@ def test_repeat_expansions():
     assert "repeat expansions at FMR1 (an exome does not cover them)" in text
     _rows, html0 = run_report()
     assert "Not analysed: no repeat sizing given" in html0
+
+
+def test_alpha_globin_genes():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--hba", os.path.join(DATA, "hba_trait_cis.json"), "--summary-txt", txt])
+    sec = html.split("<h3>Alpha-globin genes (alpha-thalassaemia)</h3>")[1].split("<h2>")[0]
+    assert "alpha-thalassaemia trait" in sec and "HBQ1 deleted on one chromosome" in sec and "1412 reads" in sec
+    assert ("hba_trait", "HBA1/HBA2") in {(r["category"], r["gene"]) for r in rows}
+    plain = " ".join(open(txt).read().split())
+    assert "Alpha-thalassaemia trait: 2 alpha-globin genes; HBQ1 deleted on one chromosome (cis)" in plain
+    assert "e.g. SMN1/SMN2, CYP21A2, PMS2 exons 11-15, GBA1; alpha-globin genes: section 6" in html
+    rows, html = run_report(["--hba", os.path.join(DATA, "hba_carrier.json"), "--summary-txt", txt])
+    assert ("hba_carrier", "HBA1/HBA2") in {(r["category"], r["gene"]) for r in rows}
+    assert "Silent carrier of alpha-thalassaemia: 3 alpha-globin genes" in " ".join(open(txt).read().split())
+    rows, html = run_report(["--hba", os.path.join(DATA, "hba_low_reads.json")])
+    assert "alpha-globin genes not counted (412 reads" in html and not [r for r in rows if r["category"].startswith("hba_")]
+    assert "e.g. SMN1/SMN2, HBA1/HBA2, CYP21A2" in html
+    _, html = run_report()
+    assert "Not analysed: no alpha-globin gene count given" in html
