@@ -25,7 +25,7 @@ Release 0.25 (2026-11-29). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
-| release 0.29 | 2026-12-02 | Couple screen 0.2.0 (`wes_couple`): spinal muscular atrophy and alpha-thalassaemia couple risks from the SMN1 and alpha-globin gene counts | Couple screening |
+| release 0.29 | 2026-12-02 | Couple screen 0.2.0 (`wes_couple`): spinal muscular atrophy and alpha-thalassaemia couple risks from the SMN1 and alpha-globin gene counts; BAM tools (+galaxy1) use the `.bai` beside a BAM linked from the read-only sequencing disk when Galaxy holds no index | Couple screening; Sequencing runs on the data disk |
 | release 0.28 | 2026-12-02 | Alpha-globin gene copies (local tool `wes_hba`): alpha-thalassaemia deletions and carrier status, against a kit reference | Alpha-globin gene copies |
 | release 0.27 | 2026-11-30 | SMN1/SMN2 copy number (local tool `wes_smn`): spinal muscular atrophy and SMA carrier status, against a kit reference | SMN1 and SMN2 copy number |
 | release 0.26 | 2026-11-29 | Tissue expression of the ranked genes in the organs of the patient's phenotype (GTEx v10 medians, HPO organ systems); shown, not scored | Tissue expression |

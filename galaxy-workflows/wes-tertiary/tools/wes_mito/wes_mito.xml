@@ -1,4 +1,4 @@
-<tool id="wes_mito" name="Mitochondrial DNA variants" version="0.2.0+galaxy0" profile="23.0">
+<tool id="wes_mito" name="Mitochondrial DNA variants" version="0.2.0+galaxy1" profile="23.0">
     <description>homoplasmic and heteroplasmic mtDNA variants and the mtDNA haplogroup from the off-target reads of an exome</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -8,7 +8,12 @@
     <version_command>python3 '$__tool_directory__/wes_mito.py' --help | head -1</version_command>
     <command detect_errors="exit_code"><![CDATA[
 ln -s '$bam' input.bam &&
+## a BAM linked from a read-only disk may have no Galaxy index: use the .bai beside it, else index here
+#if $bam.metadata.bam_index:
 ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+#else:
+if [ -s '${bam}.bai' ]; then ln -s '${bam}.bai' input.bam.bai; else samtools index -@ \${GALAXY_SLOTS:-1} input.bam; fi &&
+#end if
 ln -s '$reference' reference.fa &&
 samtools faidx reference.fa &&
 python3 '$__tool_directory__/wes_mito.py'
