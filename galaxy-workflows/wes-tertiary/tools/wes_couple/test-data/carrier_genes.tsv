@@ -5,3 +5,4 @@ GJB2	AR,+dominant	0.05	0.2	eas	200	100	yes			nonsyndromic hearing loss
 DMD	XL	0.0002	0.0015	mid	2000	40				Duchenne muscular dystrophy
 OTC	XL	0.00005	0.0001	nfe	300	10			3C (8CC) Ornithine transcarbamylase deficiency	ornithine transcarbamylase deficiency
 BRCA2	AR,+dominant	0.003	0.006	nfe	3000	300	yes			Fanconi anemia D1
+SMN1	AR	0.0185	0.025	afr	12	10	1	SMA		Spinal muscular atrophy

@@ -25,6 +25,7 @@ Release 0.25 (2026-11-29). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.29 | 2026-12-02 | Couple screen 0.2.0 (`wes_couple`): spinal muscular atrophy and alpha-thalassaemia couple risks from the SMN1 and alpha-globin gene counts | Couple screening |
 | release 0.28 | 2026-12-02 | Alpha-globin gene copies (local tool `wes_hba`): alpha-thalassaemia deletions and carrier status, against a kit reference | Alpha-globin gene copies |
 | release 0.27 | 2026-11-30 | SMN1/SMN2 copy number (local tool `wes_smn`): spinal muscular atrophy and SMA carrier status, against a kit reference | SMN1 and SMN2 copy number |
 | release 0.26 | 2026-11-29 | Tissue expression of the ranked genes in the organs of the patient's phenotype (GTEx v10 medians, HPO organ systems); shown, not scored | Tissue expression |
@@ -74,7 +75,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.1.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
 | `wes_mito` | 0.2.0 | python 3.12, samtools 1.22, haplogrep3 3.2.2 | HaploGrep3: MIT | 0.11 (haplogroup 0.15) |
-| `wes_couple` | 0.1.0 | python 3.12 | this repository | 0.13 |
+| `wes_couple` | 0.2.0 | python 3.12 | this repository | 0.13 (0.2.0: 0.29) |
 | `wes_hla` | 0.2.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.14 (KIR ligands 0.16) |
 | `wes_yhaplo` | 0.1.0 | yleaf 4.1.7, samtools 1.22, python 3.12 | Yleaf: GPL-3.0 | 0.15 |
 | `wes_kir` | 0.1.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.16 |
