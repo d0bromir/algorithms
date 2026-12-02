@@ -1,0 +1,68 @@
+<tool id="wes_hba" name="Alpha-globin gene copies" version="0.1.0+galaxy0" profile="23.0">
+    <description>alpha-thalassaemia deletions (HBA1/HBA2) from an exome</description>
+    <requirements>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_hba.py' --help | head -1</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$bam' input.bam &&
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+python3 '$__tool_directory__/wes_hba.py'
+    --bam input.bam
+    #if $kit:
+        --kit-reference '$kit'
+    #end if
+    --tsv '$exons'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample; all mapping qualities are used."/>
+        <param name="kit" type="data" format="tabular" optional="true" label="Alpha-globin kit reference"
+               help="Built once from at least 30 of the laboratory's exomes of the same capture kit (wes_hba.py --build-reference kit.tsv a.bam b.bam ..., README section 4p). Without it, or with fewer than 600 reads over the HBA exons, no genes are counted."/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="exons" format="tabular" label="${tool.name} on ${on_string}: exon depths"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- HG001 (NA12878: aa/aa, four alpha genes in its long reads) IDT exome, the globin cluster and the
+                 control exons of chr16:0.2-0.7 Mb; kit reference from the six other GIAB IDT exomes sliced the same way -->
+            <param name="bam" value="hba.bam" ftype="bam"/>
+            <param name="kit" value="hba_kit.tsv" ftype="tabular"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;calibrated&quot;: true"/>
+                    <has_text text="&quot;alpha_genes&quot;: 4"/>
+                </assert_contents>
+            </output>
+            <output name="exons" ftype="tabular">
+                <assert_contents>
+                    <has_text text="HBA_exon2"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Counts the alpha-globin genes (HBA2 and HBA1) in an exome. Most people have four, two on each chromosome 16. One
+missing gene (-a3.7, -a4.2) makes a silent carrier; two missing make alpha-thalassaemia trait, either both on one
+chromosome (--/aa, e.g. --SEA, --MED: a risk of Hb Bart's hydrops fetalis in children of two such carriers) or one on
+each (-a/-a); one gene left is HbH disease. Five genes (a triplication) worsen beta-thalassaemia.
+
+HBA2 and HBA1 are near identical, so their reads are counted together: the depth of their exons against coding exons
+of chromosome 16 (0.2-1.5 Mb, outside segmental duplications), compared with the laboratory's kit reference. HBQ1, next
+to HBA1, is deleted by --SEA and --MED but not by -a/-a, so one HBQ1 copy with two alpha genes points to the cis form.
+
+Point variants (e.g. Hb Constant Spring) are in the variant calls; deletions of the HS-40 enhancer alone are not seen.
+At least 600 reads over the HBA exons are needed (fewer give low estimates); an estimate between four and five genes
+(5.25-5.45) is not counted. Confirm by gap-PCR or MLPA.
+
+**Validation** (README section 7): 1000 Genomes exomes against the same people's ONT long reads (1KG-ONT-Vienna).
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1038/s41586-025-09290-7</citation>
+    </citations>
+</tool>

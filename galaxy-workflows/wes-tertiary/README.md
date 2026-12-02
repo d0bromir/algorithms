@@ -476,8 +476,9 @@ alleles above 2 % without an expert-panel or practice-guideline classification (
 CFTR estimate still includes other TG/T-tract alleles and is high (5.8 % overall). 414 genes reach 1/200 in some
 group, 44 are newborn-screened and 56 have a pediatric actionability curation.
 
-Not detected by an exome, and listed in the report: SMN1 copy number (spinal muscular atrophy), HBA1/HBA2 deletions
-(alpha thalassemia), FMR1 repeats (fragile X), CYP21A2 and other pseudogene-rich genes, deep-intronic variants.
+Not detected by the couple screen, and listed in the report: SMN1 copy number (spinal muscular atrophy) and HBA1/HBA2
+deletions (alpha thalassemia), which each person's report gives from wes_smn and wes_hba (sections 4o and 4p), FMR1
+repeats (fragile X), CYP21A2 and other pseudogene-rich genes, deep-intronic variants.
 
 ## 4c. HLA typing
 
@@ -773,6 +774,41 @@ qPCR.
 |---|---|
 | *SMN1/SMN2 copy number* (JSON) | SMN1 and SMN2 copies, estimates, SMN1 share and reads at c.840, the call |
 | *SMN1/SMN2 sites* | Reads of each gene at each differing site |
+
+## 4p. Alpha-globin genes (alpha-thalassaemia)
+
+The **alpha-globin** tool (`tools/wes_hba`, in the FASTQ workflow) counts the HBA2 and HBA1 genes. Most people have
+four, two on each chromosome 16. The common deletions remove one gene (-α3.7, -α4.2: a silent carrier, three genes)
+or both genes of one chromosome (--SEA, --MED, --FIL and others: two genes in cis); two genes can also be missing one
+on each chromosome (-α/-α, trans). One gene left is HbH disease; none is Hb Bart's hydrops fetalis. Two cis carriers
+can have a child with Hb Bart's, which is why couple screening asks for these deletions. Five genes (a triplication,
+ααα/αα) make a beta-thalassaemia worse. The variant caller sees none of this: the two genes are near identical, and
+their reads often have mapping quality 0.
+
+The tool counts every read (no duplicates, secondary or failed reads) over the coding exons of both genes together,
+against coding exons of chromosome 16 at 0.2-1.5 Mb (GC-rich like the cluster, outside segmental duplications;
+`tools/wes_hba/data`, built with `data/build_hba_data.py`). The result is compared with a **kit reference**, built once
+from at least 30 of the laboratory's exomes of the same capture kit. Most people have four genes, so the median over
+those exomes gives the depth of one gene per exon:
+
+```
+python3 tools/wes_hba/wes_hba.py --build-reference hba_kit.tsv exome1.bam exome2.bam ...
+```
+
+Give it to the FASTQ workflow (input *Alpha-globin kit reference*). No genes are counted, and the report says why,
+in three cases: without the kit reference; with fewer than 600 reads over the HBA exons (estimates run low below that,
+section 7); and with an estimate between 5.25 and 5.45 (between four and five genes). The exons are pooled (the sum
+of their depth ratios over the sum of the kit's ratios per copy). HBQ1, next to HBA1, is deleted by --SEA and --MED
+but not by -α/-α: with two alpha genes, one HBQ1 copy points to the cis form. Without it, the report says that cis
+and trans cannot be told apart. The report shows the count in section 6 (carrier status), with an alert box for one
+or no gene. The plain-language summary states it: trait, silent carrier, or no deletion; each comes with what it
+means for children and the advice to confirm by gap-PCR or MLPA. Not detected: point variants (e.g. Hb Constant
+Spring, in the variant calls) and deletions of the HS-40 enhancer alone.
+
+| Output | Content |
+|---|---|
+| *Alpha-globin gene copies* (JSON) | alpha-gene count and estimate, HBQ1/HBM/HBZ estimates, reads over the HBA exons, the call |
+| *Alpha-globin exon depths* | Each exon's depth ratio, the kit's ratio per copy and the copies |
 
 ## 5. Filters and how to change them
 
@@ -1530,6 +1566,74 @@ unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 wit
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
 
+### Alpha-globin genes (wes_hba 0.1.0, report 0.28.0)
+
+**Truth**: the 1000 Genomes people of the 1KG-ONT-Vienna long-read panel (Schloissnig et al., Nature 2025) who also
+have a 1000 Genomes exome (966). Their ONT CRAMs were read remotely over the alpha-globin cluster
+(`tests/hba_truth.py`):
+- **Alleles.** Reads that span HBA2-HBA1 name them (αα, -α3.7, -α4.2, ααα, --), counted after a correction for
+  deleted chromosomes needing shorter reads.
+- **Zygosity.** It comes from these reads.
+- **Depth.** Long-read depth over the genes against the flanks removes gross misfits only. With about 17 reads per
+  point it cannot tell three genes from four.
+
+683 people have truth:
+
+| Genotype | People |
+|---|---|
+| αα/αα | 549 |
+| -α3.7/αα | 92 |
+| -α3.7/-α3.7 | 15 |
+| ααα/αα | 15 |
+| --/αα | 8 |
+| -α4.2/αα | 2 |
+| ααα/-α3.7 | 2 |
+
+The others were left out:
+
+| Reason | People |
+|---|---|
+| Zygosity unclear from the reads | 131 |
+| Fewer than 4 spanning reads | 120 |
+| Depth misfit | 25 |
+| Other events | 7 |
+
+**Exomes**: the same people's 1000 Genomes exomes (several capture kits, 76-101 bp reads), read remotely over the
+globin and control exons (`tests/hba_eval.py`; median 1,363 reads over the HBA exons). Each exome was calibrated
+against the K tuning exomes with the most similar control-exon depth profile. Settings (K, reads, the cut-offs between
+gene counts, no-call bands) were chosen on the tuning half (342); results are on the held-out half (341).
+
+| | Held out (341 exomes) |
+|---|---|
+| Genes counted (at least 600 reads over the HBA exons) | 284 (83 %) |
+| Alpha-gene count exact | 270/284 (95.1 %) |
+| Deletion carriers (fewer than four genes) found | 41/47 (87 %); the 6 missed were counted as four genes |
+| False deletion calls (four genes counted as fewer) | 2/237 (0.8 %) |
+| Two genes: cis (--/αα, HBQ1 deleted) called | none held out (no cis person reached 600 reads); tuning 2, both right |
+| Time; memory | 0.6 s per exome slice, 0.4 s on a whole GIAB exome BAM; under 65 MB |
+
+Per truth group, held out: two genes 7 of 12 exact (1 counted as four, 4 not counted); three genes 34 of 47 (5 counted
+as four, 8 not counted); four genes 227 of 274 (2 counted as three, 1 as five, 44 not counted); five genes 2 of 8 (5
+counted as four, 1 not counted). The tuning half gave 95.9 % exact, 51/54 carriers found and 2/236 false deletion
+calls.
+
+**How the design came about.**
+- **First scoring.** It used the median over the three exons, cut-offs only and a read threshold gridded only up to
+  400. It gave 89 % exact held out but 5.7 % false deletion calls, too many for a carrier result.
+- **The changes.** The tuning half then showed the errors gathered in low-read exomes, whose estimates run low. The
+  method was changed: exons pooled, read threshold gridded to 1,000, no-call bands fitted so false calls stay at or
+  below 1 %, and the HBQ1 cis cut-off moved from 1.5 to 1.25 (tuning cis 0.56-1.12, trans 1.39-2.91). All of it was
+  chosen on the tuning half again, and the numbers above are from that second choice.
+- **Earlier changes.** The truth rule was changed twice before any exome was scored. Raw read shares called two
+  healthy adults --/--; depth within 0.15 left 349 of the 966 without truth. The control exons were narrowed from
+  0.2-5 Mb to 0.2-1.5 Mb before scoring, to cut the download.
+- **A weak truth.** One held-out "two genes counted as four" (HG03060) rests on 5 long reads, all -α3.7.
+- **The 1000 Genomes exomes are harder than a laboratory's own kit.** People with four genes spread over estimates
+  of about 2.9-6, over many centres and chemistries.
+
+**The workflow's kit** (GIAB IDT exomes, leave-one-out kit references from the other six): all seven counted four
+genes, estimates 3.88-4.23, 934-1,101 HBA reads. NA12878, NA12891 and NA12892 are αα/αα in their long reads.
+
 ### SMN1 and SMN2 copy number (wes_smn 0.1.0, report 0.27.0)
 
 **Truth**: the 1000 Genomes samples of Chen et al. (Genet Med 2020; medRxiv 19006635 supplement): MLPA or digital
@@ -2093,7 +2197,7 @@ relatedness unless the total is well above the GIAB range (6–187 Mb). Repeat e
 not assessable, long expansions are underestimated, and every possible expansion needs a targeted test.
 Contamination is estimated against gnomAD's global allele frequencies: a contaminant of a population far from
 the sample's, or contamination by a relative, is under- or misestimated; kinship needs the other samples'
-fingerprints. SMN1 copies need a kit reference and at least 100 reads at exon 7 (an exome at about 45x, like the GIAB IDT exomes, has fewer): otherwise only a complete absence of SMN1 is reported, and a '2+0' silent carrier looks like two copies. Tissue expression is GTEx's adult tissues: a gene expressed only during development or in a tissue GTEx does not sample (eye, inner ear, cartilage) shows as low without being excluded. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
+fingerprints. SMN1 copies need a kit reference and at least 100 reads at exon 7 (an exome at about 45x, like the GIAB IDT exomes, has fewer): otherwise only a complete absence of SMN1 is reported, and a '2+0' silent carrier looks like two copies. Alpha-globin genes need a kit reference and at least 600 reads over the HBA exons. On the older 1000 Genomes exomes, 87 % of the deletion carriers were found; the rest were counted as four genes. Cis and trans two-gene deletions are told apart only when HBQ1 is clearly deleted. Point variants and HS-40 deletions are not seen. Tissue expression is GTEx's adult tissues: a gene expressed only during development or in a tissue GTEx does not sample (eye, inner ear, cartilage) shows as low without being excluded. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
 and a mention is not evidence of pathogenicity. CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes
 exomes of several kits, misses about 20 % of duplications and does not see *36-type conversions or star alleles
 defined by small variants. Mosaic variants are found reliably only from about 10–20 %

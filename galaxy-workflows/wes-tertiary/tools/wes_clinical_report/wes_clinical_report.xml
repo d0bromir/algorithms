@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.27.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.28.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -165,6 +165,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $smn:
         --smn '$smn'
     #end if
+    #if $hba:
+        --hba '$hba'
+    #end if
     #if $identity:
         --identity '$identity'
     #end if
@@ -306,6 +309,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="The summary of the CYP2D6 copy-number tool (wes_cyp2d6): deletion (*5) or duplication, in section 7 (only calibrated calls)."/>
         <param name="smn" type="data" format="json" optional="true" label="SMN1/SMN2 copy number (wes_smn JSON)"
                help="The summary of the SMN1/SMN2 copy-number tool (wes_smn): spinal muscular atrophy (no SMN1) and SMA carrier status (one SMN1), in section 6."/>
+        <param name="hba" type="data" format="json" optional="true" label="Alpha-globin genes (wes_hba JSON)"
+               help="The summary of the alpha-globin gene-copy tool (wes_hba): alpha-thalassaemia deletions (HBA1/HBA2) and carrier status, in section 6."/>
         <param name="mosaic_tsv" type="data" format="tabular" optional="true" label="Mosaic calls (wes_mosaic TSV)"
                help="Possible mosaic SNVs of the mosaic tool (wes_mosaic), listed after the candidate variants (disease genes first)."/>
         <param name="mosaic_json" type="data" format="json" optional="true" label="Mosaic summary (wes_mosaic JSON)"/>

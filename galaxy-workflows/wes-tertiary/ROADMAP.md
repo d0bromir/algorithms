@@ -28,6 +28,7 @@ an analysis (and [`COMPONENTS.md`](COMPONENTS.md) with it). Agreed 2026-11-28.
 | 7 | Repeat expansions (ExpansionHunter) | The disease repeats an exome captures, with the loci that cannot be assessed named | GIAB samples and any public positive controls; the report lists FMR1 and others as not assessed | done (0.25), README sections 4m and 7 |
 | 8 | Tissue expression context (GTEx medians) | Whether a candidate gene is expressed in the organ the phenotype points to | Effect on the ranking of item 3 | done (0.26): no gain as a penalty, so shown only |
 | 9 | SMN1/SMN2 copy number from exome depth | Spinal muscular atrophy status and SMA carrier status (SMN1 copies), SMN2 copies as a modifier; the report no longer lists SMN1 as not detected where the kit is calibrated | Public exomes with genome-based SMN1/SMN2 copy numbers as truth (tuning and held-out samples), accuracy of 0, 1, 2+ SMN1 copies; time and memory | done (0.27), README sections 4o and 7 |
+| 10 | Alpha-globin gene copies (HBA1/HBA2) from exome depth | Alpha-thalassaemia deletions: silent carrier (3 genes), trait (2; cis when HBQ1 is deleted too), HbH disease (1), triplication (5); the report no longer lists HBA1/HBA2 as not detected where the kit is calibrated | 1000 Genomes exomes against the same people's ONT long reads (1KG-ONT-Vienna; alleles from reads spanning the genes, zygosity from long-read depth), tuning and held-out halves: exact gene count, deletion carriers found, false deletion calls; time and memory | done (0.28), README sections 4p and 7 |
 
 Not planned: polygenic risk scores (an exome lacks the genome-wide variants they need), OMIM and HGMD (licences),
 MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration).
@@ -36,6 +37,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
+| 0.28 | Alpha-globin gene copies (`wes_hba`) | (this PR) |
 | 0.27 | SMN1/SMN2 copy number (`wes_smn`) | #87 |
 | 0.26 | Tissue expression of the ranked genes (GTEx v10); shown, not scored | #85 |
 | 0.25 | Repeat expansions (`wes_repeats`) | #83 |

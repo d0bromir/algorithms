@@ -1,0 +1,13 @@
+# wes_hba 0.1.0 kit reference from 6 exomes of one capture kit: per exon, the depth (relative to the chr16 control exons; HBA = HBA2 + HBA1) of one copy, median of r / expected copies
+exon	HBA_exon1	0.39752
+exon	HBA_exon2	0.66410
+exon	HBA_exon3	0.59363
+exon	HBM_exon1	0.18172
+exon	HBM_exon2	0.29467
+exon	HBM_exon3	0.37879
+exon	HBQ1_exon1	0.19211
+exon	HBQ1_exon2	0.35448
+exon	HBQ1_exon3	0.41122
+exon	HBZ_exon1	0.32368
+exon	HBZ_exon2	0.26753
+exon	HBZ_exon3	0.15025

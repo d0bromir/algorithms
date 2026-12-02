@@ -1,0 +1,13 @@
+{
+ "tool": "wes_hba 0.1.0",
+ "hba_reads": 1380,
+ "control_depth": 58.0,
+ "calibrated": true,
+ "alpha_genes": 3,
+ "alpha_estimate": 3.04,
+ "call": "three alpha-globin genes (-a/aa): silent alpha-thalassaemia carrier",
+ "hbq1_estimate": 2.01,
+ "hbm_estimate": 1.97,
+ "hbz_estimate": 2.1,
+ "seconds": 0.7
+}

@@ -1,0 +1,14 @@
+{
+ "tool": "wes_hba 0.1.0",
+ "hba_reads": 1412,
+ "control_depth": 61.3,
+ "calibrated": true,
+ "alpha_genes": 2,
+ "alpha_estimate": 2.08,
+ "call": "two alpha-globin genes, and HBQ1 is deleted on one chromosome",
+ "hbq1_estimate": 1.04,
+ "hbm_estimate": 1.1,
+ "hbz_estimate": 1.95,
+ "cis": true,
+ "seconds": 0.8
+}
