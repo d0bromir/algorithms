@@ -63,3 +63,65 @@ def test_identical_rare_allele_flag(tmp_path=None):
     assert "the same allele, absent or &lt; 0.01 % in gnomAD, in both partners" in html
     rows = list(csv.DictReader(open(t), delimiter="\t"))
     assert [r["category"] for r in rows if r["gene"] == "CFTR"] == ["both_carriers_confirm"]
+
+
+def cn_row(sample, cat, gene, genotype):
+    cols = ["sample", "category", "gene", "chrom", "pos", "ref", "alt", "genotype"] + [""] * 16 + ["note"]
+    r = [sample, cat, gene, "", "", "", "", genotype] + [""] * 16 + ["n"]
+    return "\t".join(r + [""] * 6) + "\n"
+
+
+def run_cn(a_rows, b_rows):
+    d = tempfile.mkdtemp()
+    paths = []
+    for src, extra, nm in (("partnerA.tsv", a_rows, "ANNA"), ("partnerB.tsv", b_rows, "BEN")):
+        p = os.path.join(d, src)
+        with open(os.path.join(DATA, src)) as f, open(p, "w", newline="\n") as o:
+            o.write(f.read())
+            for cat, gene, gt in extra:
+                o.write(cn_row(nm, cat, gene, gt))
+        paths.append(p)
+    h, t = os.path.join(d, "c.html"), os.path.join(d, "c.tsv")
+    couple.main(["--a", paths[0], "--b", paths[1], "--carrier-genes", os.path.join(DATA, "carrier_genes.tsv"),
+                 "--html", h, "--tsv", t])
+    rows = [r for r in csv.DictReader(open(t), delimiter="\t") if r["gene"] in ("SMN1", "HBA1/HBA2")]
+    return rows, open(h).read()
+
+
+def test_haplotype_model():
+    assert couple.child_risk(couple.smn_haplotypes(1), couple.smn_haplotypes(1), 0) == 0.25
+    assert couple.child_risk(couple.smn_haplotypes(2), couple.smn_haplotypes(1), 0) == 0
+    cis, trans, silent = couple.hba_haplotypes(2, True), couple.hba_haplotypes(2, False), couple.hba_haplotypes(3, False)
+    assert couple.child_risk(cis, cis, 0) == 0.25, "--/aa x --/aa: Hb Bart's 1 in 4"
+    assert couple.child_risk(cis, silent, 1) == 0.25, "--/aa x -a/aa: HbH 1 in 4"
+    assert couple.child_risk(trans, trans, 0) == 0 and couple.child_risk(trans, trans, 1) == 0
+    assert couple.child_risk(cis, trans, 1) == 0.5, "--/aa x -a/-a: HbH 1 in 2"
+
+
+def test_sma_and_alpha_couple():
+    rows, html = run_cn([("smn_carrier", "SMN1", "1 copies; SMN2 2 copies"),
+                         ("hba_trait", "HBA1/HBA2", "2 alpha-globin genes; HBQ1 deleted on one chromosome (cis)")],
+                        [("smn_carrier", "SMN1", "1 copies; SMN2 1 copies"),
+                         ("hba_carrier", "HBA1/HBA2", "3 alpha-globin genes")])
+    by = {(r["category"], r["gene"], r["conditions"].split(" (")[0]): r for r in rows}
+    assert by[("both_carriers", "SMN1", "Spinal muscular atrophy")]["risk"] == "1 in 4"
+    assert "newborn screening" in by[("both_carriers", "SMN1", "Spinal muscular atrophy")]["treatable"]
+    assert by[("both_carriers", "HBA1/HBA2", "HbH disease")]["risk"] == "1 in 4"
+    assert not any(k[2].startswith("Hb Bart") for k in by)
+    assert "2</b> risk(s) from gene copy numbers" in html
+
+
+def test_trans_two_genes_and_residual():
+    rows, html = run_cn([("smn_carrier", "SMN1", "1 copies"), ("hba_trait", "HBA1/HBA2", "2 alpha-globin genes")],
+                        [("smn_copy_number", "SMN1", "2 copies"),
+                         ("hba_trait", "HBA1/HBA2", "2 alpha-globin genes; HBQ1 deleted on one chromosome (cis)")])
+    cats = {(r["category"], r["gene"]): r for r in rows}
+    assert cats[("both_carriers", "HBA1/HBA2")]["risk"] == "1 in 2", "-a/-a x --/aa: HbH 1 in 2"
+    assert cats[("both_carriers_confirm", "HBA1/HBA2")]["risk"] == "1 in 4 Hb Bart's", "-a/-a could be --/aa"
+    assert cats[("one_carrier", "SMN1")]["partner"] == "A" and "1 in 130 (African American)" in cats[("one_carrier", "SMN1")]["conditions"]
+
+
+def test_not_counted():
+    rows, html = run_cn([("smn_carrier", "SMN1", "1 copies")], [])
+    assert [r["category"] for r in rows] == ["one_carrier"] and "not counted" in rows[0]["conditions"]
+    assert "BEN: not counted" in html

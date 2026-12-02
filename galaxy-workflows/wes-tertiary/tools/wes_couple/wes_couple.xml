@@ -1,5 +1,5 @@
-<tool id="wes_couple" name="Couple carrier screening" version="0.1.0+galaxy0" profile="23.0">
-    <description>reproductive risk from two partners' exome findings: recessive and X-linked conditions, treatability</description>
+<tool id="wes_couple" name="Couple carrier screening" version="0.2.0+galaxy0" profile="23.0">
+    <description>reproductive risk from two partners' exome findings: recessive and X-linked conditions, SMA and alpha-thalassaemia, treatability</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
     </requirements>
@@ -82,11 +82,17 @@ Carrier alleles are ClinVar pathogenic/likely pathogenic (not conflicting, not l
 report's automated P/LP class, and high-confidence CNV deletions of recessive genes. Low-confidence calls (paralogous
 genes such as HBA2, VWF, NEB) are kept and marked for confirmation.
 
-**Not detected by an exome**: SMN1 copy number (spinal muscular atrophy), HBA1/HBA2 deletions (alpha thalassemia),
-FMR1 repeats (fragile X), CYP21A2 and other pseudogene-rich genes, deep-intronic variants. Genetic counselling is
-needed before acting on any result.
+* **Spinal muscular atrophy and alpha-thalassaemia** (0.2.0): from the SMN1 copies (wes_smn) and alpha-globin gene
+  count (wes_hba) in each report (0.27 or later), the risk of a child with SMA, Hb Bart's hydrops fetalis or HbH
+  disease. Two alpha-globin genes are read as -a/-a unless HBQ1 is deleted too (--/aa); where a cis --/aa would raise
+  the risk, the couple is listed *to confirm*. With one SMN1 carrier and a partner with two copies, the partner's
+  residual carrier chance ('2+0'; 1 in 130 to 1 in 834 by ancestry) is given from Sugarman et al. 2012.
+
+**Not detected by an exome**: FMR1 repeats (fragile X), CYP21A2 and other pseudogene-rich genes, deep-intronic
+variants; SMN1 '2+0' carriers. Genetic counselling is needed before acting on any result.
     ]]></help>
     <citations>
         <citation type="doi">10.1038/s41436-021-01203-z</citation>
+        <citation type="doi">10.1038/ejhg.2011.134</citation>
     </citations>
 </tool>

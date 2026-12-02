@@ -476,9 +476,20 @@ alleles above 2 % without an expert-panel or practice-guideline classification (
 CFTR estimate still includes other TG/T-tract alleles and is high (5.8 % overall). 414 genes reach 1/200 in some
 group, 44 are newborn-screened and 56 have a pediatric actionability curation.
 
-Not detected by the couple screen, and listed in the report: SMN1 copy number (spinal muscular atrophy) and HBA1/HBA2
-deletions (alpha thalassemia), which each person's report gives from wes_smn and wes_hba (sections 4o and 4p), FMR1
-repeats (fragile X), CYP21A2 and other pseudogene-rich genes, deep-intronic variants.
+**Spinal muscular atrophy and alpha-thalassaemia (wes_couple 0.2.0).** The couple screen also reads each report's
+SMN1 copies (wes_smn, section 4o) and alpha-globin gene count (wes_hba, section 4p). Each partner's copies are split
+into the two chromosomes they can pass on, and the child's chance of each combination is counted:
+
+| Gene | How the copies are split | Couple results |
+|---|---|---|
+| SMN1 | 0 → 0+0, 1 → 1+0, 2 → 1+1, 3 → 2+1 (a '2+0' silent carrier looks like 1+1) | Risk of SMA (no SMN1 in the child): 1 in 4 when both have one copy. One carrier with a partner of two copies: the partner's residual carrier chance from Sugarman et al. 2012 (table 3, 68,471 people), 1 in 130 (African American) to 1 in 834 (Caucasian); three or more copies, about 1 in 4,200 to 1 in 5,600 |
+| HBA1 + HBA2 | 4 → aa/aa, 3 → -a/aa, 2 → --/aa if HBQ1 is deleted too (cis), otherwise -a/-a, 1 → --/-a, 5 → aaa/aa | Risk of Hb Bart's hydrops fetalis (no alpha gene in the child) and of HbH disease (one gene). Where a partner's two genes were read as -a/-a and a cis --/aa would raise the risk, the couple is listed *to confirm* (gap-PCR or MLPA) |
+
+Where a report did not count these genes (no kit reference, too few reads), the couple screen says so and asks for a
+dedicated test when the other partner is a carrier. Validation: section 7.
+
+Not detected by the couple screen, and listed in the report: FMR1 repeats (fragile X), CYP21A2 and other
+pseudogene-rich genes, deep-intronic variants, SMN1 '2+0' carriers.
 
 ## 4c. HLA typing
 
@@ -1565,6 +1576,51 @@ MUC19, MUC21, SSC5D, DSPP), which the evaluation did not cover: read clusters th
 unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 with these outputs ran 16/16 jobs ok
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
+
+### SMA and alpha-thalassaemia couple risks (wes_couple 0.2.0)
+
+**Data.** The calls are the wes_smn and wes_hba calls of the validations below, made with the settings chosen on
+their tuning halves ([`tests/smn_eval.py`](tests/smn_eval.py), [`tests/hba_eval.py`](tests/hba_eval.py)
+`score --calls`). Every pair of people within a half is a test couple.
+
+**Truth.** The true couple risk comes from the same people's genome-based SMN1 copies and long-read alpha-globin
+alleles. For alpha-globin the alleles themselves are used, so a cis `--/aa` is known even where the exome cannot see
+it.
+
+**Script.** [`tests/couple_cn_eval.py`](tests/couple_cn_eval.py). The couple rules have no setting to tune. Pairs
+share people, so they are not independent.
+
+| Couples (pairs) | Screened | At-risk couples found | False at-risk couples | Time / memory |
+|---|---|---|---|---|
+| SMA, held-out half (1,245 exomes) | 505,515 of 774,390 | 78/105, risk exact in all 78 | 27 (0.01 %) | 5 s for all four sets of pairs, 71 MB |
+| Alpha-thalassaemia, held-out half (341) | 40,186 of 57,970 | no screened couple at risk: all 174 at-risk couples involve one of the 3 `--/aa` carriers, none of whom was counted | 0 Hb Bart's, 0 HbH | |
+| SMA, tuning half (1,245) | 494,515 of 774,390 | 91/91 | 0 | |
+| Alpha-thalassaemia, tuning half (342) | 41,905 of 58,311 | Hb Bart's 1/3 (3/3 with *to confirm*), HbH 96/156 (144/156 with *to confirm*) | Hb Bart's 0, HbH 6 (0.01 %) | |
+
+**Why the tuning half is shown.** The held-out half has no counted cis carrier, so the alpha-globin couple risks
+cannot be measured there; the tuning half is shown for that reason only, with the caveat that the wes_hba settings
+were chosen on it.
+
+**The *to confirm* rule.** A couple is listed *to confirm* when two genes were read as -a/-a (HBQ1 not called
+deleted), the partner carries a deletion, and a cis `--/aa` would raise the risk. Its record:
+
+| Half | Couples flagged | Truly at the higher risk |
+|---|---|---|
+| Held out | 273 (0.7 %) | 0, since no cis carrier was counted |
+| Tuning | 297 | 50 |
+
+On this evidence the rule was first dropped. It was restored after the tuning-half result was seen. Both decisions
+followed the results and are stated here.
+
+**A change tried and not adopted.** The 600-read threshold of wes_hba counts reads over the HBA exons. A deletion
+lowers those reads, and the held-out `--/aa` carriers have 276-445 of them, so none of them is counted. A threshold
+on the reads four genes would give (reads × 4 / estimate) was tried, with the settings chosen again on the tuning
+half. That run picked 800 reads. Held out, fewer exomes were counted (250 vs 284), the three cis carriers were
+still not counted, and one silent carrier was called cis. The change was dropped and wes_hba stays 0.1.0.
+
+**The real limit.** The uncounted cis carriers come from exomes of low overall depth (control-exon depth 17-24,
+median 39 for aa/aa). A couple where a partner is not counted is told so, and gets a request for a dedicated test when the
+other partner is a carrier.
 
 ### Alpha-globin genes (wes_hba 0.1.0, report 0.28.0)
 

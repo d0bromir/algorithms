@@ -25,7 +25,7 @@ import html
 import re
 import sys
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 PLP_ACMG = ("pathogenic", "likely pathogenic")
 SKIP_CATS = ("report_meta", "pgx", "pgx_pharmcat", "apoe", "low_penetrance", "clinvar_association",
              "clinvar_drug_response", "mito_candidate", "phenotype_match")
@@ -119,6 +119,129 @@ def treatable(gene_row):
     return ""
 
 
+#  Copy-number results of the reports (wes_smn, wes_hba). Each partner's copies are split into the two chromosomes
+#  (haplotypes) they can pass on; a child gets one from each partner.
+SMN_RESIDUAL = (("pan-ethnic", 527), ("Caucasian", 834), ("Ashkenazi Jewish", 611), ("Asian", 806), ("Hispanic", 579),
+                ("Asian Indian", 443), ("African American", 130))
+#  Sugarman et al. 2012 (Eur J Hum Genet 20:27-32, doi:10.1038/ejhg.2011.134, table 3; 68,471 people tested by qPCR):
+#  the chance that a person with two SMN1 copies is still a carrier (SMN1 '2+0' or an SMN1 point mutation); three or
+#  more copies: 1 in 4,200 (African American) to 1 in 5,600.
+
+
+def cn_results(rows):
+    """SMN1 copies and alpha-globin genes from one partner's findings rows -> {"smn": ..., "hba": ...}; a key is
+    missing when the report did not count the genes."""
+    out = {}
+    for r in rows:
+        cat, gt = r.get("category", ""), r.get("genotype", "")
+        if cat in ("smn_absent", "smn_carrier", "smn_copy_number"):
+            m = re.match(r"(\d+)", gt)
+            if m:
+                out["smn"] = {"copies": int(m.group(1)), "text": "SMN1 " + gt}
+        elif cat in ("hba_disease", "hba_trait", "hba_carrier", "hba_copy_number"):
+            m = re.match(r"(\d+)", gt)
+            if m:
+                out["hba"] = {"genes": int(m.group(1)), "cis": "(cis)" in gt, "text": gt}
+    return out
+
+
+def smn_haplotypes(c):
+    """SMN1 copies on the two chromosomes; two copies are read as 1+1 (the '2+0' silent carrier cannot be seen)."""
+    return {0: (0, 0), 1: (0, 1), 2: (1, 1)}.get(c, (1, c - 1))
+
+
+def hba_haplotypes(n, cis):
+    """Alpha-globin genes on the two chromosomes: aa = 2, -a = 1, -- = 0, aaa = 3. Two genes without HBQ1 deleted
+    are read as -a/-a (trans); the cis form (--/aa) is then possible but not shown."""
+    if n == 2:
+        return (0, 2) if cis else (1, 1)
+    return {0: (0, 0), 1: (0, 1), 3: (1, 2), 4: (2, 2)}.get(n, (2, 3))
+
+
+def child_risk(ha, hb, k):
+    """Chance that a child gets k genes in all (one chromosome from each partner)."""
+    return sum(1 for x in ha for y in hb if x + y == k) / 4
+
+
+def fmt_frac(p):
+    return {0.25: "1 in 4", 0.5: "1 in 2", 0.75: "3 in 4", 1.0: "every child"}.get(p, f"{p:.2f}")
+
+
+def cn_couple(CN, name, genes):
+    """Couple results for SMN1 (spinal muscular atrophy) and the alpha-globin genes (Hb Bart's hydrops fetalis, HbH
+    disease) -> list of (category, gene, partner, alleles, risk, residual, treatable, condition, detail)."""
+    out = []
+    sma = genes.get("SMN1", {})
+    a, b = CN["A"].get("smn"), CN["B"].get("smn")
+    if a and b:
+        p = child_risk(smn_haplotypes(a["copies"]), smn_haplotypes(b["copies"]), 0)
+        txt = f"{name['A']}: {a['text']} | {name['B']}: {b['text']}"
+        if p:
+            out.append(("both_carriers", "SMN1", "A+B", txt, fmt_frac(p), "", treatable(sma),
+                        "Spinal muscular atrophy (no SMN1 in the child)", ""))
+        else:
+            for p1, p2 in (("A", "B"), ("B", "A")):
+                me, other = CN[p1]["smn"], CN[p2]["smn"]
+                if me["copies"] <= 1 and other["copies"] == 2:
+                    out.append(("one_carrier", "SMN1", p1, txt, "", f"{1 / 130:.3g}", treatable(sma),
+                                "Spinal muscular atrophy",
+                                f"{name[p2]} has two SMN1 copies: still a carrier ('2+0' or a point mutation) with a "
+                                "chance of " + ", ".join(f"1 in {n:,} ({g})" for g, n in SMN_RESIDUAL)
+                                + " (Sugarman et al. 2012); the couple's risk is that chance x "
+                                + ("1/4" if me["copies"] == 1 else "1/2")))
+                elif me["copies"] <= 1:
+                    out.append(("one_carrier", "SMN1", p1, txt, "", "", treatable(sma), "Spinal muscular atrophy",
+                                f"{name[p2]} has {other['copies']} SMN1 copies: a carrier chance of about 1 in 4,200 to 1 in 5,600 "
+                                "(Sugarman et al. 2012)"))
+    else:
+        for p in "AB":
+            q = "B" if p == "A" else "A"
+            if CN[p].get("smn", {}).get("copies", 9) <= 1 and not CN[q].get("smn"):
+                out.append(("one_carrier", "SMN1", p, f"{name[p]}: {CN[p]['smn']['text']}", "", "", treatable(sma),
+                            "Spinal muscular atrophy", f"{name[q]}'s SMN1 copies were not counted: test them (SMA "
+                            "carriers are 1 in 47 to 1 in 72 people, Sugarman et al. 2012)"))
+    a, b = CN["A"].get("hba"), CN["B"].get("hba")
+    hb = genes.get("HBA2", genes.get("HBA1", {}))
+    if a and b:
+        ha, hb_ = hba_haplotypes(a["genes"], a["cis"]), hba_haplotypes(b["genes"], b["cis"])
+        txt = f"{name['A']}: {a['text']} | {name['B']}: {b['text']}"
+        bart, hbh = child_risk(ha, hb_, 0), child_risk(ha, hb_, 1)
+        for p, cond in ((bart, "Hb Bart's hydrops fetalis (no alpha-globin gene in the child)"),
+                        (hbh, "HbH disease (one alpha-globin gene in the child)")):
+            if p:
+                out.append(("both_carriers", "HBA1/HBA2", "A+B", txt, fmt_frac(p), "", treatable(hb), cond, ""))
+        # two genes without HBQ1 deleted are taken as -a/-a, but a --/aa whose HBQ1 estimate stayed high reads the same:
+        # when the partner carries a deletion and cis would raise the risk, the couple is listed to confirm (README
+        # section 7: on the tuning pairs it found 2 of 3 Hb Bart's and 48 of 60 HbH couples the calls missed)
+        for p1, p2 in (("A", "B"), ("B", "A")):
+            me, other = CN[p1]["hba"], CN[p2]["hba"]
+            if me["genes"] == 2 and not me["cis"] and other["genes"] < 4:
+                hp = hba_haplotypes(other["genes"], other["cis"])
+                worst, hbh2 = child_risk((0, 2), hp, 0), child_risk((0, 2), hp, 1)
+                if worst > bart or hbh2 > hbh:
+                    out.append(("both_carriers_confirm", "HBA1/HBA2", "A+B", txt,
+                                (f"{fmt_frac(worst)} Hb Bart's" if worst > bart else f"{fmt_frac(hbh2)} HbH disease"),
+                                "", treatable(hb), "Alpha-thalassaemia, if the two genes are on one chromosome",
+                                f"{name[p1]}'s two genes were read as -a/-a (HBQ1 not called deleted); if they are --/aa "
+                                "the risk is higher: test by gap-PCR or MLPA"))
+        if not bart and not hbh:
+            for p1, p2 in (("A", "B"), ("B", "A")):
+                me = CN[p1]["hba"]
+                if me["genes"] < 4:
+                    out.append(("one_carrier", "HBA1/HBA2", p1, txt, "", "", treatable(hb), "Alpha-thalassaemia",
+                                f"{name[p2]}: {CN[p2]['hba']['genes']} alpha-globin genes; no child of this couple "
+                                "can have fewer than two genes"))
+                    break
+    else:
+        for p in "AB":
+            q = "B" if p == "A" else "A"
+            if CN[p].get("hba", {}).get("genes", 4) < 4 and not CN[q].get("hba"):
+                out.append(("one_carrier", "HBA1/HBA2", p, f"{name[p]}: {CN[p]['hba']['text']}", "", "", treatable(hb),
+                            "Alpha-thalassaemia", f"{name[q]}'s alpha-globin genes were not counted: test them "
+                            "(blood count, haemoglobin analysis, gap-PCR)"))
+    return out
+
+
 def fmt_p(p):
     return "—" if p is None else (f"1 in {round(1 / p):,}" if p > 0 else "0")
 
@@ -182,6 +305,12 @@ def main(argv=None):
         return any(("CONFIRM" in x["evidence"] or "CHECK" in x["evidence"]) for p in "AB" for x in P[p].get(g, []))
     confirm = [c for c in couple if doubtful(c[0])]
     couple = [c for c in couple if not doubtful(c[0])]
+    CN = {}
+    for p, path in (("A", a.a), ("B", a.b)):
+        with open(path, encoding="utf-8") as f:
+            CN[p] = cn_results(csv.DictReader(f, delimiter="\t"))
+    cnr = cn_couple(CN, name, genes)
+    cn_risky = [r for r in cnr if r[0] == "both_carriers"]
     today = datetime.date.today().isoformat()
     out = [f"<!doctype html><html><head><meta charset='utf-8'><title>Couple carrier screening: {esc(name['A'])} and "
            f"{esc(name['B'])}</title><style>body{{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"
@@ -192,12 +321,14 @@ def main(argv=None):
            "@media print{body{max-width:none;font-size:9pt}tr{break-inside:avoid}}</style></head><body>",
            f"<h1>Couple carrier screening</h1><p class='small'>{esc(name['A'])} ({esc(sex['A'] or 'sex unknown')}) and "
            f"{esc(name['B'])} ({esc(sex['B'] or 'sex unknown')}) &middot; {today} &middot; wes_couple {VERSION}</p>"]
-    risky = couple + [x for x in xl if sex[x[1]] == "female"]
+    risky = couple + [x for x in xl if sex[x[1]] == "female"] + cn_risky
     out.append(f"<div class='box{' alert' if risky else ''}'><b>{len(couple)}</b> autosomal recessive gene(s) where both "
                f"partners carry a pathogenic allele"
                + (f" (and {len(confirm)} more to confirm first: a low-confidence call or the same rare allele in both)"
                   if confirm else "") + f"; <b>{len([x for x in xl if sex[x[1]] == 'female'])}</b> X-linked "
-               f"gene(s) carried by the female partner; {len(single)} gene(s) carried by one partner only.</div>")
+               f"gene(s) carried by the female partner; {len(single)} gene(s) carried by one partner only"
+               + "; <b>" + str(len(cn_risky)) + "</b> risk(s) from gene copy numbers (spinal muscular atrophy, "
+               "alpha-thalassaemia).</div>")
 
     def alle(p, g):
         return "<br>".join(esc(f"{x['name']} ({x['zyg']})") + f"<br><span class='small'>{esc(x['evidence'])}</span>"
@@ -245,16 +376,41 @@ def main(argv=None):
     out.append("<table><tr><th>Gene, condition</th><th>Carrier</th><th>Allele</th><th>Carrier frequency</th><th>Other "
                "partner: residual carrier chance</th><th>Couple risk</th><th>Treatable</th></tr>" + "".join(rows)
                + "</table>" if rows else "<p class='small'>None.</p>")
-    out.append("<h2>4. Methods and limits</h2><ul class='small'>"
+    out.append("<h2>4. Gene copy numbers: spinal muscular atrophy and alpha-thalassaemia</h2><p class='small'>From the "
+               "SMN1 copies (wes_smn) and alpha-globin gene count (wes_hba) in each report. Each partner passes one "
+               "chromosome 5 and one chromosome 16 to a child: SMN1 copies are read as split evenly between the two "
+               "chromosomes (a '2+0' carrier looks like two copies), alpha-globin genes as aa (2), -a (1) or -- (0) per "
+               "chromosome, two genes as -a/-a unless HBQ1 is deleted too (--/aa, cis). Confirm any result by MLPA, "
+               "qPCR or gap-PCR before counselling.</p>")
+    seen = {p: [k for k in ("smn", "hba") if k in CN[p]] for p in "AB"}
+    out.append("<p class='small'>" + "; ".join(
+        f"{esc(name[p])}: " + (", ".join(esc(CN[p][k]["text"]) for k in seen[p]) or "not counted") for p in "AB")
+        + ".</p>")
+    if cnr:
+        out.append("<table><tr><th>Gene, condition</th><th>Result</th><th>Partners</th><th>Risk of an affected child"
+                   "</th><th>Treatable</th></tr>" + "".join(
+                       f"<tr><td><b>{esc(g)}</b><br><span class='small'>{esc(cond)}</span></td><td>"
+                       + {"both_carriers": "<b>both partners carriers</b>", "both_carriers_confirm": "to confirm",
+                          "one_carrier": "one partner a carrier"}[cat]
+                       + f"</td><td>{esc(txt)}" + (f"<br><span class='small'>{esc(detail)}</span>" if detail else "")
+                       + f"</td><td>{(esc(risk) + ' per pregnancy') if risk else '—'}</td><td>{esc(tr) or '—'}</td></tr>"
+                       for cat, g, p, txt, risk, resid, tr, cond, detail in cnr) + "</table>")
+    else:
+        out.append("<p class='small'>No risk from these genes"
+                   + (" (both partners counted)." if all(len(seen[p]) == 2 for p in "AB") else
+                      ": where a partner's genes were not counted, nothing can be said for that gene.") + "</p>")
+    out.append("<h2>5. Methods and limits</h2><ul class='small'>"
                "<li>Carrier alleles: ClinVar pathogenic/likely pathogenic (not conflicting, not low-penetrance or risk "
                "factor) or the report's automated P/LP class, high-confidence calls; high-confidence CNV deletions of a "
                "recessive gene's exons.</li>"
                "<li>Recessive and X-linked genes: ClinGen, Gene2Phenotype and Orphanet curations (moderate or stronger). "
                "Carrier frequencies: 2 &times; summed gnomAD v4.1 frequency of the gene's ClinVar P/LP alleles "
                "(data/build_carrier_genes.py).</li>"
-               "<li>Not detected by an exome: SMN1 copy number (SMA), HBA1/HBA2 deletions (alpha thalassemia), FMR1 "
-               "repeats (fragile X), CYP21A2 and other pseudogene-rich genes, deep-intronic variants. Couples may need "
-               "dedicated tests for these.</li>"
+               "<li>SMN1 copies and alpha-globin genes come from the reports (section 4); where a report did not count "
+               "them (no kit reference, too few reads) they are not screened. SMN1 '2+0' carriers and cis alpha-globin "
+               "deletions that spare HBQ1 are not seen.</li>"
+               "<li>Not detected by an exome: FMR1 repeats (fragile X), CYP21A2 and other pseudogene-rich genes, "
+               "deep-intronic variants. Couples may need dedicated tests for these.</li>"
                "<li>Risk figures assume the variants are pathogenic and fully penetrant; variants of uncertain "
                "significance are not listed. Genetic counselling is needed before acting on the results.</li></ul>")
     out.append("</body></html>")
@@ -275,7 +431,11 @@ def main(argv=None):
         for g, p, cfo, cf, grp, resid in single:
             f.write("\t".join(["one_carrier", g, p, " | ".join(x["name"] for x in P[p][g]), "", f"{cf or 0:.3g}",
                                f"{resid:.3g}", treatable(genes[g]), genes[g]["conditions"]]) + "\n")
-    print(f"{len(couple)} shared recessive genes ({len(confirm)} more to confirm), {len(xl)} X-linked, {len(single)} single-carrier genes", file=sys.stderr)
+        for cat, g, p, txt, risk, resid, tr, cond, detail in cnr:
+            f.write("\t".join(x.replace("\t", " ") for x in (cat, g, p, txt, risk, "", resid, tr,
+                                                             cond + ("; " + detail if detail else ""))) + "\n")
+    print(f"{len(couple)} shared recessive genes ({len(confirm)} more to confirm), {len(xl)} X-linked, {len(single)} "
+          f"single-carrier genes, {len(cn_risky)} copy-number couple risks", file=sys.stderr)
 
 
 if __name__ == "__main__":

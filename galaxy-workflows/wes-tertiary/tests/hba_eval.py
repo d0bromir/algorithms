@@ -255,6 +255,13 @@ def score(a):
             if "no bands" not in part and o[2].get("alpha_genes") is not None and o[2]["alpha_genes"] != min(o[1]["genes"], 5):
                 print(f"   miss {o[0]} {o[1]['pop']} truth {o[1]['gt']} est {o[2]['alpha_estimate']} "
                       f"reads {o[2]['hba_reads']} HBQ1 {o[2].get('hbq1_estimate')}")
+    if a.calls:
+        with open(a.calls, "w") as fo:
+            for half, xs in (("tuning", tune), ("held-out", held)):
+                for s, t, o in evaluate(xs, p, p["cuts"], p["bands"]):
+                    fo.write(json.dumps({"half": half, "sample": s, "pop": t["pop"], "truth_gt": t["gt"],
+                                         "truth_genes": t["genes"], "truth_cis": t["cis"],
+                                         "genes": o.get("alpha_genes"), "cis": bool(o.get("cis"))}) + "\n")
     f = [cache[s]["fetch_s"] for s in ids]
     m = [cache[s]["measure_s"] for s in ids]
     print(f"remote slice fetch median {statistics.median(f):.0f} s; measurement median {statistics.median(m):.2f} s; "
@@ -275,6 +282,7 @@ def main(argv=None):
     s = sub.add_parser("score")
     for k in ("tool", "panel", "cache"):
         s.add_argument("--" + k, required=True)
+    s.add_argument("--calls", help="write the calls of both halves (half, sample, truth, call JSON) here, for tests/couple_cn_eval.py")
     a = ap.parse_args(argv)
     {"panel": panel, "measure": measure, "score": score}[a.cmd](a)
 

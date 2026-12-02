@@ -244,6 +244,12 @@ def score(a):
             if o[2].get("smn1_copies") is not None:
                 pops[o[1][0]].append(o[2]["smn1_copies"] == min(o[1][1], 4))
         print("   by population:", ", ".join(f"{k} {sum(v)}/{len(v)}" for k, v in sorted(pops.items())))
+    if a.calls:
+        with open(a.calls, "w") as fo:
+            for half, xs in (("tuning", tune), ("held-out", held)):
+                for s, t, o in evaluate(xs, p, p["cuts"]):
+                    fo.write(json.dumps({"half": half, "sample": s, "pop": t[0], "truth_smn1": t[1],
+                                         "smn1": o.get("smn1_copies")}) + "\n")
     f = [cache[s]["fetch_s"] for s in ids]
     m = [cache[s]["measure_s"] for s in ids]
     print(f"remote slice fetch median {statistics.median(f):.0f} s; measurement median {statistics.median(m):.2f} s; "
@@ -264,6 +270,7 @@ def main(argv=None):
     s = sub.add_parser("score")
     for k in ("tool", "panel", "cache"):
         s.add_argument("--" + k, required=True)
+    s.add_argument("--calls", help="write the calls of both halves (half, sample, truth, call JSON) here, for tests/couple_cn_eval.py")
     a = ap.parse_args(argv)
     {"panel": panel, "measure": measure, "score": score}[a.cmd](a)
 
