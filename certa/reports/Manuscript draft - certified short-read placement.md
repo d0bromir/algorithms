@@ -82,16 +82,24 @@ warns that paralogous reads confound placement. These motivate the reference-con
 alignment + read-depth likelihood with **equal priors**; it cannot predict haplotypes absent from
 its database (33% lack a good leave-one-out representative). Parascopy [Prodanov2022] estimates
 aggregate paralog copy number with a total-copy constraint; Paraphase [PacBio2025] uses HiFi long
-reads; DuploMap [Prodanov2020] recovers copies present in the reference. None emits a genome-wide,
-truth-free *missing-copy abstention* signal from aggregate short-read EM, nor uses a
-population-frequency prior on a missing-copy mixture.
+reads; DuploMap [Prodanov2020] recovers copies present in the reference. **ParaDISM**
+[Tzimotoudis2026] refines standard short-read alignments *per read/read-pair* for specific
+paralogous gene pairs (GNAQ/GNAQP1, PMS2/PMS2CL, PKD1), assigning reads to the unambiguous locus and
+discarding unplaced reads to cut false variant calls — a per-gene per-read route, not a genome-wide
+aggregate missing-copy EM. Zorita et al. [Zorita2020] compute a general alignment posterior and note
+paralog-free loci are placed reliably; our phantom term is the *locus-specific unseen-copy*
+extension. None of these emits a genome-wide, truth-free *missing-copy abstention* signal from
+aggregate short-read EM, nor uses a population-frequency prior on a missing-copy mixture.
 
 **Personalised references and benchmarks.** AlleleSeq [Rozowsky2011] and Vaddadi et al.
 [Vaddadi2026] map to personalised references; VerityMap [Bzikadze2022] benchmarks *long-read*
 placement against complete assemblies; Q100/GQC `readbench` [Hansen2025] reports base-error rates;
-GIAB v5.0q [Olson2026] and synDip [Li2018] are variant-centric. **Our benchmark is distinct:**
-*real short reads*, truth = *diploid assembly projected to GRCh38*, scored *per-read for
-placement*, with an explicit *missing-copy/unplaceable stratum where abstention is correct*.
+GIAB v5.0q [Olson2026] and synDip [Li2018] are variant-centric. Concurrent 2026 preprints benchmark
+*variant recall* gradients in difficult regions (a stratified short/long-read benchmark
+[StratBench2026]; IUPAC-consensus/BurdenBench [BurdenBench2026]) — adjacent, but not per-read
+*placement* oracles. **Our benchmark is distinct:** *real short reads*, truth = *diploid assembly
+projected to GRCh38*, scored *per-read for placement*, with an explicit *missing-copy/unplaceable
+stratum where abstention is correct*.
 
 **Search schemes and seeds.** The pigeonhole / per-part error-budget lemma is the search-scheme
 formalism [Kucherov2016]; one-edit-neighbourhood parts are 01\*0 lossless seeds [Vroland2016];
@@ -392,6 +400,14 @@ by read length, and no improvement in copy-sequence resolution can lift that bou
 - [Xin2016] Xin H, et al. Optimal Seed Solver. *Bioinformatics* 32:1632–1642 (2016).
   DOI 10.1093/bioinformatics/btv670.
 - [Yang2026] Yang X, She CH, et al. SDrecall. *Genome Biol.* (2026). DOI 10.1186/s13059-025-03928-5.
+- [Tzimotoudis2026] Tzimotoudis D, et al. ParaDISM: precise mapping of short reads to genes with
+  highly homologous regions. *BMC Bioinformatics* (2026). DOI 10.1186/s12859-026-06701-y.
+- [Zorita2020] Zorita E, et al. Mapping short reads, faithfully. bioRxiv 10.1101/2020.02.10.942599
+  (2020).
+- [StratBench2026] A stratified benchmark reveals distinct short- and long-read performance
+  gradients within difficult genomic regions. bioRxiv 10.64898/2026.11.26.769538 (2026).
+- [BurdenBench2026] IUPAC consensus references improve short-read variant detection in clinically
+  challenging regions (BurdenBench). bioRxiv 10.64898/2026.08.12.744558 (2026).
 
 ---
 
@@ -414,6 +430,14 @@ by read length, and no improvement in copy-sequence resolution can lift that bou
 
 **Mandatory citation corrections** (see catalogue): posterior = MAQ not BWA-MEM; Kucherov unifying
 framework = 2006 not 2018; search schemes first author Kianfar; Qtip = 2017; BWA-PSSM = Kerpedjiev;
-FixItFelix = 2023; Vollger = abj6965 (abj6987 = Nurk T2T); Giraffe = abg8871. Re-run a
-bioRxiv/arXiv sweep before submission; monitor `kira-ls-aligner` (ARyaskov, unpublished) as
-conceptually adjacent concurrent work.
+FixItFelix = 2023; Vollger = abj6965 (abj6987 = Nurk T2T); Giraffe = abg8871.
+
+**Novelty re-sweep (2026-12-03, see [`Novelty re-sweep 2026-12.md`](Novelty%20re-sweep%202026-12.md)):**
+all LIKELY-NOVEL verdicts hold — no direct overlap found. New adjacent work added: ParaDISM
+[Tzimotoudis2026] (per-read paralogous-gene-pair refinement), the stratified short/long-read
+benchmark [StratBench2026] and IUPAC/BurdenBench [BurdenBench2026] (variant-recall benchmarks), and
+Zorita [Zorita2020] (general alignment posterior). `kira-ls-aligner` (ARyaskov): the public README
+shows a minimizer/chaining aligner with **no substantiated lossless-seed *certificate*, missing-copy,
+or phantom-posterior claim** — monitor, does not currently overlap. **Caveat:** several 2026
+preprints were assessed from abstracts/snippets (bioRxiv full-text blocked); full-text read of
+ParaDISM + the stratified benchmark and a final re-sweep are required before submission.
