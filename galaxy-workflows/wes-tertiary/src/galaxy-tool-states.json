@@ -470,6 +470,20 @@
     },
     "tool_version": "1.35+galaxy5"
   },
+  "WES tertiary analysis from FASTQ (v1)/paralog_alleles": {
+    "tool_id": "wes_paralog",
+    "tool_state": {
+      "__page__": 0,
+      "__rerun_remap_job_id__": null,
+      "bam": {
+        "__class__": "ConnectedValue"
+      },
+      "kit": {
+        "__class__": "ConnectedValue"
+      }
+    },
+    "tool_version": "0.1.0+galaxy0"
+  },
   "WES tertiary analysis from FASTQ (v1)/repeat_sizing": {
     "tool_id": "wes_repeats",
     "tool_state": {
@@ -758,6 +772,9 @@
       "panels": {
         "__class__": "ConnectedValue"
       },
+      "paralog": {
+        "__class__": "ConnectedValue"
+      },
       "pext": {
         "__class__": "ConnectedValue"
       },
@@ -799,7 +816,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.28.1+galaxy0"
+    "tool_version": "0.29.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/tertiary/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
@@ -1610,6 +1627,9 @@
       "panels": {
         "__class__": "ConnectedValue"
       },
+      "paralog": {
+        "__class__": "ConnectedValue"
+      },
       "pext": {
         "__class__": "ConnectedValue"
       },
@@ -1651,7 +1671,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.28.1+galaxy0"
+    "tool_version": "0.29.0+galaxy0"
   },
   "WES tertiary analysis from VCF (v2)/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",

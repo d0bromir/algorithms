@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from VCF (v2)
-release: "0.29"
+release: "0.30"
 license: MIT
 tags:
   - WES
@@ -460,6 +460,15 @@ inputs:
       The summary (JSON) of the alpha-globin gene-copy tool (wes_hba) on the sample's reads: alpha-thalassaemia
       deletions and carrier status in the carrier section.
     position: {left: 0, top: 6980}
+  "Pseudogene-derived alleles (wes_paralog JSON)":
+    type: data
+    format: [json]
+    optional: true
+    doc: >-
+      The summary (JSON) of the pseudogene-allele tool (wes_paralog) on the sample's reads: CYP21A2 (congenital
+      adrenal hyperplasia) and GBA1 (Gaucher disease, Parkinson risk) alleles copied from their pseudogenes, in the
+      carrier section.
+    position: {left: 0, top: 7120}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -888,7 +897,7 @@ steps:
       Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report;
       install it on the Galaxy server, see README).
     tool_id: wes_clinical_report
-    tool_version: 0.28.1+galaxy0
+    tool_version: 0.29.0+galaxy0
     position: {left: 2380, top: 300}
     in:
       vcf: functional_annotation/snpeff_output
@@ -940,6 +949,7 @@ steps:
       cyp2d6: "CYP2D6 copy number (wes_cyp2d6 JSON)"
       smn: "SMN1/SMN2 copy number (wes_smn JSON)"
       hba: "Alpha-globin genes (wes_hba JSON)"
+      paralog: "Pseudogene-derived alleles (wes_paralog JSON)"
       identity: "Sample identity (wes_identity JSON)"
       repeats_tsv: "Repeat sizes (wes_repeats TSV)"
       repeats_json: "Repeat summary (wes_repeats JSON)"

@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.28.1+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.29.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -180,6 +180,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $smn:
         --smn '$smn'
     #end if
+    #if $paralog:
+        --paralog '$paralog'
+    #end if
     #if $hba:
         --hba '$hba'
     #end if
@@ -326,6 +329,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="The summary of the SMN1/SMN2 copy-number tool (wes_smn): spinal muscular atrophy (no SMN1) and SMA carrier status (one SMN1), in section 6."/>
         <param name="hba" type="data" format="json" optional="true" label="Alpha-globin genes (wes_hba JSON)"
                help="The summary of the alpha-globin gene-copy tool (wes_hba): alpha-thalassaemia deletions (HBA1/HBA2) and carrier status, in section 6."/>
+        <param name="paralog" type="data" format="json" optional="true" label="Pseudogene-derived alleles (wes_paralog JSON)"
+               help="The summary of the pseudogene-allele tool (wes_paralog): CYP21A2 (congenital adrenal hyperplasia) and GBA1 (Gaucher, Parkinson risk) gene conversions and fusions, in section 6."/>
         <param name="mosaic_tsv" type="data" format="tabular" optional="true" label="Mosaic calls (wes_mosaic TSV)"
                help="Possible mosaic SNVs of the mosaic tool (wes_mosaic), listed after the candidate variants (disease genes first)."/>
         <param name="mosaic_json" type="data" format="json" optional="true" label="Mosaic summary (wes_mosaic JSON)"/>

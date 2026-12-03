@@ -25,6 +25,7 @@ Release 0.25 (2026-11-29). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.30 | 2026-12-02 | CYP21A2 and GBA1 disease alleles copied from their pseudogenes (local tool `wes_paralog`): gene conversions and fusions, against a kit reference; report 0.29.0 | CYP21A2 and GBA1 pseudogene alleles |
 | release 0.29 | 2026-12-02 | Couple screen 0.2.0 (`wes_couple`): spinal muscular atrophy and alpha-thalassaemia couple risks from the SMN1 and alpha-globin gene counts; BAM tools (+galaxy1) use the `.bai` beside a BAM linked from the read-only sequencing disk when Galaxy holds no index | Couple screening; Sequencing runs on the data disk |
 | release 0.28 | 2026-12-02 | Alpha-globin gene copies (local tool `wes_hba`): alpha-thalassaemia deletions and carrier status, against a kit reference | Alpha-globin gene copies |
 | release 0.27 | 2026-11-30 | SMN1/SMN2 copy number (local tool `wes_smn`): spinal muscular atrophy and SMA carrier status, against a kit reference | SMN1 and SMN2 copy number |
@@ -51,6 +52,7 @@ Used by the data scripts (`data/`), not by Galaxy jobs (those get their own Cond
 | bedtools | 2.31.1 | MIT | `system` |
 | curl, gawk, python3 (+ venv) | distribution | various | `system` |
 | Ephemeris, BioBlend (Python) | 0.10.11, 1.9.0 | AFL-3.0, MIT | `venv` (`~/wes-venv`) |
+| minimap2 (only to rebuild `tools/wes_paralog/data` and the validation truth) | 2.27 (apt) | MIT | apt, by hand (not installed by `install.sh`; the workflows do not need it) |
 | gxformat2 (Python, only to rebuild the `.ga` files with `build.py`) | 0.29.2 | AFL-3.0 | a throwaway venv |
 
 ## 3. Galaxy tools
@@ -70,7 +72,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.25.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.29.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.1.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
@@ -85,6 +87,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_cyp2d6` | 0.1.0 | samtools 1.22, python 3.12 | this repository; paralogous sites from Cyrius v1.1.1 (Apache-2.0) | 0.22 |
 | `wes_smn` | 0.2.0 | samtools 1.22, python 3.12 | this repository; SMN1/SMN2 sites from SMNCopyNumberCaller (Apache-2.0) | 0.27 |
 | `wes_hba` | 0.1.0 | samtools 1.22, python 3.12 | this repository | 0.28 |
+| `wes_paralog` | 0.1.0 | samtools 1.22, python 3.12 | this repository; sites from GRCh38 and ClinVar | 0.30 |
 
 Tested on aarch64 (Ubuntu, Galaxy 26.2); every requirement also has a bioconda/conda-forge build for x86-64.
 SpliceAI's TensorFlow 2.19 is the only aarch64 build and needs numpy 1.26.
@@ -125,6 +128,8 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `uniprot_features.tsv.gz` | UniProtKB/Swiss-Prot, `data/build_uniprot_features.py` | CC BY 4.0 | protein features | 0.11 |
 | `pubtator_variants.tsv.gz`, `pubtator_genes.tsv.gz` | PubTator3 bulk files (NCBI; mutation, gene, relation, disease) and MeSH 2025 names (NLM), `data/build_pubtator.py`, monthly | public domain | literature | 0.23 |
 | `gene_organ_expression.tsv.gz`, `hpo_organs.tsv` | GTEx v10 gene median TPM (GTEx Portal), HPO `hp.obo`; `data/build_expression.py` | GTEx open access (cite the GTEx Consortium); HPO terms of use | expression of ranked genes | 0.26 |
+| `paralog_kit.tsv` (laboratory's own) | `wes_paralog.py --build-reference` on >= 20 of the laboratory's exomes of one capture kit | laboratory data | CYP21A2/GBA1 calibration | 0.30 |
+| `tools/wes_paralog/data/paralog_sites.tsv`, `control_exons.bed`, `clinvar_names.tsv` | GRCh38 (gene-pseudogene alignment), ClinVar pathogenic alleles and names, Ensembl canonical CDS minus GRCh38 segmental duplications; `build_sites.py` (minimap2) | public domain | CYP21A2/GBA1 sites and control exons | 0.30 |
 | `hba_kit.tsv` (laboratory's own) | `wes_hba.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | alpha-globin calibration | 0.28 |
 | `tools/wes_hba/data/globin_exons.tsv`, `control_exons.bed` | Ensembl canonical CDS, GRCh38 segmental duplications; `data/build_hba_data.py` | public | alpha-globin exons and chr16 control exons | 0.28 |
 | `smn_kit.tsv` (laboratory's own) | `wes_smn.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | SMN1/SMN2 calibration | 0.27 |
@@ -145,7 +150,7 @@ Benchmark data (validation only, not used by the workflows): phenopacket-store 0
 (`tests/ranking_eval.py`, README section 7); Cyrius CYP2D6 calls of the 1000 Genomes genomes (Chen et al. 2021,
 preprint supplement Table S3) and the 1000 Genomes GRCh38 exome CRAMs (chr22 slices) for CYP2D6 copy number
 (`tests/cyp2d6_eval.py`); gnomAD v3.1.3 STR genotypes (CC0) and STRchive (MIT) for the repeat statuses
-(`tests/repeats_eval.py`, `tests/repeats_simulate.py`).
+(`tests/repeats_eval.py`, `tests/repeats_simulate.py`); HPRC release 2 phased assemblies aligned to GRCh38 (Human Pangenome Reference Consortium, public; read remotely, `tests/paralog_truth.py`) and the 1000 Genomes GRCh38 exome CRAMs (CYP21A2, GBA1 and control-exon slices) for the pseudogene alleles (`tests/paralog_eval.py`).
 
 Not used, and why: OMIM (licence), HGMD (commercial), dbNSFP (registration pending; its CADD comes directly from the CADD server instead), MITOMAP (no bulk download),
 COSMIC/OncoKB (somatic, commercial licences).

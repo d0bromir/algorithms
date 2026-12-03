@@ -1,0 +1,79 @@
+<tool id="wes_paralog" name="Pseudogene-derived disease alleles" version="0.1.0+galaxy0" profile="23.0">
+    <description>CYP21A2 (congenital adrenal hyperplasia) and GBA1 (Gaucher) gene conversions and fusions from an exome</description>
+    <requirements>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_paralog.py' --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$bam' input.bam &&
+## a BAM linked from a read-only disk may have no Galaxy index: use the .bai beside it, else index here
+#if $bam.metadata.bam_index:
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+#else:
+if [ -s '${bam}.bai' ]; then ln -s '${bam}.bai' input.bam.bai; else samtools index -@ \${GALAXY_SLOTS:-1} input.bam; fi &&
+#end if
+python3 '$__tool_directory__/wes_paralog.py'
+    --bam input.bam
+    #if $kit:
+        --kit-reference '$kit'
+    #end if
+    --tsv '$sites'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample; all mapping qualities are used."/>
+        <param name="kit" type="data" format="tabular" optional="true" label="Paralog kit reference"
+               help="Built once from at least 20 of the laboratory's exomes of the same capture kit (wes_paralog.py --build-reference kit.tsv a.bam b.bam ..., README section 4q). Without it the healthy share at a disease site is compared with the sample's own sites only (uncalibrated)."/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="sites" format="tabular" label="${tool.name} on ${on_string}: sites"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- HG001 (NA12878) IDT exome over CYP21A2/CYP21A1P, GBA1/GBAP1 and their control exons; kit reference
+                 from the six other GIAB IDT exomes sliced the same way -->
+            <param name="bam" value="paralog.bam" ftype="bam"/>
+            <param name="kit" value="paralog_kit.tsv" ftype="tabular"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;calibrated&quot;: true"/>
+                    <has_text text="no pseudogene-derived disease allele"/>
+                </assert_contents>
+            </output>
+            <output name="sites" ftype="tabular">
+                <assert_contents>
+                    <has_text text="c.293-13C&gt;G"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Finds the disease alleles of CYP21A2 and GBA1 that come from their pseudogenes, which a variant caller misses
+because their reads look like the pseudogene's:
+
+- **CYP21A2** (21-hydroxylase; congenital adrenal hyperplasia, one of the commonest recessive conditions): about 95 %
+  of disease alleles are pieces of CYP21A1P copied into the gene (c.293-13C>G, p.Ile173Asn, the exon 6 cluster,
+  p.Val282Leu, p.Gln319Ter, p.Arg357Trp ...) or the "30-kb deletion" (a CYP21A1P/CYP21A2 fusion gene).
+- **GBA1** (glucocerebrosidase; Gaucher disease, and one copy raises the risk of Parkinson disease): recombinant
+  alleles with GBAP1 sequence (p.Leu483Pro, the old L444P; RecNciI ...).
+
+At each site where gene and pseudogene differ, the read pairs carrying the gene's (healthy) or the pseudogene's
+sequence are counted from both loci and all mapping qualities. With the laboratory's kit reference this gives the
+healthy copies at each disease site (the mean of a share estimate and a depth estimate against control exons): two
+is normal, one a carrier, none affected. Several neighbouring sites down together point to a fusion or deletion.
+Sites with fewer than 40 read pairs are not assessed. Phase (cis or trans) needs the parents. Confirm by long-range
+PCR and sequencing or MLPA.
+
+**Validation** (README section 7): 52 1000 Genomes exomes held out from tuning, against the same people's phased
+assemblies (HPRC release 2). The one real carrier with a missing copy was found; 4 of 101 gene results were false
+carrier calls. Simulated one-copy conversions were found in 56 % (CYP21A2) and 72 % (GBA1), deletions and fusions in
+16-37 %. A screen: a negative result does not rule a carrier out.
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1038/s41467-025-57505-2</citation>
+    </citations>
+</tool>

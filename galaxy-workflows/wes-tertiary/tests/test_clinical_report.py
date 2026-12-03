@@ -1177,3 +1177,25 @@ def test_alpha_globin_genes():
     assert "e.g. SMN1/SMN2, HBA1/HBA2, CYP21A2" in html
     _, html = run_report()
     assert "Not analysed: no alpha-globin gene count given" in html
+
+
+def test_pseudogene_alleles():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--paralog", os.path.join(DATA, "paralog_carrier.json"), "--summary-txt", txt])
+    sec = html.split("<h3>CYP21A2 and GBA1: disease alleles copied from their pseudogenes</h3>")[1].split("<h2>")[0]
+    assert "one copy of c.293-13C&gt;G (carrier)" in sec and "kit reference (40 exomes)" in sec
+    cats = {(r["category"], r["gene"]) for r in rows}
+    assert ("paralog_carrier", "CYP21A2") in cats and ("paralog_screen", "GBA1") in cats
+    plain = " ".join(open(txt).read().split())
+    assert "CYP21A2: one copy of c.293-13C>G (carrier), a disease allele copied from the pseudogene CYP21A1P" in plain
+    assert "GBA1 (Gaucher disease; one copy raises the risk of Parkinson disease): no pseudogene-derived disease allele at the 12 sites assessed (alleles copied from the pseudogene GBAP1)" in plain
+    assert "This screen finds only half to three quarters of the carriers of these alleles, so it does not rule them out." in plain
+    assert "PMS2 exons 11-15; the pseudogene-derived alleles of CYP21A2 and GBA1: section 6" in html
+    rows, html = run_report(["--paralog", os.path.join(DATA, "paralog_both.json"), "--summary-txt", txt])
+    assert "GBA1: disease allele on both chromosomes at c.1448T&gt;C (p.Leu483Pro)</b>, consistent with Gaucher" in html
+    assert ("paralog_affected", "GBA1") in {(r["category"], r["gene"]) for r in rows}
+    assert "CYP21A2, PMS2 exons 11-15; the pseudogene-derived alleles of GBA1: section 6" in html, "CYP21A2 not assessed"
+    plain = " ".join(open(txt).read().split())
+    assert "GBA1: disease allele on both chromosomes at c.1448T>C (p.Leu483Pro) (disease alleles copied" in plain
+    _, html = run_report()
+    assert "Not analysed: no wes_paralog summary given" in html and "CYP21A2, PMS2 exons 11-15, GBA1)" in html

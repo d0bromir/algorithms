@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.28.1"
+VERSION = "0.29.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3388,6 +3388,62 @@ def hba_section(R, s):
     return True
 
 
+PARALOG_VALIDATION = ("validated on 52 1000 Genomes exomes held out from tuning, against the same people's phased assemblies: "
+                      "the one real carrier with a missing copy found, 4 of 101 gene results falsely called carriers; "
+                      "simulated one-copy conversions found 56 % (CYP21A2) and 72 % (GBA1), deletions and fusions "
+                      "16-37 %; README section 7")
+PARALOG_CONF = "low"
+PARALOG_SENSITIVITY = "half to three quarters"   # one-copy conversions found held out, simulated (README section 7)
+PARALOG_OF = {"CYP21A2": "CYP21A1P", "GBA1": "GBAP1"}
+PARALOG_CONFIRM = {"CYP21A2": "long-range PCR of CYP21A2 with sequencing, and MLPA for deletions and fusions",
+                   "GBA1": "long-range PCR of GBA1 with sequencing"}
+
+
+def paralog_section(R, s):
+    """Pseudogene-derived disease alleles of CYP21A2 and GBA1 (wes_paralog summary) inside the carrier section.
+    Returns the genes that were assessed."""
+    R.h("<h3>CYP21A2 and GBA1: disease alleles copied from their pseudogenes</h3>")
+    if not s:
+        R.h("<p class='none'>Not analysed: no wes_paralog summary given (wes_paralog on the aligned reads). The variant "
+            "caller misses the CYP21A2 and GBA1 disease alleles that come from their pseudogenes (gene conversions, "
+            "the CYP21A2 30-kb deletion).</p>")
+        return set()
+    genes = s.get("genes", {})
+    calibrated = any(g.get("calibrated") for g in genes.values())
+    R.h(f"<p class='small'>{esc(s.get('tool', 'wes_paralog'))} {esc(s.get('version', ''))}: at each site where the "
+        "gene and its pseudogene differ, the read pairs with the gene's (healthy) sequence are counted from both loci "
+        "and all mapping qualities"
+        + (f", against control exons and the laboratory's kit reference ({s.get('kit_reference_exomes', 0)} exomes)"
+           if calibrated else "; without a kit reference only gene conversions are looked for, not deletions of "
+           "the gene") + f" ({esc(PARALOG_VALIDATION)}). Two healthy copies at a disease site is normal, one a carrier. "
+        "A disease allele on a chromosome that also has a healthy copy of the gene (a duplication) is harmless and "
+        "can look like a carrier here; which chromosome carries what needs the parents. Other variants of these genes "
+        "are in the variant results.</p>")
+    rows, done = [], set()
+    for gene, g in genes.items():
+        found = g.get("found", [])
+        if not g.get("assessed"):
+            rows.append([f"<b>{esc(gene)}</b>", tag("not assessed", "t-amb"), esc(g.get("status", "")), "", ""])
+            continue
+        done.add(gene)
+        both = any(x.get("copies_missing") == 2 for x in found)
+        kind = "t-red" if both else "t-amb" if found else "t-grn"
+        label = "both chromosomes" if both else "one chromosome" if len(found) == 1 else \
+            f"{len(found)} sites" if found else "none found"
+        est = "; ".join(f"{esc(x['name'])}: {x['healthy_copies'] if x.get('healthy_copies') is not None else x.get('healthy_share')}"
+                        for x in found)
+        rows.append([f"<b>{esc(gene)}</b>", tag(label, kind), esc(g.get("status", "")), est,
+                     esc(g.get("disease", ""))])
+        cat = "paralog_affected" if both else "paralog_carrier" if found else "paralog_screen"
+        R.rows.append((cat, None, (gene, g.get("status", ""), g.get("disease", ""))))
+        if both:
+            R.h(f"<div class='box alert'><b>{esc(gene)}: {esc(g.get('status', ''))}</b>, consistent with "
+                f"{esc(g.get('disease', ''))}. Confirm by {esc(PARALOG_CONFIRM.get(gene, 'a targeted test'))} before "
+                "any clinical conclusion.</div>")
+    R.table(["Gene", "Disease alleles", "Result", "Healthy copies at the site (2 expected)", "Condition"], rows)
+    return done
+
+
 def hla_section(R, hla):
     """HLA types and HLA pharmacogenomic / disease-association alleles (wes_hla), inside the pharmacogenomics section."""
     R.h("<h3>HLA alleles</h3>")
@@ -4041,7 +4097,8 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
               "kir_genotype", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
               "sample_relative", "repeat_expansion", "repeat_possible", "smn_absent", "smn_carrier",
-              "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number")
+              "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number", "paralog_affected",
+              "paralog_carrier", "paralog_screen")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -4257,6 +4314,11 @@ def plain_sections(R, F):
     for i, _v, note in by["hba_disease"]:
         s.append(Stmt(f"Alpha-thalassaemia: {note[1]} (most people have four): {note[2]}.", "moderate",
                       "yes, by gap-PCR or MLPA, with a blood count and haemoglobin analysis", [i]))
+    for i, _v, note in by["paralog_affected"]:
+        s.append(Stmt(f"{note[0]}: {note[1]} (disease alleles copied from the pseudogene {PARALOG_OF.get(note[0], '')}), consistent "
+                      f"with {note[2]}.", PARALOG_CONF,
+                      "yes, by " + PARALOG_CONFIRM.get(note[0], "a targeted test") + ", with the parents' samples "
+                      "to tell the two chromosomes apart", [i]))
     for i, _v, note in by["smn_absent"]:
         s.append(Stmt(f"No copy of the SMN1 gene was detected ({note[1]}): consistent with spinal muscular atrophy. "
                       "More SMN2 copies usually mean a milder type.", "moderate",
@@ -4353,6 +4415,22 @@ def plain_sections(R, F):
         s.append(Stmt(f"Spinal muscular atrophy carrier screening: {note[1]} of SMN1, so not a carrier of an SMN1 "
                       "deletion (an SMN1 duplicated on one chromosome with none on the other cannot be excluded).",
                       "moderate", "", [i]))
+    for i, _v, note in by["paralog_carrier"]:
+        gba = note[0] == "GBA1"
+        s.append(Stmt(f"{note[0]}: {note[1]}, a disease allele copied from the pseudogene "
+                      f"{PARALOG_OF.get(note[0], '')} ({note[2]}). "
+                      + ("Carriers do not have Gaucher disease, but one copy raises the risk of Parkinson disease "
+                         "several-fold; a child is at risk of Gaucher disease only if the partner is also a carrier."
+                         if gba else "Carriers are healthy; a child is at risk (1 in 4) only if the partner is also "
+                         "a carrier."), PARALOG_CONF,
+                      "yes, by " + PARALOG_CONFIRM.get(note[0], "a targeted test") + ", and testing of the partner",
+                      [i]))
+    for i, _v, note in by["paralog_screen"]:
+        s.append(Stmt(f"{note[0]} ({note[2]}): {note[1]} (alleles copied from the pseudogene "
+                      f"{PARALOG_OF.get(note[0], '')}); other {note[0]} variants are in the variant results. "
+                      f"This screen finds only {PARALOG_SENSITIVITY} of the carriers of these alleles, so it does not "
+                      "rule them out.",
+                      PARALOG_CONF, "", [i]))
     if not car:
         s.append(Stmt("No carrier status for a recessive condition was found among the variants classified in "
                       "ClinVar.", "moderate"))
@@ -5536,6 +5614,7 @@ def build(args):
         R.rows.append(("carrier", v, with_origin(v, carrier_note.get(v.key(), ""))))
     smn_done = smn_section(R, load_hla(args.smn))
     hba_done = hba_section(R, load_hla(args.hba))
+    paralog_done = paralog_section(R, load_hla(args.paralog))
 
     # PGx
     R.h("<h2>7. Pharmacogenomics</h2><p class='small'>Single-nucleotide star alleles of CPIC genes, read at fixed "
@@ -6038,9 +6117,12 @@ def build(args):
         + "structural variants, repeat expansions (e.g. FMR1, HTT, C9orf72), mitochondrial DNA variants, deep intronic and most "
         "regulatory variants, low-level mosaicism, methylation/imprinting defects, variants in segmental duplications "
         "and pseudogene regions (e.g. " + ("" if smn_done else "SMN1/SMN2, ") + ("" if hba_done else "HBA1/HBA2, ")
-        + "CYP21A2, PMS2 exons 11-15, GBA1"
-        + ("; " + " and ".join(x for x, d in (("SMN1 copy number", smn_done), ("alpha-globin genes", hba_done)) if d)
-           + ": section 6" if smn_done or hba_done else "") + "), and genes or exons with low coverage. "
+        + ", ".join([g for g in ("CYP21A2",) if g not in paralog_done] + ["PMS2 exons 11-15"]
+                    + [g for g in ("GBA1",) if g not in paralog_done])
+        + ("; " + " and ".join(x for x, d in (("SMN1 copy number", smn_done), ("alpha-globin genes", hba_done),
+                                               ("the pseudogene-derived alleles of " + " and ".join(sorted(paralog_done)),
+                                                paralog_done)) if d)
+           + ": section 6" if smn_done or hba_done or paralog_done else "") + "), and genes or exons with low coverage. "
         "A negative report does not exclude a genetic diagnosis.</li>")
     R.h("<li>The automated ACMG/AMP class uses only the evidence a VCF and the knowledge files support. Functional "
         "studies (PS3/BS3)" + (" other than calibrated MaveDB assays" if args.mave else "") + ", case counts (PS4), segregation (PP1/BS4), an alternative cause (BP5)"
@@ -6185,7 +6267,9 @@ def build(args):
                          "the exons (deep intronic and regulatory), methylation and imprinting defects, genes with "
                          "near-identical copies (e.g. " + ("" if smn_done else "SMN1/SMN2, ")
                          + ("" if hba_done else "alpha-globin genes HBA1/HBA2, ")
-                         + "CYP21A2, PMS2, GBA1)" + ("" if cyp2d6_done else ", CYP2D6 copy number")
+                         + ", ".join([g for g in ("CYP21A2",) if g not in paralog_done] + ["PMS2"]
+                                     + [g for g in ("GBA1",) if g not in paralog_done]) + ")"
+                         + ("" if cyp2d6_done else ", CYP2D6 copy number")
                          + ("" if args.cnv_calls and not cnv_status else ", copy-number changes")
                          + ("" if args.mosaic_tsv else ", low-level mosaicism")
                          + ", and single-exon deletions or duplications"}
@@ -6350,6 +6434,8 @@ def main(argv=None):
     ap.add_argument("--identity", help="wes_identity summary (JSON): DNA contamination, kinship with other samples")
     ap.add_argument("--smn", help="wes_smn summary (JSON): SMN1/SMN2 copy number (spinal muscular atrophy, carrier)")
     ap.add_argument("--hba", help="wes_hba summary (JSON): alpha-globin gene copies (alpha-thalassaemia, carrier)")
+    ap.add_argument("--paralog", help="wes_paralog summary (JSON): CYP21A2 and GBA1 disease alleles from their "
+                    "pseudogenes (gene conversions, fusions)")
     ap.add_argument("--cyp2d6", help="wes_cyp2d6 summary (JSON): CYP2D6 copy number (deletion, duplication)")
     ap.add_argument("--panels", help="PanelApp snapshot (data/build_panelapp.py): gene panels of Genomics England and "
                                      "PanelApp Australia")
