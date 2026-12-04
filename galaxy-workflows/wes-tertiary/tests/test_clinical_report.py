@@ -1102,7 +1102,7 @@ def test_smn_copy_number():
     assert ("smn_carrier", "SMN1") in {(r["category"], r["gene"]) for r in rows}
     plain = " ".join(open(txt).read().split())
     assert "Carrier of spinal muscular atrophy: one copy of the SMN1 gene (1 copies; SMN2 2 copies" in plain
-    assert "e.g. HBA1/HBA2, CYP21A2, PMS2 exons 11-15, GBA1, STRC; SMN1 copy number: section 6" in html, "SMN1 no longer 'not detected'"
+    assert "e.g. HBA1/HBA2, CYP21A2, PMS2 exons 11-15, GBA1, STRC, NCF1; SMN1 copy number: section 6" in html, "SMN1 no longer 'not detected'"
     rows, html = run_report(["--smn", os.path.join(DATA, "smn_absent.json"), "--summary-txt", txt])
     assert "<b>No SMN1 copy detected</b>" in html and ("smn_absent", "SMN1") in {(r["category"], r["gene"]) for r in rows}
     assert "No copy of the SMN1 gene was detected" in " ".join(open(txt).read().split())
@@ -1168,7 +1168,7 @@ def test_alpha_globin_genes():
     assert ("hba_trait", "HBA1/HBA2") in {(r["category"], r["gene"]) for r in rows}
     plain = " ".join(open(txt).read().split())
     assert "Alpha-thalassaemia trait: 2 alpha-globin genes; HBQ1 deleted on one chromosome (cis)" in plain
-    assert "e.g. SMN1/SMN2, CYP21A2, PMS2 exons 11-15, GBA1, STRC; alpha-globin genes: section 6" in html
+    assert "e.g. SMN1/SMN2, CYP21A2, PMS2 exons 11-15, GBA1, STRC, NCF1; alpha-globin genes: section 6" in html
     rows, html = run_report(["--hba", os.path.join(DATA, "hba_carrier.json"), "--summary-txt", txt])
     assert ("hba_carrier", "HBA1/HBA2") in {(r["category"], r["gene"]) for r in rows}
     assert "Silent carrier of alpha-thalassaemia: 3 alpha-globin genes" in " ".join(open(txt).read().split())
@@ -1190,15 +1190,15 @@ def test_pseudogene_alleles():
     assert "CYP21A2: one copy of c.293-13C>G (carrier), a disease allele copied from the pseudogene CYP21A1P" in plain
     assert "GBA1 (Gaucher disease; one copy raises the risk of Parkinson disease): no pseudogene-derived disease allele at the 12 sites assessed (alleles copied from the pseudogene GBAP1)" in plain
     assert "This screen finds only half to three quarters of the carriers of these alleles, so it does not rule them out." in plain
-    assert "PMS2 exons 11-15, STRC; the pseudogene-derived alleles of CYP21A2 and GBA1: section 6" in html
+    assert "PMS2 exons 11-15, STRC, NCF1; the pseudogene-derived alleles of CYP21A2 and GBA1: section 6" in html
     rows, html = run_report(["--paralog", os.path.join(DATA, "paralog_both.json"), "--summary-txt", txt])
     assert "GBA1: disease allele on both chromosomes at c.1448T&gt;C (p.Leu483Pro)</b>, consistent with Gaucher" in html
     assert ("paralog_affected", "GBA1") in {(r["category"], r["gene"]) for r in rows}
-    assert "CYP21A2, PMS2 exons 11-15, STRC; the pseudogene-derived alleles of GBA1: section 6" in html, "CYP21A2 not assessed"
+    assert "CYP21A2, PMS2 exons 11-15, STRC, NCF1; the pseudogene-derived alleles of GBA1: section 6" in html, "CYP21A2 not assessed"
     plain = " ".join(open(txt).read().split())
     assert "GBA1: disease allele on both chromosomes at c.1448T>C (p.Leu483Pro) (disease alleles copied" in plain
     _, html = run_report()
-    assert "Not analysed: no wes_paralog summary given" in html and "CYP21A2, PMS2 exons 11-15, GBA1, STRC)" in html
+    assert "Not analysed: no wes_paralog summary given" in html and "CYP21A2, PMS2 exons 11-15, GBA1, STRC, NCF1)" in html
 
 
 def test_pms2_exons_11_15():
@@ -1212,7 +1212,7 @@ def test_pms2_exons_11_15():
             "together with their copy PMS2CL: no ClinVar disease-causing variant, and no exon missing.") in plain
     assert f"In testing this screen found {rep.PMS2_SENSITIVITY}, so it does not rule them out." in plain
     # PMS2 leaves the list of what is not detected; the other genes stay
-    assert "e.g. SMN1/SMN2, HBA1/HBA2, CYP21A2, GBA1, STRC; PMS2 exons 11-15, read together with PMS2CL: section 5" in html
+    assert "e.g. SMN1/SMN2, HBA1/HBA2, CYP21A2, GBA1, STRC, NCF1; PMS2 exons 11-15, read together with PMS2CL: section 5" in html
     rows, html = run_report(["--pms2", os.path.join(DATA, "pms2_variant.json"), "--summary-txt", txt])
     cats = [r["category"] for r in rows if r["category"].startswith("pms2_")]
     assert cats == ["pms2_variant", "pms2_exon_loss"]
@@ -1241,3 +1241,23 @@ def test_strc_copy_number():
     plain = " ".join(open(txt).read().split()).replace("STRC- related", "STRC-related")   # wrapped at the hyphen
     assert ("No intact copy of the STRC gene was detected (STRC 0 copies; CATSPER2 0 copies): consistent with "
             "STRC-related hearing loss (DFNB16, usually mild to moderate); CATSPER2 is missing too") in plain
+
+
+def test_ncf1_gt():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--ncf1", os.path.join(DATA, "ncf1_normal.json"), "--summary-txt", txt])
+    sec = html.split("<h3>NCF1 c.75_76delGT (chronic granulomatous disease), read together with NCF1B and NCF1C</h3>")[1]
+    sec = sec.split("<h")[0]
+    assert "kit reference (40 exomes)" in sec and rep.NCF1_VALIDATION in html.replace("&#x27;", "'")
+    assert [r["category"] for r in rows if r["category"].startswith("ncf1_")] == ["ncf1_screen"]
+    plain = " ".join(open(txt).read().split())
+    assert ("Chronic granulomatous disease carrier screening of NCF1 c.75_76delGT: 2 of the usual 2 NCF1 copies with "
+            "the GT, so not a carrier of that deletion") in plain
+    # NCF1 leaves the list of what is not detected
+    assert "STRC, NCF1;" not in html and "NCF1 c.75_76delGT: section 6" in html
+    rows, html = run_report(["--ncf1", os.path.join(DATA, "ncf1_absent.json"), "--summary-txt", txt])
+    assert [r["category"] for r in rows if r["category"].startswith("ncf1_")] == ["ncf1_affected"]
+    assert "<b>No NCF1 copy with the GT detected</b>" in html
+    plain = " ".join(open(txt).read().split())
+    assert ("No copy of NCF1 with the GT at c.75_76 was detected (0 of the usual 2 NCF1 copies with the GT): "
+            "consistent with NCF1 c.75_76delGT on both chromosomes") in plain

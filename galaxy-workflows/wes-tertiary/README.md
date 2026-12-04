@@ -976,6 +976,50 @@ on the other (looks like two copies).
 | *STRC copy number* (JSON) | per gene: read pairs, gene-base share, the depth, share, mean and total estimates, the call and its status |
 | *STRC differing sites* | every differing site: gene, exon, gene-base, pseudogene-base and other read pairs |
 
+## 4t. NCF1 c.75_76delGT (chronic granulomatous disease), read together with NCF1B and NCF1C
+
+NCF1 (p47-phox) and its two pseudogenes NCF1B and NCF1C lie in the Williams-Beuren repeats of chromosome 7 (NCF1C
+1.5 Mb to the left, NCF1B 0.4 Mb to the right), 98-99 % identical over the gene. The pseudogenes lack a GT at the
+start of exon 2 (c.75_76delGT, p.Tyr26fs). Most autosomal recessive chronic granulomatous disease (CGD; recurrent bacterial and fungal infections,
+about a quarter of all CGD) is that deletion in NCF1 on both chromosomes, put there by recombination with a
+pseudogene. Normally 2 of the 6 NCF1-like copies carry the GT (NCF1 on both chromosomes); a carrier has 1, an affected
+person none. Exome reads there get mapping quality 0, so the variant caller does not see the deletion.
+
+The **NCF1 c.75_76delGT** tool (`tools/wes_ncf1`, in the FASTQ workflow) works on the aligned reads:
+- **Pooling.** Every read of the three copies (all mapping qualities; no duplicate, secondary, supplementary or
+  failed reads) is realigned with minimap2 to NCF1 alone (`data/ncf1_block.fa`, GRCh38 chr7:74,770,001-74,792,000).
+- **Differing sites.** At each place in the coding exons +- 20 bp where a pseudogene's reference sequence differs
+  (`data/ncf1_sites.tsv`, built with `build_data.py`: 13 sites) the read pairs with NCF1's sequence and with a
+  pseudogene's are counted. A site is the sequence between two anchor bases identical in all three copies; the GT
+  deletion is widened over its GTGT repeat (NCF1 GTGT, pseudogenes GT), so a read counts the same wherever its
+  aligner put the gap.
+- **GT copies** (with a kit reference): the depth estimate (2 x the GT read pairs / the median depth of control exons
+  / the kit's value), the share estimate (2 x the share of GT read pairs / the kit's share, used) or their mean.
+  Called one below 1.4 (chosen on the tuning half; section 7), none below 0.5, three or more above 2.5. A call needs
+  enough read pairs at the site that binomial noise puts a person with two GT copies, and a carrier, on the wrong
+  side of 1.4 with under 1 % probability: about 120 at a kit share of 0.44, 170 at 1/3 (`needed_pairs`). Three or
+  more usually means a pseudogene carries the GT (19 of 360 assembly haplotypes): not a carrier sign.
+
+It needs a **kit reference**, built once from at least 20 of the laboratory's exomes of the same capture kit:
+
+```
+python3 tools/wes_ncf1/wes_ncf1.py --build-reference ncf1_kit.tsv exome1.bam exome2.bam ...
+```
+
+Give it to the FASTQ workflow (input *NCF1 kit reference*); the VCF workflow takes the tool's JSON (input *NCF1
+c.75_76delGT*). Without a kit reference, or with fewer than 20 exomes in it, nothing is called (the read counts are
+still given) and the report says so. The report shows the result in section 6 (carrier status) with an alert box when
+no GT copy is found, and the plain-language summary states it with its confidence and the confirmation needed (a
+gene-specific test of the GT ratio, and a neutrophil function test). **Not detected:** other NCF1 variants (the
+variant calls, which miss many of them); which locus carries a GT: a pseudogene carrying the GT counts as a GT copy,
+so a person with the deletion on both NCF1 copies and such a pseudogene looks like a carrier; deletions of the whole
+Williams-Beuren region.
+
+| Output | Content |
+|---|---|
+| *NCF1 c.75_76delGT* (JSON) | read pairs at the site and with the GT, GT share, the depth, share and mean estimates, the call and its status |
+| *NCF1 differing sites* | every site: exon, anchors, NCF1 and pseudogene sequences, read pairs with each and other |
+
 ## 5. Filters and how to change them
 
 Both filters are workflow parameters, so you can change them on the run form without editing the workflow.
@@ -1930,6 +1974,58 @@ summary, and all 343 finding rows are stated.
   conversions can cover a few exons only.
 - **Few real carriers.** Only three people of 104 carry a deletion (one held out), so the sensitivity rests mostly on
   simulated carriers. 1000 Genomes exomes come from several kits and centres; a laboratory's own kit is more uniform.
+
+### NCF1 c.75_76delGT (wes_ncf1 0.1.0, report 0.32.0)
+
+**Truth**: the HPRC release 2 phased assemblies again (`tests/ncf1_truth.py`). NCF1 and its pseudogenes lie in the
+Williams-Beuren repeats, which invert between haplotypes, so for each haplotype the contig spanning GRCh38
+chr7:73,100,000-75,260,000 (all three copies) was cut out; where no contig spans it (the assemblies often break in
+these repeats), three windows were used instead, each copy +- 30 kb, and the haplotype counted only if a contig spans
+all three. The NCF1 block was aligned to the piece (minimap2 asm20) to find every NCF1-like copy and its sequence at
+the c.75_76 site. 360 of 462 haplotypes had truth (208 from one contig, 152 from three windows). Copies with the GT
+per haplotype: 1 (341), 2 (19, a pseudogene carrying the GT); none had 0, so no real deletion carrier is in the panel.
+Two haplotypes have a third copy with GC instead of GT (counted as neither), one has four NCF1-like copies.
+
+**Exomes**: the people of the pseudogene panel with truth on both haplotypes (72), split by sorted position into a
+tuning and a held-out half (36 each), and the other exomes of the panel as kit pool (368 in all); each person was
+calibrated against the 20 pool exomes (never itself, never a held-out exome) with the most similar control-exon depth
+profile (`tests/ncf1_eval.py`). **Simulated alleles**, in people with two GT copies: a carrier (half of the GT read
+pairs at the site turned into pseudogene pairs: one NCF1 copy converted) and an affected person (all of them turned).
+Settings were chosen on the tuning half by a rule fixed before scoring: no person with two copies called a carrier
+(at most 2 %), then the most simulated carriers and affected people found (an exome not called counts as not
+found), then the most people called. Chosen: the share estimate, one copy below 1.4, with the read-pair floor below.
+
+| Held out (36 people) | wes_ncf1 | Workflow before (variant caller) |
+|---|---|---|
+| People called (enough read pairs) | 28 of 36 (the other 8 have 77-114 pairs at the site, under the floor; their estimates 1.55-2.08) | — (the deletion is invisible: reads of exon 2 get mapping quality 0) |
+| GT copies exact (2 / 3+) | **28 of 28** (26 / 2) | — |
+| People with two or more GT copies called carriers | **0 of 28** | — |
+| Simulated carriers / affected people found | **26 / 26 of 26 called** (34 / 34 of all 34 before the floor) | none |
+| Real carriers | none in the panel | — |
+| Time; memory | remote slice 32 s (median); tool 2.3 s; under 100 MB per evaluation worker, 18 MB for the tool | — |
+
+The tuning half: 23 of 36 called, all 23 exact (21 with two copies, 2 with three), none called a carrier; 21 of 21
+simulated carriers and affected people found. The three estimates at one copy below 1.4 (tuning half; people called,
+normal called carriers, simulated found of all 64): depth 23/36, 0, 41; share 23/36, 0, 42; mean 23/36, 0, 42.
+
+**The workflow's kit** (GIAB IDT exomes, leave-one-out kit references from the other six): only 40-70 read pairs at
+the site (about 120 needed at their GT share of 0.44), so these exomes are not called even with a full kit; the share
+estimates ranged 1.21-2.54 (HG001 1.21, HG006 2.54), which is the noise the floor guards against. 0.8 s and 18 MB per
+slice. In Galaxy (release 0.33), on the whole HG001 BAM with that demonstration kit: the tool job 6 s, 45 read pairs
+at the site (121 needed), no call; the VCF workflow given its JSON ran 16 jobs in 837 s (report 39 s), section 6
+states that NCF1 was not assessed and why, NCF1 stays in the "not detected" list of the report and of the
+plain-language summary, and all 343 finding rows are stated.
+
+**Disclosed changes.**
+- **Read-pair floor.** The grid's minimum read pairs (10-40) could not be tested: every panel exome has more. The
+  first choice (share, 1.5, 10 pairs: held out 36 of 36 exact, 68 of 68 simulated found) would have called GIAB HG001
+  a carrier at 45 read pairs. After seeing this, a binomial floor was added (`needed_pairs`: a normal person above
+  the cut-off with 99 % probability) and the settings chosen again (share, 1.2: all called); since that floor shrinks
+  as the cut-off falls, it was made symmetric (a carrier below the cut-off with 99 % probability too) and the
+  settings chosen a third time, giving the ones above.
+- **No real carrier.** Sensitivity rests on simulations, which thin real counts and do not realign reads.
+- **Which locus.** The truth and the tool count GT copies wherever they lie: a person with the deletion on both NCF1
+  copies and a GT-carrying pseudogene (about 5 % of haplotypes carry one) would read as a carrier.
 
 ### SMA and alpha-thalassaemia couple risks (wes_couple 0.2.0)
 
