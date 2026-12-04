@@ -154,6 +154,8 @@ struct Band {
   int64_t lo = 0;
   int B = 0;
 };
+inline int window_search_impl(const IndexView& ix, const uint8_t* rd, int L, int64_t smin, int64_t smax,
+                              int wq, int need, PairScratch& sc, Band* out, int* thr);
 // Memoised window_search: a per-thread direct-mapped cache of recent results.
 // The slot is chosen by a hash, but a hit requires an EXACT key match (read
 // bytes, L, smin, smax, wq, need), so the returned score/band/threshold are
