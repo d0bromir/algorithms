@@ -33,20 +33,20 @@ run() {  # mode tool rep command...
 }
 # warm the page cache
 cat sub_1.fq sub_2.fq > /dev/null
-$C map "$IDX" "$O/warmup.fq" -t 64 --intervals -o /dev/null -u /dev/null 2>/dev/null
+$C map "$IDX" "$O/warmup.fq" -t 64 --intervals -o /dev/null 2>/dev/null
 $BIN/minibwa map -t 64 "$B/idx/minibwa" "$O/warmup.fq" > /dev/null 2>&1
 $BIN/bwa-mem2 mem -t 64 "$B/idx/bwa-mem2" "$O/warmup.fq" > /dev/null 2>&1
 
 echo "== $(date +%T) single-end"
 for rep in 1 2 3; do
-  run single-end certa-iv $rep "'$C' map '$IDX' sub_1.fq -t 64 --intervals -o /dev/null -u /dev/null 2>/dev/null"
+  run single-end certa-iv $rep "'$C' map '$IDX' sub_1.fq -t 64 --intervals -o /dev/null 2>/dev/null"
   run single-end minibwa $rep "'$BIN/minibwa' map -t 64 '$B/idx/minibwa' sub_1.fq > /dev/null 2>&1"
   run single-end bwa-mem2 $rep "'$BIN/bwa-mem2' mem -t 64 '$B/idx/bwa-mem2' sub_1.fq > /dev/null 2>&1"
   run single-end strobealign $rep "'$BIN/strobealign' -t 64 --use-index '$B/idx/ref.fa' sub_1.fq > /dev/null 2>&1"
 done
 echo "== $(date +%T) paired"
 for rep in 1 2 3; do
-  run paired certa-iv $rep "'$C' map '$IDX' sub_1.fq sub_2.fq -t 64 --intervals -o /dev/null -u /dev/null -U /dev/null 2>/dev/null"
+  run paired certa-iv $rep "'$C' map '$IDX' sub_1.fq sub_2.fq -t 64 --intervals -o /dev/null 2>/dev/null"
   run paired minibwa $rep "'$BIN/minibwa' map -t 64 '$B/idx/minibwa' sub_1.fq sub_2.fq > /dev/null 2>&1"
   run paired bwa-mem2 $rep "'$BIN/bwa-mem2' mem -t 64 '$B/idx/bwa-mem2' sub_1.fq sub_2.fq > /dev/null 2>&1"
 done
@@ -54,7 +54,7 @@ echo "== $(date +%T) --bio reference (single-end, 1 rep)"
 run single-end certa-bio 1 "'$C' map '$IDX' sub_1.fq -t 64 --bio -o /dev/null -u /dev/null 2>/dev/null"
 
 echo "== $(date +%T) perf profile (paired interval)"
-$PIN perf record -g -o "$O/perf.data" -- "$C" map "$IDX" sub_1.fq sub_2.fq -t 64 --intervals -o /dev/null -u /dev/null -U /dev/null > /dev/null 2>"$O/perf.log" \
+$PIN perf record -g -o "$O/perf.data" -- "$C" map "$IDX" sub_1.fq sub_2.fq -t 64 --intervals -o /dev/null > /dev/null 2>"$O/perf.log" \
   && perf report -i "$O/perf.data" --stdio --no-children 2>/dev/null | head -60 > "$O/profile.txt" \
   || echo "perf unavailable: $(cat "$O/perf.log" | head -3)"
 rm -f "$O/warmup.fq" "$O/t.txt"
