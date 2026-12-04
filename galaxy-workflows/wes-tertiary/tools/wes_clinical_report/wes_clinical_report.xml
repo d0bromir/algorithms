@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.32.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.33.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -189,6 +189,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $ncf1:
         --ncf1 '$ncf1'
     #end if
+    #if $sv:
+        --sv '$sv'
+    #end if
     #if $paralog:
         --paralog '$paralog'
     #end if
@@ -342,6 +345,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="The summary of the STRC tool (wes_strc): STRC and CATSPER2 gene copies (hearing loss DFNB16; deafness-infertility syndrome), in section 6."/>
         <param name="ncf1" type="data" format="json" optional="true" label="NCF1 c.75_76delGT (wes_ncf1 JSON)"
                help="The summary of the NCF1 tool (wes_ncf1): NCF1 copies with the GT at c.75_76 (chronic granulomatous disease; carrier), in section 6."/>
+        <param name="sv" type="data" format="json" optional="true" label="Structural variants (wes_sv JSON)"
+               help="The summary of the structural-variant tool (wes_sv on wes_manta's calls): deletions, duplications, insertions, inversions and translocations with a breakpoint near the exons, and retrocopies, in section 4."/>
         <param name="paralog" type="data" format="json" optional="true" label="Pseudogene-derived alleles (wes_paralog JSON)"
                help="The summary of the pseudogene-allele tool (wes_paralog): CYP21A2 (congenital adrenal hyperplasia) and GBA1 (Gaucher, Parkinson risk) gene conversions and fusions, in section 6."/>
         <param name="pms2" type="data" format="json" optional="true" label="PMS2 exons 11-15 (wes_pms2 JSON)"
@@ -470,16 +475,19 @@ python3 '$__tool_directory__/wes_clinical_report.py'
             <param name="mother_cnv" value="mother_cnv.tsv" ftype="tabular"/>
             <param name="father_cnv" value="father_cnv.tsv" ftype="tabular"/>
             <param name="affected_parents" value="none"/>
+            <param name="sv" value="sv_hg002.json" ftype="json"/>
             <output name="report" ftype="html">
                 <assert_contents>
                     <has_text text="4. Copy-number variants and chromosome dosage"/>
                     <has_text text="Down syndrome"/>
+                    <has_text text="deletion 13:19,173,946-19,174,718, 772 bp"/>
                 </assert_contents>
             </output>
             <output name="findings" ftype="tabular">
                 <assert_contents>
                     <has_text_matching expression="\tcnv_pathogenic\tBRCA2\t13\t32315001\t\t&lt;DEL&gt;\t"/>
                     <has_text_matching expression="\tPAH\t.*possible compound heterozygote"/>
+                    <has_text_matching expression="\tsv_retrocopy\tTYRO3\t"/>
                 </assert_contents>
             </output>
         </test>
@@ -575,7 +583,9 @@ at sites where the parents are opposite homozygotes) or of the X chromosomes in 
    gene, a deletion plus a small variant in a recessive gene: compound heterozygote, hemizygous when the variant
    lies inside the deletion and looks homozygous); the parents' read depth at each CNV; immunoglobulin/T-cell
    receptor loci flagged (somatic rearrangement); whole-chromosome gains and losses and the sex-chromosome
-   complement (trisomy 21/18/13, XXY, 45,X, XXX, XYY).
+   complement (trisomy 21/18/13, XXY, 45,X, XXX, XYY). With the *wes_sv* summary: structural variants from split
+   and discordant reads (Manta) with a breakpoint near the exons, of interest (rare, high confidence, touching a
+   coding exon) or for review, and retrocopies.
 5. ACMG SF v3.3 secondary findings (84 genes, gene-specific rules).
 6. Carrier status for recessive conditions.
 7. Pharmacogenomics: CPIC genes with single-nucleotide star alleles (CYP2C19, CYP2C9, VKORC1, CYP4F2, SLCO1B1,

@@ -5,6 +5,7 @@
 
 Only the standard library is needed; the BAM/reference features (samtools) are not exercised here.
 """
+import collections
 import csv
 import importlib.util
 import json
@@ -1241,6 +1242,30 @@ def test_strc_copy_number():
     plain = " ".join(open(txt).read().split()).replace("STRC- related", "STRC-related")   # wrapped at the hyphen
     assert ("No intact copy of the STRC gene was detected (STRC 0 copies; CATSPER2 0 copies): consistent with "
             "STRC-related hearing loss (DFNB16, usually mild to moderate); CATSPER2 is missing too") in plain
+
+
+def test_sv():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--sv", os.path.join(DATA, "sv_hg002.json"), "--summary-txt", txt])
+    sec = html.split("<h3>Structural variants from split and discordant reads</h3>")[1].split("<h2>")[0]
+    assert "129 of 174 calls" in sec and "6 other exomes of the kit" in sec
+    assert "<h4>Of interest (1)</h4>" in sec and "deletion 13:19,173,946-19,174,718, 772 bp" in sec
+    assert "<h4>Other calls touching coding exons (57)</h4>" in sec
+    assert "<b>TYRO3</b>" in sec and "Retrocopies" in sec
+    cats = collections.Counter(r["category"] for r in rows if r["category"].startswith("sv_"))
+    assert cats == {"sv_of_interest": 1, "sv_review": 57, "sv_retrocopy": 3}
+    plain = " ".join(open(txt).read().split())
+    assert ("A structural variant from split and discordant reads: deletion 13:19,173,946-19,174,718, 772 bp "
+            "(heterozygous; TUBA3C 1 of 5 coding exons; ") in plain
+    assert "57 other structural-variant calls touching coding exons" in plain
+    assert "Retrocopies (" in plain and "PABPC1, PRKRA, TYRO3." in plain
+    # structural variants are now (partly) assessed: the limitations say how much
+    assert "most structural variants (section 4 finds about 1 in 7" in html
+    # without a summary: not analysed, and the limitations say structural variants are not detected
+    rows, html = run_report([])
+    assert "Not analysed: no wes_sv summary given" in html
+    assert "structural variants, repeat expansions" in html
+    assert not [r for r in rows if r["category"].startswith("sv_")]
 
 
 def test_ncf1_gt():

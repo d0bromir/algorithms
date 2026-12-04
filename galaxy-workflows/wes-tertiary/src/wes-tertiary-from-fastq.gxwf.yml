@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.33"
+release: "0.34"
 license: MIT
 tags:
   - WES
@@ -441,6 +441,15 @@ inputs:
       README section 4t). Without it NCF1 copies with the GT at c.75_76 are not called (the read counts are still
       given).
     position: {left: 0, top: 7540}
+  "SV kit reference (wes_sv)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Built once from Manta calls (wes_manta) of at least 3 of the laboratory's other exomes of this capture kit
+      (wes_sv.py --build-reference, README section 4u). Without it, structural variants recurrent in the laboratory's
+      exomes (most likely artefacts) are not flagged.
+    position: {left: 0, top: 7680}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -531,6 +540,12 @@ outputs:
     outputSource: ncf1_gt/summary
   ncf1_sites:
     outputSource: ncf1_gt/sites
+  manta_calls:
+    outputSource: sv_manta/diploid
+  sv_summary:
+    outputSource: sv_calls/summary
+  sv_table:
+    outputSource: sv_calls/calls
   mosaic_calls:
     outputSource: mosaic_scan/calls
   mosaic_summary:
@@ -1059,6 +1074,36 @@ steps:
       summary: {rename: "NCF1 c.75_76delGT"}
       sites: {rename: "NCF1 differing sites"}
 
+  sv_manta:
+    doc: >-
+      Structural variants from split and discordant reads: Manta 1.6.0 in exome mode on the whole BAM (local tool
+      tools/wes_manta).
+    tool_id: wes_manta
+    tool_version: 1.6.0+galaxy0
+    position: {left: 1340, top: 2600}
+    in:
+      bam: mark_duplicates/outFile
+      reference: "Reference genome (FASTA)"
+    out:
+      diploid: {rename: "Manta structural variants"}
+
+  sv_calls:
+    doc: >-
+      Manta's calls near the capture targets, filtered (support, quality, retrocopies) and annotated with genes and
+      coding exons, gnomAD-SV frequency, tandem repeats, segmental duplications and the kit reference (local tool
+      tools/wes_sv).
+    tool_id: wes_sv
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1600, top: 2600}
+    in:
+      vcf: sv_manta/diploid
+      targets: "Exome target regions (BED)"
+      exons: "Coding regions (BED)"
+      kit: "SV kit reference (wes_sv)"
+    out:
+      summary: {rename: "Structural variants (summary)"}
+      calls: {rename: "Structural variants (calls)"}
+
   y_haplogroup:
     doc: >-
       Y-chromosome haplogroup with Yleaf (YFull and ISOGG trees) from the Y reads, after a Y/X read-ratio check
@@ -1143,6 +1188,7 @@ steps:
       "PMS2 exons 11-15 (wes_pms2 JSON)": pms2_exons/summary
       "STRC copy number (wes_strc JSON)": strc_copies/summary
       "NCF1 c.75_76delGT (wes_ncf1 JSON)": ncf1_gt/summary
+      "Structural variants (wes_sv JSON)": sv_calls/summary
       "Sample identity (wes_identity JSON)": sample_identity/summary
       "Repeat sizes (wes_repeats TSV)": repeat_sizing/repeats
       "Repeat summary (wes_repeats JSON)": repeat_sizing/summary

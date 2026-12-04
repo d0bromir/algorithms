@@ -1,0 +1,83 @@
+<tool id="wes_sv" name="Structural variants near exons" version="0.1.0+galaxy0" profile="23.0">
+    <description>Manta's split and discordant reads filtered, with genes, gnomAD-SV frequency and retrocopies</description>
+    <requirements>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_sv.py' --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+python3 '$__tool_directory__/wes_sv.py'
+    --vcf '$vcf'
+    --targets '$targets'
+    --exons '$exons'
+    #if $kit:
+        --kit-reference '$kit'
+    #end if
+    --tsv '$calls'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="vcf" type="data" format="vcf,vcf_bgzip" label="Manta diploid SVs" help="wes_manta's output (Manta 1.6.0 in exome mode on the sample's BAM)."/>
+        <param name="targets" type="data" format="bed" label="Capture targets (BED)" help="Calls with a breakpoint within 150 bp of a target are assessed."/>
+        <param name="exons" type="data" format="bed" label="Coding exons (BED: chrom, start, end, gene)" help="The workflow's canonical coding-exon BED."/>
+        <param name="kit" type="data" format="tabular" optional="true" label="SV kit reference"
+               help="Built once from Manta calls of at least 3 of the laboratory's other exomes of the same capture kit (wes_sv.py --build-reference kit.tsv a.vcf.gz b.vcf.gz ..., README section 4u). A call made in 2 or more of them is marked recurrent (most likely an artefact), not of interest."/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="calls" format="tabular" label="${tool.name} on ${on_string}: calls"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- Manta calls of the HG002 IDT exome; targets and coding exons of chr13:18.9-19.5 Mb and
+                 chr15:41.4-41.8 Mb; kit reference from six other GIAB IDT exomes (HG002's parents left out). HG002 is
+                 heterozygous for a 772-bp deletion of a TUBA3C coding exon (GIAB v5.0q) and carries a retrocopy of
+                 TYRO3. -->
+            <param name="vcf" value="sv_manta.vcf.gz" ftype="vcf_bgzip"/>
+            <param name="targets" value="sv_targets.bed" ftype="bed"/>
+            <param name="exons" value="sv_cds.bed" ftype="bed"/>
+            <param name="kit" value="sv_kit.tsv" ftype="tabular"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="deletion 13:19,173,946-19,174,718, 772 bp"/>
+                    <has_text text="&quot;gene&quot;: &quot;TYRO3&quot;"/>
+                    <has_text text="&quot;kit_exomes&quot;: 6"/>
+                </assert_contents>
+            </output>
+            <output name="calls" ftype="tabular">
+                <assert_contents>
+                    <has_text text="retrocopy of TYRO3"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Takes Manta's structural-variant calls of an exome (wes_manta) and keeps those with a breakpoint within 150 bp of a
+capture target, Manta's filter PASS, quality at least 50 and at least 2 supporting read pairs or split reads. For each
+it names the genes and coding exons touched, the gnomAD-SV v4.1 frequency, and whether a breakpoint lies in a
+segmental duplication or tandem repeat (GIAB stratifications).
+
+**Retrocopies**: deletions that cut out exactly an intron (both ends at exon edges of one gene) are not deletions:
+the person carries a processed copy of that gene's mRNA elsewhere in the genome, whose reads align across the gene's
+introns. Such genes are listed as retrocopies (common, usually harmless polymorphisms), with the other calls inside
+them.
+
+**Of interest**: rare (gnomAD-SV below 1 %), high confidence (not in a segmental duplication, precise, at most 1 Mb),
+outside tandem repeats, not recurrent in the kit, and touching a coding exon. The other coding calls are listed for
+review.
+
+Validation (README section 7): on GIAB HG002 (tuning) and HG005 (held out, phased-assembly truth) about 1 in 7 SVs
+with a breakpoint near the targets is found (most are tandem-repeat length changes and insertions, which short reads
+in exomes rarely resolve), and about 3 in 4 kept calls are true. Deletions spanning whole exons with breakpoints far
+from the targets are found by read depth (wes_cnv), not here. Every call needs confirmation by an independent method
+(PCR across the breakpoints, long reads, MLPA or microarray).
+
+**Outputs**: a JSON summary (for the clinical report) and a table of every assessed call with the reason it was not
+kept.
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1093/bioinformatics/btv710</citation>
+        <citation type="doi">10.1038/s41586-020-2287-8</citation>
+    </citations>
+</tool>

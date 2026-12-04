@@ -1020,6 +1020,61 @@ Williams-Beuren region.
 | *NCF1 c.75_76delGT* (JSON) | read pairs at the site and with the GT, GT share, the depth, share and mean estimates, the call and its status |
 | *NCF1 differing sites* | every site: exon, anchors, NCF1 and pseudogene sequences, read pairs with each and other |
 
+## 4u. Structural variants from split and discordant reads
+
+Deletions, duplications, insertions, inversions and translocations of 50 bp or more are invisible to the variant
+caller (it sees up to about 50 bp) and, below a few exons, to read depth (section 4 of the report, `wes_cnv`). Reads
+that span a breakpoint show them: a read split between the two sides, or a pair whose mates map too far apart, in the
+wrong orientation or on two chromosomes. Two tools in the FASTQ workflow use them:
+
+- **`wes_manta`** (`tools/wes_manta`) runs Manta 1.6.0 in exome mode (`configManta.py --exome`: no depth filters) on
+  the whole BAM and returns its diploid calls. No call regions are given (Manta needs them bgzipped, and its Python 2.7
+  environment cannot hold htslib); the reference index is made in the job by `faidx.py`.
+- **`wes_sv`** (`tools/wes_sv`, Python standard library only) keeps the calls with a breakpoint within 150 bp of a
+  capture target, Manta's filter PASS, Manta quality at least 50 and at least 2 supporting read pairs and split reads
+  (both chosen on HG002, section 7), and annotates each:
+  - **Genes**: the coding exons deleted or duplicated (k of the gene's n, from the canonical coding-exon BED; the BED
+    has no strand, so exons are counted, not numbered), or the exon or intron a breakpoint falls in.
+  - **gnomAD-SV v4.1** allele frequency (a site of the same kind with breakpoints within 200 bp and a size within a
+    factor 2), from `data/gnomad_sv_coding.tsv.gz`: the 278,667 of 2,154,486 sites within 1 kb of a canonical coding
+    exon.
+  - **Tandem repeats and segmental duplications** at a breakpoint (GIAB genome stratifications v3.6, the intervals
+    within 1 kb of a coding exon: `data/tandem_repeats_coding.bed.gz`, `data/segdups_coding.bed.gz`).
+  - **Confidence**: low in a segmental duplication, for imprecise calls and for deletions or duplications over 1 Mb.
+  - **Kit reference** (optional): the number of the laboratory's other exomes of the kit with the same call.
+  - **Retrocopies**: a deletion whose two ends are exon edges of one gene (to 10 bp) is not a deletion. The person
+    carries a processed copy of that gene's mRNA elsewhere in the genome (a retrocopy, a common polymorphism), whose
+    reads align across the gene's introns. Such genes are listed as retrocopies, and every other call inside them, or
+    a breakpoint joining them to elsewhere (the copy's insertion site), goes with them.
+
+Each kept call falls in one category: **of interest** (touches a coding exon, high confidence, gnomAD-SV below 1 %,
+called in fewer than 2 exomes of the kit reference, outside tandem repeats), or for review: *low confidence*,
+*common*, *recurrent in the kit* or *tandem repeat* (in that order); calls touching no coding exon are counted only.
+
+The kit reference is built once from Manta calls (wes_manta) of at least 3 of the laboratory's other exomes of the
+same capture kit (not relatives of the patients it will be used for):
+
+```
+python3 tools/wes_sv/wes_sv.py --build-reference sv_kit.tsv exome1.manta.vcf.gz exome2.manta.vcf.gz ...
+```
+
+Give it to the FASTQ workflow (input *SV kit reference*); the VCF workflow takes the tool's JSON (input *Structural
+variants*). The report shows the calls in section 4 after the CNVs (of interest; other calls touching coding exons;
+retrocopies), and the plain-language summary states them with their confidence and the confirmation needed (PCR
+across the breakpoints, long reads, MLPA or a microarray). The data files are rebuilt with
+`python3 tools/wes_sv/build_data.py --cds canonical_cds.bed` (streams the three sources once, 94 s).
+
+**Not detected:** most structural variants near the exons (section 7: about 1 in 7 found), above all tandem-repeat
+length changes and insertions over 100 bp; deletions of whole exons whose breakpoints lie far from the targets (read
+depth, `wes_cnv`, sees those); SVs in segmental duplications (called, but low confidence); mobile-element insertions
+as such.
+
+| Output | Content |
+|---|---|
+| *Manta structural variants* (VCF) | Manta's diploid calls of the whole BAM |
+| *Structural variants (summary)* (JSON) | counts, the calls of interest, the other coding calls with their category, retrocopies, the data used |
+| *Structural variants (calls)* | every call near a target: position, type, length, genotype, read support, quality, filter, kept or why not, genes and coding exons, effect, gnomAD-SV frequency, segmental duplication, tandem repeat, kit exomes with the call, confidence, category |
+
 ## 5. Filters and how to change them
 
 Both filters are workflow parameters, so you can change them on the run form without editing the workflow.
@@ -2027,6 +2082,77 @@ plain-language summary, and all 343 finding rows are stated.
 - **Which locus.** The truth and the tool count GT copies wherever they lie: a person with the deletion on both NCF1
   copies and a GT-carrying pseudogene (about 5 % of haplotypes carry one) would read as a carrier.
 
+### Structural variants (wes_manta 1.6.0, wes_sv 0.1.0, report 0.33.0)
+
+**Exomes**: the GIAB Google Brain IDT exomes of HG002 and HG005 (NovaSeq, 50x; public FASTQ), aligned and
+duplicate-marked as in the FASTQ workflow (bwa 158 s, MarkDuplicates 427 s per exome at 32 threads), Manta in exome
+mode on each. **Kit references**: Manta calls of the workflow's other GIAB IDT exomes (HG001-HG007, NA12891,
+NA12892), leaving out the sample and its parents: six exomes each.
+
+**Truth**: HG002 (tuning): the GIAB v5.0q structural-variant benchmark (VCF and benchmark regions). HG005 (held
+out): its HPRC release 2 phased assembly as the HPRC aligned it to GRCh38 (winnowmap), turned into SVs by
+`tests/sv_truth.py` (CIGAR gaps and the joins between a contig's alignments, both haplotypes; callable where each
+haplotype covers the reference exactly once). Checked first on HG002 (GIAB's dipcall alignment of its Q100
+assembly): it recovered 87.5 % of the v5.0q SVs near the targets, so true calls missing from the HG005 truth count as
+false and its precision is a lower bound. **Scored** (`tests/sv_eval.py`): truth SVs of at least 50 bp with a
+breakpoint within 150 bp of an IDT target, inside the truth's callable region; a call matches a truth SV of the same
+kind (deletion; insertion or duplication; inversion or translocation breakpoints match any kind) with breakpoints
+within 500 bp and a size within a factor 2. Deletions that span whole targets with both breakpoints away from them
+are counted apart (read depth finds those).
+
+**Settings**, chosen on HG002 by a rule fixed before scoring: precision at least 0.80, then the most truth SVs found,
+then the fewest false calls, over minimum support 2-15 reads and minimum Manta quality 0-400. No setting reached
+0.80 (the best 0.787 found 55 instead of 73), so the rule fell back to the most found: support 2, quality 50.
+
+| Near the IDT targets | HG002 (tuning) | HG005 (held out) |
+|---|---|---|
+| Manta PASS alone: found / truth; true, false calls (precision) | 73/546; 84, 50 (0.63) | 65/444; 74, 45 (0.62) |
+| **wes_sv**: found / truth (recall); true, false calls (precision) | **73/546 (13 %); 82, 27 (0.75)** | **63/444 (14 %); 72, 29 (0.71)** |
+| High-confidence calls | 64/546; 70, 19 (0.79) | 61/444; 69, 16 (0.81) |
+| Truth with at least 20 reads of depth | 56/305 (18 %); 0.71 | 49/243 (20 %); 0.69 |
+| Outside / in tandem repeats | 32/150 (21 %), 0.68 / 41/396 (10 %), 0.76 | 26/126 (21 %), 0.69 / 37/318 (12 %), 0.73 |
+| Deletions spanning whole targets (left to read depth) | 0/27 | 0/2 |
+| Calls touching coding exons: true of all | 24/40 | 17/34 |
+| Of interest | 1, true: TUBA3C deletion (772 bp, 1 of 5 coding exons) | 1, true: SLC22A1 deletion (1,442 bp) |
+| Review categories, true / false: recurrent in the kit; tandem repeat; common; low confidence | 7/6; 2/2; 5/1; 9/7 | 5/4; 2/1; 7/1; 2/11 |
+| Retrocopies | PABPC1, PRKRA, TYRO3 | MOSMO, PABPC1, PRKRA |
+| Time; memory | Manta 34 s at 32 threads (up to 124 s on a busy host), 1.5-1.9 GB; wes_sv 1.7 s, 240 MB | the same |
+
+**Recall by size** (found / truth near the targets, HG002; HG005):
+
+| Size | Deletions | Insertions and duplications |
+|---|---|---|
+| 50-99 bp | 20/99; 27/86 | 14/88; 10/77 |
+| 100-299 bp | 13/61; 9/57 | 5/114; 4/84 |
+| 300-999 bp | 12/37; 7/24 | 3/73; 1/64 |
+| 1-10 kb | 4/17; 4/11 | 0/40; 0/29 |
+| 10 kb or more | 2/9; 1/6 | 0/8; 0/1 |
+
+Most SVs near exons are tandem-repeat length changes (396 of 546 in HG002) and insertions, which short reads in
+exomes rarely resolve; outside tandem repeats about 1 in 5 is found. Deletions of 50-1,000 bp are found best.
+
+**In Galaxy** (release 0.34): both tools' tests pass (wes_manta 9 s, wes_sv 6 s). On the whole HG001 BAM wes_manta
+took 94 s and wes_sv 7 s (1.8 s of analysis) with a demonstration kit reference of HG002-HG007 (HG001's parents
+left out): 121 of 170 calls near the targets kept, 1 of interest (a heterozygous 1,137-bp deletion of an RGL3 coding
+exon, gnomAD-SV 0.0055), 52 coding calls for review, retrocopies of AP3S1, BOD1, FBRSL1, SKA3 and UQCR10. The VCF
+workflow given its JSON ran 16 jobs in 822 s (report 40 s); section 4 lists the calls, the limitations of the report
+and of the plain-language summary say how much is seen, and all 401 finding rows are stated.
+
+**Disclosed changes and choices.**
+- **Manta quality** was added to the grid after the first look at HG002 (the first grid had read support only).
+- **Kit filter.** Removing every call seen in the kit reference was tried first and dropped: it removed true SVs
+  shared by unrelated people. The kit now only moves a call from *of interest* to *recurrent in the kit* (2 or more
+  exomes, fixed, not tuned).
+- **Retrocopies and segmental duplications.** The intron-exact retrocopy rule and low confidence in segmental
+  duplications were added after seeing HG002's false calls (TYRO3, PRKRA, PABPC1).
+- **After seeing HG005.** The *recurrent in the kit* category and the absorption of translocation breakpoints into
+  retrocopies were added after seeing HG005's list of calls of interest; both artefacts there (TRAF3IP3, AP3S1) and
+  the TYRO3 breakpoints were also in HG002's list. HG005's numbers above are after these changes.
+- **Rejected callers.** Delly 1.2.8 on the same exomes (108 s): 183 false calls near the targets on HG002 against
+  Manta's 40 in an early comparison. A split- and clipped-read caller of our own did worse than Manta.
+- The data files (gnomAD-SV, repeats, segmental duplications) were cut to 1 kb around the coding exons after the
+  evaluation; the evaluation was rerun with the cut files and gave identical results.
+
 ### SMA and alpha-thalassaemia couple risks (wes_couple 0.2.0)
 
 **Data.** The calls are the wes_smn and wes_hba calls of the validations below, made with the settings chosen on
@@ -2677,8 +2803,8 @@ green genes against 18 for *max*).
 ## 8. Scope and limitations
 
 Germline SNVs and short indels in the exome targets, and CNVs of several exons from read depth (section 7).
-Not covered: CNVs of one or two exons (rarely detected at 50×), balanced and other structural variants, CNV
-breakpoints, CNVs in segmental duplications (marked low confidence), large mtDNA deletions and repeat
+Not covered: CNVs of one or two exons (rarely detected at 50×), most structural variants (split and discordant
+reads find about 1 in 7 of those near the exons, section 4u), CNV breakpoints, CNVs in segmental duplications (marked low confidence), large mtDNA deletions and repeat
 expansions. mtDNA variants come from the off-target reads: heteroplasmy below about 25 % is not detectable in
 low-coverage exomes (median 11-14× in one GIAB batch), and NUMT reads can mimic low heteroplasmy (the mixture check
 flags it). MITOMAP refuses automated downloads, so mtDNA classifications come from ClinVar and gnomAD only. dbNSFP
