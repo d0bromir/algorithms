@@ -1,0 +1,58 @@
+<tool id="wes_manta" name="Manta structural variants of an exome" version="1.6.0+galaxy0" profile="23.0">
+    <description>split and discordant reads, exome mode (input of wes_sv)</description>
+    <requirements>
+        <requirement type="package" version="1.6.0">manta</requirement>
+    </requirements>
+    <version_command>configManta.py --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$reference' ref.fa &&
+## Manta needs the reference index; samtools cannot share Manta's Python 2.7 environment
+python '$__tool_directory__/faidx.py' ref.fa &&
+ln -s '$bam' input.bam &&
+#if $bam.metadata.bam_index:
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+#else:
+ln -s '${bam}.bai' input.bam.bai &&
+#end if
+configManta.py --bam input.bam --referenceFasta ref.fa --exome --runDir run > config.log &&
+python run/runWorkflow.py -m local -j \${GALAXY_SLOTS:-4} > run.log 2>&1 &&
+cp run/results/variants/diploidSV.vcf.gz '$diploid'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample, aligned to the reference below."/>
+        <param name="reference" type="data" format="fasta" label="Reference genome (FASTA)" help="The FASTA the reads were aligned to (uncompressed; an index is made in the job)."/>
+    </inputs>
+    <outputs>
+        <data name="diploid" format="vcf_bgzip" label="${tool.name} on ${on_string}: diploid SVs"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="1">
+            <!-- HG002 IDT exome reads of GRCh38 chr5:140,820,001-140,880,000, realigned to that window alone (contig
+                 "5w"); HG002 is heterozygous for a 16.8-kb deletion there (GIAB v5.0q) -->
+            <param name="bam" value="sv_window.bam" ftype="bam"/>
+            <param name="reference" value="sv_window.fa" ftype="fasta"/>
+            <output name="diploid" ftype="vcf_bgzip" decompress="true">
+                <assert_contents>
+                    <has_text text="MantaDEL"/>
+                    <has_text text="SVLEN=-16794"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Runs Manta 1.6.0 in exome mode (``configManta.py --exome``: no depth filters) on the whole BAM and returns its
+diploid calls (``diploidSV.vcf.gz``): deletions, tandem duplications, insertions, inversions and translocation
+breakpoints of 50 bp or more, from split reads and discordant read pairs. No call regions are given (Manta needs them
+bgzipped, and its Python 2.7 environment cannot hold htslib); **wes_sv** keeps the calls near the capture targets,
+filters them and names the genes.
+
+The reference index is made in the job by a small Python script (``faidx.py``, the same output as samtools faidx).
+
+Validation: README section 7 (with wes_sv).
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1093/bioinformatics/btv710</citation>
+    </citations>
+</tool>

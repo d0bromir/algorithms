@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from VCF (v2)
-release: "0.33"
+release: "0.34"
 license: MIT
 tags:
   - WES
@@ -493,6 +493,15 @@ inputs:
       The summary (JSON) of the NCF1 tool (wes_ncf1) on the sample's reads: NCF1 copies with the GT at c.75_76
       (chronic granulomatous disease) read together with NCF1B and NCF1C, in the carrier section.
     position: {left: 0, top: 7540}
+  "Structural variants (wes_sv JSON)":
+    type: data
+    format: [json]
+    optional: true
+    doc: >-
+      The summary (JSON) of the structural-variant tool (wes_sv) on Manta's calls of the sample's reads (wes_manta):
+      deletions, duplications, insertions, inversions and translocations with a breakpoint near the exons, and
+      retrocopies, in the copy-number section.
+    position: {left: 0, top: 7680}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -921,7 +930,7 @@ steps:
       Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report;
       install it on the Galaxy server, see README).
     tool_id: wes_clinical_report
-    tool_version: 0.32.0+galaxy0
+    tool_version: 0.33.0+galaxy0
     position: {left: 2380, top: 300}
     in:
       vcf: functional_annotation/snpeff_output
@@ -977,6 +986,7 @@ steps:
       pms2: "PMS2 exons 11-15 (wes_pms2 JSON)"
       strc: "STRC copy number (wes_strc JSON)"
       ncf1: "NCF1 c.75_76delGT (wes_ncf1 JSON)"
+      sv: "Structural variants (wes_sv JSON)"
       identity: "Sample identity (wes_identity JSON)"
       repeats_tsv: "Repeat sizes (wes_repeats TSV)"
       repeats_json: "Repeat summary (wes_repeats JSON)"

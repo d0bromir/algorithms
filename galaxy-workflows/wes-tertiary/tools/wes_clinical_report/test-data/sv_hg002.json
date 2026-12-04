@@ -1,0 +1,1428 @@
+{
+ "tool": "wes_sv",
+ "version": "0.1.0",
+ "caller": "Manta 1.6.0 (--exome)",
+ "status": "analysed",
+ "calls_in_vcf": 216,
+ "near_targets": 174,
+ "kept": 129,
+ "kept_by_type": {
+  "DEL": 88,
+  "BND": 12,
+  "DUP": 14,
+  "INS": 15
+ },
+ "categories": {
+  "common": 7,
+  "low confidence": 33,
+  "no coding exon": 71,
+  "of interest": 1,
+  "recurrent in the kit": 13,
+  "tandem repeat": 4
+ },
+ "of_interest": [
+  {
+   "description": "deletion 13:19,173,946-19,174,718, 772 bp",
+   "type": "DEL",
+   "chrom": "13",
+   "start": 19173946,
+   "end": 19174718,
+   "length": 772,
+   "zygosity": "heterozygous",
+   "genes": [
+    "TUBA3C"
+   ],
+   "coding_exons": [
+    "TUBA3C 1 of 5 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 67,
+   "gnomad_sv_af": 0.00177,
+   "segmental_duplication": false,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 0,
+   "confidence": "high"
+  }
+ ],
+ "coding_other": [
+  {
+   "description": "deletion 1:111,414,892-111,414,961, 69 bp",
+   "type": "DEL",
+   "chrom": "1",
+   "start": 111414892,
+   "end": 111414961,
+   "length": 69,
+   "zygosity": "heterozygous",
+   "genes": [
+    "OVGP1"
+   ],
+   "coding_exons": [
+    "OVGP1 1 of 11 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 27,
+   "gnomad_sv_af": 0.00286,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 0,
+   "confidence": "high",
+   "category": "tandem repeat"
+  },
+  {
+   "description": "deletion 12:40,486,736-40,489,406, 2,670 bp",
+   "type": "DEL",
+   "chrom": "12",
+   "start": 40486736,
+   "end": 40489406,
+   "length": 2670,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC19"
+   ],
+   "coding_exons": [
+    "MUC19 1 of 173 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 138,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 1,
+   "confidence": "high",
+   "category": "tandem repeat"
+  },
+  {
+   "description": "deletion 14:77,027,487-77,027,569, 82 bp",
+   "type": "DEL",
+   "chrom": "14",
+   "start": 77027487,
+   "end": 77027569,
+   "length": 82,
+   "zygosity": "heterozygous",
+   "genes": [
+    "IRF2BPL"
+   ],
+   "coding_exons": [
+    "IRF2BPL 1 of 1 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 11,
+   "gnomad_sv_af": 8e-06,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 1,
+   "confidence": "high",
+   "category": "tandem repeat"
+  },
+  {
+   "description": "deletion 2:27,101,385-27,101,436, 51 bp",
+   "type": "DEL",
+   "chrom": "2",
+   "start": 27101385,
+   "end": 27101436,
+   "length": 51,
+   "zygosity": "homozygous",
+   "genes": [
+    "CGREF1"
+   ],
+   "coding_exons": [
+    "CGREF1 1 of 5 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 41,
+   "gnomad_sv_af": 6.4e-05,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 1,
+   "confidence": "high",
+   "category": "tandem repeat"
+  },
+  {
+   "description": "deletion 11:1,017,460-1,017,632, 172 bp",
+   "type": "DEL",
+   "chrom": "11",
+   "start": 1017460,
+   "end": 1017632,
+   "length": 172,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC6"
+   ],
+   "coding_exons": [
+    "MUC6 1 of 33 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 136,
+   "gnomad_sv_af": 0.647,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 5,
+   "confidence": "high",
+   "category": "common"
+  },
+  {
+   "description": "deletion 12:52,692,552-52,693,917, 1,365 bp",
+   "type": "DEL",
+   "chrom": "12",
+   "start": 52692552,
+   "end": 52693917,
+   "length": 1365,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRT77"
+   ],
+   "coding_exons": [
+    "KRT77 2 of 9 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 40,
+   "gnomad_sv_af": 0.0554,
+   "segmental_duplication": false,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 0,
+   "confidence": "high",
+   "category": "common"
+  },
+  {
+   "description": "deletion 17:41,041,248-41,041,386, 138 bp",
+   "type": "DEL",
+   "chrom": "17",
+   "start": 41041248,
+   "end": 41041386,
+   "length": 138,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP1-1"
+   ],
+   "coding_exons": [
+    "KRTAP1-1 1 of 1 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 26,
+   "gnomad_sv_af": 0.0413,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 0,
+   "confidence": "high",
+   "category": "common"
+  },
+  {
+   "description": "deletion 22:45,327,999-45,328,327, 328 bp",
+   "type": "DEL",
+   "chrom": "22",
+   "start": 45327999,
+   "end": 45328327,
+   "length": 328,
+   "zygosity": "homozygous",
+   "genes": [
+    "FAM118A"
+   ],
+   "coding_exons": [
+    "FAM118A 1 of 8 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 29,
+   "gnomad_sv_af": 0.5,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 2,
+   "confidence": "high",
+   "category": "common"
+  },
+  {
+   "description": "tandem duplication 3:100,451,741-100,451,798, 57 bp",
+   "type": "DUP",
+   "chrom": "3",
+   "start": 100451741,
+   "end": 100451798,
+   "length": 57,
+   "zygosity": "heterozygous",
+   "genes": [
+    "LNP1"
+   ],
+   "coding_exons": [
+    "LNP1 1 of 3 coding exons"
+   ],
+   "effect": "coding exons duplicated",
+   "support": 16,
+   "gnomad_sv_af": 0.473,
+   "segmental_duplication": false,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 4,
+   "confidence": "high",
+   "category": "common"
+  },
+  {
+   "description": "deletion 4:87,615,925-87,616,061, 136 bp",
+   "type": "DEL",
+   "chrom": "4",
+   "start": 87615925,
+   "end": 87616061,
+   "length": 136,
+   "zygosity": "heterozygous",
+   "genes": [
+    "DSPP"
+   ],
+   "coding_exons": [
+    "DSPP 1 of 4 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 183,
+   "gnomad_sv_af": 0.0432,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 6,
+   "confidence": "high",
+   "category": "common"
+  },
+  {
+   "description": "deletion 6:31,026,229-31,027,303, 1,074 bp",
+   "type": "DEL",
+   "chrom": "6",
+   "start": 31026229,
+   "end": 31027303,
+   "length": 1074,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC22"
+   ],
+   "coding_exons": [
+    "MUC22 1 of 4 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 66,
+   "gnomad_sv_af": 0.127,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 2,
+   "confidence": "high",
+   "category": "common"
+  },
+  {
+   "description": "deletion 1:26,282,320-26,282,398, 78 bp",
+   "type": "DEL",
+   "chrom": "1",
+   "start": 26282320,
+   "end": 26282398,
+   "length": 78,
+   "zygosity": "heterozygous",
+   "genes": [
+    "UBXN11"
+   ],
+   "coding_exons": [
+    "UBXN11 1 of 14 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 31,
+   "gnomad_sv_af": 1.6e-05,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 4,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "deletion 1:26,345,031-26,345,084, 53 bp",
+   "type": "DEL",
+   "chrom": "1",
+   "start": 26345031,
+   "end": 26345084,
+   "length": 53,
+   "zygosity": "heterozygous",
+   "genes": [
+    "CRYBG2"
+   ],
+   "coding_exons": [
+    "CRYBG2 1 of 19 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 73,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 4,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "tandem duplication 1:209,761,662-209,762,730, 1,068 bp",
+   "type": "DUP",
+   "chrom": "1",
+   "start": 209761662,
+   "end": 209762730,
+   "length": 1068,
+   "zygosity": "heterozygous",
+   "genes": [
+    "TRAF3IP3"
+   ],
+   "coding_exons": [
+    "TRAF3IP3 1 of 15 coding exons"
+   ],
+   "effect": "coding exons duplicated",
+   "support": 24,
+   "gnomad_sv_af": 8e-06,
+   "segmental_duplication": false,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 3,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "deletion 1:209,761,990-209,762,731, 741 bp",
+   "type": "DEL",
+   "chrom": "1",
+   "start": 209761990,
+   "end": 209762731,
+   "length": 741,
+   "zygosity": "heterozygous",
+   "genes": [
+    "TRAF3IP3"
+   ],
+   "coding_exons": [
+    "TRAF3IP3 1 of 15 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 12,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": false,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 3,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "translocation or complex breakpoint 1:214,483,318 joined to 5:115,842,106",
+   "type": "BND",
+   "chrom": "1",
+   "start": 214483318,
+   "end": 214483318,
+   "length": null,
+   "zygosity": "heterozygous",
+   "genes": [
+    "AP3S1"
+   ],
+   "coding_exons": [
+    "AP3S1 coding exon"
+   ],
+   "effect": "breakpoint in a coding exon",
+   "support": 51,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": false,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 6,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "insertion 11:1,629,997-1,629,998, 73 bp",
+   "type": "INS",
+   "chrom": "11",
+   "start": 1629997,
+   "end": 1629998,
+   "length": 73,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP5-5"
+   ],
+   "coding_exons": [
+    "KRTAP5-5 coding exon"
+   ],
+   "effect": "insertion in a coding exon",
+   "support": 53,
+   "gnomad_sv_af": 0.000849,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 2,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "translocation or complex breakpoint 11:99,819,752 joined to 11:99,820,576",
+   "type": "BND",
+   "chrom": "11",
+   "start": 99819752,
+   "end": 99819752,
+   "length": null,
+   "zygosity": "heterozygous",
+   "genes": [
+    "CNTN5"
+   ],
+   "coding_exons": [
+    "CNTN5 coding exon",
+    "CNTN5 intron"
+   ],
+   "effect": "breakpoint in a coding exon",
+   "support": 18,
+   "gnomad_sv_af": 1.6e-05,
+   "segmental_duplication": false,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 5,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "deletion 12:40,482,941-40,486,347, 3,406 bp",
+   "type": "DEL",
+   "chrom": "12",
+   "start": 40482941,
+   "end": 40486347,
+   "length": 3406,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC19"
+   ],
+   "coding_exons": [
+    "MUC19 1 of 173 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 108,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 3,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "deletion 12:40,482,968-40,487,215, 4,247 bp",
+   "type": "DEL",
+   "chrom": "12",
+   "start": 40482968,
+   "end": 40487215,
+   "length": 4247,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC19"
+   ],
+   "coding_exons": [
+    "MUC19 1 of 173 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 87,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 3,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "insertion 12:40,490,439, 60 bp",
+   "type": "INS",
+   "chrom": "12",
+   "start": 40490439,
+   "end": 40490439,
+   "length": 60,
+   "zygosity": "homozygous",
+   "genes": [
+    "MUC19"
+   ],
+   "coding_exons": [
+    "MUC19 coding exon"
+   ],
+   "effect": "insertion in a coding exon",
+   "support": 116,
+   "gnomad_sv_af": 2.6e-05,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 4,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "tandem duplication 13:113,403,869-113,404,311, 442 bp",
+   "type": "DUP",
+   "chrom": "13",
+   "start": 113403869,
+   "end": 113404311,
+   "length": 442,
+   "zygosity": "heterozygous",
+   "genes": [
+    "ADPRHL1"
+   ],
+   "coding_exons": [
+    "ADPRHL1 1 of 8 coding exons"
+   ],
+   "effect": "coding exons duplicated",
+   "support": 85,
+   "gnomad_sv_af": 0.00355,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 3,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "deletion 17:4,933,822-4,933,900, 78 bp",
+   "type": "DEL",
+   "chrom": "17",
+   "start": 4933822,
+   "end": 4933900,
+   "length": 78,
+   "zygosity": "heterozygous",
+   "genes": [
+    "GP1BA"
+   ],
+   "coding_exons": [
+    "GP1BA 1 of 1 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 9,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 2,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "deletion 19:4,511,527-4,511,725, 198 bp",
+   "type": "DEL",
+   "chrom": "19",
+   "start": 4511527,
+   "end": 4511725,
+   "length": 198,
+   "zygosity": "heterozygous",
+   "genes": [
+    "PLIN4"
+   ],
+   "coding_exons": [
+    "PLIN4 1 of 7 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 129,
+   "gnomad_sv_af": 0.000919,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 6,
+   "confidence": "high",
+   "category": "recurrent in the kit"
+  },
+  {
+   "description": "deletion 1:21,981,221-22,005,785, 24,564 bp",
+   "type": "DEL",
+   "chrom": "1",
+   "start": 21981221,
+   "end": 22005785,
+   "length": 24564,
+   "zygosity": "heterozygous",
+   "genes": [
+    "CELA3A",
+    "CELA3B"
+   ],
+   "coding_exons": [
+    "CELA3B 4 of 8 coding exons",
+    "CELA3A 4 of 8 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 21,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": true,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 5,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 14:104,948,953-104,951,478, 2,525 bp",
+   "type": "DEL",
+   "chrom": "14",
+   "start": 104948953,
+   "end": 104951478,
+   "length": 2525,
+   "zygosity": "heterozygous",
+   "genes": [
+    "AHNAK2"
+   ],
+   "coding_exons": [
+    "AHNAK2 1 of 7 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 47,
+   "gnomad_sv_af": 0.0308,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 0,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "tandem duplication 17:41,034,779-41,041,411, 6,632 bp",
+   "type": "DUP",
+   "chrom": "17",
+   "start": 41034779,
+   "end": 41041411,
+   "length": 6632,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP1-1",
+    "KRTAP1-3"
+   ],
+   "coding_exons": [
+    "KRTAP1-3 1 of 1 coding exons",
+    "KRTAP1-1 1 of 1 coding exons"
+   ],
+   "effect": "coding exons duplicated",
+   "support": 16,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": false,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 0,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "translocation or complex breakpoint 17:41,084,477 joined to 17:41,097,873",
+   "type": "BND",
+   "chrom": "17",
+   "start": 41084477,
+   "end": 41084477,
+   "length": null,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP4-7",
+    "KRTAP4-8"
+   ],
+   "coding_exons": [
+    "KRTAP4-7 coding exon",
+    "KRTAP4-8 coding exon"
+   ],
+   "effect": "breakpoint in a coding exon",
+   "support": 125,
+   "gnomad_sv_af": 0.473,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 3,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "translocation or complex breakpoint 17:41,084,549 joined to 17:41,140,159",
+   "type": "BND",
+   "chrom": "17",
+   "start": 41084549,
+   "end": 41084549,
+   "length": null,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP4-6",
+    "KRTAP4-7"
+   ],
+   "coding_exons": [
+    "KRTAP4-7 coding exon",
+    "KRTAP4-6 coding exon"
+   ],
+   "effect": "breakpoint in a coding exon",
+   "support": 286,
+   "gnomad_sv_af": 0.473,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 3,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "translocation or complex breakpoint 17:41,084,653 joined to 17:41,139,934",
+   "type": "BND",
+   "chrom": "17",
+   "start": 41084653,
+   "end": 41084653,
+   "length": null,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP4-6",
+    "KRTAP4-7"
+   ],
+   "coding_exons": [
+    "KRTAP4-7 coding exon",
+    "KRTAP4-6 coding exon"
+   ],
+   "effect": "breakpoint in a coding exon",
+   "support": 64,
+   "gnomad_sv_af": 0.473,
+   "segmental_duplication": true,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 3,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "tandem duplication 17:41,097,697-41,140,159, 42,462 bp",
+   "type": "DUP",
+   "chrom": "17",
+   "start": 41097697,
+   "end": 41140159,
+   "length": 42462,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP4-11",
+    "KRTAP4-12",
+    "KRTAP4-16",
+    "KRTAP4-6",
+    "KRTAP4-8",
+    "KRTAP4-9"
+   ],
+   "coding_exons": [
+    "KRTAP4-8 1 of 1 coding exons",
+    "KRTAP4-16 1 of 1 coding exons",
+    "KRTAP4-9 1 of 1 coding exons",
+    "KRTAP4-11 1 of 1 coding exons",
+    "KRTAP4-12 1 of 1 coding exons",
+    "KRTAP4-6 1 of 1 coding exons"
+   ],
+   "effect": "coding exons duplicated",
+   "support": 182,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 0,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "tandem duplication 17:41,097,912-41,118,227, 20,315 bp",
+   "type": "DUP",
+   "chrom": "17",
+   "start": 41097912,
+   "end": 41118227,
+   "length": 20315,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP4-11",
+    "KRTAP4-16",
+    "KRTAP4-8",
+    "KRTAP4-9"
+   ],
+   "coding_exons": [
+    "KRTAP4-8 1 of 1 coding exons",
+    "KRTAP4-16 1 of 1 coding exons",
+    "KRTAP4-9 1 of 1 coding exons",
+    "KRTAP4-11 1 of 1 coding exons"
+   ],
+   "effect": "coding exons duplicated",
+   "support": 40,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 1,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 17:41,105,490-41,105,610, 120 bp",
+   "type": "DEL",
+   "chrom": "17",
+   "start": 41105490,
+   "end": 41105610,
+   "length": 120,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP4-9"
+   ],
+   "coding_exons": [
+    "KRTAP4-9 1 of 1 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 57,
+   "gnomad_sv_af": 0.000279,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 0,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 19:22,180,851-22,180,935, 84 bp",
+   "type": "DEL",
+   "chrom": "19",
+   "start": 22180851,
+   "end": 22180935,
+   "length": 84,
+   "zygosity": "heterozygous",
+   "genes": [
+    "ZNF676"
+   ],
+   "coding_exons": [
+    "ZNF676 1 of 3 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 93,
+   "gnomad_sv_af": 8.8e-05,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 6,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "translocation or complex breakpoint 21:44,573,768 joined to 21:44,592,452",
+   "type": "BND",
+   "chrom": "21",
+   "start": 44573768,
+   "end": 44573768,
+   "length": null,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP10-4",
+    "KRTAP10-6"
+   ],
+   "coding_exons": [
+    "KRTAP10-4 coding exon",
+    "KRTAP10-6 coding exon"
+   ],
+   "effect": "breakpoint in a coding exon",
+   "support": 62,
+   "gnomad_sv_af": 0.475,
+   "segmental_duplication": true,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 4,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "translocation or complex breakpoint 21:44,591,871 joined to 21:44,600,879",
+   "type": "BND",
+   "chrom": "21",
+   "start": 44591871,
+   "end": 44591871,
+   "length": null,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP10-6",
+    "KRTAP10-7"
+   ],
+   "coding_exons": [
+    "KRTAP10-6 coding exon",
+    "KRTAP10-7 coding exon"
+   ],
+   "effect": "breakpoint in a coding exon",
+   "support": 58,
+   "gnomad_sv_af": 0.0759,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 1,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "translocation or complex breakpoint 21:44,591,919 joined to 21:44,601,157",
+   "type": "BND",
+   "chrom": "21",
+   "start": 44591919,
+   "end": 44591919,
+   "length": null,
+   "zygosity": "heterozygous",
+   "genes": [
+    "KRTAP10-6",
+    "KRTAP10-7"
+   ],
+   "coding_exons": [
+    "KRTAP10-6 coding exon",
+    "KRTAP10-7 coding exon"
+   ],
+   "effect": "breakpoint in a coding exon",
+   "support": 51,
+   "gnomad_sv_af": 0.0759,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 1,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 22:23,931,955-23,969,108, 37,153 bp",
+   "type": "DEL",
+   "chrom": "22",
+   "start": 23931955,
+   "end": 23969108,
+   "length": 37153,
+   "zygosity": "heterozygous",
+   "genes": [
+    "DDTL",
+    "GSTT2B"
+   ],
+   "coding_exons": [
+    "GSTT2B 5 of 5 coding exons",
+    "DDTL 2 of 3 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 24,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": true,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 5,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,778,866-195,780,214, 1,348 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195778866,
+   "end": 195780214,
+   "length": 1348,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 87,
+   "gnomad_sv_af": 0.412,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 6,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,779,266-195,780,915, 1,649 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195779266,
+   "end": 195780915,
+   "length": 1649,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 24,
+   "gnomad_sv_af": 0.205,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 6,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,780,016-195,780,112, 96 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195780016,
+   "end": 195780112,
+   "length": 96,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 86,
+   "gnomad_sv_af": 0.00117,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 4,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,780,493-195,780,590, 97 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195780493,
+   "end": 195780590,
+   "length": 97,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 322,
+   "gnomad_sv_af": 0.000358,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 6,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,781,052-195,781,436, 384 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195781052,
+   "end": 195781436,
+   "length": 384,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 65,
+   "gnomad_sv_af": 0.158,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 2,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,781,570-195,781,666, 96 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195781570,
+   "end": 195781666,
+   "length": 96,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 55,
+   "gnomad_sv_af": 0.000664,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 6,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,781,570-195,783,346, 1,776 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195781570,
+   "end": 195783346,
+   "length": 1776,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 156,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 6,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "tandem duplication 3:195,781,919-195,783,455, 1,536 bp",
+   "type": "DUP",
+   "chrom": "3",
+   "start": 195781919,
+   "end": 195783455,
+   "length": 1536,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons duplicated",
+   "support": 83,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 2,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,782,959-195,783,103, 144 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195782959,
+   "end": 195783103,
+   "length": 144,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 71,
+   "gnomad_sv_af": 6.2e-05,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 6,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "tandem duplication 3:195,784,029-195,788,251, 4,222 bp",
+   "type": "DUP",
+   "chrom": "3",
+   "start": 195784029,
+   "end": 195788251,
+   "length": 4222,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons duplicated",
+   "support": 116,
+   "gnomad_sv_af": 0.0426,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 5,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,784,559-195,784,655, 96 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195784559,
+   "end": 195784655,
+   "length": 96,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 291,
+   "gnomad_sv_af": 7.2e-05,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 4,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,784,651-195,784,800, 149 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195784651,
+   "end": 195784800,
+   "length": 149,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 362,
+   "gnomad_sv_af": 7.2e-05,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 4,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,785,370-195,785,567, 197 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195785370,
+   "end": 195785567,
+   "length": 197,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 100,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 0,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,786,331-195,786,527, 196 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195786331,
+   "end": 195786527,
+   "length": 196,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 310,
+   "gnomad_sv_af": 0.237,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 5,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,786,832-195,786,976, 144 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195786832,
+   "end": 195786976,
+   "length": 144,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 82,
+   "gnomad_sv_af": 8e-06,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 5,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 3:195,788,126-195,788,270, 144 bp",
+   "type": "DEL",
+   "chrom": "3",
+   "start": 195788126,
+   "end": 195788270,
+   "length": 144,
+   "zygosity": "heterozygous",
+   "genes": [
+    "MUC4"
+   ],
+   "coding_exons": [
+    "MUC4 1 of 25 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 97,
+   "gnomad_sv_af": 0.00826,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 5,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 5:140,842,552-140,859,346, 16,794 bp",
+   "type": "DEL",
+   "chrom": "5",
+   "start": 140842552,
+   "end": 140859346,
+   "length": 16794,
+   "zygosity": "heterozygous",
+   "genes": [
+    "PCDHA10",
+    "PCDHA8",
+    "PCDHA9"
+   ],
+   "coding_exons": [
+    "PCDHA8 1 of 1 coding exons",
+    "PCDHA9 1 of 1 coding exons",
+    "PCDHA10 1 of 1 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 30,
+   "gnomad_sv_af": 0.0803,
+   "segmental_duplication": true,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 0,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "deletion 6:29,934,217-29,943,449, 9,232 bp",
+   "type": "DEL",
+   "chrom": "6",
+   "start": 29934217,
+   "end": 29943449,
+   "length": 9232,
+   "zygosity": "heterozygous",
+   "genes": [
+    "HLA-A"
+   ],
+   "coding_exons": [
+    "HLA-A 3 of 8 coding exons"
+   ],
+   "effect": "coding exons deleted",
+   "support": 20,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": true,
+   "tandem_repeat": false,
+   "kit_exomes_with_call": 0,
+   "confidence": "low",
+   "category": "low confidence"
+  },
+  {
+   "description": "tandem duplication X:135,906,203-135,906,590, 387 bp",
+   "type": "DUP",
+   "chrom": "X",
+   "start": 135906203,
+   "end": 135906590,
+   "length": 387,
+   "zygosity": "heterozygous",
+   "genes": [
+    "SAGE1"
+   ],
+   "coding_exons": [
+    "SAGE1 1 of 19 coding exons"
+   ],
+   "effect": "coding exons duplicated",
+   "support": 15,
+   "gnomad_sv_af": 0.0,
+   "segmental_duplication": true,
+   "tandem_repeat": true,
+   "kit_exomes_with_call": 3,
+   "confidence": "low",
+   "category": "low confidence"
+  }
+ ],
+ "retrocopies": [
+  {
+   "gene": "PABPC1",
+   "introns_spliced": 1,
+   "support": 8
+  },
+  {
+   "gene": "PRKRA",
+   "introns_spliced": 8,
+   "support": 334
+  },
+  {
+   "gene": "TYRO3",
+   "introns_spliced": 12,
+   "support": 369
+  }
+ ],
+ "kit_exomes": 6,
+ "kit_used": true,
+ "gnomad_sv": true,
+ "tandem_repeats": true,
+ "segmental_duplications": true,
+ "settings": {
+  "min_support": 2,
+  "min_qual": 50,
+  "pad": 150,
+  "min_len": 50
+ },
+ "seconds": 1.5
+}

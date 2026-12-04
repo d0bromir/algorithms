@@ -33,7 +33,7 @@ an analysis (and [`COMPONENTS.md`](COMPONENTS.md) with it). Agreed 2026-11-28.
 | 12 | Genes with near-identical pseudogenes: CYP21A2 (congenital adrenal hyperplasia), GBA1, PMS2 exons 11-15 | Carrier and disease alleles the variant caller misses or misplaces (gene conversions, 30-kb deletions) | Public samples with long-read or MLPA truth, tuning and held-out | done: CYP21A2 and GBA1 (0.30; gene conversions and fusions, a screen), README sections 4q and 7; PMS2 exons 11-15 (0.31; variants of the four pooled copies and exon losses, which copy not told apart), README sections 4r and 7 |
 | 13 | STRC copy number (with STRCP1 and CATSPER2) | Biallelic STRC deletions (after GJB2 the commonest genetic cause of mild-to-moderate hearing loss) and carrier status; deafness-infertility syndrome when CATSPER2 is deleted too; STRC leaves the "not detected" list where the kit is calibrated | HPRC release 2 assemblies of 1000 Genomes people with an exome (STRC copies per haplotype), tuning and held-out halves; simulated deletions; time and memory | done (0.32), README sections 4s and 7 |
 | 14 | NCF1 against NCF1B/NCF1C (chronic granulomatous disease) | The share of NCF1-like copies carrying the c.75_76delGT allele (normally 2 of 6): fewer than 2 GT-intact copies suggests NCF1 c.75_76delGT on both chromosomes (the commonest cause of autosomal recessive CGD) or one chromosome (carrier) | The same assemblies (GT-intact copies per haplotype), tuning and held-out; simulated conversions; time and memory | done (0.33), README sections 4t and 7 |
-| 15 | Structural variants from split and discordant reads in exome targets | Deletions, duplications, inversions and translocation breakpoints that fall in or next to captured exons, which read depth misses or cannot place | GIAB HG002 structural-variant benchmark (GRCh38) for HG002's exome as tuning; another GIAB sample's SV truth held out; recall by size and precision; time and memory | planned (added 2026-12-04) |
+| 15 | Structural variants from split and discordant reads in exome targets | Deletions, duplications, inversions and translocation breakpoints that fall in or next to captured exons, which read depth misses or cannot place | GIAB HG002 structural-variant benchmark (GRCh38) for HG002's exome as tuning; another GIAB sample's SV truth held out; recall by size and precision; time and memory | done (0.34; Manta in exome mode, filtered and annotated; about 1 in 7 SVs near the targets found, 3 in 4 calls true), README sections 4u and 7 |
 
 Not planned: polygenic risk scores (an exome lacks the genome-wide variants they need), OMIM and HGMD (licences),
 MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration).
@@ -42,6 +42,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
+| 0.34 | Structural variants from split and discordant reads (`wes_manta`, `wes_sv`) | (this release) |
 | 0.33 | NCF1 c.75_76delGT read together with NCF1B and NCF1C (`wes_ncf1`) | #105 |
 | 0.32 | STRC copy number read together with STRCP1 (`wes_strc`) | #104 |
 | 0.31 | PMS2 exons 11-15 read together with PMS2CL (`wes_pms2`) | #101 |

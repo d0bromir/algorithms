@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.32.0"
+VERSION = "0.33.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3390,6 +3390,82 @@ def ncf1_section(R, s):
     return True
 
 
+SV_VALIDATION = ("GIAB HG002 for tuning and HG005 held out (its phased-assembly truth): of the structural variants "
+                 "with a breakpoint within 150 bp of a target, 13 % and 14 % found; 75 % and 71 % of kept calls true "
+                 "(high-confidence calls 79 % and 81 %); README section 7")
+SV_CONFIRM = "PCR across the breakpoints with sizing or sequencing, long reads, MLPA or a microarray"
+SV_REVIEW = {"tandem repeat": "breakpoint in a tandem repeat (often a repeat length change)",
+             "common": "common in gnomAD-SV (allele frequency at least 1 %)",
+             "recurrent in the kit": "called in 2 or more of the laboratory's other exomes of this kit (most likely an "
+                                     "artefact)",
+             "low confidence": "low confidence (segmental duplication, imprecise breakpoints or over 1 Mb)"}
+
+
+def sv_section(R, s, K):
+    """structural variants from split and discordant reads (wes_sv summary) inside the CNV section: calls of interest,
+    other coding calls for review, retrocopies"""
+    R.h("<h3>Structural variants from split and discordant reads</h3>")
+    if not s:
+        R.h("<p class='none'>Not analysed: no wes_sv summary given (wes_manta and wes_sv on the aligned reads). "
+            "Deletions, insertions, inversions and translocations with breakpoints near the exons are not assessed "
+            "beyond what the variant caller (up to about 50 bp) and the read-depth CNV calls show.</p>")
+        return False
+    if s.get("status") != "analysed":
+        R.h(f"<p class='none'>{esc(s.get('tool', 'wes_sv'))}: {esc(s.get('status', 'not assessed'))}.</p>")
+        return False
+    kit = (f"{s.get('kit_exomes', 0)} other exomes of the kit" if s.get("kit_used") else
+           "no kit reference (calls recurrent in the laboratory's exomes are not flagged)")
+    R.h(f"<p class='small'>{esc(s.get('caller', 'Manta'))} with {esc(s.get('tool', ''))} {esc(s.get('version', ''))}: "
+        f"{s.get('kept', 0)} of {s.get('near_targets', 0)} calls with a breakpoint within 150 bp of a target kept "
+        "(Manta PASS, quality &ge; 50, &ge; 2 supporting reads); genes and coding exons from the canonical "
+        f"transcripts, frequency from gnomAD-SV v4.1, {esc(kit)}. A call is <b>of interest</b> if it touches a coding "
+        "exon, is rare (gnomAD-SV &lt; 1 %), not recurrent in the kit, outside tandem repeats and of high confidence. "
+        f"Validation: {esc(SV_VALIDATION)}. Most structural variants near exons are tandem-repeat length changes and "
+        "insertions, which short reads rarely resolve: a negative result does not exclude one. Deletions of whole "
+        "exons with breakpoints far from the targets are found by read depth (the CNV tables above). Confirm by "
+        f"{esc(SV_CONFIRM)} before clinical use.</p>")
+
+    def row(x, extra=""):
+        sup = f"{x.get('support', 0)} reads"
+        af = x.get("gnomad_sv_af")
+        freq = ("not in gnomAD-SV" if not af else f"{af:.2g}") + (
+            f"<br><span class='small'>kit: {x['kit_exomes_with_call']} exomes</span>"
+            if x.get("kit_exomes_with_call") is not None else "")
+        dz = "<br>".join(f"<b>{esc(g)}</b>: {disease_cell(g, K)}" for g in x.get("genes", [])[:3])
+        return [tag(x.get("type", ""), "t-red" if x.get("type") == "DEL" else "t-blu") + "<br>"
+                + esc(x.get("description", "")) + (f"<br>{tag(extra, 't-amb')}" if extra else ""),
+                esc("; ".join(x.get("coding_exons", [])) or x.get("effect", "")),
+                esc(x.get("zygosity", "")), sup, freq, dz]
+    hdr = ["Structural variant", "Coding exons", "Zygosity", "Support", "gnomAD-SV frequency", "Gene-disease"]
+    oi = s.get("of_interest", [])
+    R.h(f"<h4>Of interest ({len(oi)})</h4>")
+    if oi:
+        R.table(hdr, [row(x) for x in oi])
+    for x in oi:
+        R.rows.append(("sv_of_interest", None, (",".join(x.get("genes", [])), x.get("description", ""),
+                                                 f"{x.get('zygosity', '')}; {'; '.join(x.get('coding_exons', []))}; "
+                                                 f"{x.get('support', 0)} supporting reads")))
+    other = s.get("coding_other", [])
+    R.h(f"<h4>Other calls touching coding exons ({len(other)})</h4><p class='small'>Listed for review, not as "
+        "findings.</p>")
+    if other:
+        R.table(hdr, [row(x, SV_REVIEW.get(x.get("category"), x.get("category", ""))) for x in other])
+    for x in other:
+        R.rows.append(("sv_review", None, (",".join(x.get("genes", [])), x.get("description", ""),
+                                            SV_REVIEW.get(x.get("category"), x.get("category", "")))))
+    rc = s.get("retrocopies", [])
+    if rc:
+        R.h("<p><b>Retrocopies</b> (a processed copy of the gene's mRNA inserted elsewhere in the genome; its reads "
+            "align across the gene's introns, which looks like intron deletions): "
+            + ", ".join(f"<b>{esc(r['gene'])}</b> <span class='small'>({r['introns_spliced']} introns, "
+                        f"{r['support']} reads)</span>" for r in rc)
+            + ". Common polymorphisms, usually without effect; the gene itself is intact.</p>")
+        for r in rc:
+            R.rows.append(("sv_retrocopy", None, (r["gene"], f"retrocopy of {r['gene']}",
+                                                   f"{r['introns_spliced']} introns spliced out")))
+    return True
+
+
 SMN_VALIDATION = ("validated on 1,245 1000 Genomes exomes held out from tuning, against MLPA or the same people's "
                   "genomes: with at least 100 reads at exon 7 (81 % of them) SMN1 copies exact in 95 %, carriers found 13 of "
                   "15, false carrier calls 0.2 %; README section 7")
@@ -3840,7 +3916,8 @@ TSV_COLS = ["sample", "category", "gene", "chrom", "pos", "ref", "alt", "genotyp
 CHANGE_TIER = {"diagnostic": 3, "acmg_sf_reportable": 3, "de_novo": 3, "upd": 3, "cnv_pathogenic": 3,
                "cnv_likely_pathogenic": 3, "pathogenic_review": 2, "acmg_sf_review": 2, "acmg_sf_not": 2,
                "de_novo_possible": 2, "candidate": 2, "carrier": 2, "pgx": 2, "pgx_pharmcat": 2, "apoe": 2,
-               "cnv_uncertain_significance": 2, "cnv_low_confidence": 0, "ranked_gene": 0}
+               "cnv_uncertain_significance": 2, "cnv_low_confidence": 0, "ranked_gene": 0,
+               "sv_of_interest": 2}
 CHANGE_LABEL = {"diagnostic": "diagnostic finding", "pathogenic_review": "pathogenic, inheritance fit unclear",
                 "acmg_sf_reportable": "secondary finding", "acmg_sf_review": "secondary-finding gene, review",
                 "acmg_sf_not": "secondary-finding gene, not reportable", "de_novo": "de novo",
@@ -3850,7 +3927,9 @@ CHANGE_LABEL = {"diagnostic": "diagnostic finding", "pathogenic_review": "pathog
                 "pgx_pharmcat": "PharmCAT diplotype", "clinvar_drug_response": "ClinVar drug response",
                 "risk_allele": "risk allele", "apoe": "APOE genotype", "clinvar_association": "ClinVar association",
                 "phenotype_match": "phenotype-matched gene", "upd": "uniparental disomy",
-                "cnv_high_confidence": "high-confidence CNV, not of clinical interest"}
+                "cnv_high_confidence": "high-confidence CNV, not of clinical interest",
+                "sv_of_interest": "structural variant of interest", "sv_review": "structural variant, review",
+                "sv_retrocopy": "retrocopy"}
 CNV_MIN_OVERLAP = 0.5  # reciprocal overlap for a CNV or UPD segment to be the same event in both reports
 # share of the previous report's listed variants called with the same genotype now: GIAB exomes 0.72-1.00 for the
 # same person (re-called, another sequencing run), at most 0.58 for a parent or child and 0.40 for unrelated people
@@ -4263,7 +4342,8 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "sample_relative", "repeat_expansion", "repeat_possible", "smn_absent", "smn_carrier",
               "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number", "paralog_affected",
               "paralog_carrier", "paralog_screen", "pms2_variant", "pms2_exon_loss", "pms2_screen",
-              "strc_absent", "strc_carrier", "strc_copy_number", "ncf1_affected", "ncf1_carrier", "ncf1_screen")
+              "strc_absent", "strc_carrier", "strc_copy_number", "ncf1_affected", "ncf1_carrier", "ncf1_screen",
+              "sv_of_interest", "sv_review", "sv_retrocopy")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -4464,6 +4544,22 @@ def plain_sections(R, F):
                                   f"{n[0].split(',')[0] or 'a non-coding region'} on chromosome {n[3][0]}"
                                   for _i, _v, n in unc[:PLAIN_TOP]) + ".",
                       "low", "review", [i for i, _v, _n in unc]))
+    for i, _v, note in by["sv_of_interest"]:
+        s.append(Stmt(f"A structural variant from split and discordant reads: {note[1]} ({note[2]}), touching "
+                      f"{note[0] or 'no named gene'}. It is rare in gnomAD-SV, outside repeats and segmental "
+                      "duplications; about 3 in 4 such calls were true in validation.", "moderate",
+                      f"yes, by {SV_CONFIRM}", [i]))
+    rv = by["sv_review"]
+    if rv:
+        s.append(Stmt(f"{_n(len(rv), 'other structural-variant call')} touching coding exons, not of interest "
+                      "(common, recurrent in the laboratory's exomes, in a tandem repeat or of low confidence): "
+                      + "; ".join(f"{n[1]} ({n[0] or 'no named gene'})" for _i, _v, n in rv[:PLAIN_TOP]) + ".",
+                      "low", "review", [i for i, _v, _n in rv]))
+    rc = by["sv_retrocopy"]
+    if rc:
+        s.append(Stmt("Retrocopies (an extra, processed copy of a gene's message inserted elsewhere in the genome; a "
+                      "common polymorphism, the gene itself intact): " + ", ".join(n[0] for _i, _v, n in rc) + ".",
+                      "moderate", "", [i for i, _v, _n in rc]))
     for a in F.get("aneuploidy", []):
         s.append(Stmt(f"Chromosome number: {a}.", "moderate", "yes, by karyotype or chromosomal microarray"))
     for i, _v, note in by["upd"]:
@@ -5792,6 +5888,7 @@ def build(args):
             R.rows.append((cat, None, (",".join(g for g, _, _ in c["gene_exons"][:20]),
                                          f"{c['type']} CN{c['copy_number']}", note,
                                          (c["chrom"], c["start"] + 1, c["end"]))))
+    sv_done = sv_section(R, load_hla(args.sv), K)
 
     # ACMG SF
     R.h(f"<h2>5. Secondary findings: {ACMG_SF_VERSION} ({len(ACMG_SF)} genes)</h2><p class='small'>Medically "
@@ -6335,7 +6432,8 @@ def build(args):
     R.h("<li><b>Not detected by this pipeline:</b> "
         + ("single- and two-exon copy-number changes (CNVs of several exons: section 4), "
            if args.cnv_calls and not cnv_status else "copy-number variants and exon deletions/duplications, ")
-        + "structural variants, repeat expansions (e.g. FMR1, HTT, C9orf72), mitochondrial DNA variants, deep intronic and most "
+        + ("most structural variants (section 4 finds about 1 in 7 of those with a breakpoint near the exons), "
+           if sv_done else "structural variants, ") + "repeat expansions (e.g. FMR1, HTT, C9orf72), mitochondrial DNA variants, deep intronic and most "
         "regulatory variants, low-level mosaicism, methylation/imprinting defects, variants in segmental duplications "
         "and pseudogene regions (" + "; ".join(
             x for x in (
@@ -6484,7 +6582,8 @@ def build(args):
          "sf_genes": len(ACMG_SF), "sf_low": [g for g in low_rel if g in ACMG_SF],
          "pgx_not_assessed": na_pgx, "roh_mb": (sum(s_[3] for s_ in roh if s_[3] >= 1_000_000) / 1e6) if roh else None,
          "not_given": not_given, "low_genes": low_rel,
-         "not_detected": "structural rearrangements, "
+         "not_detected": ("balanced rearrangements and most structural variants (split and discordant reads find "
+                          "about 1 in 7 of those near the exons), " if sv_done else "structural rearrangements, ")
                          + (f"repeat expansions at {', '.join(repeat_na)} (an exome does not cover them) and long "
                             "expansions elsewhere" if repeat_na else "repeat expansions (e.g. FMR1, HTT, C9orf72)")
                          + ", most changes outside "
@@ -6659,6 +6758,8 @@ def main(argv=None):
     ap.add_argument("--smn", help="wes_smn summary (JSON): SMN1/SMN2 copy number (spinal muscular atrophy, carrier)")
     ap.add_argument("--hba", help="wes_hba summary (JSON): alpha-globin gene copies (alpha-thalassaemia, carrier)")
     ap.add_argument("--strc", help="wes_strc summary (JSON): STRC and CATSPER2 gene copies (hearing loss DFNB16, carrier)")
+    ap.add_argument("--sv", help="wes_sv summary (JSON): structural variants near the exons from Manta's split and "
+                    "discordant reads")
     ap.add_argument("--ncf1", help="wes_ncf1 summary (JSON): NCF1 copies with the GT at c.75_76 (chronic granulomatous "
                     "disease, carrier)")
     ap.add_argument("--paralog", help="wes_paralog summary (JSON): CYP21A2 and GBA1 disease alleles from their "
