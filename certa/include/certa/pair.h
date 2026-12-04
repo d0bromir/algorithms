@@ -140,7 +140,7 @@ struct PairScratch {
     int L = 0, wq = 0, pad = 0;
     int64_t lo = 0, hi = 0;
     uint8_t rd[LMAX];
-    std::vector<WinHit> hits;
+    std::vector<std::pair<int64_t, int>> hits;
   };
   ScanCache scache;
 };
@@ -214,7 +214,7 @@ inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t 
     // occurrence start s >= lo and whose part fits (s + partlen <= hi); the
     // rolling-key trigger depends only on the last wq bases, identical for every
     // j >= lo + wq - 1, so filtering reproduces the scan byte-for-byte.
-    for (const WinHit& h : cc.hits) {
+    for (const auto& h : cc.hits) {
       const int k = h.second;
       const int64_t s = h.first + off[k];
       if (s >= lo && s + (end[k] - off[k]) <= hi) sc.hits.push_back(h);
