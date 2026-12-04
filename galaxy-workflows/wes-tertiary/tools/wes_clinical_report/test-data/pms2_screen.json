@@ -1,0 +1,9 @@
+{"tool": "wes_pms2", "version": "0.1.0", "gene": "PMS2", "paralog": "PMS2CL",
+ "exons_assessed": ["exon 15", "exon 14", "exon 13", "exon 12", "exon 11"], "calibrated": true, "kit_exomes": 40,
+ "exon_losses_called": true, "kit_warning": "", "settings": {"af_cut": 0.12, "min_alt": 4, "del_cut": 3.3, "del_z": 3.0},
+ "variants": [{"key": "5973418:C:G", "pos": 5973418, "ref": "C", "alt": "G", "alt_pairs": 18, "depth": 66, "af": 0.273,
+   "exon": "exon 15", "placed_on_pms2": 0.72, "clinvar": "Benign", "clinvar_review": "reviewed by expert panel",
+   "clinvar_condition": "Hereditary nonpolyposis colorectal neoplasms", "clinvar_id": "36691", "in_kit": "21 of 40",
+   "common_in_kit": true, "copies_with_it": 1.1}],
+ "exon_copies": {"exon 15": 4.1, "exon 14": 3.9, "exon 13": 4.2, "exon 12": 3.8, "exon 11": 4.0}, "exon_losses": [],
+ "status": "no rare variant in PMS2 or PMS2CL exons 11-15; exon copies normal"}

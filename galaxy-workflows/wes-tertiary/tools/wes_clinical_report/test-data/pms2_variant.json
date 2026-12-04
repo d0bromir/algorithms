@@ -1,0 +1,10 @@
+{"tool": "wes_pms2", "version": "0.1.0", "gene": "PMS2", "paralog": "PMS2CL",
+ "exons_assessed": ["exon 15", "exon 14", "exon 13", "exon 12", "exon 11"], "calibrated": true, "kit_exomes": 40,
+ "exon_losses_called": true, "kit_warning": "", "settings": {"af_cut": 0.12, "min_alt": 4, "del_cut": 3.3, "del_z": 3.0},
+ "variants": [{"key": "5978595:C:G", "pos": 5978595, "ref": "C", "alt": "G", "alt_pairs": 85, "depth": 283, "af": 0.3,
+   "exon": "exon 13", "placed_on_pms2": 0.4, "clinvar": "Pathogenic", "clinvar_review": "reviewed by expert panel",
+   "clinvar_condition": "Lynch syndrome 4", "clinvar_id": "1", "in_kit": "0 of 40", "common_in_kit": false,
+   "copies_with_it": 1.2}],
+ "exon_copies": {"exon 15": 2.9, "exon 14": 3.0, "exon 13": 4.1, "exon 12": 3.9, "exon 11": 4.0},
+ "exon_losses": [{"exons": ["exon 15", "exon 14"], "copies": 2.95, "z": -4.2}],
+ "status": "1 ClinVar pathogenic variant(s) in PMS2 or PMS2CL exons 11-15; exon copies lowered: exon 15, exon 14 (2.95 of 4)"}

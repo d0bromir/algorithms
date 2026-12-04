@@ -1,0 +1,90 @@
+<tool id="wes_pms2" name="PMS2 exons 11-15 with PMS2CL" version="0.1.0+galaxy0" profile="23.0">
+    <description>Lynch syndrome variants and exon losses where the PMS2CL copy makes reads ambiguous</description>
+    <requirements>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="2.28">minimap2</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_pms2.py' --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$bam' input.bam &&
+## a BAM linked from a read-only disk may have no Galaxy index: use the .bai beside it, else index here
+#if $bam.metadata.bam_index:
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+#else:
+if [ -s '${bam}.bai' ]; then ln -s '${bam}.bai' input.bam.bai; else samtools index -@ \${GALAXY_SLOTS:-1} input.bam; fi &&
+#end if
+python3 '$__tool_directory__/wes_pms2.py'
+    --bam input.bam
+    #if $kit:
+        --kit-reference '$kit'
+    #end if
+    #if $clinvar:
+        --clinvar '$clinvar'
+    #end if
+    --tsv '$calls'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample; all mapping qualities are used."/>
+        <param name="kit" type="data" format="tabular" optional="true" label="PMS2 kit reference"
+               help="Built once from at least 20 of the laboratory's exomes of the same capture kit (wes_pms2.py --build-reference kit.tsv a.bam b.bam ..., README section 4r). It gives the exon copies and marks variants common in the laboratory's exomes. Without it only variants are called."/>
+        <param name="clinvar" type="data" format="vcf,vcf_bgzip" optional="true" label="ClinVar (VCF)" help="The ClinVar VCF of the workflow (its chromosome 7 records are used)."/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="calls" format="tabular" label="${tool.name} on ${on_string}: variants"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- HG001 (NA12878) IDT exome over PMS2, PMS2CL and the control exons; kit reference from the six other
+                 GIAB IDT exomes sliced the same way -->
+            <param name="bam" value="pms2.bam" ftype="bam"/>
+            <param name="kit" value="pms2_kit.tsv" ftype="tabular"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;calibrated&quot;: true"/>
+                    <has_text text="exon losses not called"/>
+                </assert_contents>
+            </output>
+            <output name="calls" ftype="tabular">
+                <assert_contents>
+                    <has_text text="5973418"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Reads PMS2 exons 11-15 (Lynch syndrome; ACMG secondary-finding gene) together with PMS2CL, the copy of PMS2's last
+19 kb that lies 0.7 Mb away (inverted; 98 % identical, 99-100 % in exons 12-15). Most reads of exons 12-15 get mapping
+quality 0 or are placed on PMS2CL, so the variant caller of the workflow (FreeBayes, mapping quality >= 30) does not
+see them, and a PMS2 variant can be misplaced on PMS2CL.
+
+**How**
+
+Every read of both loci (all mapping qualities; no duplicates) is realigned with minimap2 to PMS2's last 20 kb alone,
+so reads of the four copies (PMS2 and PMS2CL on both chromosomes) pile up on PMS2's coordinates. Bases of quality
+>= 20 and indels (left-aligned) are counted per read pair over the coding exons 11-15 +- 20 bp; the places where
+PMS2CL's own sequence differs are not variants. A variant of one copy is in about a quarter of the read pairs.
+
+- **Variants**: called at >= 10 % of the read pairs and >= 2 pairs, annotated with ClinVar. **Whether a variant lies
+  in PMS2 or in PMS2CL is not known** (the share of its reads the aligner placed on PMS2 is shown as a hint): every
+  call needs a PMS2-specific test (long-range PCR) before use. Variants seen in >= 5 % of the kit's exomes are
+  marked common (usually PMS2CL polymorphisms).
+- **Exon copies** (with a kit reference of >= 20 exomes): read pairs per exon / control-exon depth / the kit's value,
+  x 4, over runs of neighbouring exons. A run at < 3.4 copies and >= 3.5 of the kit's standard deviations below 4
+  means an exon lost on one chromosome of PMS2 (Lynch syndrome) or of PMS2CL (harmless); not told apart.
+
+Validation: README section 7. A screen, not a diagnosis.
+
+**Not detected**: which copy carries a variant; gene conversions that copy PMS2CL's sequence into PMS2; exons 1-10
+(use the workflow's variant calls); low-level mosaic variants.
+
+**Outputs**: a JSON summary (for the clinical report) and a table of the variants.
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1093/bioinformatics/bty191</citation>
+    </citations>
+</tool>

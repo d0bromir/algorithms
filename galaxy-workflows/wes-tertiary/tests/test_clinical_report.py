@@ -1199,3 +1199,27 @@ def test_pseudogene_alleles():
     assert "GBA1: disease allele on both chromosomes at c.1448T>C (p.Leu483Pro) (disease alleles copied" in plain
     _, html = run_report()
     assert "Not analysed: no wes_paralog summary given" in html and "CYP21A2, PMS2 exons 11-15, GBA1)" in html
+
+
+def test_pms2_exons_11_15():
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--pms2", os.path.join(DATA, "pms2_screen.json"), "--summary-txt", txt])
+    sec = html.split("<h3>PMS2 exons 11-15 (Lynch syndrome), read together with PMS2CL</h3>")[1].split("<h2>")[0]
+    assert "kit reference (40 exomes)" in sec and "21 of 40 (common)" in sec and "Benign" in sec
+    assert [r["category"] for r in rows if r["category"].startswith("pms2_")] == ["pms2_screen"]
+    plain = " ".join(open(txt).read().split())
+    assert ("PMS2 exons 11-15 (Lynch syndrome), which the usual variant calling cannot read reliably, were read "
+            "together with their copy PMS2CL: no ClinVar disease-causing variant, and no exon missing.") in plain
+    assert f"In testing this screen found {rep.PMS2_SENSITIVITY}, so it does not rule them out." in plain
+    # PMS2 leaves the list of what is not detected; the other genes stay
+    assert "e.g. SMN1/SMN2, HBA1/HBA2, CYP21A2, GBA1; PMS2 exons 11-15, read together with PMS2CL: section 5" in html
+    rows, html = run_report(["--pms2", os.path.join(DATA, "pms2_variant.json"), "--summary-txt", txt])
+    cats = [r["category"] for r in rows if r["category"].startswith("pms2_")]
+    assert cats == ["pms2_variant", "pms2_exon_loss"]
+    assert "PMS2 or PMS2CL: 7:5978595 C&gt;G (exon 13), ClinVar Pathogenic (Lynch syndrome 4)</b>" in html
+    assert "PMS2 or PMS2CL exon 15, exon 14: 2.95 of 4 copies</b>" in html
+    plain = " ".join(open(txt).read().split())
+    assert "No medically actionable finding in the" not in plain
+    assert ("PMS2 (Lynch syndrome, a raised risk of bowel and womb cancer): 7:5978595 C>G (exon 13), ClinVar "
+            "Pathogenic (Lynch syndrome 4), found in PMS2 exons 11-15 or in their near-identical copy PMS2CL") in plain
+    assert "fewer copies than expected of exon 15, exon 14: 2.95 of 4 copies in PMS2 or its copy PMS2CL" in plain
