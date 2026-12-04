@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -127,6 +128,21 @@ struct PairScratch {
   std::vector<VGroup> vgrp[2][2];  // [mate][strand]
   struct VJoint { int votes; uint32_t key; int o, f, r; };
   std::vector<VJoint> vjoint;
+  // Window-collapse scan cache (Pillar C, Theorem R'): the reference scan of a
+  // window produces part-occurrence hits that depend only on (read, L, wq, pad,
+  // scan range [lo,hi)). A later call whose range is CONTAINED in the cached
+  // range with the same read/L/wq/pad reuses the cached hits filtered to its
+  // range instead of re-scanning. Execution-only: the filtered hits equal a
+  // fresh scan's, so output is byte-identical. Single entry (the union window
+  // covers the exact/sub-window calls that follow it in place_pair).
+  struct ScanCache {
+    bool valid = false;
+    int L = 0, wq = 0, pad = 0;
+    int64_t lo = 0, hi = 0;
+    uint8_t rd[LMAX];
+    std::vector<WinHit> hits;
+  };
+  ScanCache scache;
 };
 
 // Best alignment of `rd` whose first aligned base lies in [smin, smax], found
@@ -191,23 +207,42 @@ inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t 
   const int64_t hi = std::min<int64_t>((int64_t)ix.ref_len, smax + L + pad);
   const uint32_t mask = wq >= 16 ? ~0u : ((1u << (2 * wq)) - 1);
   sc.hits.clear();
-  uint32_t key = 0;
-  int valid = 0;
-  for (int64_t j = lo; j < hi; ++j) {
-    const uint8_t c = ix.ref[j];
-    if (c > 3) { valid = 0; key = 0; continue; }
-    key = ((key << 2) | c) & mask;
-    if (++valid < wq) continue;
-    const int64_t s = j - wq + 1;  // occurrence start
-    int h = slot(key);
-    while (hidx[h] >= 0 && hkey[h] != key) h = (h + 1) & (kH - 1);
-    if (hidx[h] < 0) continue;
-    for (auto it = sc.keys.begin() + hidx[h]; it != sc.keys.end() && it->first == key; ++it) {
-      const int k = it->second;
-      bool ok = s + (end[k] - off[k]) <= hi;
-      for (int i = wq; ok && i < end[k] - off[k]; ++i) ok = ix.ref[s + i] == rd[off[k] + i];
-      if (ok) sc.hits.push_back({s - off[k], k});
-      if (sc.hits.size() > 20000) { *thr = L * kMatch; return kNoSub; }
+  PairScratch::ScanCache& cc = sc.scache;
+  if (cc.valid && cc.L == L && cc.wq == wq && cc.pad == pad && lo >= cc.lo && hi <= cc.hi &&
+      std::memcmp(cc.rd, rd, (size_t)L) == 0) {
+    // Contained sub-window: a fresh scan's hits are exactly the cached hits whose
+    // occurrence start s >= lo and whose part fits (s + partlen <= hi); the
+    // rolling-key trigger depends only on the last wq bases, identical for every
+    // j >= lo + wq - 1, so filtering reproduces the scan byte-for-byte.
+    for (const WinHit& h : cc.hits) {
+      const int k = h.second;
+      const int64_t s = h.first + off[k];
+      if (s >= lo && s + (end[k] - off[k]) <= hi) sc.hits.push_back(h);
+    }
+  } else {
+    uint32_t key = 0;
+    int valid = 0;
+    for (int64_t j = lo; j < hi; ++j) {
+      const uint8_t c = ix.ref[j];
+      if (c > 3) { valid = 0; key = 0; continue; }
+      key = ((key << 2) | c) & mask;
+      if (++valid < wq) continue;
+      const int64_t s = j - wq + 1;  // occurrence start
+      int h = slot(key);
+      while (hidx[h] >= 0 && hkey[h] != key) h = (h + 1) & (kH - 1);
+      if (hidx[h] < 0) continue;
+      for (auto it = sc.keys.begin() + hidx[h]; it != sc.keys.end() && it->first == key; ++it) {
+        const int k = it->second;
+        bool ok = s + (end[k] - off[k]) <= hi;
+        for (int i = wq; ok && i < end[k] - off[k]; ++i) ok = ix.ref[s + i] == rd[off[k] + i];
+        if (ok) sc.hits.push_back({s - off[k], k});
+        if (sc.hits.size() > 20000) { *thr = L * kMatch; return kNoSub; }
+      }
+    }
+    if (L <= LMAX) {
+      cc.valid = true; cc.L = L; cc.wq = wq; cc.pad = pad; cc.lo = lo; cc.hi = hi;
+      std::memcpy(cc.rd, rd, (size_t)L);
+      cc.hits = sc.hits;
     }
   }
   std::sort(sc.hits.begin(), sc.hits.end());
