@@ -438,6 +438,13 @@ all LIKELY-NOVEL verdicts hold — no direct overlap found. New adjacent work ad
 benchmark [StratBench2026] and IUPAC/BurdenBench [BurdenBench2026] (variant-recall benchmarks), and
 Zorita [Zorita2020] (general alignment posterior). `kira-ls-aligner` (ARyaskov): the public README
 shows a minimizer/chaining aligner with **no substantiated lossless-seed *certificate*, missing-copy,
-or phantom-posterior claim** — monitor, does not currently overlap. **Caveat:** several 2026
-preprints were assessed from abstracts/snippets (bioRxiv full-text blocked); full-text read of
-ParaDISM + the stratified benchmark and a final re-sweep are required before submission.
+or phantom-posterior claim** — monitor, does not currently overlap.
+
+**Full-text verification (2026-12-04, see
+[`Full-text verification 2026-12.md`](Full-text%20verification%202026-12.md)):** ParaDISM and the
+stratified benchmark were read in full — verdicts confirmed. ParaDISM is *per-read* MSA
+disambiguation + `None` abstention (no aggregate EM, no phantom/MAPQ term, no frequency prior,
+locus-scoped not genome-wide); the stratified benchmark is *variant-recall* (no placement oracle,
+abstention stratum, or ~3/M measurement) and independently corroborates the PSV/identifiability
+limit. The snippet caveat for these two is closed. **Remaining:** a final re-sweep near submission;
+optionally cite UNMET (exonic mappability) as adjacent to abstention.

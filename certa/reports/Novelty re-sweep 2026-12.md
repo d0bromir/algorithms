@@ -76,8 +76,10 @@ the genome-wide aggregate missing-copy EM + phantom posterior + invariance + abs
   (per-read paralog refinement).
 - Soften the kira-ls-aligner note: no certificate claim substantiated in the public README; monitor.
 - Keep all LIKELY-NOVEL verdicts (no direct overlap found), with the snippet-evidence caveat.
-- **Before final submission:** full-text read of ParaDISM + the stratified benchmark; re-run the
-  sweep once more (late-2026 preprints move fast).
+- **Before final submission:** re-run the sweep once more (late-2026 preprints move fast).
+  *(Update 2026-12-04: the full-text read of ParaDISM + the stratified benchmark is DONE — see
+  [`Full-text verification 2026-12.md`](Full-text%20verification%202026-12.md); verdicts confirmed,
+  snippet caveat closed.)*
 
 ## Sources
 
