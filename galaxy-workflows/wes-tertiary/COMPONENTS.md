@@ -25,6 +25,7 @@ Release 0.25 (2026-11-29). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.33 | 2026-12-04 | NCF1 c.75_76delGT read together with the pseudogenes NCF1B and NCF1C (local tool `wes_ncf1`): NCF1 copies with the GT, chronic granulomatous disease and carrier status, against a kit reference; report 0.32.0 | NCF1 c.75_76delGT |
 | release 0.32 | 2026-12-04 | STRC and CATSPER2 gene copies read together with the pseudogene STRCP1 (local tool `wes_strc`): hearing loss DFNB16 and deafness-infertility deletions, carrier status, against a kit reference; report 0.31.0 | STRC copy number |
 | release 0.31 | 2026-12-03 | PMS2 exons 11-15 read together with PMS2CL (local tool `wes_pms2`): pooled variants with ClinVar and exon losses against a kit reference, in the secondary findings; report 0.30.0 | PMS2 exons 11-15 |
 | release 0.30 | 2026-12-02 | CYP21A2 and GBA1 disease alleles copied from their pseudogenes (local tool `wes_paralog`): gene conversions and fusions, against a kit reference; report 0.29.0 | CYP21A2 and GBA1 pseudogene alleles |
@@ -54,7 +55,7 @@ Used by the data scripts (`data/`), not by Galaxy jobs (those get their own Cond
 | bedtools | 2.31.1 | MIT | `system` |
 | curl, gawk, python3 (+ venv) | distribution | various | `system` |
 | Ephemeris, BioBlend (Python) | 0.10.11, 1.9.0 | AFL-3.0, MIT | `venv` (`~/wes-venv`) |
-| minimap2 (to rebuild `tools/wes_paralog/data`, `tools/wes_pms2/data` and `tools/wes_strc/data` and the validation truth) | 2.27 (apt) | MIT | apt, by hand; the `wes_pms2` and `wes_strc` tools themselves use minimap2 2.28 from bioconda, installed by Galaxy with the tool |
+| minimap2 (to rebuild `tools/wes_paralog/data`, `tools/wes_pms2/data`, `tools/wes_strc/data` and `tools/wes_ncf1/data` and the validation truth) | 2.27 (apt) | MIT | apt, by hand; the `wes_pms2`, `wes_strc` and `wes_ncf1` tools themselves use minimap2 2.28 from bioconda, installed by Galaxy with the tool |
 | gxformat2 (Python, only to rebuild the `.ga` files with `build.py`) | 0.29.2 | AFL-3.0 | a throwaway venv |
 
 ## 3. Galaxy tools
@@ -92,6 +93,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_paralog` | 0.1.0 | samtools 1.22, python 3.12 | this repository; sites from GRCh38 and ClinVar | 0.30 |
 | `wes_pms2` | 0.1.0 | samtools 1.22, minimap2 2.28, python 3.12 | this repository; PMS2 block and PMS2CL differences from GRCh38 | 0.31 |
 | `wes_strc` | 0.1.0 | samtools 1.22, minimap2 2.28, python 3.12 | this repository; STRC-CATSPER2 block and STRCP1 differences from GRCh38 | 0.32 |
+| `wes_ncf1` | 0.1.0 | samtools 1.22, minimap2 2.28, python 3.12 | this repository; NCF1 block and NCF1B/NCF1C differences from GRCh38 | 0.33 |
 
 Tested on aarch64 (Ubuntu, Galaxy 26.2); every requirement also has a bioconda/conda-forge build for x86-64.
 SpliceAI's TensorFlow 2.19 is the only aarch64 build and needs numpy 1.26.
@@ -138,6 +140,8 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `tools/wes_pms2/data/pms2_block.fa`, `pms2_exons.tsv`, `pms2_psv.tsv`, `control_exons.bed` | GRCh38 chr7:5,970,001-5,990,000, Ensembl 115 canonical CDS, PMS2CL aligned to the block; `build_data.py` (minimap2) | public domain | PMS2 realignment target, exons, PMS2CL differences | 0.31 |
 | `strc_kit.tsv` (laboratory's own) | `wes_strc.py --build-reference` on >= 20 of the laboratory's exomes of one capture kit | laboratory data | STRC and CATSPER2 gene copies | 0.32 |
 | `tools/wes_strc/data/strc_block.fa`, `strc_exons.tsv`, `strc_psv.tsv`, `control_exons.bed` | GRCh38 chr15:43,590,001-43,650,000, Ensembl 115 canonical CDS, the STRCP1 copy aligned to the block; `build_data.py` (minimap2) | public domain | STRC realignment target, exons, STRCP1 differences | 0.32 |
+| `ncf1_kit.tsv` (laboratory's own) | `wes_ncf1.py --build-reference` on >= 20 of the laboratory's exomes of one capture kit | laboratory data | NCF1 copies with the GT at c.75_76 | 0.33 |
+| `tools/wes_ncf1/data/ncf1_block.fa`, `ncf1_exons.tsv`, `ncf1_sites.tsv`, `control_exons.bed` | GRCh38 chr7:74,770,001-74,792,000, Ensembl 115 canonical CDS, NCF1B and NCF1C aligned to the block; `build_data.py` (minimap2) | public domain | NCF1 realignment target, exons, pseudogene differences | 0.33 |
 | `hba_kit.tsv` (laboratory's own) | `wes_hba.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | alpha-globin calibration | 0.28 |
 | `tools/wes_hba/data/globin_exons.tsv`, `control_exons.bed` | Ensembl canonical CDS, GRCh38 segmental duplications; `data/build_hba_data.py` | public | alpha-globin exons and chr16 control exons | 0.28 |
 | `smn_kit.tsv` (laboratory's own) | `wes_smn.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | SMN1/SMN2 calibration | 0.27 |
@@ -158,7 +162,7 @@ Benchmark data (validation only, not used by the workflows): phenopacket-store 0
 (`tests/ranking_eval.py`, README section 7); Cyrius CYP2D6 calls of the 1000 Genomes genomes (Chen et al. 2021,
 preprint supplement Table S3) and the 1000 Genomes GRCh38 exome CRAMs (chr22 slices) for CYP2D6 copy number
 (`tests/cyp2d6_eval.py`); gnomAD v3.1.3 STR genotypes (CC0) and STRchive (MIT) for the repeat statuses
-(`tests/repeats_eval.py`, `tests/repeats_simulate.py`); HPRC release 2 phased assemblies aligned to GRCh38 (Human Pangenome Reference Consortium, public; read remotely, `tests/paralog_truth.py`) and the 1000 Genomes GRCh38 exome CRAMs (CYP21A2, GBA1 and control-exon slices) for the pseudogene alleles (`tests/paralog_eval.py`); the same assemblies (`tests/pms2_truth.py`), exome CRAMs (PMS2, PMS2CL and control-exon slices) and FreeBayes 1.3.10 as the baseline for PMS2 exons 11-15 (`tests/pms2_eval.py`); the same assemblies (`tests/strc_truth.py`) and exome CRAMs (STRC, STRCP1 and control-exon slices) for STRC copy number (`tests/strc_eval.py`).
+(`tests/repeats_eval.py`, `tests/repeats_simulate.py`); HPRC release 2 phased assemblies aligned to GRCh38 (Human Pangenome Reference Consortium, public; read remotely, `tests/paralog_truth.py`) and the 1000 Genomes GRCh38 exome CRAMs (CYP21A2, GBA1 and control-exon slices) for the pseudogene alleles (`tests/paralog_eval.py`); the same assemblies (`tests/pms2_truth.py`), exome CRAMs (PMS2, PMS2CL and control-exon slices) and FreeBayes 1.3.10 as the baseline for PMS2 exons 11-15 (`tests/pms2_eval.py`); the same assemblies (`tests/strc_truth.py`) and exome CRAMs (STRC, STRCP1 and control-exon slices) for STRC copy number (`tests/strc_eval.py`); the same assemblies (`tests/ncf1_truth.py`) and exome CRAMs (NCF1, NCF1B, NCF1C and control-exon slices) for NCF1 c.75_76delGT (`tests/ncf1_eval.py`).
 
 Not used, and why: OMIM (licence), HGMD (commercial), dbNSFP (registration pending; its CADD comes directly from the CADD server instead), MITOMAP (no bulk download),
 COSMIC/OncoKB (somatic, commercial licences).

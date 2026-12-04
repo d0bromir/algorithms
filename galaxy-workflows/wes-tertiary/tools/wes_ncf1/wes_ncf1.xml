@@ -1,0 +1,82 @@
+<tool id="wes_ncf1" name="NCF1 c.75_76delGT with NCF1B and NCF1C" version="0.1.0+galaxy0" profile="23.0">
+    <description>chronic granulomatous disease's commonest allele, where two pseudogenes make reads ambiguous</description>
+    <requirements>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="2.28">minimap2</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_ncf1.py' --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$bam' input.bam &&
+## a BAM linked from a read-only disk may have no Galaxy index: use the .bai beside it, else index here
+#if $bam.metadata.bam_index:
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+#else:
+if [ -s '${bam}.bai' ]; then ln -s '${bam}.bai' input.bam.bai; else samtools index -@ \${GALAXY_SLOTS:-1} input.bam; fi &&
+#end if
+python3 '$__tool_directory__/wes_ncf1.py'
+    --bam input.bam
+    #if $kit:
+        --kit-reference '$kit'
+    #end if
+    --tsv '$sites'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample; all mapping qualities are used."/>
+        <param name="kit" type="data" format="tabular" optional="true" label="NCF1 kit reference"
+               help="Built once from at least 20 of the laboratory's exomes of the same capture kit (wes_ncf1.py --build-reference kit.tsv a.bam b.bam ..., README section 4t). Without it (or with fewer than 20 exomes) the copies are not called; the read counts are still given."/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="sites" format="tabular" label="${tool.name} on ${on_string}: differing sites"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- HG001 (NA12878) IDT exome: every read over NCF1, NCF1B and NCF1C, and 30 % of the reads over the control
+                 exons; kit reference from the six other GIAB IDT exomes sliced the same way (fewer than 20: not
+                 called) -->
+            <param name="bam" value="ncf1.bam" ftype="bam"/>
+            <param name="kit" value="ncf1_kit.tsv" ftype="tabular"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;calibrated&quot;: true"/>
+                    <has_text text="kit reference of 6 exomes"/>
+                </assert_contents>
+            </output>
+            <output name="sites" ftype="tabular">
+                <assert_contents>
+                    <has_text text="c.75_76delGT"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Estimates how many of a person's NCF1-like copies carry the GT at the start of exon 2 (c.75_76). NCF1 (p47-phox) and
+its two pseudogenes NCF1B and NCF1C are 98-99 % identical; the pseudogenes lack that GT. Most autosomal recessive
+chronic granulomatous disease is NCF1 c.75_76delGT (p.Tyr26fs) on both chromosomes, put there by recombination with a
+pseudogene. Normally 2 of the 6 copies carry the GT (NCF1 on both chromosomes); a carrier has 1, an affected person
+none. Reads of exon 2 get mapping quality 0, so the variant caller does not see the deletion.
+
+**How**
+
+Every read of the three copies (all mapping qualities; no duplicates) is realigned with minimap2 to NCF1 alone. At
+each place where a pseudogene differs, the read pairs with NCF1's sequence and with a pseudogene's are counted; the
+GT deletion is read as the sequence between two anchor bases outside its GTGT repeat, so any placement of the gap in
+a read counts the same. With a kit reference: the GT read pairs against control exons and the kit's value (depth),
+and the GT share against the kit's share, give the number of GT copies.
+
+Validation: README section 7. A screen, not a diagnosis.
+
+**Not detected**: other NCF1 variants (use the workflow's variant calls, which miss many of them); which locus
+carries a GT (a pseudogene carrying the GT counts as a GT copy, so a person with the deletion on both NCF1 copies and
+such a pseudogene looks like a carrier); deletions of the whole region.
+
+**Outputs**: a JSON summary (for the clinical report) and a table of the read pairs at each differing site.
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1093/bioinformatics/bty191</citation>
+    </citations>
+</tool>

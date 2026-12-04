@@ -1,0 +1,7 @@
+{"tool": "wes_ncf1", "version": "0.1.0", "gene": "NCF1", "paralogs": ["NCF1C", "NCF1B"],
+ "variant": "NCF1 c.75_76delGT (p.Tyr26fs)", "reads_realigned": 2400, "control_depth": 60.2, "calibrated": true,
+ "kit_exomes": 40, "settings": {"method": "mean", "cut_one": 1.5, "cut_none": 0.5, "cut_extra": 2.5, "min_pairs": 20},
+ "gt_copies": {"pairs": 50, "gt_pairs": 0, "share": 0.0, "depth": 0.0, "share_copies": 0.0, "mean": 0.0,
+               "copies": "0", "assessed": true},
+ "status": "NCF1: no copy with the GT: consistent with NCF1 c.75_76delGT on both chromosomes (chronic granulomatous disease)",
+ "seconds": 1.1}
