@@ -42,7 +42,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.32 | STRC copy number read together with STRCP1 (`wes_strc`) | this PR |
+| 0.32 | STRC copy number read together with STRCP1 (`wes_strc`) | #104 |
 | 0.31 | PMS2 exons 11-15 read together with PMS2CL (`wes_pms2`) | #101 |
 | 0.30 | CYP21A2 and GBA1 pseudogene-derived alleles (`wes_paralog`) | #99 |
 | 0.29 | Sequencing runs on the data disk: linked DRAGEN BAMs (BAM tools +galaxy1, report 0.28.1) | #98 |
