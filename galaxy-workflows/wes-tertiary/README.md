@@ -936,6 +936,46 @@ exon 15 alone (section 7): it is a **screen**.
 | *PMS2 exons 11-15* (JSON) | the status, the variants (pairs, allele fraction, share placed on PMS2, ClinVar, kit frequency), exon copies, exon losses, settings |
 | *PMS2 exons 11-15 calls* | one row per variant |
 
+## 4s. STRC copy number (hearing loss DFNB16), read together with STRCP1
+
+STRC (stereocilin) and its neighbour CATSPER2 lie in a 60-kb block that a pseudogene copy (STRCP1 and CATSPER2P1)
+repeats 90 kb away on chromosome 15, in the same orientation and 99-100 % identical in most coding exons.
+Recombination between the two copies deletes STRC, often with CATSPER2. Biallelic loss of STRC is, after GJB2, the
+commonest genetic cause of mild-to-moderate hearing loss; losing CATSPER2 as well (deafness-infertility syndrome)
+adds male infertility. Most exome reads there get mapping quality 0, so neither the variant caller nor the
+read-depth CNV calling sees these deletions.
+
+The **STRC copy number** tool (`tools/wes_strc`, in the FASTQ workflow) works on the aligned reads:
+- **Pooling.** Every read of both copies (all mapping qualities; no duplicate, secondary, supplementary or failed
+  reads) is realigned with minimap2 to the gene block alone (`data/strc_block.fa`, GRCh38 chr15:43,590,001-43,650,000).
+- **Differing sites.** At each single base in the coding exons +- 20 bp where the pseudogene's reference sequence
+  differs (`data/strc_psv.tsv`, built with `build_data.py`: 37 in STRC, mostly exons 23-26; 51 in CATSPER2) the read
+  pairs with the gene's base and with the pseudogene's are counted.
+- **Gene copies** (with a kit reference): 2 x the gene-base read pairs / the median depth of control exons / the
+  kit's value. A deletion of one copy and a conversion of one copy to the pseudogene's sequence both halve it. A gene
+  is called with one copy below 1.6, none below 0.5, three or more above 2.5, and needs at least 20 read pairs at its
+  differing sites. Three or more usually means the pseudogene carries the gene's sequence at these sites (13 of 462
+  assembly haplotypes): not a loss.
+
+It needs a **kit reference**, built once from at least 20 of the laboratory's exomes of the same capture kit:
+
+```
+python3 tools/wes_strc/wes_strc.py --build-reference strc_kit.tsv exome1.bam exome2.bam ...
+```
+
+Give it to the FASTQ workflow (input *STRC kit reference*); the VCF workflow takes the tool's JSON (input *STRC copy
+number*). Without a kit reference, or with fewer than 20 exomes in it, no copies are called (the read counts are
+still given) and the report says so. The report shows the result in section 6 (carrier status) with an alert box when
+no STRC copy is found, and the plain-language summary states it with its confidence and the confirmation needed
+(MLPA or quantitative PCR). **Not detected:** STRC point variants and small indels (the variant calls, which miss
+many in these exons); which chromosome carries a deletion; a deletion on one chromosome with an extra gene-like copy
+on the other (looks like two copies).
+
+| Output | Content |
+|---|---|
+| *STRC copy number* (JSON) | per gene: read pairs, gene-base share, the depth, share, mean and total estimates, the call and its status |
+| *STRC differing sites* | every differing site: gene, exon, gene-base, pseudogene-base and other read pairs |
+
 ## 5. Filters and how to change them
 
 Both filters are workflow parameters, so you can change them on the run form without editing the workflow.
@@ -1828,6 +1868,69 @@ finding rows are stated.
   counts and do not realign reads. 1000 Genomes exomes come from many kits and centres; a laboratory's own kit is
   more uniform.
 
+### STRC copy number (wes_strc 0.1.0, report 0.31.0)
+
+**Truth**: the HPRC release 2 phased assemblies again (`tests/strc_truth.py`). For each haplotype the contig from
+unique sequence left of STRC to unique sequence right of STRCP1 (GRCh38 chr15:43,560,000-43,780,000) was cut out, so
+a deletion between the two copies stays inside it, and the gene block was aligned to it (minimap2 asm20) to find
+every copy and its base at each differing site. A copy is an intact STRC (CATSPER2) copy when its alignment spans the
+gene's coding region and it has the gene's base at more than half of the gene's differing sites. All 462 haplotypes
+had truth. Intact STRC copies per haplotype: 1 (439), 0 (7, the block deleted between the two copies), 2 (14, a
+pseudogene copy carrying STRC's sequence at these sites); CATSPER2 0 in 9 haplotypes.
+
+**Exomes**: the 104 people of the pseudogene panel (all have truth), split by sorted position into a tuning and a
+held-out half (52 each), and 300 further 1000 Genomes exomes without truth; each person was calibrated against the 20
+pool exomes (the tuning half and the 300; never itself, never a held-out exome) with the most similar control-exon
+depth profile (`tests/strc_eval.py`). **Simulated carriers**, in people with two intact copies of both genes: one STRC
+copy deleted (half of the gene-base pairs at STRC's sites removed, a quarter of STRC's exon pairs); one STRC and
+CATSPER2 copy deleted (the common deletion); one STRC copy converted (half of the gene-base pairs turned into
+pseudogene-base pairs). Settings were chosen on the tuning half by a rule fixed before scoring: at most 2 % of people
+with two copies called carriers, then the most simulated carriers found, then the most people assessed. Chosen: the
+depth estimate, one copy below 1.6, at least 20 read pairs (the cut-offs for none, 0.5, and for three or more, 2.5,
+were fixed, not tuned).
+
+| Held out (52 people) | wes_strc | Workflow before (variant caller, read-depth CNVs) |
+|---|---|---|
+| People assessed | 52 of 52 | — (STRC listed as not detected) |
+| STRC copies exact (1 / 2 / 3+) | **52 of 52** (1 / 50 / 1) | — |
+| Real deletion carriers found | **1 of 1** (NA19443, estimate 1.23; CATSPER2 also called 1) | none |
+| People with two copies called carriers | **0 of 51** | — |
+| CATSPER2 copies exact | 51 of 52 | — |
+| Simulated one-copy STRC deletions / STRC and CATSPER2 deletions / conversions | **50 / 50 / 50 of 50** | — |
+| Time; memory | remote slice 27 s (median); tool 3.6 s; under 250 MB per evaluation worker, 53 MB for the tool on a 60x slice | — |
+
+The tuning half: 47 of 52 exact, both deletion carriers found (NA19240 1.11, NA20282 0.97), 1 of 50 with two copies
+called a carrier (HG02965, estimate 1.59, only 1,902 read pairs), simulated carriers 127 of 129 found. Four people
+with two copies were called three or more (estimates 2.54-3.19; one of them, HG00235, has an extra copy of the block and of
+CATSPER2).
+
+The three estimates at the chosen cut-off and read pairs (tuning half):
+
+| Estimate | People with two copies called carriers | Simulated carriers found | Real carriers found |
+|---|---|---|---|
+| Depth (chosen) | 1/50 | 127/129 | 2/2 |
+| Share | 1/50 | 119/129 | 2/2 |
+| Mean of the two | 1/50 | 125/129 | 2/2 |
+
+**The workflow's kit** (GIAB IDT exomes, leave-one-out kit references from the other six): STRC estimates 1.82-2.03
+in six and 3.0 in HG007; CATSPER2 1.66-2.24; 3,020-3,630 read pairs at STRC's sites; 1.0-1.1 s and 53 MB per slice.
+A kit of six is below the 20 needed, so in the workflow these exomes show counts but no call. In Galaxy (release 0.32),
+on the whole HG001 BAM with that demonstration kit: the tool job 6 s, STRC depth estimate 2.09 from the read counts,
+no call (kit under 20 exomes); the VCF workflow given its JSON ran 16 jobs in 837 s (report 39 s), section 6 states
+that STRC was not assessed and why, STRC stays in the "not detected" list of the report and of the plain-language
+summary, and all 343 finding rows are stated.
+
+**Disclosed changes.**
+- **Truth rule.** The first rule also required every coding exon to align base by base. It counted five STRC copies
+  as lost that are complete genes with a small in-frame deletion (a 12-bp one at the edge of STRC exon 6 in four
+  East Asian people, a 3-bp one in exon 1 in one); the exomes read two copies in all five. The rule was changed to
+  span the coding region after seeing this, and the settings were chosen again with it (first choice: depth, cut-off
+  1.4, 20 read pairs; held out then 1 of 5 "carriers" found, all four missed being these indel carriers).
+- **Simulations** thin real counts and do not realign reads; a conversion is modelled over all STRC sites, while real
+  conversions can cover a few exons only.
+- **Few real carriers.** Only three people of 104 carry a deletion (one held out), so the sensitivity rests mostly on
+  simulated carriers. 1000 Genomes exomes come from several kits and centres; a laboratory's own kit is more uniform.
+
 ### SMA and alpha-thalassaemia couple risks (wes_couple 0.2.0)
 
 **Data.** The calls are the wes_smn and wes_hba calls of the validations below, made with the settings chosen on
@@ -2504,7 +2607,7 @@ relatedness unless the total is well above the GIAB range (6–187 Mb). Repeat e
 not assessable, long expansions are underestimated, and every possible expansion needs a targeted test.
 Contamination is estimated against gnomAD's global allele frequencies: a contaminant of a population far from
 the sample's, or contamination by a relative, is under- or misestimated; kinship needs the other samples'
-fingerprints. SMN1 copies need a kit reference and at least 100 reads at exon 7 (an exome at about 45x, like the GIAB IDT exomes, has fewer): otherwise only a complete absence of SMN1 is reported, and a '2+0' silent carrier looks like two copies. Alpha-globin genes need a kit reference and at least 600 reads over the HBA exons. On the older 1000 Genomes exomes, 87 % of the deletion carriers were found; the rest were counted as four genes. Cis and trans two-gene deletions are told apart only when HBQ1 is clearly deleted. Point variants and HS-40 deletions are not seen. Tissue expression is GTEx's adult tissues: a gene expressed only during development or in a tissue GTEx does not sample (eye, inner ear, cartilage) shows as low without being excluded. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
+fingerprints. SMN1 copies need a kit reference and at least 100 reads at exon 7 (an exome at about 45x, like the GIAB IDT exomes, has fewer): otherwise only a complete absence of SMN1 is reported, and a '2+0' silent carrier looks like two copies. Alpha-globin genes need a kit reference and at least 600 reads over the HBA exons. STRC copies need a kit reference of at least 20 exomes; a deletion on one chromosome together with an extra gene-like copy on the other looks like two copies, and STRC point variants come only from the variant calls. On the older 1000 Genomes exomes, 87 % of the deletion carriers were found; the rest were counted as four genes. Cis and trans two-gene deletions are told apart only when HBQ1 is clearly deleted. Point variants and HS-40 deletions are not seen. Tissue expression is GTEx's adult tissues: a gene expressed only during development or in a tissue GTEx does not sample (eye, inner ear, cartilage) shows as low without being excluded. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,
 and a mention is not evidence of pathogenicity. CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes
 exomes of several kits, misses about 20 % of duplications and does not see *36-type conversions or star alleles
 defined by small variants. Mosaic variants are found reliably only from about 10–20 %

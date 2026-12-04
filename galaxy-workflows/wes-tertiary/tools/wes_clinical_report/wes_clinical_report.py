@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.30.0"
+VERSION = "0.31.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3296,6 +3296,58 @@ def cyp2d6_section(R, s):
     return True
 
 
+STRC_VALIDATION = ("validated on 52 1000 Genomes exomes held out from tuning, against the same people's phased "
+                   "assemblies: STRC copies exact in 52 of 52, the one deletion carrier found, no normal person called "
+                   "a carrier; simulated deletions and conversions of one copy found 150 of 150; README section 7")
+STRC_CONF = "moderate"
+STRC_CONFIRM = "MLPA or quantitative PCR of STRC (and CATSPER2)"
+
+
+def strc_section(R, s):
+    """STRC and CATSPER2 gene copies (wes_strc summary) inside the carrier section: none (DFNB16 hearing loss; with
+    CATSPER2, deafness-infertility syndrome), one (carrier) or two or more. True when STRC was assessed."""
+    R.h("<h3>STRC copy number (hearing loss DFNB16), read together with STRCP1</h3>")
+    if not s:
+        R.h("<p class='none'>Not analysed: no wes_strc summary given (wes_strc on the aligned reads). Deletions of "
+            "STRC, after GJB2 the commonest genetic cause of mild-to-moderate hearing loss, are invisible to the "
+            "variant caller and to read-depth CNV calling, because STRC's pseudogene STRCP1 is near-identical.</p>")
+        return False
+    genes = s.get("genes", {})
+    st = genes.get("STRC", {})
+    if not st.get("assessed"):
+        R.h(f"<p class='none'>{esc(s.get('tool', 'wes_strc'))}: STRC copies {esc(st.get('status', 'not assessed'))}."
+            "</p>")
+        return False
+    R.h(f"<p class='small'>{esc(s.get('tool', ''))} {esc(s.get('version', ''))}: every read of STRC/CATSPER2 and of "
+        "their pseudogene copy (all mapping qualities) is realigned to the genes alone; at each place where the "
+        "pseudogene differs, the read pairs with the gene's base are counted against control exons and the "
+        f"laboratory's kit reference ({s.get('kit_exomes', 0)} exomes) ({esc(STRC_VALIDATION)}). Two copies is "
+        "normal. A deletion and a conversion to the pseudogene's sequence both lower the count; point variants of "
+        f"STRC are in the variant results. Confirm by {esc(STRC_CONFIRM)}.</p>")
+    m = s.get("settings", {}).get("method", "mean")
+    mk = {"share": "share_copies"}.get(m, m)
+    rows = []
+    for g in ("STRC", "CATSPER2"):
+        x = genes.get(g, {})
+        c = x.get("copies")
+        rows.append([f"<b>{g}</b>" if g == "STRC" else g,
+                     tag(c or "not assessed", "t-red" if c == "0" else "t-amb" if c == "1" else "t-grn" if c else "t-amb"),
+                     f"{x.get(mk) or ''}"
+                     + (f" ({x.get('pairs', 0)} read pairs)" if x.get("pairs") else ""),
+                     esc(x.get("status", ""))])
+    R.table(["Gene", "Copies", "Estimate", "What it means"], rows)
+    n, cat2 = st.get("copies"), genes.get("CATSPER2", {}).get("copies")
+    if n == "0":
+        R.h("<div class='box alert'><b>No intact STRC copy detected</b>: consistent with STRC-related hearing loss "
+            "(DFNB16, usually mild to moderate, from childhood)"
+            + ("; CATSPER2 is absent too, which in a male also causes infertility (deafness-infertility syndrome)"
+               if cat2 == "0" else "") + f". Confirm by {esc(STRC_CONFIRM)} before any clinical conclusion.</div>")
+    cat = "strc_absent" if n == "0" else "strc_carrier" if n == "1" else "strc_copy_number"
+    note = f"STRC {n} copies" + (f"; CATSPER2 {cat2} copies" if cat2 else "")
+    R.rows.append((cat, None, ("STRC", note, st.get("status", ""))))
+    return True
+
+
 SMN_VALIDATION = ("validated on 1,245 1000 Genomes exomes held out from tuning, against MLPA or the same people's "
                   "genomes: with at least 100 reads at exon 7 (81 % of them) SMN1 copies exact in 95 %, carriers found 13 of "
                   "15, false carrier calls 0.2 %; README section 7")
@@ -4168,7 +4220,8 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "kir_genotype", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
               "sample_relative", "repeat_expansion", "repeat_possible", "smn_absent", "smn_carrier",
               "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number", "paralog_affected",
-              "paralog_carrier", "paralog_screen", "pms2_variant", "pms2_exon_loss", "pms2_screen")
+              "paralog_carrier", "paralog_screen", "pms2_variant", "pms2_exon_loss", "pms2_screen",
+              "strc_absent", "strc_carrier", "strc_copy_number")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -4389,6 +4442,11 @@ def plain_sections(R, F):
                       f"with {note[2]}.", PARALOG_CONF,
                       "yes, by " + PARALOG_CONFIRM.get(note[0], "a targeted test") + ", with the parents' samples "
                       "to tell the two chromosomes apart", [i]))
+    for i, _v, note in by["strc_absent"]:
+        s.append(Stmt(f"No intact copy of the STRC gene was detected ({note[1]}): consistent with STRC-related "
+                      "hearing loss (DFNB16, usually mild to moderate)"
+                      + ("; CATSPER2 is missing too, which in a male also causes infertility" if "CATSPER2 0" in note[1]
+                         else "") + ".", STRC_CONF, f"yes, by {STRC_CONFIRM} before any clinical conclusion", [i]))
     for i, _v, note in by["smn_absent"]:
         s.append(Stmt(f"No copy of the SMN1 gene was detected ({note[1]}): consistent with spinal muscular atrophy. "
                       "More SMN2 copies usually mean a milder type.", "moderate",
@@ -4482,6 +4540,11 @@ def plain_sections(R, F):
                       "usually healthy; a child is at risk (1 in 4) only if the partner carries a disease-causing "
                       "variant in the same gene." + (f" ({note})" if note else ""), _plain_conf(v),
                       "before family-planning decisions", [i]))
+    for i, _v, note in by["strc_carrier"]:
+        s.append(Stmt(f"Carrier of STRC-related hearing loss (DFNB16): one intact copy of the STRC gene ({note[1]}; "
+                      "most people have two). Carriers hear normally; a child is at risk (1 in 4) only if the partner "
+                      "is also a carrier.", STRC_CONF,
+                      f"yes, by {STRC_CONFIRM}, and testing of the partner", [i]))
     for i, _v, note in by["smn_carrier"]:
         s.append(Stmt(f"Carrier of spinal muscular atrophy: one copy of the SMN1 gene ({note[1]}; most people have "
                       "two). Carriers are healthy; a child is at risk (1 in 4) only if the partner is also a carrier.",
@@ -4502,6 +4565,9 @@ def plain_sections(R, F):
                       + (" (an extra gene: with a beta-thalassaemia variant it makes the beta-thalassaemia more "
                          "severe)" if note[1].startswith("5") else "")
                       + "; point variants in HBA1/HBA2 are in the variant results.", "moderate", "", [i]))
+    for i, _v, note in by["strc_copy_number"]:
+        s.append(Stmt(f"Hearing-loss carrier screening of STRC: {note[1]}, so no STRC deletion found (a point variant "
+                      "of STRC would be in the variant results).", STRC_CONF, "", [i]))
     for i, _v, note in by["smn_copy_number"]:
         s.append(Stmt(f"Spinal muscular atrophy carrier screening: {note[1]} of SMN1, so not a carrier of an SMN1 "
                       "deletion (an SMN1 duplicated on one chromosome with none on the other cannot be excluded).",
@@ -5707,10 +5773,11 @@ def build(args):
     smn_done = smn_section(R, load_hla(args.smn))
     hba_done = hba_section(R, load_hla(args.hba))
     paralog_done = paralog_section(R, load_hla(args.paralog))
+    strc_done = strc_section(R, load_hla(args.strc))
     # genes with near-identical copies that this report has not assessed (named in the limitations)
     nd_genes = ([] if smn_done else ["SMN1/SMN2"]) + ([] if hba_done else ["HBA1/HBA2"]) \
         + [g for g in ("CYP21A2",) if g not in paralog_done] + ([] if pms2_done else ["PMS2 exons 11-15"]) \
-        + [g for g in ("GBA1",) if g not in paralog_done]
+        + [g for g in ("GBA1",) if g not in paralog_done] + ([] if strc_done else ["STRC"])
 
     # PGx
     R.h("<h2>7. Pharmacogenomics</h2><p class='small'>Single-nucleotide star alleles of CPIC genes, read at fixed "
@@ -6216,9 +6283,10 @@ def build(args):
             x for x in (
                 "e.g. " + ", ".join(nd_genes) if nd_genes else "",
                 " and ".join(x for x, d in (("SMN1 copy number", smn_done), ("alpha-globin genes", hba_done),
+                                            ("STRC copy number", strc_done),
                                             ("the pseudogene-derived alleles of " + " and ".join(sorted(paralog_done)),
                                              paralog_done)) if d) + ": section 6"
-                if smn_done or hba_done or paralog_done else "",
+                if smn_done or hba_done or paralog_done or strc_done else "",
                 "PMS2 exons 11-15, read together with PMS2CL: section 5" if pms2_done else "") if x)
         + "), and genes or exons with low coverage. A negative report does not exclude a genetic diagnosis.</li>")
     R.h("<li>The automated ACMG/AMP class uses only the evidence a VCF and the knowledge files support. Functional "
@@ -6531,6 +6599,7 @@ def main(argv=None):
     ap.add_argument("--identity", help="wes_identity summary (JSON): DNA contamination, kinship with other samples")
     ap.add_argument("--smn", help="wes_smn summary (JSON): SMN1/SMN2 copy number (spinal muscular atrophy, carrier)")
     ap.add_argument("--hba", help="wes_hba summary (JSON): alpha-globin gene copies (alpha-thalassaemia, carrier)")
+    ap.add_argument("--strc", help="wes_strc summary (JSON): STRC and CATSPER2 gene copies (hearing loss DFNB16, carrier)")
     ap.add_argument("--paralog", help="wes_paralog summary (JSON): CYP21A2 and GBA1 disease alleles from their "
                     "pseudogenes (gene conversions, fusions)")
     ap.add_argument("--pms2", help="wes_pms2 summary (JSON): PMS2 exons 11-15 read together with PMS2CL (variants, "

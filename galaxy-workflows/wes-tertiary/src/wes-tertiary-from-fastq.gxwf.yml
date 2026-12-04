@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.31"
+release: "0.32"
 license: MIT
 tags:
   - WES
@@ -424,6 +424,14 @@ inputs:
       Built once from at least 20 of the laboratory's exomes of this capture kit (wes_pms2.py --build-reference,
       README section 4r). Without it PMS2 exons 11-15 are screened for variants only, not for exon losses.
     position: {left: 0, top: 7260}
+  "STRC kit reference (wes_strc)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Built once from at least 20 of the laboratory's exomes of this capture kit (wes_strc.py --build-reference,
+      README section 4s). Without it STRC and CATSPER2 copies are not called (the read counts are still given).
+    position: {left: 0, top: 7400}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -506,6 +514,10 @@ outputs:
     outputSource: pms2_exons/summary
   pms2_calls:
     outputSource: pms2_exons/calls
+  strc_summary:
+    outputSource: strc_copies/summary
+  strc_sites:
+    outputSource: strc_copies/sites
   mosaic_calls:
     outputSource: mosaic_scan/calls
   mosaic_summary:
@@ -1004,6 +1016,21 @@ steps:
       summary: {rename: "PMS2 exons 11-15"}
       calls: {rename: "PMS2 exons 11-15 variants"}
 
+  strc_copies:
+    doc: >-
+      STRC (hearing loss DFNB16) and CATSPER2 gene copies read together with the pseudogene copy STRCP1: every read
+      of both copies realigned to STRC, gene-base read pairs at the differing sites against the kit reference
+      (local tool tools/wes_strc).
+    tool_id: wes_strc
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1340, top: 2320}
+    in:
+      bam: mark_duplicates/outFile
+      kit: "STRC kit reference (wes_strc)"
+    out:
+      summary: {rename: "STRC copy number"}
+      sites: {rename: "STRC differing sites"}
+
   y_haplogroup:
     doc: >-
       Y-chromosome haplogroup with Yleaf (YFull and ISOGG trees) from the Y reads, after a Y/X read-ratio check
@@ -1086,6 +1113,7 @@ steps:
       "Alpha-globin genes (wes_hba JSON)": hba_copies/summary
       "Pseudogene-derived alleles (wes_paralog JSON)": paralog_alleles/summary
       "PMS2 exons 11-15 (wes_pms2 JSON)": pms2_exons/summary
+      "STRC copy number (wes_strc JSON)": strc_copies/summary
       "Sample identity (wes_identity JSON)": sample_identity/summary
       "Repeat sizes (wes_repeats TSV)": repeat_sizing/repeats
       "Repeat summary (wes_repeats JSON)": repeat_sizing/summary

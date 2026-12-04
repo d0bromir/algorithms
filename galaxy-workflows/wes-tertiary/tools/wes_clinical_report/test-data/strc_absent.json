@@ -1,0 +1,11 @@
+{"tool": "wes_strc", "version": "0.1.0", "gene": "STRC", "paralog": "STRCP1", "reads_realigned": 30000,
+ "control_depth": 70.1, "calibrated": true, "kit_exomes": 40,
+ "settings": {"method": "mean", "cut_one": 1.5, "cut_none": 0.5, "cut_extra": 2.5, "min_pairs": 40},
+ "genes": {"STRC": {"sites": 37, "pairs": 2100, "gene_pairs": 12, "share": 0.006, "depth": 0.03, "share_copies": 0.02,
+                    "mean": 0.03, "total": 2.1, "copies": "0", "assessed": true,
+                    "status": "no intact copy found (both chromosomes)"},
+           "CATSPER2": {"sites": 51, "pairs": 3000, "gene_pairs": 20, "share": 0.007, "depth": 0.04,
+                        "share_copies": 0.02, "mean": 0.03, "total": 2.0, "copies": "0", "assessed": true,
+                        "status": "no intact copy found (both chromosomes)"}},
+ "status": "STRC: no intact copy on either chromosome (DFNB16 hearing loss); CATSPER2 also absent (deafness-infertility syndrome in a male)",
+ "seconds": 3.9}

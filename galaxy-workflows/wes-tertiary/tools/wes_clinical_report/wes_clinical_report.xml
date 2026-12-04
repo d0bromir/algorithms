@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.30.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.31.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -183,6 +183,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $pms2:
         --pms2 '$pms2'
     #end if
+    #if $strc:
+        --strc '$strc'
+    #end if
     #if $paralog:
         --paralog '$paralog'
     #end if
@@ -332,6 +335,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="The summary of the SMN1/SMN2 copy-number tool (wes_smn): spinal muscular atrophy (no SMN1) and SMA carrier status (one SMN1), in section 6."/>
         <param name="hba" type="data" format="json" optional="true" label="Alpha-globin genes (wes_hba JSON)"
                help="The summary of the alpha-globin gene-copy tool (wes_hba): alpha-thalassaemia deletions (HBA1/HBA2) and carrier status, in section 6."/>
+        <param name="strc" type="data" format="json" optional="true" label="STRC copy number (wes_strc JSON)"
+               help="The summary of the STRC tool (wes_strc): STRC and CATSPER2 gene copies (hearing loss DFNB16; deafness-infertility syndrome), in section 6."/>
         <param name="paralog" type="data" format="json" optional="true" label="Pseudogene-derived alleles (wes_paralog JSON)"
                help="The summary of the pseudogene-allele tool (wes_paralog): CYP21A2 (congenital adrenal hyperplasia) and GBA1 (Gaucher, Parkinson risk) gene conversions and fusions, in section 6."/>
         <param name="pms2" type="data" format="json" optional="true" label="PMS2 exons 11-15 (wes_pms2 JSON)"

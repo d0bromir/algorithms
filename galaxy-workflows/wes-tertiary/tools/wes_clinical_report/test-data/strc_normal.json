@@ -1,0 +1,9 @@
+{"tool": "wes_strc", "version": "0.1.0", "gene": "STRC", "paralog": "STRCP1", "reads_realigned": 48000,
+ "control_depth": 70.1, "calibrated": true, "kit_exomes": 40,
+ "settings": {"method": "mean", "cut_one": 1.5, "cut_none": 0.5, "cut_extra": 2.5, "min_pairs": 40},
+ "genes": {"STRC": {"sites": 37, "pairs": 6100, "gene_pairs": 4100, "share": 0.672, "depth": 2.04, "share_copies": 1.98,
+                    "mean": 2.01, "total": 4.05, "copies": "2", "assessed": true, "status": "two copies (normal)"},
+           "CATSPER2": {"sites": 51, "pairs": 8800, "gene_pairs": 5800, "share": 0.659, "depth": 1.97,
+                        "share_copies": 2.02, "mean": 2.0, "total": 3.96, "copies": "2", "assessed": true,
+                        "status": "two copies (normal)"}},
+ "status": "STRC: two copies (normal)", "seconds": 4.1}
