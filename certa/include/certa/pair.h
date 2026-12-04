@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -127,6 +128,19 @@ struct PairScratch {
   std::vector<VGroup> vgrp[2][2];  // [mate][strand]
   struct VJoint { int votes; uint32_t key; int o, f, r; };
   std::vector<VJoint> vjoint;
+  // Execution-only memoisation of window_search (Pillar C, Theorem R' window
+  // collapse): an identical (read, window, params) query has an identical
+  // result, so a hit returns the cached score/band/threshold without re-scanning
+  // the reference window. The key is compared EXACTLY (read bytes + parameters),
+  // never by hash alone, so output is byte-identical with or without the cache.
+  struct WCacheEntry {
+    bool valid = false;
+    int L = 0, wq = 0, need = 0, ret = 0, thr = 0, B = 0;
+    int64_t smin = 0, smax = 0, lo = 0;
+    uint8_t rd[LMAX];
+  };
+  static constexpr int kWC = 1024;  // direct-mapped slots (power of two)
+  WCacheEntry wcache[kWC];
 };
 
 // Best alignment of `rd` whose first aligned base lies in [smin, smax], found
@@ -140,8 +154,36 @@ struct Band {
   int64_t lo = 0;
   int B = 0;
 };
+// Memoised window_search: a per-thread direct-mapped cache of recent results.
+// The slot is chosen by a hash, but a hit requires an EXACT key match (read
+// bytes, L, smin, smax, wq, need), so the returned score/band/threshold are
+// identical to window_search_impl's — execution-only, output-preserving.
 inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t smin, int64_t smax,
                          int wq, int need, PairScratch& sc, Band* out, int* thr) {
+  if (L > LMAX || L < 0) return window_search_impl(ix, rd, L, smin, smax, wq, need, sc, out, thr);
+  uint64_t h = 1469598103934665603ull;
+  auto mix = [&h](uint64_t v) { h ^= v; h *= 1099511628211ull; };
+  for (int i = 0; i < L; ++i) mix(rd[i]);
+  mix((uint64_t)L); mix((uint64_t)smin); mix((uint64_t)smax); mix((uint64_t)wq); mix((uint64_t)need);
+  PairScratch::WCacheEntry& e = sc.wcache[h & (PairScratch::kWC - 1)];
+  if (e.valid && e.L == L && e.wq == wq && e.need == need && e.smin == smin && e.smax == smax &&
+      std::memcmp(e.rd, rd, (size_t)L) == 0) {
+    *thr = e.thr;
+    if (e.ret != kNoSub) { out->lo = e.lo; out->B = e.B; }
+    return e.ret;
+  }
+  Band b;
+  int t;
+  const int ret = window_search_impl(ix, rd, L, smin, smax, wq, need, sc, &b, &t);
+  e.valid = true; e.L = L; e.wq = wq; e.need = need; e.smin = smin; e.smax = smax;
+  std::memcpy(e.rd, rd, (size_t)L);
+  e.ret = ret; e.thr = t;
+  if (ret != kNoSub) { e.lo = b.lo; e.B = b.B; out->lo = b.lo; out->B = b.B; }
+  *thr = t;
+  return ret;
+}
+inline int window_search_impl(const IndexView& ix, const uint8_t* rd, int L, int64_t smin, int64_t smax,
+                              int wq, int need, PairScratch& sc, Band* out, int* thr) {
   *thr = L * kMatch;
   int n = L / wq;
   if (n > kWinParts) n = kWinParts;
