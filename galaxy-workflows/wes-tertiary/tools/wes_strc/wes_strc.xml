@@ -1,0 +1,81 @@
+<tool id="wes_strc" name="STRC copy number with STRCP1" version="0.1.0+galaxy0" profile="23.0">
+    <description>hearing-loss (DFNB16) deletions where the STRCP1 pseudogene makes reads ambiguous</description>
+    <requirements>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="2.28">minimap2</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_strc.py' --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$bam' input.bam &&
+## a BAM linked from a read-only disk may have no Galaxy index: use the .bai beside it, else index here
+#if $bam.metadata.bam_index:
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+#else:
+if [ -s '${bam}.bai' ]; then ln -s '${bam}.bai' input.bam.bai; else samtools index -@ \${GALAXY_SLOTS:-1} input.bam; fi &&
+#end if
+python3 '$__tool_directory__/wes_strc.py'
+    --bam input.bam
+    #if $kit:
+        --kit-reference '$kit'
+    #end if
+    --tsv '$sites'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample; all mapping qualities are used."/>
+        <param name="kit" type="data" format="tabular" optional="true" label="STRC kit reference"
+               help="Built once from at least 20 of the laboratory's exomes of the same capture kit (wes_strc.py --build-reference kit.tsv a.bam b.bam ..., README section 4s). Without it (or with fewer than 20 exomes) gene copies are not called; the read counts are still given."/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="sites" format="tabular" label="${tool.name} on ${on_string}: differing sites"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- HG001 (NA12878) IDT exome over STRC, STRCP1 and the control exons; kit reference from the six other
+                 GIAB IDT exomes sliced the same way (fewer than 20: copies not called) -->
+            <param name="bam" value="strc.bam" ftype="bam"/>
+            <param name="kit" value="strc_kit.tsv" ftype="tabular"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;calibrated&quot;: true"/>
+                    <has_text text="kit reference of 6 exomes"/>
+                </assert_contents>
+            </output>
+            <output name="sites" ftype="tabular">
+                <assert_contents>
+                    <has_text text="CATSPER2"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Counts the copies of STRC (stereocilin; hearing loss DFNB16) and of its neighbour CATSPER2 from an exome. Both lie in
+a block that a pseudogene copy (STRCP1, CATSPER2P1) repeats 90 kb away, 99-100 % identical in most exons. Deletions
+between the two copies remove STRC, often with CATSPER2: biallelic STRC loss is, after GJB2, the commonest genetic
+cause of mild-to-moderate hearing loss, and losing CATSPER2 as well (deafness-infertility syndrome) adds male
+infertility. Most reads there get mapping quality 0, so the variant caller and read-depth CNV calling do not see it.
+
+**How**
+
+Every read of both copies (all mapping qualities; no duplicates) is realigned with minimap2 to the STRC-CATSPER2
+block alone. At each place where the pseudogene differs (37 in STRC, mostly exons 23-26; 51 in CATSPER2) the read
+pairs with the gene's base and with the pseudogene's are counted. With a kit reference: the gene-base read pairs
+against control exons and the kit's value (depth), and the gene-base share against the kit's share, give the gene's
+copies. Two is normal, one a carrier of a deletion or a conversion, none affected.
+
+Validation: README section 7. A screen, not a diagnosis.
+
+**Not detected**: STRC point variants and small indels (use the workflow's variant calls, which miss many of them in
+these exons); which chromosome carries a deletion; a deletion on one chromosome together with an extra copy on the
+other.
+
+**Outputs**: a JSON summary (for the clinical report) and a table of the read pairs at each differing site.
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1093/bioinformatics/bty191</citation>
+    </citations>
+</tool>
