@@ -882,7 +882,7 @@ the plain-language summary states it with its low confidence and the confirmatio
 sequencing; MLPA for CYP21A2 deletions and fusions). **Not detected:** which chromosome carries what when two sites
 are down (the parents tell); a disease allele on a chromosome that also carries a healthy duplicated copy (harmless,
 but looks like a carrier); disease sites with fewer than 40 read pairs (most CYP21A2 promoter sites in most kits);
-PMS2 exons 11-15 (planned). This is a **screen**: held out, it found about half of simulated one-copy CYP21A2
+PMS2 exons 11-15 (section 4r). This is a **screen**: held out, it found about half of simulated one-copy CYP21A2
 conversions, 70 % of GBA1 ones and a third of deletions and fusions (section 7), so "none found" does not rule a
 carrier out.
 
@@ -890,6 +890,51 @@ carrier out.
 |---|---|
 | *Pseudogene-derived alleles* (JSON) | per gene: the status, sites assessed, the disease alleles found with their healthy-copy estimates |
 | *Pseudogene-derived allele sites* | every site: healthy, pseudogene and other read pairs, the healthy share, the estimates |
+
+## 4r. PMS2 exons 11-15, read together with PMS2CL
+
+PMS2 (Lynch syndrome; on the ACMG secondary-finding list) has a copy of its last 19 kb, PMS2CL, 0.7 Mb away on
+chromosome 7 (inverted; 98 % identical, 99-100 % in exons 12-15). Most exome reads of exons 12-15 get mapping
+quality 0 or are placed on PMS2CL, so the workflow's variant caller (FreeBayes, mapping quality >= 30) misses
+variants there, and puts some PMS2CL variants on PMS2.
+
+The **PMS2 exons 11-15** tool (`tools/wes_pms2`, in the FASTQ workflow) works on the aligned reads:
+- **Pooling.** Every read of both loci (all mapping qualities; no duplicate, secondary, supplementary or failed reads)
+  is realigned with minimap2 to the PMS2 block alone (`data/pms2_block.fa`, GRCh38 chr7:5,970,001-5,990,000), so the
+  reads of the four copies (PMS2 and PMS2CL, both chromosomes) pile up on PMS2's coordinates. Bases of quality >= 20
+  and indels (left-aligned) are counted per read pair over the coding exons 11-15 +- 20 bp. The 267 places where
+  PMS2CL's own sequence differs (`data/pms2_psv.tsv`, built with `build_data.py`; 28 of them in the targets, all but
+  two in exon 11) are not variants.
+- **Variants.** A variant of one copy is in about a quarter of the read pairs; it is called at >= 10 % of the pairs
+  and >= 2 pairs, and annotated with ClinVar. **Which copy carries it is not known**: the share of its reads the
+  aligner had placed on PMS2 is shown as a hint only. Variants seen in >= 5 % of the kit's exomes are marked common
+  (mostly PMS2CL polymorphisms).
+- **Exon copies** (with a kit reference): read pairs per exon / the median depth of control exons / the kit's value,
+  x 4, summed over runs of neighbouring exons (15; 14-15; ...; 11-15). The run lowest against the kit's spread is
+  called lost when it is below 3.4 copies and at least 3.5 of the kit's robust standard deviations below 4: an exon
+  lost on one chromosome of PMS2 (Lynch syndrome) or of PMS2CL (harmless), not told apart.
+
+The kit reference is built once from at least 20 of the laboratory's exomes of the same capture kit:
+
+```
+python3 tools/wes_pms2/wes_pms2.py --build-reference pms2_kit.tsv exome1.bam exome2.bam ...
+```
+
+Give it to the FASTQ workflow (input *PMS2 kit reference*); the VCF workflow takes the tool's JSON (input *PMS2
+exons 11-15*). Without a kit reference, or with fewer than 20 exomes in it, only variants are called; the report
+says exon losses were not assessed. The report shows the result in section 5 (secondary findings): a table of the
+variants with their ClinVar class, an alert box for a ClinVar pathogenic one and a warning box for an exon loss. The
+plain-language summary states it with low confidence and the confirmation needed (long-range PCR of PMS2 with
+sequencing; MLPA for exon deletions), to be reported only if the person opted in to secondary findings. **Not
+detected:** which copy carries a variant; gene conversions that copy PMS2CL sequence into PMS2 (they look like
+PMS2CL's own sequence); exons 1-10 (the workflow's variant calls); low-level mosaic variants. Held out it found every
+real variant of the four copies and nearly all simulated one-copy SNVs, but only two thirds of simulated losses of
+exon 15 alone (section 7): it is a **screen**.
+
+| Output | Content |
+|---|---|
+| *PMS2 exons 11-15* (JSON) | the status, the variants (pairs, allele fraction, share placed on PMS2, ClinVar, kit frequency), exon copies, exon losses, settings |
+| *PMS2 exons 11-15 calls* | one row per variant |
 
 ## 5. Filters and how to change them
 
@@ -1715,6 +1760,73 @@ any of the seven. CYP21A2 had 1-5 of 11 disease sites assessed, GBA1 11-12 of 12
 1.6-2.7 (GBA1); 0.9 s and 15 MB per slice. In Galaxy (release 0.30), on the whole HG001 BAM: the tool job 6 s; the VCF
 workflow given its JSON ran 16 jobs in 821 s (report 39 s); section 6 and the plain-language summary state both genes
 (none found, 4 and 12 disease sites assessed, with the screen's sensitivity), and all 342 finding rows are stated.
+
+### PMS2 exons 11-15 (wes_pms2 0.1.0, report 0.30.0)
+
+**Truth**: the same HPRC release 2 phased assemblies (`tests/pms2_truth.py`). For each haplotype the contig over
+the PMS2 window (GRCh38 chr7:5,962,000-5,996,000) and over the PMS2CL window (6,728,000-6,762,000) was cut out, and
+the PMS2 block was aligned to it (minimap2) to find every copy, the exons each copy spans whole, and its variants
+against the block. PMS2CL's own differences (`data/pms2_psv.tsv`) are removed. All 462 haplotypes had one PMS2 and
+one PMS2CL copy; no PMS2 copy lacked an exon, six PMS2CL copies did not span exon 13 whole. PMS2CL's exon 11 has a
+2-bp deletion against PMS2, so it never spans exon 11 whole: the truth counts exon 11 on PMS2 only (2 copies
+expected), exons 12-15 on both (4).
+
+**Exomes**: the 82 of the 104 people of section 7's pseudogene panel whose two haplotypes resolve both windows, split
+by sorted position into a tuning and a held-out half (41 each), and 300 further 1000 Genomes exomes without truth.
+Each exome was sliced remotely over PMS2, PMS2CL and the control exons (`tests/pms2_eval.py`). For exon copies each
+person was calibrated against the 20 pool exomes (the tuning half and the 300; never itself, never a held-out
+exome) with the most similar control-exon depth profile. **Simulated variants**: 40 of the 138 ClinVar SNVs of the targets
+were spiked into each person (random, in batches at least 700 bp apart): a read pair gets one with
+probability 1/2 when one of its reads was placed on PMS2 at mapping quality >= 30, never when placed on PMS2CL at
+>= 30, else 1/4; the tool and the workflow's FreeBayes step (`-m 30 -q 20`, then QUAL >= 20 and DP >= 10) were run
+on each spiked slice. **Simulated exon losses** (exon 15; 14-15; 13-15; 12-15; 11-15): over the lost exons the read
+pairs placed on PMS2 at mapping quality >= 30 were halved and the others reduced by a quarter. Settings were chosen
+on the tuning half by a rule fixed before scoring: for variants at most 0.1 calls per person that no copy carries,
+then the most simulated variants found, then the most real ones; for exons at most 2 % of people without a loss
+called, then the most simulated losses found. Chosen: >= 10 % of pairs and >= 2 pairs; below 3.4 copies and 3.5
+standard deviations.
+
+| Held out (41 people) | wes_pms2 | FreeBayes (workflow) |
+|---|---|---|
+| Real variants carried by a PMS2 copy (truth) | **113 of 113** | 81 of 113 |
+| Real variants carried only by PMS2CL | 49 of 50 found (reported as PMS2 or PMS2CL) | 11 of 50 placed on PMS2 |
+| Calls that no copy carries | **0** | 40 (1.0 per person) |
+| Simulated one-copy ClinVar SNVs, all | **1,639 of 1,640** | 1,414 of 1,640 (86 %) |
+| exon 11 / 12 / 13 / 14 / 15 | 100 / 100 / 100 / 100 / 100 % | 99 / 77 / 77 / 63 / 75 % |
+| Simulated exon losses: 15 / 14-15 / 13-15 / 12-15 / 11-15 | 28 / 37 / 40 / 40 / 40 of 41 | not called |
+| People falsely called with an exon loss | **0 of 41** | — |
+| Time; memory | remote slice 52 s (median); tool 2.6 s; under 1 GB per evaluation worker, 29 MB for the tool on a 60x slice | FreeBayes 2.9 s |
+
+The tuning half gave the same picture: 94 of 94 real PMS2-copy variants (FreeBayes 70, with 41 false calls; it put
+13 of 67 PMS2CL-only variants on PMS2), 1,640 of 1,640 simulated SNVs (FreeBayes 1,435), exon losses 21 / 33 / 35 /
+37 / 38 of 38 and no person falsely called. Its three real "losses" (HG02583, HG03225, NA19700: a PMS2CL copy that
+does not span exon 13 whole) were not found; their exon 13 estimates were 4.1-5.6 copies, so their PMS2CL copies most
+likely carry a small indel there rather than lack the exon. They stay counted as missed: the truth rule was not
+changed after seeing them. The held-out half had none.
+
+**The workflow's kit** (GIAB IDT exomes, 60x): each of the 138 ClinVar SNVs of the targets spiked into each of the seven
+slices: the tool found 963 of 966 (exon 15: 77 of 77; exon 14: 118 of 119), FreeBayes 872 (exon 15: 42; exon 14:
+87). At the chosen settings the seven exomes gave 1-4 calls each, all with 12-67 read pairs; the family members
+agree (HG003 and HG004 share 5987357 G>A, HG006 and HG007 share 5986753 C>T and 5987311 G>T). The tool took 1.0-3.5 s
+and 29 MB per slice. In Galaxy (release 0.31), on the whole HG001 BAM with the demonstration kit of the six other GIAB
+exomes: the tool job 9 s (4.3 s in the tool); one call, 5973418 C>G in exon 15 (ClinVar benign, in 4 of the 6 kit exomes,
+so common), exon copies 3.2-3.9 shown but no loss called (kit under 20 exomes). The VCF workflow given its JSON ran 16
+jobs in 822 s (report 39 s); section 5 and the plain-language summary state the screen with its sensitivity, and all 343
+finding rows are stated.
+
+**Disclosed changes.**
+- **Exon runs.** The first design called single exons against the kit's value. On the GIAB slices (seen before the
+  panel was scored) that gave false losses; the calls were moved to runs of neighbouring exons with the kit's own
+  spread (z) and the z cut-off was added to the grid.
+- **Small kits.** A kit reference of fewer than 20 exomes was at first refused; it now calls variants and marks
+  their kit frequency but calls no exon loss (the GIAB demonstration kit has 6).
+- **Ties.** Several variant settings tied on the tuning half (0.10-0.12 with 2-6 pairs); the rule takes the first in
+  grid order, the lowest fraction and pairs.
+- **Partial scoring.** The scoring code was debugged on the first ~35 measured exomes; with all of them the same
+  rule moved the exon z from 2.5 to 3.5. The numbers above are from the full run.
+- **Simulations.** Spikes are SNVs only (no indels) and assume the stated split between copies; losses thin real
+  counts and do not realign reads. 1000 Genomes exomes come from many kits and centres; a laboratory's own kit is
+  more uniform.
 
 ### SMA and alpha-thalassaemia couple risks (wes_couple 0.2.0)
 

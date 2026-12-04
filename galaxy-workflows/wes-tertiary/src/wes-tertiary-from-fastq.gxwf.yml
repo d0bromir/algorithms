@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.30"
+release: "0.31"
 license: MIT
 tags:
   - WES
@@ -416,6 +416,14 @@ inputs:
       Built once from the laboratory's exomes of this capture kit (wes_paralog.py --build-reference, README section
       4q). Without it the healthy share at each CYP21A2 and GBA1 disease site is compared with the sample's own sites only.
     position: {left: 0, top: 7120}
+  "PMS2 kit reference (wes_pms2)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Built once from at least 20 of the laboratory's exomes of this capture kit (wes_pms2.py --build-reference,
+      README section 4r). Without it PMS2 exons 11-15 are screened for variants only, not for exon losses.
+    position: {left: 0, top: 7260}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -494,6 +502,10 @@ outputs:
     outputSource: paralog_alleles/summary
   paralog_sites:
     outputSource: paralog_alleles/sites
+  pms2_summary:
+    outputSource: pms2_exons/summary
+  pms2_calls:
+    outputSource: pms2_exons/calls
   mosaic_calls:
     outputSource: mosaic_scan/calls
   mosaic_summary:
@@ -977,6 +989,21 @@ steps:
       summary: {rename: "Pseudogene-derived alleles"}
       sites: {rename: "Pseudogene-derived allele sites"}
 
+  pms2_exons:
+    doc: >-
+      PMS2 exons 11-15 (Lynch syndrome) read together with PMS2CL: every read of both loci realigned to PMS2,
+      pooled variants with ClinVar, and exon copies against the kit reference (local tool tools/wes_pms2).
+    tool_id: wes_pms2
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1340, top: 2180}
+    in:
+      bam: mark_duplicates/outFile
+      kit: "PMS2 kit reference (wes_pms2)"
+      clinvar: "ClinVar (VCF)"
+    out:
+      summary: {rename: "PMS2 exons 11-15"}
+      calls: {rename: "PMS2 exons 11-15 variants"}
+
   y_haplogroup:
     doc: >-
       Y-chromosome haplogroup with Yleaf (YFull and ISOGG trees) from the Y reads, after a Y/X read-ratio check
@@ -1058,6 +1085,7 @@ steps:
       "SMN1/SMN2 copy number (wes_smn JSON)": smn_copies/summary
       "Alpha-globin genes (wes_hba JSON)": hba_copies/summary
       "Pseudogene-derived alleles (wes_paralog JSON)": paralog_alleles/summary
+      "PMS2 exons 11-15 (wes_pms2 JSON)": pms2_exons/summary
       "Sample identity (wes_identity JSON)": sample_identity/summary
       "Repeat sizes (wes_repeats TSV)": repeat_sizing/repeats
       "Repeat summary (wes_repeats JSON)": repeat_sizing/summary

@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.29.0"
+VERSION = "0.30.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3444,6 +3444,76 @@ def paralog_section(R, s):
     return done
 
 
+PMS2_VALIDATION = ("validated on 41 1000 Genomes exomes held out from tuning, against the same people's phased "
+                   "assemblies: 113 of 113 real variants carried by a PMS2 copy found, with no false call (the workflow's "
+                   "variant caller: 81, with 40 false calls); simulated one-copy ClinVar SNVs found 1,639 of 1,640; "
+                   "simulated exon losses found 68 % (exon 15 alone) to 98 % (exons 11-15), no person falsely called; "
+                   "README section 7")
+PMS2_SENSITIVITY = ("nearly all simulated single-letter variants (small insertions and deletions were not tested) and "
+                    "two thirds of simulated losses of exon 15 alone")   # held out, README section 7
+PMS2_CONF = "low"
+PMS2_CONFIRM = "a PMS2-specific test (long-range PCR of PMS2 with sequencing; MLPA for exon deletions)"
+
+
+def pms2_section(R, s):
+    """PMS2 exons 11-15 read together with PMS2CL (wes_pms2 summary), inside the secondary-findings section.
+    Returns True when the exons were assessed."""
+    R.h("<h3>PMS2 exons 11-15 (Lynch syndrome), read together with PMS2CL</h3>")
+    if not s:
+        R.h("<p class='none'>Not analysed: no wes_pms2 summary given (wes_pms2 on the aligned reads). Most reads of "
+            "PMS2 exons 12-15 cannot be placed on PMS2 or its copy PMS2CL, so the variant caller does not see "
+            "them.</p>")
+        return False
+    calls = s.get("variants", [])
+    rare = [c for c in calls if not c.get("common_in_kit")]
+    path = [c for c in rare if "athogenic" in c.get("clinvar", "") and "onflicting" not in c.get("clinvar", "")]
+    losses = s.get("exon_losses", [])
+    R.h(f"<p class='small'>{esc(s.get('tool', 'wes_pms2'))} {esc(s.get('version', ''))}: every read of PMS2's last "
+        "20 kb and of its copy PMS2CL (all mapping qualities) is realigned to PMS2 alone, so the four copies (PMS2 "
+        "and PMS2CL, both chromosomes) are read together; a variant of one copy is seen in about a quarter of the "
+        "read pairs. Whether a variant lies in PMS2 or in PMS2CL cannot be told from an exome (the share of its "
+        "reads the aligner had placed on PMS2 is a hint only)"
+        + (f"; exon copies against control exons and the laboratory's kit reference ({s.get('kit_exomes', 0)} "
+           "exomes), 4 expected; a loss is called when a run of neighbouring exons is below "
+           f"{s.get('settings', {}).get('del_cut', '')} copies and {s.get('settings', {}).get('del_z', '')} of the "
+           "kit's standard deviations below 4" if s.get("calibrated") else "; exon copies not assessed (no kit reference)")
+        + (f" ({esc(s['kit_warning'])})" if s.get("kit_warning") else "")
+        + f" ({esc(PMS2_VALIDATION)}). Variants seen in at least 5 % of the kit's exomes are common (usually PMS2CL "
+        "polymorphisms) and not reported as findings.</p>")
+    rows = []
+    for c in calls:
+        cv = c.get("clinvar") or "not in ClinVar"
+        kind = "t-red" if c in path else "t-amb" if c in rare else "t-grn"
+        rows.append([f"7:{c['pos']} {esc(c['ref'])}&gt;{esc(c['alt'])}", esc(c.get("exon", "")),
+                     f"{c['alt_pairs']}/{c['depth']} ({c['af']:.2f}), about {c.get('copies_with_it', '')} of 4 copies",
+                     "" if c.get("placed_on_pms2") is None else f"{100 * c['placed_on_pms2']:.0f} %",
+                     tag(cv, kind) + (f"<br>{esc(c.get('clinvar_condition', ''))}" if c.get("clinvar_condition") else ""),
+                     esc(c.get("in_kit", "")) + (" (common)" if c.get("common_in_kit") else "")])
+    if rows:
+        R.table(["Variant (GRCh38, PMS2 coordinates)", "Exon", "Read pairs with it", "Reads placed on PMS2", "ClinVar",
+                 "Kit exomes with it"], rows)
+    copies = s.get("exon_copies", {})
+    if copies:
+        R.h("<p class='small'>Exon copies (PMS2 + PMS2CL, 4 expected): "
+            + ", ".join(f"{esc(e)} {v}" for e, v in sorted(copies.items(), key=lambda x: -int(x[0].split()[-1])))
+            + "</p>")
+    for c in path:
+        note = (f"7:{c['pos']} {c['ref']}>{c['alt']} ({c.get('exon', '')}), ClinVar {c.get('clinvar', '')}"
+                + (f" ({c.get('clinvar_condition', '')})" if c.get("clinvar_condition") else ""))
+        R.rows.append(("pms2_variant", None, ("PMS2", note, "Lynch syndrome (if in PMS2)")))
+        R.h(f"<div class='box alert'><b>PMS2 or PMS2CL: {esc(note)}</b>, in about a quarter of the reads of the "
+            f"four copies. If it lies in PMS2 it is a Lynch syndrome finding. Confirm by {esc(PMS2_CONFIRM)} "
+            "before any clinical conclusion; report only if the person opted in to secondary findings.</div>")
+    for d in losses:
+        note = f"{', '.join(d['exons'])}: {d['copies']} of 4 copies"
+        R.rows.append(("pms2_exon_loss", None, ("PMS2", note, "Lynch syndrome (if in PMS2)")))
+        R.h(f"<div class='box warn'><b>PMS2 or PMS2CL {esc(note)}</b>: an exon lost on one chromosome of PMS2 "
+            f"(Lynch syndrome) or of PMS2CL (harmless). Confirm by {esc(PMS2_CONFIRM)}.</div>")
+    if not path and not losses:
+        R.rows.append(("pms2_screen", None, ("PMS2", s.get("status", ""), "Lynch syndrome")))
+    return True
+
+
 def hla_section(R, hla):
     """HLA types and HLA pharmacogenomic / disease-association alleles (wes_hla), inside the pharmacogenomics section."""
     R.h("<h3>HLA alleles</h3>")
@@ -4098,7 +4168,7 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "kir_genotype", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
               "sample_relative", "repeat_expansion", "repeat_possible", "smn_absent", "smn_carrier",
               "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number", "paralog_affected",
-              "paralog_carrier", "paralog_screen")
+              "paralog_carrier", "paralog_screen", "pms2_variant", "pms2_exon_loss", "pms2_screen")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -4376,10 +4446,31 @@ def plain_sections(R, F):
             continue
         s.append(Stmt(f"One disease-causing copy in a gene on the actionable list where only two copies matter "
                       f"(carrier): {_plain_variant(v, sex)}.", _plain_conf(v), "", [i]))
-    if not s:
+    p = []
+    for i, _v, note in by["pms2_variant"]:
+        p.append(Stmt(f"PMS2 (Lynch syndrome, a raised risk of bowel and womb cancer): {note[1]}, found in PMS2 "
+                      "exons 11-15 or in their near-identical copy PMS2CL, which an exome cannot tell apart. If it is "
+                      "in PMS2, it is a medically actionable finding: screening may be offered; relatives may want "
+                      "testing.", PMS2_CONF,
+                      f"yes, by {PMS2_CONFIRM}; report only if the person opted in", [i]))
+    for i, _v, note in by["pms2_exon_loss"]:
+        p.append(Stmt(f"PMS2 (Lynch syndrome): fewer copies than expected of {note[1]} in PMS2 or its copy PMS2CL; "
+                      "a loss in PMS2 would be a medically actionable finding, a loss in PMS2CL is harmless.",
+                      PMS2_CONF, f"yes, by {PMS2_CONFIRM}; report only if the person opted in", [i]))
+    for i, _v, note in by["pms2_screen"]:
+        rare = re.search(r"(\d+) rare variant", note[1])
+        p.append(Stmt("PMS2 exons 11-15 (Lynch syndrome), which the usual variant calling cannot read reliably, were "
+                      "read together with their copy PMS2CL: no ClinVar disease-causing variant"
+                      + (", and no exon missing" if "exon copies normal" in note[1] else " (exon deletions not assessed)")
+                      + (f"; {rare.group(1)} rare variant(s) not classified as disease-causing are listed in the report"
+                         if rare else "")
+                      + f". In testing this screen found {PMS2_SENSITIVITY}, so it does not rule them out.",
+                      PMS2_CONF, "", [i]))
+    if not s and not by["pms2_variant"] and not by["pms2_exon_loss"]:
         s.append(Stmt(f"No medically actionable finding in the {F.get('sf_genes', 81)} genes of the ACMG list"
                       + (f" (genes covered less well: {', '.join(F['sf_low'])})" if F.get("sf_low") else "") + ".",
                       "high" if not F.get("sf_low") else "moderate"))
+    s += p
     out.append(("Findings unrelated to the reason for testing", s))
 
     # -------------------------------------------------------------- carrier status
@@ -5601,6 +5692,7 @@ def build(args):
             R.h("<div class='box warn'><b>ACMG SF genes with &lt; 95% of coding bases at &ge; 20x</b> (a negative result is "
                 "less reliable here): " + ", ".join(f"{esc(g)} {100 * gene_cov[g][1] / gene_cov[g][0]:.0f}%" for g in low)
                 + "</div>")
+    pms2_done = pms2_section(R, load_hla(args.pms2))
 
     # carriers
     R.h("<h2>6. Carrier status for recessive conditions</h2><p class='small'>One pathogenic/likely pathogenic "
@@ -5615,6 +5707,10 @@ def build(args):
     smn_done = smn_section(R, load_hla(args.smn))
     hba_done = hba_section(R, load_hla(args.hba))
     paralog_done = paralog_section(R, load_hla(args.paralog))
+    # genes with near-identical copies that this report has not assessed (named in the limitations)
+    nd_genes = ([] if smn_done else ["SMN1/SMN2"]) + ([] if hba_done else ["HBA1/HBA2"]) \
+        + [g for g in ("CYP21A2",) if g not in paralog_done] + ([] if pms2_done else ["PMS2 exons 11-15"]) \
+        + [g for g in ("GBA1",) if g not in paralog_done]
 
     # PGx
     R.h("<h2>7. Pharmacogenomics</h2><p class='small'>Single-nucleotide star alleles of CPIC genes, read at fixed "
@@ -6116,14 +6212,15 @@ def build(args):
            if args.cnv_calls and not cnv_status else "copy-number variants and exon deletions/duplications, ")
         + "structural variants, repeat expansions (e.g. FMR1, HTT, C9orf72), mitochondrial DNA variants, deep intronic and most "
         "regulatory variants, low-level mosaicism, methylation/imprinting defects, variants in segmental duplications "
-        "and pseudogene regions (e.g. " + ("" if smn_done else "SMN1/SMN2, ") + ("" if hba_done else "HBA1/HBA2, ")
-        + ", ".join([g for g in ("CYP21A2",) if g not in paralog_done] + ["PMS2 exons 11-15"]
-                    + [g for g in ("GBA1",) if g not in paralog_done])
-        + ("; " + " and ".join(x for x, d in (("SMN1 copy number", smn_done), ("alpha-globin genes", hba_done),
-                                               ("the pseudogene-derived alleles of " + " and ".join(sorted(paralog_done)),
-                                                paralog_done)) if d)
-           + ": section 6" if smn_done or hba_done or paralog_done else "") + "), and genes or exons with low coverage. "
-        "A negative report does not exclude a genetic diagnosis.</li>")
+        "and pseudogene regions (" + "; ".join(
+            x for x in (
+                "e.g. " + ", ".join(nd_genes) if nd_genes else "",
+                " and ".join(x for x, d in (("SMN1 copy number", smn_done), ("alpha-globin genes", hba_done),
+                                            ("the pseudogene-derived alleles of " + " and ".join(sorted(paralog_done)),
+                                             paralog_done)) if d) + ": section 6"
+                if smn_done or hba_done or paralog_done else "",
+                "PMS2 exons 11-15, read together with PMS2CL: section 5" if pms2_done else "") if x)
+        + "), and genes or exons with low coverage. A negative report does not exclude a genetic diagnosis.</li>")
     R.h("<li>The automated ACMG/AMP class uses only the evidence a VCF and the knowledge files support. Functional "
         "studies (PS3/BS3)" + (" other than calibrated MaveDB assays" if args.mave else "") + ", case counts (PS4), segregation (PP1/BS4), an alternative cause (BP5)"
         + (", the parts of ClinGen VCEP rules that need such data" if VCEP else ", gene-specific ClinGen VCEP rules")
@@ -6265,10 +6362,10 @@ def build(args):
                             "expansions elsewhere" if repeat_na else "repeat expansions (e.g. FMR1, HTT, C9orf72)")
                          + ", most changes outside "
                          "the exons (deep intronic and regulatory), methylation and imprinting defects, genes with "
-                         "near-identical copies (e.g. " + ("" if smn_done else "SMN1/SMN2, ")
-                         + ("" if hba_done else "alpha-globin genes HBA1/HBA2, ")
-                         + ", ".join([g for g in ("CYP21A2",) if g not in paralog_done] + ["PMS2"]
-                                     + [g for g in ("GBA1",) if g not in paralog_done]) + ")"
+                         "near-identical copies"
+                         + (" (e.g. " + ", ".join(("alpha-globin genes HBA1/HBA2" if g == "HBA1/HBA2" else g)
+                                                  for g in nd_genes) + ")" if nd_genes else
+                            " other than those screened in this report")
                          + ("" if cyp2d6_done else ", CYP2D6 copy number")
                          + ("" if args.cnv_calls and not cnv_status else ", copy-number changes")
                          + ("" if args.mosaic_tsv else ", low-level mosaicism")
@@ -6436,6 +6533,8 @@ def main(argv=None):
     ap.add_argument("--hba", help="wes_hba summary (JSON): alpha-globin gene copies (alpha-thalassaemia, carrier)")
     ap.add_argument("--paralog", help="wes_paralog summary (JSON): CYP21A2 and GBA1 disease alleles from their "
                     "pseudogenes (gene conversions, fusions)")
+    ap.add_argument("--pms2", help="wes_pms2 summary (JSON): PMS2 exons 11-15 read together with PMS2CL (variants, "
+                    "exon copies)")
     ap.add_argument("--cyp2d6", help="wes_cyp2d6 summary (JSON): CYP2D6 copy number (deletion, duplication)")
     ap.add_argument("--panels", help="PanelApp snapshot (data/build_panelapp.py): gene panels of Genomics England and "
                                      "PanelApp Australia")

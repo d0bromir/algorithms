@@ -30,7 +30,7 @@ an analysis (and [`COMPONENTS.md`](COMPONENTS.md) with it). Agreed 2026-11-28.
 | 9 | SMN1/SMN2 copy number from exome depth | Spinal muscular atrophy status and SMA carrier status (SMN1 copies), SMN2 copies as a modifier; the report no longer lists SMN1 as not detected where the kit is calibrated | Public exomes with genome-based SMN1/SMN2 copy numbers as truth (tuning and held-out samples), accuracy of 0, 1, 2+ SMN1 copies; time and memory | done (0.27), README sections 4o and 7 |
 | 10 | Alpha-globin gene copies (HBA1/HBA2) from exome depth | Alpha-thalassaemia deletions: silent carrier (3 genes), trait (2; cis when HBQ1 is deleted too), HbH disease (1), triplication (5); the report no longer lists HBA1/HBA2 as not detected where the kit is calibrated | 1000 Genomes exomes against the same people's ONT long reads (1KG-ONT-Vienna; alleles from reads spanning the genes, zygosity from long-read depth), tuning and held-out halves: exact gene count, deletion carriers found, false deletion calls; time and memory | done (0.28), README sections 4p and 7 |
 | 11 | SMA and alpha-thalassaemia in the couple screen (`wes_couple` 0.2.0) | The couple's risk of a child with spinal muscular atrophy, Hb Bart's hydrops fetalis or HbH disease from both reports' SMN1 copies and alpha-globin gene counts; the residual risk when one partner is a carrier; cis deletions that cannot be excluded marked "to confirm"; these genes leave the couple screen's "not detected" list | Every pair of the held-out exomes of items 9 and 10: at-risk couples found, false at-risk couples, against the same people's genome or long-read truth; time and memory | done (0.29), README sections 4b and 7 |
-| 12 | Genes with near-identical pseudogenes: CYP21A2 (congenital adrenal hyperplasia), GBA1, PMS2 exons 11-15 | Carrier and disease alleles the variant caller misses or misplaces (gene conversions, 30-kb deletions) | Public samples with long-read or MLPA truth, tuning and held-out | CYP21A2 and GBA1 done (0.30; gene conversions and fusions, a screen), README sections 4q and 7; PMS2 exons 11-15 planned (PMS2CL lies 0.7 Mb away: a different design) |
+| 12 | Genes with near-identical pseudogenes: CYP21A2 (congenital adrenal hyperplasia), GBA1, PMS2 exons 11-15 | Carrier and disease alleles the variant caller misses or misplaces (gene conversions, 30-kb deletions) | Public samples with long-read or MLPA truth, tuning and held-out | done: CYP21A2 and GBA1 (0.30; gene conversions and fusions, a screen), README sections 4q and 7; PMS2 exons 11-15 (0.31; variants of the four pooled copies and exon losses, which copy not told apart), README sections 4r and 7 |
 
 Not planned: polygenic risk scores (an exome lacks the genome-wide variants they need), OMIM and HGMD (licences),
 MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration).
@@ -39,6 +39,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
+| 0.31 | PMS2 exons 11-15 read together with PMS2CL (`wes_pms2`) | #101 |
 | 0.30 | CYP21A2 and GBA1 pseudogene-derived alleles (`wes_paralog`) | #99 |
 | 0.29 | Sequencing runs on the data disk: linked DRAGEN BAMs (BAM tools +galaxy1, report 0.28.1) | #98 |
 | 0.29 | SMA and alpha-thalassaemia couple risks (`wes_couple` 0.2.0) | #95 |
