@@ -1,0 +1,66 @@
+GPU_BUILD_OK
+== 20:44:34 byte-identical GPU vs CPU (sha256)
+se cpu=8ae864bef254b66ba6ed13bdc54c263e007bca06c17fd9639366a5bb61fba11a
+se gpu=6ea5bc1e70e24cb0d435d7dfddd490f55ff002aa9161388be2d878d31f56c737
+se identical=NO
+pe cpu=50ff74af1909a018e01a6405febe4b0bc0d0a684ffd86a88d99a797ce770a9d0
+pe gpu=2113a3f0c50e903a2b7c866fe4200c956d18f481c30fddfcec36ddb675ab9f2e
+pe identical=NO
+== 20:45:56 timing (wall s, 3 reps)
+se	cpu	1	4.86	175.76	3.55
+se	gpu	1	6.44	118.32	6.68
+se	cpu	2	4.80	177.29	3.60
+se	gpu	2	6.46	118.50	6.84
+se	cpu	3	4.77	175.68	3.40
+se	gpu	3	6.55	119.51	6.67
+pe	cpu	1	12.39	619.17	4.72
+pe	gpu	1	12.99	508.47	7.72
+pe	cpu	2	12.46	620.65	4.77
+pe	gpu	2	12.84	510.05	7.96
+pe	cpu	3	12.43	621.42	4.80
+pe	gpu	3	12.95	509.20	7.92
+== 20:47:46 perf profile of GPU run (CPU side, paired)
+grep: write error: Broken pipe
+perf unavailable: WARNING: Kernel address maps (/proc/{kallsyms,modules}) are restricted,
+check /proc/sys/kernel/kptr_restrict and /proc/sys/kernel/perf_event_paranoid.
+DONE
+===== timings =====
+mode	bin	rep	wall_s	user_s	sys_s
+se	cpu	1	4.86	175.76	3.55
+se	gpu	1	6.44	118.32	6.68
+se	cpu	2	4.80	177.29	3.60
+se	gpu	2	6.46	118.50	6.84
+se	cpu	3	4.77	175.68	3.40
+se	gpu	3	6.55	119.51	6.67
+pe	cpu	1	12.39	619.17	4.72
+pe	gpu	1	12.99	508.47	7.72
+pe	cpu	2	12.46	620.65	4.77
+pe	gpu	2	12.84	510.05	7.96
+pe	cpu	3	12.43	621.42	4.80
+pe	gpu	3	12.95	509.20	7.92
+===== GPU-run CPU profile (top) =====
+    22.52%  certa            certa                  [.] certa::window_search(certa::IndexView const&, unsigned char const*, int, long, long, int, int, certa::PairScratch&, certa::Band*, int*) [clone .constprop.0]
+    12.42%  certa            certa                  [.] certa::affine_align(certa::IndexView const&, unsigned char const*, int, long, int, certa::Workspace&, certa::Result&, bool, long, long)
+    12.23%  certa            certa                  [.] certa::band_score_vec(certa::IndexView const&, unsigned char const*, int, long, int, long, long, int) [clone .constprop.0] [clone .isra.0]
+     8.55%  certa            certa                  [.] certa::lookup_batch(certa::IndexView const&, unsigned long const*, unsigned char const*, int, unsigned long*, unsigned int*)
+     7.31%  certa            certa                  [.] void certa::pair_votes<certa::place_pair<certa::RecordWriter::pair_interval(certa::Result const*, certa::Result const*, certa::RepeatOut const* const*, unsigned char const* const*, certa::FastqRecord const*, certa::PairScratch&, certa::Records&, int*, certa::Placement*, certa::T2tLift const*) const::{lambda(long)#1}>(certa::IndexView const&, int, int, certa::Placement const*, certa::RepeatOut const* const*, unsigned char const* const*, int const*, certa::PairScratch&, certa::RecordWriter::pair_interval(certa::Result const*, certa::Result const*, certa::RepeatOut const* const*, unsigned char const* const*, certa::FastqRecord const*, certa::PairScratch&, certa::Records&, int*, certa::Placement*, certa::T2tLift const*) const::{lambda(long)#1}, certa::Placement*, int, certa::PairVoteParams const*)::{lambda(certa::Result const&, certa::Result const&)#1}>(certa::IndexView const&, certa::PairVoteParams const&, int, unsigned char const* const*, int const*, int, certa::PairScratch&, certa::place_pair<certa::RecordWriter::pair_interval(certa::Result const*, certa::Result const*, certa::RepeatOut const* const*, unsigned char const* const*, certa::FastqRecord const*, certa::PairScratch&, certa::Records&, int*, certa::Placement*, certa::T2tLift const*) const::{lambda(long)#1}>(certa::IndexView const&, int, int, certa::Placement const*, certa::RepeatOut const* const*, unsigned char const* const*, int const*, certa::PairScratch&, certa::RecordWriter::pair_interval(certa::Result const*, certa::Result const*, certa::RepeatOut const* const*, unsigned char const* const*, certa::FastqRecord const*, certa::PairScratch&, certa::Records&, int*, certa::Placement*, certa::T2tLift const*) const::{lambda(long)#1}, certa::Placement*, int, certa::PairVoteParams const*)::{lambda(certa::Result const&, certa::Result const&)#1})
+     6.76%  certa            certa                  [.] void std::__introsort_loop<__gnu_cxx::__normal_iterator<long*, std::vector<long, std::allocator<long> > >, long, __gnu_cxx::__ops::_Iter_less_iter>(__gnu_cxx::__normal_iterator<long*, std::vector<long, std::allocator<long> > >, __gnu_cxx::__normal_iterator<long*, std::vector<long, std::allocator<long> > >, long, __gnu_cxx::__ops::_Iter_less_iter) [clone .isra.0]
+     6.06%  certa            certa                  [.] certa::window_search(certa::IndexView const&, unsigned char const*, int, long, long, int, int, certa::PairScratch&, certa::Band*, int*)
+     5.94%  certa            certa                  [.] certa::repeat_tier(certa::IndexView const&, certa::RepeatParams const&, unsigned char const*, int, certa::Workspace&, certa::RepeatScratch&)
+     3.99%  certa            certa                  [.] certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)
+     2.42%  certa            certa                  [.] void std::__introsort_loop<__gnu_cxx::__normal_iterator<long*, std::vector<long, std::allocator<long> > >, long, __gnu_cxx::__ops::_Iter_less_iter>(__gnu_cxx::__normal_iterator<long*, std::vector<long, std::allocator<long> > >, __gnu_cxx::__normal_iterator<long*, std::vector<long, std::allocator<long> > >, long, __gnu_cxx::__ops::_Iter_less_iter) [clone .isra.0]
+     1.67%  certa            certa                  [.] certa::band_score_vec(certa::IndexView const&, unsigned char const*, int, long, int, long, long, int) [clone .isra.0]
+     0.94%  certa            certa                  [.] void std::__introsort_loop<__gnu_cxx::__normal_iterator<unsigned long*, std::vector<unsigned long, std::allocator<unsigned long> > >, long, __gnu_cxx::__ops::_Iter_less_iter>(__gnu_cxx::__normal_iterator<unsigned long*, std::vector<unsigned long, std::allocator<unsigned long> > >, __gnu_cxx::__normal_iterator<unsigned long*, std::vector<unsigned long, std::allocator<unsigned long> > >, long, __gnu_cxx::__ops::_Iter_less_iter) [clone .isra.0]
+     0.75%  certa            libc.so.6              [.] __memcpy_generic
+     0.71%  certa            certa                  [.] certa::count_parts(certa::IndexView const&, unsigned char const*, int, int, certa::Workspace&, int) [clone .constprop.0]
+     0.71%  certa            certa                  [.] certa::count_parts(certa::IndexView const&, unsigned char const*, int, int, certa::Workspace&, int) [clone .constprop.1]
+     0.66%  certa            certa                  [.] void std::__introsort_loop<__gnu_cxx::__normal_iterator<std::pair<int, long>*, std::vector<std::pair<int, long>, std::allocator<std::pair<int, long> > > >, long, __gnu_cxx::__ops::_Iter_comp_iter<certa::repeat_tier(certa::IndexView const&, certa::RepeatParams const&, unsigned char const*, int, certa::Workspace&, certa::RepeatScratch&)::{lambda(std::pair<int, long> const&, std::pair<int, long> const&)#2}> >(__gnu_cxx::__normal_iterator<std::pair<int, long>*, std::vector<std::pair<int, long>, std::allocator<std::pair<int, long> > > >, __gnu_cxx::__normal_iterator<std::pair<int, long>*, std::vector<std::pair<int, long>, std::allocator<std::pair<int, long> > > >, long, __gnu_cxx::__ops::_Iter_comp_iter<certa::repeat_tier(certa::IndexView const&, certa::RepeatParams const&, unsigned char const*, int, certa::Workspace&, certa::RepeatScratch&)::{lambda(std::pair<int, long> const&, std::pair<int, long> const&)#2}>)
+     0.48%  certa            certa                  [.] certa::(anonymous namespace)::sam_line(certa::Result const&, certa::FastqRecord const&, certa::Reference const&, int, certa::(anonymous namespace)::MateInfo const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&, char const*)
+     0.44%  certa            certa                  [.] certa::local_bound(certa::Workspace const&, int, int, int, int, unsigned short, int)
+     0.40%  certa            certa                  [.] certa::band_score_vec(certa::IndexView const&, unsigned char const*, int, long, int, long, long, int) [clone .constprop.0] [clone .isra.0]
+     0.32%  certa            certa                  [.] certa::repeat_detail::find_copies(certa::IndexView const&, std::vector<unsigned char, std::allocator<unsigned char> > const&, long, int, int, int, long*, int*, certa::RepeatScratch&)
+     0.21%  certa            certa                  [.] certa::Reference::contig_of(long) const
+     0.16%  certa            certa                  [.] std::thread::_State_impl<std::thread::_Invoker<std::tuple<certa::parallel_for<certa::encode_batch(std::vector<certa::FastqRecord, std::allocator<certa::FastqRecord> > const&, certa::ReadBatch&, int)::{lambda(unsigned long)#1}>(unsigned long, int, certa::encode_batch(std::vector<certa::FastqRecord, std::allocator<certa::FastqRecord> > const&, certa::ReadBatch&, int)::{lambda(unsigned long)#1}&&)::{lambda()#1}> > >::_M_run()
+     0.15%  certa            libc.so.6              [.] __memchr_generic
+     0.15%  certa            certa                  [.] void std::__introsort_loop<__gnu_cxx::__normal_iterator<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor*, std::vector<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor, std::allocator<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor> > >, long, __gnu_cxx::__ops::_Iter_comp_iter<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::{lambda(certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor const&, certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor const&)#1}> >(__gnu_cxx::__normal_iterator<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor*, std::vector<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor, std::allocator<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor> > >, __gnu_cxx::__normal_iterator<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor*, std::vector<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor, std::allocator<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor> > >, long, __gnu_cxx::__ops::_Iter_comp_iter<certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::{lambda(certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor const&, certa::certify_pair(certa::IndexView const&, certa::PairParams const&, unsigned char const*, int, unsigned char const*, int, certa::Workspace&, certa::Workspace&, certa::PairScratch&, certa::Result&, certa::Result&)::Anchor const&)#1}>)
+     0.13%  certa            certa                  [.] certa::RecordWriter::pair_interval(certa::Result const*, certa::Result const*, certa::RepeatOut const* const*, unsigned char const* const*, certa::FastqRecord const*, certa::PairScratch&, certa::Records&, int*, certa::Placement*, certa::T2tLift const*) const
