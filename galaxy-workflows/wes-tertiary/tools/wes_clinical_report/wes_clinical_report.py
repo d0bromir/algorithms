@@ -4722,7 +4722,7 @@ def plain_sections(R, F):
                       "carrier of that deletion (other NCF1 variants would be in the variant results).", NCF1_CONF,
                       "", [i]))
     for i, _v, note in by["smn_copy_number"]:
-        s.append(Stmt(f"Spinal muscular atrophy carrier screening: {note[1]} of SMN1, so not a carrier of an SMN1 "
+        s.append(Stmt(f"Spinal muscular atrophy carrier screening: SMN1 {note[1]}, so not a carrier of an SMN1 "
                       "deletion (an SMN1 duplicated on one chromosome with none on the other cannot be excluded).",
                       "moderate", "", [i]))
     for i, _v, note in by["paralog_carrier"]:
