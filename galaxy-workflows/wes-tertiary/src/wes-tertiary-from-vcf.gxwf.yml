@@ -910,7 +910,9 @@ steps:
   runs_of_homozygosity:
     doc: >-
       Runs of homozygosity from the annotated exome calls (bcftools roh; population allele frequencies from
-      INFO/gnomAD_AF, genotypes only, indels skipped). Long runs suggest parental relatedness or uniparental disomy.
+      INFO/gnomAD_AF, genotypes only, indels skipped, autosomes 1-22 only: bcftools 1.24 crashes on the haploid
+      chrX/chrY genotypes that DRAGEN and GATK write for males). Long runs suggest parental relatedness or
+      uniparental disomy.
     tool_id: toolshed.g2.bx.psu.edu/repos/iuc/bcftools_roh/bcftools_roh/1.24+galaxy1
     tool_version: 1.24+galaxy1
     position: {left: 1860, top: 600}
@@ -921,6 +923,33 @@ steps:
         AF_tag: gnomAD_AF
         GTs_only: 30.0
         skip_indels: true
+      sec_restrict:
+        regions:
+          regions_src: regions
+          region_specs:
+            - {chrom: "1"}
+            - {chrom: "2"}
+            - {chrom: "3"}
+            - {chrom: "4"}
+            - {chrom: "5"}
+            - {chrom: "6"}
+            - {chrom: "7"}
+            - {chrom: "8"}
+            - {chrom: "9"}
+            - {chrom: "10"}
+            - {chrom: "11"}
+            - {chrom: "12"}
+            - {chrom: "13"}
+            - {chrom: "14"}
+            - {chrom: "15"}
+            - {chrom: "16"}
+            - {chrom: "17"}
+            - {chrom: "18"}
+            - {chrom: "19"}
+            - {chrom: "20"}
+            - {chrom: "21"}
+            - {chrom: "22"}
+          regions_overlap: "1"
       output_type: r
     out:
       output_file: {rename: "Runs of homozygosity (bcftools roh)"}
@@ -930,7 +959,7 @@ steps:
       Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report;
       install it on the Galaxy server, see README).
     tool_id: wes_clinical_report
-    tool_version: 0.34.0+galaxy0
+    tool_version: 0.34.1+galaxy0
     position: {left: 2380, top: 300}
     in:
       vcf: functional_annotation/snpeff_output

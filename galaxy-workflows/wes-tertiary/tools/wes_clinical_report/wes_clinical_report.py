@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.34.0"
+VERSION = "0.34.1"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -4905,7 +4905,9 @@ def plain_html(sections):
 def build(args):
     sample, contigs, variants, prefix = parse_vcf(args.vcf)
     bprefix = bam_prefix(args.bam, prefix)  # the BAM may name chromosomes differently from the VCF
-    sample = args.sample_name or sample or "sample"
+    # the VCF's own sample column first: in the workflow the dataset label is the renamed step output
+    # ("Annotated variants (VCF)"), not the patient
+    sample = args.sample_name or sample or args.dataset_name or "sample"
     grch38 = contigs.get("1") == 248956422 if contigs else None
     gencc = load_gencc(args.gencc)
     constraint = load_constraint(args.constraint)
@@ -6693,6 +6695,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--vcf", required=True, help="annotated VCF (SnpEff ANN, ClinVar CLN*, INFO/gnomAD_AF and the other gnomAD_* fields)")
     ap.add_argument("--sample-name")
+    ap.add_argument("--dataset-name", help="name to use when neither --sample-name nor the VCF gives one")
     ap.add_argument("--gencc", help="GenCC submissions TSV")
     ap.add_argument("--constraint", help="gnomAD gene constraint TSV")
     ap.add_argument("--hpo-genes", help="HPO phenotype_to_genes.txt")

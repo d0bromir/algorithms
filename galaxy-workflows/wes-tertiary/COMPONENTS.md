@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.35 (2026-12-05). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.35.1 (2026-12-05). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.35 (2026-12-05). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.35.1 | 2026-12-05 | Runs of homozygosity on autosomes 1-22 only: bcftools roh 1.24 crashed (segmentation fault) on male VCFs with haploid chrX/chrY genotypes (DRAGEN 4.2, GATK), so the report of every male sample from such callers stopped | 12 laboratory exomes (Twist Exome 2.5, DRAGEN 4.2.11): the 6 male samples failed before, pass after |
 | release 0.35 | 2026-12-05 | CNVs of one or two exons tested and not adopted: `wes_cnv` 0.3.0 adds a 1-2-target scan and a matched reference set as command-line research options (defaults unchanged); report 0.34.0 states the measured limit | CNVs of one or two exons |
 | release 0.34 | 2026-12-04 | Structural variants from split and discordant reads: Manta 1.6.0 in exome mode (local tool `wes_manta`), filtered and annotated near the targets (local tool `wes_sv`: genes and coding exons, gnomAD-SV v4.1 frequency, tandem repeats, segmental duplications, retrocopies, optional kit reference); report 0.33.0 | Structural variants |
 | release 0.33 | 2026-12-04 | NCF1 c.75_76delGT read together with the pseudogenes NCF1B and NCF1C (local tool `wes_ncf1`): NCF1 copies with the GT, chronic granulomatous disease and carrier status, against a kit reference; report 0.32.0 | NCF1 c.75_76delGT |

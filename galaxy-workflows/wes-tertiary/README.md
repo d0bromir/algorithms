@@ -386,7 +386,7 @@ outputs: BAM with `.bai`, hard-filtered VCF and gVCF, SV VCF and QC metrics.
 | `clinical_report` | ✔ | ✔ | **Human-readable HTML report** of the medically significant findings (section 4a), with the ranked candidate genes (section 4i) |
 | `clinical_findings` | ✔ | ✔ | Every finding of the report as a table: category, gene, variant, genotype, depth, allele fraction, HGVS, gnomAD AF, ClinVar, QC flags, evidence |
 | `plain_summary` | ✔ | ✔ | **What this exome shows, in plain language**: every result with a clinical or biological meaning in words, with its confidence and the confirmation it needs (section 4h; also section 14 of the report) |
-| `runs_of_homozygosity` | ✔ | ✔ | bcftools roh regions |
+| `runs_of_homozygosity` | ✔ | ✔ | bcftools roh regions, autosomes 1-22 only (since 0.35.1: bcftools 1.24 crashed on the haploid chrX/chrY genotypes that DRAGEN and GATK write for males; ROH on X or Y in a male carries no meaning) |
 | `coding_coverage_thresholds` | ✔ | | Bases covered at 1/10/20/30/50× per coding exon |
 | `target_mean_depth` | ✔ | | Mean depth per target (mosdepth regions): the input of the CNV calls; collect these as the laboratory's CNV reference panel |
 | `hla_types`, `hla_summary` | ✔ | | HLA class I and II alleles (two fields, quality, G-group equivalents), CPIC pharmacogenomic HLA alleles, HLA disease associations (section 4c) |

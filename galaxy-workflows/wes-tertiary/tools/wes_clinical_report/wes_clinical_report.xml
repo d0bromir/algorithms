@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.34.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.34.1+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -42,7 +42,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $sample_name and str($sample_name).strip():
         --sample-name '$sample_name'
     #else:
-        --sample-name '$vcf.element_identifier'
+        --dataset-name '$vcf.element_identifier'
     #end if
     #if $gencc:
         --gencc '$gencc'
@@ -237,7 +237,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
         <param name="vcf" type="data" format="vcf,vcf_bgzip" label="Annotated variants"
                help="Output of the WES tertiary workflow: SnpEff ANN/LOF/NMD, ClinVar CLNSIG/CLNREVSTAT/CLNDN, gnomAD v4.1 INFO/gnomAD_* fields."/>
         <param name="sample_name" type="text" value="" optional="true" label="Sample name"
-               help="Defaults to the dataset's element identifier.">
+               help="Defaults to the sample column of the VCF, then to the dataset's element identifier.">
             <sanitizer invalid_char="_">
                 <valid initial="string.ascii_letters,string.digits"><add value="-"/><add value="_"/><add value="."/></valid>
             </sanitizer>

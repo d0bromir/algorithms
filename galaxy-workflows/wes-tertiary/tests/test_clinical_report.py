@@ -493,6 +493,14 @@ def test_trio_reads_and_phase():
     assert rep.de_novo_codes("de novo", False, True) == [] and rep.de_novo_codes("de novo", True, False) == []
 
 
+def test_sample_name_from_vcf_before_dataset_label():
+    # in the workflow the dataset label is the renamed step output, not the patient (0.34.1)
+    _, html = run_report(["--dataset-name", "Annotated variants (VCF)"])
+    assert "TEST1" in html and "Sample Annotated variants" not in html
+    _, html = run_report(["--sample-name", "P7", "--dataset-name", "Annotated variants (VCF)"])
+    assert "Sample P7" in html or "P7" in html
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):
