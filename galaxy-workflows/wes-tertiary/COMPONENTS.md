@@ -25,7 +25,7 @@ Release 0.35.1 (2026-12-05). GRCh38 throughout, Ensembl chromosome names (`1`, `
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
-| release 0.35.1 | 2026-12-05 | Runs of homozygosity on autosomes 1-22 only: bcftools roh 1.24 crashed (segmentation fault) on male VCFs with haploid chrX/chrY genotypes (DRAGEN 4.2, GATK), so the report of every male sample from such callers stopped | 12 laboratory exomes (Twist Exome 2.5, DRAGEN 4.2.11): the 6 male samples failed before, pass after |
+| release 0.35.1 | 2026-12-05 | Fixes found on the first laboratory run: runs of homozygosity on autosomes 1-22 only (bcftools roh 1.24 crashed on male VCFs with haploid chrX/chrY genotypes, as DRAGEN 4.2 writes them, so the report of every such male sample stopped); the report names the VCF's sample, not the workflow's dataset label (report 0.34.1); `wes_identity` 0.1.1 estimates nothing from fewer than 500 sites (a 6× exome was called contaminated from 7) | 12 laboratory exomes (Twist Exome 2.5, DRAGEN 4.2.11): the 6 male samples failed before, pass after |
 | release 0.35 | 2026-12-05 | CNVs of one or two exons tested and not adopted: `wes_cnv` 0.3.0 adds a 1-2-target scan and a matched reference set as command-line research options (defaults unchanged); report 0.34.0 states the measured limit | CNVs of one or two exons |
 | release 0.34 | 2026-12-04 | Structural variants from split and discordant reads: Manta 1.6.0 in exome mode (local tool `wes_manta`), filtered and annotated near the targets (local tool `wes_sv`: genes and coding exons, gnomAD-SV v4.1 frequency, tandem repeats, segmental duplications, retrocopies, optional kit reference); report 0.33.0 | Structural variants |
 | release 0.33 | 2026-12-04 | NCF1 c.75_76delGT read together with the pseudogenes NCF1B and NCF1C (local tool `wes_ncf1`): NCF1 copies with the GT, chronic granulomatous disease and carrier status, against a kit reference; report 0.32.0 | NCF1 c.75_76delGT |
@@ -89,7 +89,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_kir` | 0.1.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.16 |
 | `wes_mosaic` | 0.1.0 | bcftools 1.22, samtools 1.22, python 3.12 | this repository | 0.19 |
 | `wes_repeats` | 0.1.0 | expansionhunter 5.0.0, samtools 1.22, python 3.12 | ExpansionHunter: Apache-2.0; repeats from gnomAD v3.1.3 (CC0), ranges from STRchive (MIT), `data/build_repeat_loci.py` | 0.25 |
-| `wes_identity` | 0.1.0 | samtools 1.22, python 3.12 | this repository; sites from gnomAD v4.1 (CC0) | 0.24 |
+| `wes_identity` | 0.1.1 | samtools 1.22, python 3.12 | this repository; sites from gnomAD v4.1 (CC0) | 0.24 |
 | `wes_cyp2d6` | 0.1.0 | samtools 1.22, python 3.12 | this repository; paralogous sites from Cyrius v1.1.1 (Apache-2.0) | 0.22 |
 | `wes_smn` | 0.2.0 | samtools 1.22, python 3.12 | this repository; SMN1/SMN2 sites from SMNCopyNumberCaller (Apache-2.0) | 0.27 |
 | `wes_hba` | 0.1.0 | samtools 1.22, python 3.12 | this repository | 0.28 |

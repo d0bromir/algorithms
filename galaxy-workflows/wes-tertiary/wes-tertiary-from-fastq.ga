@@ -2254,7 +2254,7 @@
             "annotation": "DNA contamination (maximum likelihood at 5,341 common coding SNVs), a genotype fingerprint and the kinship with other samples' fingerprints (local tool tools/wes_identity).",
             "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null, \"bam\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"others\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"sample\": \"\\\"\\\"\"}",
             "tool_id": "wes_identity",
-            "tool_version": "0.1.0+galaxy1",
+            "tool_version": "0.1.1+galaxy1",
             "position": {
                 "top": 1820,
                 "left": 1340

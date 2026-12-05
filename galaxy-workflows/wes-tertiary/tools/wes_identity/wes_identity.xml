@@ -1,4 +1,4 @@
-<tool id="wes_identity" name="Sample identity and contamination" version="0.1.0+galaxy1" profile="23.0">
+<tool id="wes_identity" name="Sample identity and contamination" version="0.1.1+galaxy1" profile="23.0">
     <description>DNA contamination, genotype fingerprint and kinship with other samples</description>
     <requirements>
         <requirement type="package" version="1.22">samtools</requirement>

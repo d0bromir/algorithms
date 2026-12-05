@@ -25,7 +25,7 @@ import sys
 import tempfile
 import time
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITES = os.path.join(HERE, "data", "identity_sites.tsv")
 # chosen on the tuning mixtures of GIAB exomes (tests/identity_eval.py, README section 7)
@@ -37,6 +37,9 @@ HET_LOW, HET_HIGH = 0.15, 0.85  # fingerprint genotype: alt fraction below / bet
 KING = ((0.354, "same person (duplicate, sample swap or identical twin)"), (0.177, "first-degree relative"),
         (0.0884, "second-degree relative"), (0.0442, "third-degree relative"))
 CONTAMINATED = 0.02  # estimate at which a sample is reported as contaminated (README section 7)
+# fewest sites for an estimate (0.1.1, set after a 6x laboratory exome gave "44 % contaminated" from 7 sites and
+# "relatives" from 259; the GIAB and laboratory exomes above 40x use 4,100-5,340)
+MIN_SITES = 500
 
 
 def load_sites(path=SITES):
@@ -146,6 +149,13 @@ def contamination(data, min_depth=MIN_DEPTH, error=ERROR):
     return (0.0, f0) if f0 >= fa else (round(al, 4), fa)
 
 
+def estimate_contamination(data):
+    """The contamination estimate, or None with fewer than MIN_SITES sites of MIN_DEPTH reads."""
+    if sum(1 for _s, r, a in data if r + a >= MIN_DEPTH) < MIN_SITES:
+        return None
+    return contamination(data)[0]
+
+
 def genotypes(data, min_depth=GT_MIN_DEPTH):
     out = {}
     for s, r, a in data:
@@ -211,7 +221,7 @@ def main(argv=None):
     sample = a.sample or sample_name(a.bam)
     data = pileup(a.bam, load_sites(), a.threads)
     gts = genotypes(data)
-    alpha, _ll = contamination(data)
+    alpha = estimate_contamination(data)
     depth = sorted(r + al for _s, r, al in data)
     used = [d for d in depth if d >= MIN_DEPTH]
     het = sum(1 for g in gts.values() if g == 1)
@@ -226,7 +236,7 @@ def main(argv=None):
         if name == sample and g == gts:
             continue  # this sample itself
         phi, n = kinship(gts, g)
-        if phi is not None:
+        if phi is not None and n >= MIN_SITES:
             rel.append({"sample": name, "kinship": round(phi, 4), "sites": n, "relation": relation(phi)})
     rel.sort(key=lambda x: -x["kinship"])
     res = {"tool": f"wes_identity {VERSION}", "sample": sample, "sites": len(data), "sites_used": len(used),

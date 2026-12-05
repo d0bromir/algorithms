@@ -964,7 +964,7 @@ steps:
       DNA contamination (maximum likelihood at 5,341 common coding SNVs), a genotype fingerprint and the kinship with
       other samples' fingerprints (local tool tools/wes_identity).
     tool_id: wes_identity
-    tool_version: 0.1.0+galaxy1
+    tool_version: 0.1.1+galaxy1
     position: {left: 1340, top: 1820}
     in:
       bam: mark_duplicates/outFile

@@ -551,7 +551,7 @@
       },
       "sample": ""
     },
-    "tool_version": "0.1.0+galaxy1"
+    "tool_version": "0.1.1+galaxy1"
   },
   "WES tertiary analysis from FASTQ (v1)/smn_copies": {
     "tool_id": "wes_smn",
