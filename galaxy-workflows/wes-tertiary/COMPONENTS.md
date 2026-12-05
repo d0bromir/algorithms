@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.34 (2026-12-04). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.35 (2026-12-05). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.34 (2026-12-04). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.35 | 2026-12-05 | CNVs of one or two exons tested and not adopted: `wes_cnv` 0.3.0 adds a 1-2-target scan and a matched reference set as command-line research options (defaults unchanged); report 0.34.0 states the measured limit | CNVs of one or two exons |
 | release 0.34 | 2026-12-04 | Structural variants from split and discordant reads: Manta 1.6.0 in exome mode (local tool `wes_manta`), filtered and annotated near the targets (local tool `wes_sv`: genes and coding exons, gnomAD-SV v4.1 frequency, tandem repeats, segmental duplications, retrocopies, optional kit reference); report 0.33.0 | Structural variants |
 | release 0.33 | 2026-12-04 | NCF1 c.75_76delGT read together with the pseudogenes NCF1B and NCF1C (local tool `wes_ncf1`): NCF1 copies with the GT, chronic granulomatous disease and carrier status, against a kit reference; report 0.32.0 | NCF1 c.75_76delGT |
 | release 0.32 | 2026-12-04 | STRC and CATSPER2 gene copies read together with the pseudogene STRCP1 (local tool `wes_strc`): hearing loss DFNB16 and deafness-infertility deletions, carrier status, against a kit reference; report 0.31.0 | STRC copy number |
@@ -76,10 +77,10 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.33.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.34.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
-| `wes_cnv` | 0.1.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
+| `wes_cnv` | 0.3.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
 | `wes_mito` | 0.2.0 | python 3.12, samtools 1.22, haplogrep3 3.2.2 | HaploGrep3: MIT | 0.11 (haplogroup 0.15) |
 | `wes_couple` | 0.2.0 | python 3.12 | this repository | 0.13 (0.2.0: 0.29) |
 | `wes_hla` | 0.2.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.14 (KIR ligands 0.16) |
@@ -167,7 +168,7 @@ Benchmark data (validation only, not used by the workflows): phenopacket-store 0
 (`tests/ranking_eval.py`, README section 7); Cyrius CYP2D6 calls of the 1000 Genomes genomes (Chen et al. 2021,
 preprint supplement Table S3) and the 1000 Genomes GRCh38 exome CRAMs (chr22 slices) for CYP2D6 copy number
 (`tests/cyp2d6_eval.py`); gnomAD v3.1.3 STR genotypes (CC0) and STRchive (MIT) for the repeat statuses
-(`tests/repeats_eval.py`, `tests/repeats_simulate.py`); HPRC release 2 phased assemblies aligned to GRCh38 (Human Pangenome Reference Consortium, public; read remotely, `tests/paralog_truth.py`) and the 1000 Genomes GRCh38 exome CRAMs (CYP21A2, GBA1 and control-exon slices) for the pseudogene alleles (`tests/paralog_eval.py`); the same assemblies (`tests/pms2_truth.py`), exome CRAMs (PMS2, PMS2CL and control-exon slices) and FreeBayes 1.3.10 as the baseline for PMS2 exons 11-15 (`tests/pms2_eval.py`); the same assemblies (`tests/strc_truth.py`) and exome CRAMs (STRC, STRCP1 and control-exon slices) for STRC copy number (`tests/strc_eval.py`); the same assemblies (`tests/ncf1_truth.py`) and exome CRAMs (NCF1, NCF1B, NCF1C and control-exon slices) for NCF1 c.75_76delGT (`tests/ncf1_eval.py`); the GIAB Google Brain IDT exome FASTQs of HG002 and HG005 (public), the GIAB HG002 v5.0q structural-variant benchmark and its dipcall alignment, and HG005's HPRC release 2 assembly aligned to GRCh38 (`tests/sv_truth.py`) for structural variants (`tests/sv_eval.py`); Delly 1.2.8 (BSD-3-Clause) was compared and not adopted.
+(`tests/repeats_eval.py`, `tests/repeats_simulate.py`); HPRC release 2 phased assemblies aligned to GRCh38 (Human Pangenome Reference Consortium, public; read remotely, `tests/paralog_truth.py`) and the 1000 Genomes GRCh38 exome CRAMs (CYP21A2, GBA1 and control-exon slices) for the pseudogene alleles (`tests/paralog_eval.py`); the same assemblies (`tests/pms2_truth.py`), exome CRAMs (PMS2, PMS2CL and control-exon slices) and FreeBayes 1.3.10 as the baseline for PMS2 exons 11-15 (`tests/pms2_eval.py`); the same assemblies (`tests/strc_truth.py`) and exome CRAMs (STRC, STRCP1 and control-exon slices) for STRC copy number (`tests/strc_eval.py`); the same assemblies (`tests/ncf1_truth.py`) and exome CRAMs (NCF1, NCF1B, NCF1C and control-exon slices) for NCF1 c.75_76delGT (`tests/ncf1_eval.py`); the GIAB Google Brain IDT exome FASTQs of HG002 and HG005 (public), the GIAB HG002 v5.0q structural-variant benchmark and its dipcall alignment, and HG005's HPRC release 2 assembly aligned to GRCh38 (`tests/sv_truth.py`) for structural variants (`tests/sv_eval.py`); Delly 1.2.8 (BSD-3-Clause) was compared and not adopted; Google Brain's 100x FASTQs of the 9 GIAB IDT exomes (public; aligned once, only per-target depth kept), the GIAB HG002 v5.0q benchmark and HG005's assembly truth for CNVs of one or two exons (`tests/cnv_small_eval.py`).
 
 Not used, and why: OMIM (licence), HGMD (commercial), dbNSFP (registration pending; its CADD comes directly from the CADD server instead), MITOMAP (no bulk download),
 COSMIC/OncoKB (somatic, commercial licences).

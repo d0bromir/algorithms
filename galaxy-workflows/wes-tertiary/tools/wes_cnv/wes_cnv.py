@@ -30,7 +30,7 @@ import sys
 
 import numpy as np
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 PAR = {"X": [(10000, 2781479), (155701382, 156030895)], "Y": [(10000, 2781479), (56887902, 57217415)]}
 AUTOSOMES = [str(i) for i in range(1, 23)]
 
@@ -234,6 +234,14 @@ def main(argv=None):
     ap.add_argument("--shrink", type=float, default=10.0, help="prior weight (in samples) of the typical spread")
     ap.add_argument("--pcs", type=int, default=1, help="principal components of the panel removed (batch effects)")
     ap.add_argument("--df", type=float, default=10.0, help="degrees of freedom of the Student-t emission")
+    ap.add_argument("--ref-select", choices=("all", "best"), default="all",
+                    help="reference set: the whole panel, or the best-correlated panel samples (at least 3); 'best' was tested in "
+                         "0.3.0 and not adopted (README section 7)")
+    ap.add_argument("--short-bf", type=float, default=None,
+                    help="log10 Bayes factor for 1-2-target calls of the short-event scan (default: no scan; research option: "
+                         "10-25 %% of its deletion calls were true on GIAB exomes at 100x, README section 7)")
+    ap.add_argument("--short-high", type=float, default=8.0,
+                    help="log10 Bayes factor from which a short-event call can be high confidence")
     ap.add_argument("--calls", required=True)
     ap.add_argument("--targets", default=None)
     ap.add_argument("--summary", default=None)
@@ -308,6 +316,32 @@ def main(argv=None):
             N[i] /= binned_correction(r, np.log(length))
         scale = np.median(N[:, auto], axis=1)
         N /= scale[:, None]
+
+    # matched reference set (as ExomeDepth): the panel samples whose normalised depth profile correlates best with the
+    # sample; as many as give the lowest spread of the sample's ratio (at least 3)
+    chosen = list(range(1, P + 1))
+    if a.ref_select == "best" and P > 3:
+        ref0 = np.median(N[1:], axis=0)
+        ok0 = auto & (ref0 * raw_scale[0] >= a.min_depth)
+        Lg = np.log2(np.maximum(N[:, ok0], 1e-3))
+        Lg -= Lg.mean(axis=1, keepdims=True)
+        cor = [(float(np.corrcoef(Lg[0], Lg[i])[0, 1]), i) for i in range(1, P + 1)]
+        order = [i for _c, i in sorted(cor, reverse=True)]
+        best = None
+        for k_ in range(3, P + 1):
+            sub = order[:k_]
+            r_ = N[0, ok0] / np.maximum(np.median(N[sub][:, ok0], axis=0), 1e-6)
+            s_ = float(mad(np.log2(np.maximum(r_, 1e-3))))
+            if best is None or s_ < best[0]:
+                best = (s_, sub)
+        chosen = sorted(best[1])
+        N = N[[0] + chosen]
+        M = M[[0] + chosen]
+        raw_scale = raw_scale[[0] + chosen]
+        xc = [xc[0]] + [xc[i] for i in chosen]
+        y_frac = [y_frac[0]] + [y_frac[i] for i in chosen]
+        keep = [keep[i - 1] for i in chosen]
+        P = len(chosen)
 
     ref = np.median(N[1:], axis=0)
     ref_depth = ref * raw_scale[0]  # in the sample's depth units
@@ -470,6 +504,20 @@ def main(argv=None):
             why.append("weak evidence")
         return "high" if not why else "low: " + ", ".join(why)
 
+    def short_confidence(c):
+        """1-2-target calls of the short-event scan: high with log10 BF >= --short-high, outside segmental
+        duplications, without missing-copy evidence and not seen in the panel."""
+        why = []
+        if c["segdup_fraction"] >= 0.5:
+            why.append("segmental duplication")
+        if c.get("mc_max", 0.0) >= a.mc_threshold:
+            why.append("missing-copy evidence")
+        if c["panel_carriers"] >= 2:
+            why.append(f"also in {c['panel_carriers']} panel samples")
+        if c["log10_bf"] < a.short_high:
+            why.append("weak evidence")
+        return "high" if not why else "low: " + ", ".join(why)
+
     calls, copy_at = [], {}
     for idx, path, logB, normal, brk in segs:
         for u, t in enumerate(idx):
@@ -496,6 +544,47 @@ def main(argv=None):
                     })
                     calls[-1]["confidence"] = confidence(calls[-1])
             i = j + 1
+    # short events: windows of 1 or 2 targets that the HMM leaves normal (its entry penalty, made for runs of targets,
+    # outweighs one or two targets' evidence), tested on their own against the normal copy number
+    if a.short_bf is not None:
+        cand = []
+        for idx, path, logB, normal, brk in segs:
+            n = len(idx)
+            for w in (1, 2):
+                for i in range(n - w + 1):
+                    if w == 2 and (brk[i + 1] or start[idx[i + 1]] - end[idx[i]] > 20000):
+                        continue
+                    if any(path[i:i + w] != normal):
+                        continue
+                    d = logB[i:i + w] - logB[i:i + w, normal][:, None]
+                    d[:, normal] = -np.inf
+                    if w == 2:  # both targets must point the same way
+                        d = np.where((d > 0).all(axis=0)[None, :], d, -np.inf)
+                    tot = d.sum(axis=0)
+                    s = int(np.argmax(tot))
+                    lbf = float(tot[s]) / math.log(10)
+                    if lbf >= a.short_bf:
+                        cand.append((lbf, i, w, s, idx, normal))
+        cand.sort(key=lambda x: -x[0])
+        taken = set()
+        for lbf, i, w, s, idx, normal in cand:
+            ts = [int(t) for t in idx[i:i + w]]
+            if any(t in taken for t in ts):
+                continue
+            taken.update(ts)
+            c, s_, e_ = chrom[ts[0]], int(start[ts[0]]), int(end[ts[-1]])
+            for t in ts:
+                copy_at[t] = s
+            calls.append({
+                "sample": name, "chrom": c, "start": s_, "end": e_, "length_bp": e_ - s_,
+                "type": "DEL" if s < normal else "DUP", "copy_number": s, "normal_copies": normal, "targets": w,
+                "mean_ratio": round(float(np.mean(ratio[ts])), 3), "log10_bf": round(lbf, 1),
+                "segdup_fraction": round(float(np.mean(in_sd[ts])), 2),
+                "panel_carriers": panel_carriers(np.array(ts), s < normal),
+                "genes": ",".join(genes_in(c, s_, e_)),
+                "missing_copy_fraction": round(float(np.mean(mc[ts])), 2), "mc_max": float(np.max(mc[ts])),
+            })
+            calls[-1]["confidence"] = short_confidence(calls[-1])
     calls.sort(key=lambda c: ((AUTOSOMES + ["X"]).index(c["chrom"]), c["start"]))
 
     with open(a.calls, "w") as f:

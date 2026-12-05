@@ -142,3 +142,17 @@ def test_missing_copy_abstention():
         f.write("2\t3500000\t3540000\tmc_2\t200\t.\n")
     rows, _ = run(ev, extra=("--missing-copy", mc3))
     assert next(r for r in rows if r["chrom"] == "2")["confidence"] == "high"
+
+
+def test_short_scan_opt_in():
+    # a homozygous single-target deletion: the HMM's entry penalty leaves it normal; the opt-in short-event scan
+    # (--short-bf, tested in 0.3.0 and not adopted as default) calls it, never as high confidence below --short-high
+    ev = [("4", 120, 1, 0.0)]
+    rows, _ = run(ev)
+    assert not any(r["chrom"] == "4" for r in rows), rows
+    rows, _ = run(ev, extra=("--short-bf", "3", "--short-high", "1000"))
+    hit = [r for r in rows if r["chrom"] == "4" and r["type"] == "DEL"]
+    assert hit and hit[0]["targets"] == 1 and hit[0]["cn"] == 0, rows
+    assert hit[0]["confidence"].startswith("low") and "weak evidence" in hit[0]["confidence"], hit
+    rows2, _ = run(ev, extra=("--ref-select", "best"))
+    assert not any(r["chrom"] == "4" for r in rows2)
