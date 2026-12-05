@@ -1530,6 +1530,104 @@ The settings (`p_cnv` 1e-4, Student-t df 10, one principal component) favour pre
 found 3-target heterozygous deletions about twice as often but added 25 non-inherited 1–2-target deletions in
 HG001.
 
+### CNVs of one or two exons (wes_cnv 0.3.0, report 0.34.0; tested, not adopted)
+
+ROADMAP item 16. `wes_cnv` 0.2 almost never calls a CNV of one or two targets. Its hidden Markov model charges an
+entry penalty made for runs of targets (`p_cnv` 1e-4), and one or two targets rarely outweigh it. Two changes were
+tried, as command-line options of `wes_cnv.py` (not in the Galaxy form):
+- **`--short-bf B`:** a second pass over every window of 1 or 2 targets that the model left normal. Two targets
+  must be ≤ 20 kb apart and both must point the same way. The window is called on its own when its log10 Bayes
+  factor against the normal copy number is ≥ B; overlapping windows are taken greedily. Such a call is high
+  confidence only with log10 BF ≥ `--short-high`, outside segmental duplications, without missing-copy evidence
+  and absent from the panel.
+- **`--ref-select best`:** a reference set matched to the sample, as ExomeDepth does. These are the panel samples
+  whose normalised depth correlates best with the sample's, as many as minimise the spread of its ratios (at least
+  3).
+
+Scripts: [`tests/cnv_small_eval.py`](tests/cnv_small_eval.py).
+- **Simulations:** 200 events of 1 or 2 usable targets per run (autosomal, panel depth ≥ 30, outside segmental
+  duplications), cycling heterozygous deletion, homozygous deletion and duplication, with reads thinned or added as
+  in the section above.
+- **Truth:** GIAB v5.0q deletions (HG002) or assembly deletions (HG005's HPRC assembly, `tests/sv_truth.py`) that
+  remove ≥ 50 % of a target inside the benchmark (callable) region.
+- **Depths:** the 9 GIAB IDT exomes at **100×** (Google Brain's 100× FASTQs; bwa mem 0.7.19,
+  `samtools fixmate`/`sort`/`markdup`, mosdepth Q20 over the 203,135 targets). Each is evaluated against a panel
+  of 6 samples, relatives left out.
+
+**Selection rule**, written down before any 100× score was seen:
+1. **Scan threshold:** the smallest `--short-bf` whose 1–2-target deletion calls inside HG002's benchmark are
+   ≥ 50 % true (≥ 10 calls). If none qualifies, the scan stays off.
+2. **High confidence:** the smallest `--short-high` whose high-confidence short calls are ≥ 80 % true (≥ 5 calls).
+   If none qualifies, no short call is ever high confidence.
+3. **Reference set:** `best` only if it keeps rule 1's precision and lowers the number of calls.
+
+Held out, scored once: HG005 (assembly truth) and simulations in HG001 and HG005.
+
+**Tuning: HG002 at 100×** (24 truth deletions of 1–2 targets; simulations: two runs, 75 heterozygous and 75
+homozygous single-target deletions, 72 single-target duplications):
+
+| Setting | Truth 1–2 targets found | 1–2-target deletion calls true | Het. del. 1 target | Het. del. 2 targets | Hom. del. 1 target | Dup. 1 target | Calls (1–2 targets) | Time | Memory |
+|---|---|---|---|---|---|---|---|---|---|
+| **0.2 / 0.3 default (no scan)** | 0 / 24 | 2 / 6 | 2 / 75 (3 %) | 21 / 59 | 28 / 75 | 4 / 72 | 60 (20) | 9.3 s | 0.46 GiB |
+| scan, B = 3 | 3 / 24 | 7 / 75 (9 %) | 22 / 75 | 48 / 59 | 57 / 75 | 21 / 72 | 196 (156) | 14.9 s | 0.46 GiB |
+| scan, B = 4 | 2 / 24 | 4 / 23 (17 %) | 10 / 75 | 36 / 59 | 48 / 75 | 9 / 72 | 98 (58) | 14.9 s | 0.46 GiB |
+| scan, B = 5 | 0 / 24 | 2 / 8 (25 %) | 5 / 75 | 25 / 59 | 38 / 75 | 4 / 72 | 67 (27) | 14.9 s | 0.46 GiB |
+| `best`, no scan | 0 / 24 | 1 / 7 | 2 / 75 | 22 / 59 | 27 / 75 | 4 / 72 | 74 (26) | 9 s | 0.46 GiB |
+| `best`, scan B = 5 | 1 / 24 | 3 / 12 (25 %) | | | | | 84 (36) | 15 s | 0.46 GiB |
+
+No threshold reached 50 % (rule 1), no short call was high confidence in more than 2 cases (rule 2), and `best`
+added calls (rule 3). **The defaults are unchanged.** The simulated events added at most 1 call elsewhere (3 in
+HG001 with the scan); the scan's false calls are the real data's own outlying targets.
+
+**Held out at 100×**, with the chosen setting and, for comparison only, the scan at B = 4:
+
+| Sample | Setting | Truth 1–2 targets found | 1–2-target deletion calls true | Het. del. 1 target | Het. del. 2 targets | Dup. 1 target | Calls (1–2 targets) |
+|---|---|---|---|---|---|---|---|
+| HG005 | default | 0 / 3 | 0 / 3 | 4 / 77 (5 %) | 18 / 57 | 1 / 79 | 61 (16) |
+| HG005 | scan, B = 4 | 1 / 3 | 1 / 14 | 14 / 77 | 35 / 57 | 7 / 79 | 99 (54) |
+| HG001 | default | | | 3 / 83 (4 %) | 21 / 51 | 3 / 67 | 110 (60) |
+| HG001 | scan, B = 4 | | | 10 / 83 | 35 / 51 | 10 / 67 | 274 (224) |
+
+**Why.** The 24 HG002 deletions are mostly not the clean single-exon events a clinic looks for:
+- Several are common polymorphisms (GBP3, LCE3B/LCE3C, OR51A2/OR51A4, KRT77). Panel samples carry them too, so the
+  panel's spread there is wide or its median falls below the minimum depth, and the target is dropped.
+- Others are hemizygous on a male X, lie in segmental duplications (ANKRD36/ANKRD36B, SPDYE3, TUBA3C, the
+  Williams region), or remove
+  targets of 3–30 bp.
+- The one heterozygous deletion of a long (939 bp) target, ERVV-1 on chr19, is found (ratio 0.51).
+
+At 100× the per-target noise is about 0.10 in ratio. A heterozygous single-target loss is 5 standard deviations
+deep, which the Student-t tails (df 10) turn into about log10 BF 3. Real outlying targets reach the same, so
+precision stays at 10–25 % whatever the threshold.
+
+**Other data.**
+- **GIAB at 50×** (HG002, panel of 6): the default found 0 / 67 single-target heterozygous deletions and 0 / 24
+  truth deletions. The scan at B = 3 found 8 / 67, and 7 / 65 of its 1–2-target deletion calls were true.
+- **The laboratory's Twist exomes** (L1, L2 of the 12; 112–157×; panel of the other 11; one simulation run):
+  - Default: 11 / 39 and 2 / 38 single-target heterozygous deletions found.
+  - Scan, B = 4: 23 / 39 and 16 / 38, but 100 and 118 calls instead of 62 and 52.
+  - Without truth their precision cannot be measured.
+
+**Disclosed.**
+- The plan (ROADMAP) was tuning on HG002 at 50×. The 50× grid and the two lab exomes were run first and seen
+  before the rule was written; the 100× evaluation and the rule came after them.
+- Only 2 of the 12 lab exomes were scored, since the scan was not adopted.
+- Duplicates were marked with `samtools markdup` instead of Picard for the 100× depths.
+
+**Cost of the 100× depths:** bwa mem + markdup 7–9 min and 33–37 GB per exome (48 threads); mosdepth 52 s and
+2.1–2.9 GB.
+
+In the report (0.34.0), the CNV section, the methods and the plain-language "not detected" list now give these
+figures: deletions of one or two exons are not detected, and none of 24 known ones were found at 100×.
+
+**In Galaxy** (release 0.35):
+- **Tool test:** wes_cnv 0.3.0 passes its own test (5 s).
+- **HG001 at 50×** (panel HG002-HG007): 23 s; 51 calls, 27 of them high confidence. This is identical to 0.2 on the
+  command line.
+- **VCF workflow:** with these calls, all 16 jobs ok in 822 s (report 40 s).
+- **Report:** the CNV section and the methods state the limit, and the plain-language summary states 404 of 404
+  finding rows.
+
 ### Automated ACMG/AMP classification (report 0.8.0, ClinVar ≥ 2 stars)
 
 **Test set.** 30,000 ClinVar (2026-11) SNVs and indels ≤ 50 bp on 1–22 and X, with review status ≥ 2 stars:
@@ -2803,7 +2901,7 @@ green genes against 18 for *max*).
 ## 8. Scope and limitations
 
 Germline SNVs and short indels in the exome targets, and CNVs of several exons from read depth (section 7).
-Not covered: CNVs of one or two exons (rarely detected at 50×), most structural variants (split and discordant
+Not covered: CNVs of one or two exons (none of 24 GIAB deletions found at 100×; a scan for them was tested and not adopted, section 7), most structural variants (split and discordant
 reads find about 1 in 7 of those near the exons, section 4u), CNV breakpoints, CNVs in segmental duplications (marked low confidence), large mtDNA deletions and repeat
 expansions. mtDNA variants come from the off-target reads: heteroplasmy below about 25 % is not detectable in
 low-coverage exomes (median 11-14× in one GIAB batch), and NUMT reads can mimic low heteroplasmy (the mixture check
