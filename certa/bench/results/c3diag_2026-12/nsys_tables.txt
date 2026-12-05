@@ -1,0 +1,13 @@
+ Time (%)  Total Time (ns)  Num Calls     Avg (ns)         Med (ns)        Min (ns)       Max (ns)      StdDev (ns)          Name        
+ Time (%)  Total Time (ns)  Num Calls    Avg (ns)       Med (ns)      Min (ns)    Max (ns)     StdDev (ns)                Name             
+     86.2    1,639,589,240         14  117,113,517.1    1,324,060.0      53,720  860,628,400  248,141,081.7  cudaMemcpy                    
+     13.0      246,671,920          2  123,335,960.0  123,335,960.0  96,952,240  149,719,680   37,312,214.6  cudaDeviceSynchronize         
+      0.0          362,440          2      181,220.0      181,220.0      27,680      334,760      217,138.4  cudaLaunchKernel              
+ Time (%)  Total Time (ns)  Instances    Avg (ns)       Med (ns)      Min (ns)    Max (ns)    StdDev (ns)                                                   Name                                                
+    100.0      246,638,167          2  123,319,083.5  123,319,083.5  96,940,070  149,698,097  37,305,558.7  certa::<unnamed>::map_kernel(certa::IndexView, certa::Params, const unsigned char *, const unsigned…
+ Time (%)  Total Time (ns)  Count    Avg (ns)      Med (ns)    Min (ns)    Max (ns)     StdDev (ns)            Operation          
+     99.0    1,621,228,823     12  135,102,401.9    826,151.5      9,600  860,547,367  265,008,210.5  [CUDA memcpy Host-to-Device]
+      1.0       16,217,366      2    8,108,683.0  8,108,683.0  1,339,116   14,878,250    9,573,613.5  [CUDA memcpy Device-to-Host]
+ Total (MB)  Count  Avg (MB)   Med (MB)  Min (MB)   Max (MB)   StdDev (MB)           Operation          
+ 22,048.737     12  1,837.395    11.258     0.197  11,794.410    3,620.115  [CUDA memcpy Host-to-Device]
+    193.368      2     96.684    96.684    17.368     176.000      112.170  [CUDA memcpy Device-to-Host]

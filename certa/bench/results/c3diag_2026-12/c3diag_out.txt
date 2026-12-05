@@ -1,0 +1,21 @@
+== 13:38:29 nsys profile GPU SE 1M reads
+--- CUDA API summary (time%) ---
+[5/8] Executing 'cuda_api_sum' stats report
+
+--- GPU kernel summary ---
+[6/8] Executing 'cuda_gpu_kern_sum' stats report
+
+--- GPU memory ops ---
+[7/8] Executing 'cuda_gpu_mem_time_sum' stats report
+
+[8/8] Executing 'cuda_gpu_mem_size_sum' stats report
+
+== 13:38:39 batch sweep GPU SE 4M reads (wall s)
+batch=100000 7.64 wall 124.20 user 3.87 sys
+batch=500000 5.93 wall 118.36 user 4.77 sys
+batch=1000000 6.51 wall 117.23 user 6.87 sys
+batch=2000000 6.70 wall 116.19 user 9.30 sys
+batch=4000000 7.38 wall 115.43 user 9.13 sys
+== 13:39:13 CPU SE 4M reference
+cpu 4.82 wall 174.12 user 3.53 sys
+DONE
