@@ -1,6 +1,6 @@
 class: GalaxyWorkflow
 label: WES tertiary analysis from FASTQ (v1)
-release: "0.34"
+release: "0.35"
 license: MIT
 tags:
   - WES
@@ -787,7 +787,7 @@ steps:
       Copy-number calls of each sample from its targets' read depth against the other samples of this run (and the
       optional reference panel) of the same kit (local tool tools/wes_cnv; at least 3 other samples are needed).
     tool_id: wes_cnv
-    tool_version: 0.2.0+galaxy0
+    tool_version: 0.3.0+galaxy0
     position: {left: 1340, top: 520}
     in:
       sample: target_coverage/output_regions_bed

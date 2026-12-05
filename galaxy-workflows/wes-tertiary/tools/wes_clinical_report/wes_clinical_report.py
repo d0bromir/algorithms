@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.33.0"
+VERSION = "0.34.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -5818,7 +5818,9 @@ def build(args):
             "A call is <b>high confidence</b> with at least 3 targets, mostly outside segmental duplications, not seen "
             "in the panel and log10 Bayes factor &ge; 5. In validation at 50x mean target depth with a 6-sample panel, "
             "heterozygous deletions of 5 or more targets were found 83 % of the time (10 targets: all), of 3 targets "
-            "28 %; single-exon deletions are not reliably detected. A negative result does not exclude a CNV. "
+            "28 %. Deletions of one or two exons are not detected: at 100x, none of the 24 GIAB HG002 deletions of 1-2 "
+            "targets were found and 3-5 % of simulated heterozygous single-target deletions; a scan for them was "
+            "tested and not adopted (10-25 % of its calls true). A negative result does not exclude a CNV. "
             "CNV points: the ACMG/ClinGen CNV scoring (Riggs et al., Genet Med 2020) for the evidence read depth and "
             "ClinGen dosage can give (sections 2, 3 and 5); &ge; 0.99 pathogenic, 0.90-0.98 likely pathogenic. "
             "Confirm by an orthogonal method (MLPA, qPCR, chromosomal microarray) before clinical use.</p>")
@@ -6427,7 +6429,7 @@ def build(args):
         R.h("<li>Copy-number variants (section 4): wes_cnv read-depth calls (GC- and length-corrected target depth "
             "against a same-kit panel, one principal component of the panel removed, Student-t hidden Markov model). "
             f"ClinGen dosage regions: {'loaded, ' + str(len(cnv_regions)) + ' regions' if cnv_regions else 'not provided'}."
-            " Small (1-2 exon) and heterozygous single-exon CNVs, balanced rearrangements, CNVs in segmental "
+            " CNVs of one or two exons (none of 24 GIAB deletions found at 100x), balanced rearrangements, CNVs in segmental "
             "duplications and the breakpoints of any CNV are beyond exome read depth.</li>")
     R.h("<li><b>Not detected by this pipeline:</b> "
         + ("single- and two-exon copy-number changes (CNVs of several exons: section 4), "
@@ -6595,7 +6597,8 @@ def build(args):
                          + ("" if cyp2d6_done else ", CYP2D6 copy number")
                          + ("" if args.cnv_calls and not cnv_status else ", copy-number changes")
                          + ("" if args.mosaic_tsv else ", low-level mosaicism")
-                         + ", and single-exon deletions or duplications"}
+                         + ", and deletions or duplications of one or two exons (in validation at 100x, none of 24 "
+                           "known ones were found)"}
     R.plain = plain_sections(R, F)
     R.plain_text = plain_text(R.plain, sample, VERSION, today)
     ok, need, missing, unsupported = plain_check(R, R.plain)

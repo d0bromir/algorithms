@@ -1,4 +1,4 @@
-<tool id="wes_cnv" name="Exome CNV calls" version="0.2.0+galaxy0" profile="23.0">
+<tool id="wes_cnv" name="Exome CNV calls" version="0.3.0+galaxy0" profile="23.0">
     <description>deletions, duplications and chromosome dosage from target read depth against a same-kit panel</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -141,6 +141,12 @@ of 5 targets were found in 83 % of simulations, 10 targets in all, 3 targets in 
 never; homozygous deletions of 2 targets in 75 %; duplications of 5 targets in 74 %. Against the HG002 GIAB v5.0q
 structural-variant benchmark, all 3 high-confidence deletions were true, and in three GIAB trios all 12 high-confidence CNVs were inherited or unclear in a parent (none called de novo). Deeper sequencing and larger,
 batch-matched panels find smaller CNVs.
+
+**One or two exons** (version 0.3.0, README section 7): at 100x (the same GIAB exomes, 6-sample panel) the caller
+finds none of HG002's 24 GIAB deletions that remove one or two targets and 3-5 % of simulated heterozygous
+single-target deletions. A separate scan of 1-2-target windows and a reference set of the best-correlated panel
+samples were tested (command-line options --short-bf and --ref-select of wes_cnv.py) and not adopted: only 10-25 %
+of the scan's 1-2-target deletion calls were true. A negative result does not exclude a CNV of one or two exons.
 
 Calls are for research and decision support; confirm by MLPA, qPCR or chromosomal microarray.
     ]]></help>
