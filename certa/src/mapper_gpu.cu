@@ -3,7 +3,6 @@
 // reads are streamed in batches.
 #include <cuda_runtime.h>
 
-#include <cstring>
 #include <stdexcept>
 #include <string>
 
@@ -55,37 +54,22 @@ struct GpuMapper::Impl {
   uint16_t* d_lens = nullptr;
   uint64_t* d_hashes = nullptr;
   Result* d_out = nullptr;
-  // Pinned host staging buffers + a stream: async H2D/D2H avoid the driver's
-  // pageable staging and let copies run on the copy engine. Execution-only —
-  // the same bytes reach the kernel, so output is byte-identical.
-  uint8_t* h_codes = nullptr;
-  uint64_t* h_offs = nullptr;
-  uint16_t* h_lens = nullptr;
-  uint64_t* h_hashes = nullptr;
-  Result* h_out = nullptr;
-  cudaStream_t stream = nullptr;
   size_t cap_codes = 0, cap_reads = 0;
   cudaDeviceProp prop{};
 
   void reserve(size_t codes, size_t reads) {
     if (codes > cap_codes) {
-      cudaFree(d_codes); cudaFreeHost(h_codes);
+      cudaFree(d_codes);
       cap_codes = codes + codes / 4;
       check(cudaMalloc(&d_codes, cap_codes), "alloc codes");
-      check(cudaMallocHost(&h_codes, cap_codes), "alloc pinned codes");
     }
     if (reads > cap_reads) {
       cudaFree(d_offs); cudaFree(d_lens); cudaFree(d_hashes); cudaFree(d_out);
-      cudaFreeHost(h_offs); cudaFreeHost(h_lens); cudaFreeHost(h_hashes); cudaFreeHost(h_out);
       cap_reads = reads + reads / 4;
       check(cudaMalloc(&d_offs, cap_reads * sizeof(uint64_t)), "alloc offs");
       check(cudaMalloc(&d_lens, cap_reads * sizeof(uint16_t)), "alloc lens");
       check(cudaMalloc(&d_hashes, cap_reads * sizeof(uint64_t)), "alloc hashes");
       check(cudaMalloc(&d_out, cap_reads * sizeof(Result)), "alloc results");
-      check(cudaMallocHost(&h_offs, cap_reads * sizeof(uint64_t)), "alloc pinned offs");
-      check(cudaMallocHost(&h_lens, cap_reads * sizeof(uint16_t)), "alloc pinned lens");
-      check(cudaMallocHost(&h_hashes, cap_reads * sizeof(uint64_t)), "alloc pinned hashes");
-      check(cudaMallocHost(&h_out, cap_reads * sizeof(Result)), "alloc pinned results");
     }
   }
 };
@@ -98,7 +82,6 @@ GpuMapper::GpuMapper(const Reference& ref, const Index& ix, int device)
   check(cudaGetDeviceProperties(&m.prop, device), "cudaGetDeviceProperties");
   // Workspace lives in per-thread local memory (~26 KB); raise the limit.
   check(cudaDeviceSetLimit(cudaLimitStackSize, 48 * 1024), "stack limit");
-  check(cudaStreamCreate(&m.stream), "create stream");
   m.d_ref = upload(ref.seq.data(), ref.seq.size(), "upload reference");
   if (ix.keys16.size())
     m.d_keys16 = upload(ix.keys16.data(), ix.keys16.size(), "upload keys");
@@ -123,9 +106,6 @@ GpuMapper::~GpuMapper() {
   cudaFree(m.d_ref); cudaFree(m.d_keys); cudaFree(m.d_keys16); cudaFree(m.d_keys8); cudaFree(m.d_pos); cudaFree(m.d_dir);
   cudaFree(m.d_codes); cudaFree(m.d_offs); cudaFree(m.d_lens);
   cudaFree(m.d_hashes); cudaFree(m.d_out);
-  cudaFreeHost(m.h_codes); cudaFreeHost(m.h_offs); cudaFreeHost(m.h_lens);
-  cudaFreeHost(m.h_hashes); cudaFreeHost(m.h_out);
-  if (m.stream) cudaStreamDestroy(m.stream);
 }
 
 void GpuMapper::map(const Params& p, const ReadBatch& b, std::vector<Result>& out) {
@@ -137,24 +117,17 @@ void GpuMapper::map(const Params& p, const ReadBatch& b, std::vector<Result>& ou
   out.resize(n);
   if (n == 0) return;
   m.reserve(b.codes.size(), n);
-  // Stage into pinned host buffers, then async H2D on the stream: pinned memory
-  // transfers at full PCIe bandwidth without the driver's pageable staging.
-  std::memcpy(m.h_codes, b.codes.data(), b.codes.size());
-  std::memcpy(m.h_offs, b.offs.data(), n * sizeof(uint64_t));
-  std::memcpy(m.h_lens, b.lens.data(), n * sizeof(uint16_t));
-  std::memcpy(m.h_hashes, b.hashes.data(), n * sizeof(uint64_t));
-  check(cudaMemcpyAsync(m.d_codes, m.h_codes, b.codes.size(), cudaMemcpyHostToDevice, m.stream), "copy codes");
-  check(cudaMemcpyAsync(m.d_offs, m.h_offs, n * sizeof(uint64_t), cudaMemcpyHostToDevice, m.stream), "copy offs");
-  check(cudaMemcpyAsync(m.d_lens, m.h_lens, n * sizeof(uint16_t), cudaMemcpyHostToDevice, m.stream), "copy lens");
-  check(cudaMemcpyAsync(m.d_hashes, m.h_hashes, n * sizeof(uint64_t), cudaMemcpyHostToDevice, m.stream), "copy hashes");
+  check(cudaMemcpy(m.d_codes, b.codes.data(), b.codes.size(), cudaMemcpyHostToDevice), "copy codes");
+  check(cudaMemcpy(m.d_offs, b.offs.data(), n * sizeof(uint64_t), cudaMemcpyHostToDevice), "copy offs");
+  check(cudaMemcpy(m.d_lens, b.lens.data(), n * sizeof(uint16_t), cudaMemcpyHostToDevice), "copy lens");
+  check(cudaMemcpy(m.d_hashes, b.hashes.data(), n * sizeof(uint64_t), cudaMemcpyHostToDevice), "copy hashes");
   const int threads = 128;
   const unsigned blocks = static_cast<unsigned>((n + threads - 1) / threads);
-  map_kernel<<<blocks, threads, 0, m.stream>>>(m.view, p, m.d_codes, m.d_offs, m.d_lens,
-                                               m.d_hashes, n, m.d_out);
+  map_kernel<<<blocks, threads>>>(m.view, p, m.d_codes, m.d_offs, m.d_lens,
+                                  m.d_hashes, n, m.d_out);
   check(cudaGetLastError(), "kernel launch");
-  check(cudaMemcpyAsync(m.h_out, m.d_out, n * sizeof(Result), cudaMemcpyDeviceToHost, m.stream), "copy results");
-  check(cudaStreamSynchronize(m.stream), "stream");
-  std::memcpy(out.data(), m.h_out, n * sizeof(Result));
+  check(cudaDeviceSynchronize(), "kernel");
+  check(cudaMemcpy(out.data(), m.d_out, n * sizeof(Result), cudaMemcpyDeviceToHost), "copy results");
 }
 
 std::string GpuMapper::device_name() const {
