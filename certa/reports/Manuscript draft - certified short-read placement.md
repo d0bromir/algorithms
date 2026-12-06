@@ -446,5 +446,11 @@ stratified benchmark were read in full — verdicts confirmed. ParaDISM is *per-
 disambiguation + `None` abstention (no aggregate EM, no phantom/MAPQ term, no frequency prior,
 locus-scoped not genome-wide); the stratified benchmark is *variant-recall* (no placement oracle,
 abstention stratum, or ~3/M measurement) and independently corroborates the PSV/identifiability
-limit. The snippet caveat for these two is closed. **Remaining:** a final re-sweep near submission;
-optionally cite UNMET (exonic mappability) as adjacent to abstention.
+limit. The snippet caveat for these two is closed.
+
+**Final pre-submission re-sweep (2026-12-06, see
+[`Final novelty re-sweep 2026-12-06.md`](Final%20novelty%20re-sweep%202026-12-06.md)):** all
+LIKELY-NOVEL verdicts confirmed across three checks; no new overlap (the newest December preprint,
+10.64898/2026.12.02.770709, is a regulatory-genomics model benchmark, unrelated). **The manuscript
+is ready for submission.** Re-run a quick sweep at the actual submission date; optionally cite
+UNMET (exonic mappability) as adjacent to abstention.
