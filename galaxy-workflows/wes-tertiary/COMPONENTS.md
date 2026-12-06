@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.35.2 (2026-12-06). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.36 (2026-12-06). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.35.2 (2026-12-06). GRCh38 throughout, Ensembl chromosome names (`1`, `
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.36 | 2026-12-06 | Mobile-element insertions (Alu, LINE-1, SVA, HERV-K) in or next to coding exons from clipped reads and their mates, named by Dfam 4.0 consensus k-mers (local tool `wes_mei`: genes, gnomAD-SV v4.1 INS:ME frequency, optional kit reference); report 0.36.0 | Mobile-element insertions |
 | release 0.35.2 | 2026-12-06 | Report 0.35.0: low-confidence calls count their probability times 0.3 in the gene ranking (a homopolymer artefact was ranked first in 4 of 12 laboratory exomes); a ClinVar P/LP carrier allele with a second allele in the same recessive gene that only the automated rules rate P/LP is reported for review as possibly two disease-causing alleles, not as carrier status | Published patients held out (1,434): first 92.0 % → 92.1 %; 12 laboratory exomes |
 | release 0.35.1 | 2026-12-05 | Fixes found on the first laboratory run: runs of homozygosity on autosomes 1-22 only (bcftools roh 1.24 crashed on male VCFs with haploid chrX/chrY genotypes, as DRAGEN 4.2 writes them, so the report of every such male sample stopped); the report names the VCF's sample, not the workflow's dataset label, and the SMN1 screening sentence reads "SMN1 2 copies; SMN2 1 copies" instead of "2 copies; SMN2 1 copies of SMN1" (report 0.34.1); `wes_identity` 0.1.1 estimates nothing from fewer than 500 sites (a 6× exome was called contaminated from 7) | 12 laboratory exomes (Twist Exome 2.5, DRAGEN 4.2.11): the 6 male samples failed before, pass after |
 | release 0.35 | 2026-12-05 | CNVs of one or two exons tested and not adopted: `wes_cnv` 0.3.0 adds a 1-2-target scan and a matched reference set as command-line research options (defaults unchanged); report 0.34.0 states the measured limit | CNVs of one or two exons |
@@ -100,6 +101,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_ncf1` | 0.1.0 | samtools 1.22, minimap2 2.28, python 3.12 | this repository; NCF1 block and NCF1B/NCF1C differences from GRCh38 | 0.33 |
 | `wes_manta` | 1.6.0 | manta 1.6.0 | Manta: GPL-3.0 | 0.34 |
 | `wes_sv` | 0.1.0 | python 3.12 | this repository; data from gnomAD-SV v4.1 (CC0) and GIAB stratifications v3.6 (public domain) | 0.34 |
+| `wes_mei` | 0.1.0 | samtools 1.22, python 3.12 | this repository; data from Dfam 4.0 curated families (CC0) and gnomAD-SV v4.1 (CC0) | 0.36 |
 
 Tested on aarch64 (Ubuntu, Galaxy 26.2); every requirement also has a bioconda/conda-forge build for x86-64.
 SpliceAI's TensorFlow 2.19 is the only aarch64 build and needs numpy 1.26.
@@ -150,6 +152,8 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `tools/wes_ncf1/data/ncf1_block.fa`, `ncf1_exons.tsv`, `ncf1_sites.tsv`, `control_exons.bed` | GRCh38 chr7:74,770,001-74,792,000, Ensembl 115 canonical CDS, NCF1B and NCF1C aligned to the block; `build_data.py` (minimap2) | public domain | NCF1 realignment target, exons, pseudogene differences | 0.33 |
 | `sv_kit.tsv` (laboratory's own) | `wes_sv.py --build-reference` on Manta calls (wes_manta) of >= 3 of the laboratory's exomes of one capture kit | laboratory data | structural variants recurrent in the kit | 0.34 |
 | `tools/wes_sv/data/gnomad_sv_coding.tsv.gz`, `tandem_repeats_coding.bed.gz`, `segdups_coding.bed.gz` | gnomAD-SV v4.1 sites (genomes), GIAB stratifications v3.6 GRCh38 AllTandemRepeats and segdups, each within 1 kb of the canonical coding exons; `build_data.py` (streamed, nothing else kept) | CC0; public domain | SV frequency, repeat and segmental-duplication flags | 0.34 |
+| `mei_kit.tsv` (laboratory's own) | `wes_mei.py --build-reference` on wes_mei calls (TSV) of >= 3 of the laboratory's exomes of one capture kit | laboratory data | mobile-element insertions recurrent in the kit | 0.36 |
+| `tools/wes_mei/data/mei_consensus.fa`, `gnomad_sv_mei.tsv.gz` | Dfam 4.0 curated families (`Dfam-curated_only-1.embl.gz`): the 60 consensus sequences of AluY/S/J, L1HS, L1PA1-8, L1P1_orf2, SVA_A-F, LTR5_Hs and HERVK (`build_consensus.py`); gnomAD-SV v4.1 INS:ME sites near canonical coding exons (21,701, from the wes_sv extract) | CC0; CC0 | naming inserted sequence; mobile-element insertion frequency | 0.36 |
 | `hba_kit.tsv` (laboratory's own) | `wes_hba.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | alpha-globin calibration | 0.28 |
 | `tools/wes_hba/data/globin_exons.tsv`, `control_exons.bed` | Ensembl canonical CDS, GRCh38 segmental duplications; `data/build_hba_data.py` | public | alpha-globin exons and chr16 control exons | 0.28 |
 | `smn_kit.tsv` (laboratory's own) | `wes_smn.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | SMN1/SMN2 calibration | 0.27 |

@@ -1,0 +1,96 @@
+<tool id="wes_mei" name="Mobile-element insertions near exons" version="0.1.0+galaxy0" profile="23.0">
+    <description>Alu, L1, SVA and HERV-K insertions from clipped reads and their mates, with genes and gnomAD-SV frequency</description>
+    <requirements>
+        <requirement type="package" version="3.12">python</requirement>
+        <requirement type="package" version="1.22">samtools</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_mei.py' --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$bam' input.bam &&
+#if $bam.metadata.bam_index:
+ln -s '${bam.metadata.bam_index}' input.bam.bai &&
+#else:
+samtools index input.bam &&
+#end if
+#if $reference:
+ln -s '$reference' ref.fa && samtools faidx ref.fa &&
+#end if
+python3 '$__tool_directory__/wes_mei.py'
+    --bam input.bam
+    #if $reference:
+        --reference ref.fa
+    #end if
+    --targets '$targets'
+    --exons '$exons'
+    #if $kit:
+        --kit-reference '$kit'
+    #end if
+    --threads \${GALAXY_SLOTS:-4}
+    --tsv '$calls'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)" help="Duplicate-marked reads of the sample (GRCh38; Ensembl or chr names)."/>
+        <param name="reference" type="data" format="fasta" optional="true" label="Reference genome (FASTA)"
+               help="The FASTA the reads were aligned to. Clips that are reference sequence (alignment artefacts, deletions and rearrangements nearby) are then dropped; without it there are more false calls."/>
+        <param name="targets" type="data" format="bed" label="Capture targets (BED)" help="Reads within 300 bp of a target are searched."/>
+        <param name="exons" type="data" format="bed" label="Coding exons (BED: chrom, start, end, gene)" help="The workflow's canonical coding-exon BED."/>
+        <param name="kit" type="data" format="tabular" optional="true" label="MEI kit reference"
+               help="Built once from wes_mei calls of at least 3 of the laboratory's other exomes of the same capture kit (wes_mei.py --build-reference kit.tsv a.tsv b.tsv ..., README section 4v). A call made in 2 or more of them is marked recurrent, not of interest."/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="calls" format="tabular" label="${tool.name} on ${on_string}: calls"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- HG002 IDT exome reads of 11:47,783,500-47,787,000 with their mates wherever they map: a heterozygous
+                 Alu insertion 30 bp from an NUP160 coding exon (GIAB v5.0q), common in gnomAD-SV -->
+            <param name="bam" value="mei_reads.bam" ftype="bam"/>
+            <param name="targets" value="mei_targets.bed" ftype="bed"/>
+            <param name="exons" value="mei_cds.bed" ftype="bed"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;pos&quot;: 47785104"/>
+                    <has_text text="&quot;group&quot;: &quot;Alu&quot;"/>
+                    <has_text text="NUP160"/>
+                </assert_contents>
+            </output>
+            <output name="calls" ftype="tabular">
+                <assert_contents>
+                    <has_text text="within 50 bp of a coding exon"/>
+                    <has_text text="common"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Finds new copies of the mobile elements still active in humans (Alu, L1, SVA, HERV-K) inserted in or next to the
+coding exons of an exome. A new copy splits the reads that cross its junctions: the part in the flank aligns, the
+part in the element is soft-clipped, and the mate of a read next to it often lies wholly in the element (it then
+maps to one of the genome's many reference copies, or not at all). The tool groups clipped reads by position, names
+the element by k-mers of the Dfam consensus sequences (CC0) in the clipped parts and in the mates' sequences, counts
+poly(A) tails as support, and drops clips that are reference sequence (with the reference). A call needs at least 3
+supporting reads, 2 of them naming the element, and at least 30 % of the reads at the site (alt fraction).
+
+Each call gets the coding exons it lies in or within 50 bp of, the gnomAD-SV v4.1 frequency of mobile-element
+insertions of the same family within 100 bp, and the number of the laboratory's other exomes with it (kit reference).
+
+**Of interest**: in or within 50 bp of a coding exon, high confidence (both junctions, or at least 5 reads naming the
+element), gnomAD-SV below 1 %, not recurrent in the kit.
+
+Validation (README section 7): on GIAB HG002 (tuning, v5.0q) and HG005 (held out, phased-assembly truth) about 2 in
+5 mobile-element insertions within 150 bp of the targets are found (Alu about 1 in 2; SVA, L1 and HERV-K rarely),
+and about 9 in 10 calls are true. Inserted alleles are under-represented in exome capture, and reads that lie mostly
+in the element map elsewhere, so a negative result does not exclude an insertion. Every call needs confirmation
+(PCR across the insertion, which also gives its length, or long reads).
+
+**Outputs**: a JSON summary (for the clinical report) and a table of every call near the targets.
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1186/s13100-020-00230-y</citation>
+        <citation type="doi">10.1038/s41436-020-0749-x</citation>
+    </citations>
+</tool>
