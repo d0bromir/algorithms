@@ -52,3 +52,14 @@ def test_kinship():
     assert idt.relation(phi) == "first-degree relative" and n == 3000, phi
     assert idt.relation(idt.kinship(fp(mom), fp(mom))[0]).startswith("same person")
     assert idt.relation(idt.kinship(fp(mom), fp(other))[0]) == "unrelated"
+
+
+def test_too_few_sites_no_estimate():
+    # 0.1.1: a 6x exome gave "44 % contaminated" from 7 sites; below MIN_SITES nothing is estimated
+    rng = random.Random(5)
+    sites = idt.load_sites()
+    a, b = person(rng, sites), person(rng, sites)
+    few = reads(rng, sites[:idt.MIN_SITES - 1], a, b, alpha=0.1, depth=40)
+    assert idt.estimate_contamination(few) is None
+    many = reads(rng, sites[:idt.MIN_SITES + 200], a[:idt.MIN_SITES + 200], b, alpha=0.1, depth=40)
+    assert 0.07 <= idt.estimate_contamination(many) <= 0.13

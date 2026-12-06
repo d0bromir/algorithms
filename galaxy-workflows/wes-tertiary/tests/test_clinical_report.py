@@ -493,6 +493,14 @@ def test_trio_reads_and_phase():
     assert rep.de_novo_codes("de novo", False, True) == [] and rep.de_novo_codes("de novo", True, False) == []
 
 
+def test_sample_name_from_vcf_before_dataset_label():
+    # in the workflow the dataset label is the renamed step output, not the patient (0.34.1)
+    _, html = run_report(["--dataset-name", "Annotated variants (VCF)"])
+    assert "TEST1" in html and "Sample Annotated variants" not in html
+    _, html = run_report(["--sample-name", "P7", "--dataset-name", "Annotated variants (VCF)"])
+    assert "Sample P7" in html or "P7" in html
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):
@@ -1104,6 +1112,13 @@ def test_smn_copy_number():
     plain = " ".join(open(txt).read().split())
     assert "Carrier of spinal muscular atrophy: one copy of the SMN1 gene (1 copies; SMN2 2 copies" in plain
     assert "e.g. HBA1/HBA2, CYP21A2, PMS2 exons 11-15, GBA1, STRC, NCF1; SMN1 copy number: section 6" in html, "SMN1 no longer 'not detected'"
+    two = json.load(open(os.path.join(DATA, "smn_summary.json")))
+    two.update(smn1_copies=2, smn1_estimate=2.02, smn2_copies=0, smn2_estimate=0.1, call="two SMN1 copies")
+    path = os.path.join(tempfile.mkdtemp(), "smn2.json")
+    json.dump(two, open(path, "w"))
+    run_report(["--smn", path, "--summary-txt", txt])
+    plain = " ".join(open(txt).read().split())
+    assert "carrier screening: SMN1 2 copies; SMN2 0 copies, so not a carrier" in plain, "0.34.1: word order"
     rows, html = run_report(["--smn", os.path.join(DATA, "smn_absent.json"), "--summary-txt", txt])
     assert "<b>No SMN1 copy detected</b>" in html and ("smn_absent", "SMN1") in {(r["category"], r["gene"]) for r in rows}
     assert "No copy of the SMN1 gene was detected" in " ".join(open(txt).read().split())

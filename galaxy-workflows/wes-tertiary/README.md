@@ -386,7 +386,7 @@ outputs: BAM with `.bai`, hard-filtered VCF and gVCF, SV VCF and QC metrics.
 | `clinical_report` | ✔ | ✔ | **Human-readable HTML report** of the medically significant findings (section 4a), with the ranked candidate genes (section 4i) |
 | `clinical_findings` | ✔ | ✔ | Every finding of the report as a table: category, gene, variant, genotype, depth, allele fraction, HGVS, gnomAD AF, ClinVar, QC flags, evidence |
 | `plain_summary` | ✔ | ✔ | **What this exome shows, in plain language**: every result with a clinical or biological meaning in words, with its confidence and the confirmation it needs (section 4h; also section 14 of the report) |
-| `runs_of_homozygosity` | ✔ | ✔ | bcftools roh regions |
+| `runs_of_homozygosity` | ✔ | ✔ | bcftools roh regions, autosomes 1-22 only (since 0.35.1: bcftools 1.24 crashed on the haploid chrX/chrY genotypes that DRAGEN and GATK write for males; ROH on X or Y in a male carries no meaning) |
 | `coding_coverage_thresholds` | ✔ | | Bases covered at 1/10/20/30/50× per coding exon |
 | `target_mean_depth` | ✔ | | Mean depth per target (mosdepth regions): the input of the CNV calls; collect these as the laboratory's CNV reference panel |
 | `hla_types`, `hla_summary` | ✔ | | HLA class I and II alleles (two fields, quality, G-group equivalents), CPIC pharmacogenomic HLA alleles, HLA disease associations (section 4c) |
@@ -2458,7 +2458,7 @@ Galaxy, `wes_repeats` on the HG001 exome took 13 s (39 repeats assessable, 36 ca
 workflow 0.25 with its outputs ran 16/16 jobs ok in 821 s; the plain-language summary names the repeats an exome
 cannot assess (all 339 finding rows stated).
 
-### Sample identity and contamination (wes_identity 0.1.0, report 0.24.0)
+### Sample identity and contamination (wes_identity 0.1.1, report 0.24.0)
 
 GIAB exomes (the workflow's IDT alignments: HG001 and her parents NA12891 and NA12892, HG003 and HG004, HG006 and
 HG007; `tests/identity_eval.py`).
@@ -2482,6 +2482,12 @@ of a whole exome's sites 2.1 s (median), the whole evaluation 5 min 33 s and 17 
 HG001 with the six other exomes' fingerprints took 7 s (contamination 0.07 %, both parents found, the others
 unrelated); the VCF workflow 0.24 with its summary ran 16/16 jobs ok in 836 s, and the report and the plain-language
 summary state the two relatives (all 339 finding rows stated).
+
+**Minimum sites (wes_identity 0.1.1)**: no contamination estimate from fewer than 500 sites with 30 reads, and no
+kinship from fewer than 500 sites genotyped in both samples. The limit was set after the fact: a 6× laboratory exome
+(sample L10 of the Twist run, 2026-12-05) was reported "44 % contaminated" from 7 sites and a "second-degree
+relative" of another sample from 259. The other eleven laboratory exomes (41-147× at the sites) use 4,112-5,331 sites
+and were unaffected: all 55 pairs unrelated (kinship −0.028 to 0.021), contamination 0-0.26 %.
 
 ### Literature (report 0.23.0, PubTator3 November 2026)
 
