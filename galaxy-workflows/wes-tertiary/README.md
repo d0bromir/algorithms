@@ -419,7 +419,7 @@ laboratory.
 | ClinGen expert-panel rules (with *ClinGen expert-panel rules (VCEP)*) | For the 129 genes with a released ClinGen VCEP specification: the panel's allele-frequency cut-offs replace the default BA1/BS1/PM2 rules, codes the panel does not use for the gene are removed (e.g. PVS1 for gain-of-function genes, PP2) and codes stronger than the panel allows are reduced; the automated class says what the panel's rules changed. With *ClinGen expert-panel classifications (ERepo)*, the panel's own classification of the variant and its met criteria are shown next to ClinVar |
 | Input provenance | SHA-256 of every input file and a fingerprint over the script and all inputs and parameters, in the report and the TSV (`report_meta` row `fingerprint`): two reports with the same fingerprint were made from the same data by the same rules. The report prints cleanly to PDF (A4, page numbers) from the browser |
 | ACMG SF v3.3 | 84 genes (v3.2 plus ABCD1, CYP27A1, PLN; Genet Med 2025;27:101454); biallelic only for MUTYH, ATP7B, BTD, GAA, RPE65, CYP27A1; ABCD1 hemizygous, homozygous or two heterozygous variants (not a single heterozygous variant in a female); HFE p.Cys282Tyr homozygotes only; TTN truncating only. Rare loss-of-function variants not in ClinVar are listed as *review* |
-| Carrier status | One P/LP allele in a recessive gene; two P/LP variants shown by the parents or the reads to be in cis count as one allele |
+| Carrier status | One P/LP allele in a recessive gene; two P/LP variants shown by the parents or the reads to be in cis count as one allele. A ClinVar P/LP allele with a second allele in the same recessive gene that only the automated rules rate P/LP (not in ClinVar), not shown to be in cis, is not listed as a carrier but for review as **possibly two disease-causing alleles** (report 0.35.0) |
 | Trio (with the parents' calls) | Parental origin of every finding (inherited from the mother or father, both parents, de novo, possibly de novo, only one parent for a homozygote); compound heterozygotes phased by origin first, then from the reads; a dominant candidate inherited from a parent marked unaffected does not fit the inheritance; a **de novo table**: rare (gnomAD < 0.01 %) protein-altering or splice-altering variants of good quality absent from both parents' calls, confirmed in both parents' reads (≥ 15 reads, ≤ 1 alt read) or marked *possibly de novo*; three or more parent-absent changes within 10 bp (reads of a paralogous copy) and heterozygous calls without reference reads (repeat or complex loci the parents' calls write differently) stay *possibly de novo* without de novo points; a confirmed de novo variant with an alt fraction well below 0.5 (binomial p < 0.001) is noted as possibly post-zygotic (mosaic); PS2_Moderate (confirmed) / PM6_Supporting (assumed) in phenotype-matched genes after the ClinGen SVI de novo points; a **parentage check** on common SNVs (each parent must carry the proband's homozygous alleles), which withholds PS2/PM6 and puts a warning over the de novo table when it fails |
 | Copy-number variants (with the CNV calls) | Deletions and duplications from target read depth (`wes_cnv`), **high confidence** with ≥ 3 targets, mostly outside segmental duplications, not seen in the panel and log10 Bayes factor ≥ 5. Each CNV gets its genes (coding exons covered / of the gene), ClinGen dosage and GenCC diseases, and the ACMG/ClinGen CNV points read depth can support (Riggs et al. 2020): **2A** all coding exons of a ClinGen haploinsufficient (loss) or triplosensitive (gain) gene, or ≥ 80 % of a ClinGen HI/TS-3 region (+1.0); **2E** part of a haploinsufficient gene (+0.45); **2I** intragenic duplication in a haploinsufficient gene (+0.45); **2H** LOEUF < 0.35 (+0.15); **2F** inside a ClinGen population region with dosage sensitivity unlikely (−1.0); **3B/3C** 25/35 genes for losses, 35/50 for gains (+0.45/+0.9); **5A** de novo (+0.15, +0.45 with a phenotype match); **5B** inherited from an unaffected parent (−0.3); ≥ 0.99 pathogenic, 0.90–0.98 likely pathogenic. Inheritance fit: heterozygous loss of a dominant gene where loss of function causes disease; homozygous loss in a recessive gene, hemizygous on a male X; a heterozygous deletion in a recessive gene plus a P/LP or candidate small variant (compound heterozygote; the small variant is hemizygous, so in trans, when it lies inside the deletion and looks homozygous); a carrier otherwise; duplication of a triplosensitive dominant gene. The parents' read depth decides inherited (2 consecutive targets shifted by ≥ 0.2, or the mean by ≥ 0.25) vs de novo (both parents normal, and a strong call: log10 BF ≥ 10, ≥ 5 targets). Immunoglobulin and T-cell receptor loci are marked low confidence (somatic V(D)J deletions in blood and cell lines). **Chromosome dosage**: median ratio per chromosome (≥ 1.35 trisomy, 1.10–1.35 mosaic gain or large duplication, and the losses likewise) and the sex-chromosome complement (XX, XY, XXY, 45,X, XXX, XYY), named (Down, Edwards, Patau, Klinefelter, Turner syndromes) |
 | Pharmacogenomics | CYP2C19, CYP2C9, VKORC1, CYP4F2, SLCO1B1, DPYD, TPMT, NUDT15, CYP3A5, CYP2B6, UGT1A1 at fixed GRCh38 positions (checked against ClinVar and the reference). A missing variant counts as the reference allele only with ≥ 15 reads at the position (BAM in v1); otherwise the gene is *indeterminate*. CPIC phenotypes, ClinVar drug-response variants (≥ 1 star). Next to it, the PharmCAT 3.4.0 diplotypes and phenotypes (all defining positions of each star allele, with the positions missing from the VCF listed); PharmCAT's own HTML report carries the CPIC, DPWG and FDA recommendations |
@@ -665,7 +665,9 @@ secondary-finding variant: **most likely diagnoses**. Each variant gets a probab
 points, by the Bayesian framework the point system rests on (Tavtigian et al. 2018/2020: odds 350^(points/8),
 prior 0.1), or from its ClinVar class where that is higher (pathogenic 0.99, likely pathogenic 0.90). A gene's
 variant score is its best variant (for a recessive gene with two heterozygous variants, the geometric mean of the
-two), multiplied by 0.3 when the genotype does not fit the gene's inheritance. The gene score is
+two), multiplied by 0.3 when the genotype does not fit the gene's inheritance. Since report 0.35.0 a
+low-confidence call (section 4a: QUAL < 30, alt fraction < 0.25, an indel in a repeat, a paralogous gene or a
+recurrent artefact) counts its probability times 0.3, and the table says so. The gene score is
 log(variant score) + 4 × log(phenotype match + 0.05), where the phenotype match is the share of the patient's
 phenotype information that the gene's best disease explains; without HPO terms the ranking uses the variants alone.
 The weights (`RANK` in the script) were chosen on half of the diseases of published patients (section 7). The table
@@ -2594,6 +2596,29 @@ out, weights chosen on their tuning half) put the gene first in 99.5 % (phenotyp
 62.2 %): an upper bound only, because their terms come from the same annotations the report matches against. The VCF workflow 0.21 on HG001 (HPO terms seizure and global
 developmental delay, all inputs) ran 16/16 jobs ok in 835 s and ranked 67 genes; the plain-language summary states
 all 336 finding rows.
+
+### Low-confidence calls in the ranking; carriers with a second allele (report 0.35.0)
+
+The first laboratory run (12 Twist exomes, DRAGEN 4.2.11, release 0.35.1) showed two faults. The ranking put
+low-confidence calls first: MSH2 c.942+2 at a 21-22 A homopolymer (QUAL 4-9) in three samples, FOXG1 c.460delG
+(alt fraction 0.23, QUAL 14, G×7) in a fourth. And L5's PAH c.143T>C (ClinVar pathogenic) was reported as carrier
+status although a second PAH variant, c.650G>C (p.Cys217Ser, not in ClinVar, automated likely pathogenic), was
+found too. Both changes were made **after seeing these results**, and the factor 0.3 was set to the existing
+genotype-misfit factor, not tuned. The published-patient benchmark above, rerun from the start with report 0.35.0
+(same 2,961 cases, backgrounds and knowledge release 2026-11-28; weights chosen on the tuning half as before,
+w 3, eps 0.1, misfit 0.3), cannot tune it: the disease gene's own call is low confidence in only 5 of 2,883 cases
+(no reference context there, so repeats are not flagged), so the test mostly shows the effect on the background's
+competing genes.
+
+| Low-confidence factor | Held out: first | Among 5 | Among 10 | Tuning: first | Time, memory |
+|---|---|---|---|---|---|
+| 1 (before) | 92.0 % | 96.0 % | 96.4 % | 91.2 % | |
+| **0.3 (report 0.35.0)** | **92.1 %** | 96.0 % | 96.3 % | 91.6 % | median 21 s per case (max 26 s), at most 2.0 GB |
+| 0.1 | 92.2 % | 96.0 % | 96.3 % | 91.6 % | |
+
+On the 12 laboratory exomes (report rerun on Galaxy, same inputs): MSH2 drops from first to 3rd-5th in L3, L6 and
+L11, FOXG1 from first to second in L12 (behind TRPC3, probability 0.68); L5's PAH allele moves from carrier status
+to review with both variants named, and PAH stays first. No other finding changed category in any sample.
 
 ### Plain-language summary (report 0.20.0)
 

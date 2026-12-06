@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.35.1 (2026-12-05). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.35.2 (2026-12-06). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.35.1 (2026-12-05). GRCh38 throughout, Ensembl chromosome names (`1`, `
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.35.2 | 2026-12-06 | Report 0.35.0: low-confidence calls count their probability times 0.3 in the gene ranking (a homopolymer artefact was ranked first in 4 of 12 laboratory exomes); a ClinVar P/LP carrier allele with a second allele in the same recessive gene that only the automated rules rate P/LP is reported for review as possibly two disease-causing alleles, not as carrier status | Published patients held out (1,434): first 92.0 % → 92.1 %; 12 laboratory exomes |
 | release 0.35.1 | 2026-12-05 | Fixes found on the first laboratory run: runs of homozygosity on autosomes 1-22 only (bcftools roh 1.24 crashed on male VCFs with haploid chrX/chrY genotypes, as DRAGEN 4.2 writes them, so the report of every such male sample stopped); the report names the VCF's sample, not the workflow's dataset label, and the SMN1 screening sentence reads "SMN1 2 copies; SMN2 1 copies" instead of "2 copies; SMN2 1 copies of SMN1" (report 0.34.1); `wes_identity` 0.1.1 estimates nothing from fewer than 500 sites (a 6× exome was called contaminated from 7) | 12 laboratory exomes (Twist Exome 2.5, DRAGEN 4.2.11): the 6 male samples failed before, pass after |
 | release 0.35 | 2026-12-05 | CNVs of one or two exons tested and not adopted: `wes_cnv` 0.3.0 adds a 1-2-target scan and a matched reference set as command-line research options (defaults unchanged); report 0.34.0 states the measured limit | CNVs of one or two exons |
 | release 0.34 | 2026-12-04 | Structural variants from split and discordant reads: Manta 1.6.0 in exome mode (local tool `wes_manta`), filtered and annotated near the targets (local tool `wes_sv`: genes and coding exons, gnomAD-SV v4.1 frequency, tandem repeats, segmental duplications, retrocopies, optional kit reference); report 0.33.0 | Structural variants |
