@@ -36,6 +36,7 @@ an analysis (and [`COMPONENTS.md`](COMPONENTS.md) with it). Agreed 2026-11-28.
 | 15 | Structural variants from split and discordant reads in exome targets | Deletions, duplications, inversions and translocation breakpoints that fall in or next to captured exons, which read depth misses or cannot place | GIAB HG002 structural-variant benchmark (GRCh38) for HG002's exome as tuning; another GIAB sample's SV truth held out; recall by size and precision; time and memory | done (0.34; Manta in exome mode, filtered and annotated; about 1 in 7 SVs near the targets found, 3 in 4 calls true), README sections 4u and 7 |
 | 16 | Single- and two-exon CNVs | Heterozygous and homozygous deletions and duplications of one or two exons (DMD, PRKN, NPHP1 and most exon-level disease CNVs), which `wes_cnv` 0.2 finds in 1 % and 8 % of simulations: a reference set matched to each sample from the same-kit panel, read counts instead of mean depth, single-target calls with their own evidence threshold; the report stops listing single-exon CNVs as not detected only if validation supports it | GIAB HG002 v5.0q deletions of 1-2 targets (truth; tuning) and HG005's assembly truth (held out); simulated 1-2-target deletions and duplications in the GIAB IDT exomes (tuning HG002, held out HG001/HG005) and in the laboratory's 12 Twist exomes of one run (held out); false calls per exome; time and memory | done, not adopted (0.35; at 100x the default finds 0 of 24 GIAB 1-2-target deletions; a 1-2-target scan and a matched reference set were tested: 10-25 % of the scan's calls true, below the rule's 50 %; the report states the limit), README section 7, [#110](https://github.com/d0bromir/algorithms/pull/110) |
 | 17 | Mobile-element insertions in coding exons | Alu, L1 and SVA insertions into exons (a known cause of e.g. BRCA2, NF1 and CLCN5 disease) from clipped reads with a mobile-element consensus, which neither the variant caller nor Manta reports | GIAB HG002 v5.0q insertions classified by sequence against Dfam consensus sequences (tuning) and HG005's assembly (held out); recall and precision near the targets; time and memory | planned (added 2026-12-04) |
+| 18 | Report fixes from the first laboratory run | Low-confidence calls no longer ranked first; a carrier with a second allele that only the automated rules rate P/LP is flagged as possibly two-hit | Published-patient ranking benchmark rerun (held out); the 12 laboratory exomes | done (0.35.2), README section 7 |
 
 Not planned: polygenic risk scores (an exome lacks the genome-wide variants they need), OMIM and HGMD (licences),
 MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration).
@@ -44,6 +45,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
+| 0.35.2 | Report fixes from the first laboratory run (ranking, possible two-hit carriers) | |
 | 0.34 | Structural variants from split and discordant reads (`wes_manta`, `wes_sv`) | #107 |
 | 0.33 | NCF1 c.75_76delGT read together with NCF1B and NCF1C (`wes_ncf1`) | #105 |
 | 0.32 | STRC copy number read together with STRCP1 (`wes_strc`) | #104 |

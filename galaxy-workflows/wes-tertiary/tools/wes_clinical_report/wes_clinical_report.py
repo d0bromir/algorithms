@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.34.1"
+VERSION = "0.35.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -2086,6 +2086,7 @@ class Report:
     def __init__(self):
         self.parts = []
         self.rows = []  # machine-readable findings
+        self.two_hit = {}  # carrier key -> (second allele, its automated class, phase, low-confidence reasons)
 
     def h(self, s):
         self.parts.append(s)
@@ -4280,8 +4281,9 @@ def reanalysis_html(changes, check, prev_meta, cur_meta, prev_name):
 #     log(variant score) + RANK["w"] * log(phenotype match + RANK["eps"])
 # where the phenotype match is the best disease's share of the patient's phenotype information (section 3). The
 # weights were chosen on spike-in patients of the tuning diseases (tests/ranking_eval.py, README section 7).
-RANK = {"w": 4, "eps": 0.05, "misfit": 0.3}
+RANK = {"w": 4, "eps": 0.05, "misfit": 0.3, "lowconf": 0.3}  # lowconf: set from the lab exomes, README 7
 RANK_PRIOR = 0.1
+TWO_HIT = "autosomal recessive: possibly two disease-causing alleles:"  # note of a carrier with an automated P/LP second allele
 RANK_TOP = 10  # genes shown in the ranked table (all ranked genes are in the TSV)
 RANK_CONFIDENCE = ("moderate: in 1,434 published patients held out from tuning, the disease gene was first in 92% "
                    "and among the first five in 96%")  # of the ranking statement in the plain-language summary
@@ -4302,10 +4304,13 @@ def clinvar_post(v):
 
 def rank_parts(feat, p=None):
     """(variant score, phenotype match or None) of one gene from its features: entries [(posterior, fits,
-    zygosity)], recessive_only, phenotype."""
+    zygosity[, low confidence])], recessive_only, phenotype. A low-confidence call (low_confidence: in GIAB every
+    false-positive finding was one) counts its posterior times lowconf."""
     p = p or RANK
     best = 0.0
-    fit = [e for e in feat["entries"] if e[1]]
+    entries = [(e[0] * (p.get("lowconf", 1.0) if len(e) > 3 and e[3] else 1.0),) + tuple(e[1:3])
+               for e in feat["entries"]]
+    fit = [e for e in entries if e[1]]
     if fit:
         if feat["recessive_only"]:
             hom = [e[0] for e in fit if e[2] != "het"]
@@ -4314,7 +4319,7 @@ def rank_parts(feat, p=None):
             best = max(cand)
         else:
             best = max(e[0] for e in fit)
-    mis = max((e[0] for e in feat["entries"] if not e[1]), default=0.0) * p["misfit"]
+    mis = max((e[0] for e in entries if not e[1]), default=0.0) * p["misfit"]
     return max(best, mis, 1e-9), feat["phenotype"]
 
 
@@ -4483,6 +4488,19 @@ def plain_sections(R, F):
             f"{note}. Whether it explains the patient's condition depends on the clinical picture.", _plain_conf(v),
             "yes, by an independent method (e.g. Sanger sequencing) and clinical review", [i]), "")
     for i, v, note in by["pathogenic_review"]:
+        if v.key() in R.two_hit:
+            cond = _plain_condition(v)
+            cv, cls, ph, low = R.two_hit[v.key()]
+            once(s, v, i, lambda: Stmt(
+                f"Possibly two disease-causing variants in {v.gene}, a gene of a recessive condition"
+                + (f" ({cond})" if cond else "") + f": {_plain_variant(v, sex)}, classified disease-causing in "
+                f"ClinVar, and {cv.hgvs_c}" + (f" ({cv.hgvs_p})" if cv.hgvs_p else "") + ", not in ClinVar, which "
+                f"the automated rules rate {cls}" + (f" (a low-confidence call: {', '.join(low)})" if low else "")
+                + f"; {ph}. If both are disease-causing and lie on different chromosomes, the person may be "
+                "affected rather than a carrier: worth checking clinically, and testing the parents for the phase.",
+                _plain_conf(v, "moderate"), "yes: expert classification of the second variant, independent "
+                "confirmation of both, and the parents (phase)", [i]), "")
+            continue
         once(s, v, i, lambda: Stmt(f"A variant classified as disease-causing whose relevance is unclear: "
                                    f"{_plain_variant(v, sex)} ({note}).", _plain_conf(v, "moderate"),
                                    "specialist review", [i]), "")
@@ -5390,6 +5408,27 @@ def build(args):
                 f = repeat_flag(seq, off, len(v.ref))
                 if f and f not in v.flags:
                     v.flags.append(f)
+
+    # a ClinVar P/LP allele in a recessive gene with a second allele that only the automated rules rate P/LP is not a
+    # plain carrier: possibly two disease-causing alleles (a diagnosis needs that second classification confirmed)
+    for v in list(carrier):
+        two = [c for c in cands if c[2] == v.gene and c[1] is not v and c[3] and c[1].zyg == "het"
+               and c[7] in ("pathogenic", "likely pathogenic")]
+        if not two:
+            continue
+        cv, cls = two[0][1], two[0][7]
+        ok, ph = second_allele(v, [cv])
+        if not ok:
+            continue
+        low = low_confidence(cv)
+        R.two_hit[v.key()] = (cv, cls, ph or "phase unknown", low)
+        carrier.remove(v)
+        carrier_note.pop(v.key(), None)
+        review.append((v, TWO_HIT + " a second allele, "
+                          f"{cv.hgvs_p or cv.hgvs_c}, is not classified in ClinVar but the automated rules rate it "
+                          f"{cls} (compound heterozygote if in trans, {ph or 'phase unknown'}"
+                          + (f"; the second call is low confidence: {', '.join(low)}" if low else "")
+                          + "); affected only if that classification and the phase are confirmed, otherwise a carrier"))
 
     # confident calls first in every table (low-confidence calls stay listed, marked)
     diag, review = conf_sorted(diag, key=lambda x: x[0]), conf_sorted(review, key=lambda x: x[0])
@@ -6497,7 +6536,8 @@ def build(args):
         f = feats.setdefault(g, {"entries": {}, "recessive_only": "AR" in moi and not ({"AD", "XL"} & moi),
                                  "phenotype": None, "variants": {}})
         old = f["entries"].get(v.key())
-        f["entries"][v.key()] = (max(post, old[0]) if old else post, fits or bool(old and old[1]), v.zyg)
+        f["entries"][v.key()] = (max(post, old[0]) if old else post, fits or bool(old and old[1]), v.zyg,
+                                 bool(low_confidence(v)))
         f["variants"][v.key()] = v
     for v, _w in diag:
         rank_add(v, v.gene, True)
@@ -6551,7 +6591,9 @@ def build(args):
                      + (f"<br><span class='small'>{100 * ph:.0f}% of the phenotype</span>" if ph is not None else ""),
                      "<br>".join(esc(f"{v.hgvs_p or v.hgvs_c} ({v.zyg})") for v in vs[:3]),
                      f"{vprob:.2f}" + ("" if any(e[1] for e in f["entries"]) else
-                                       "<br><span class='small'>genotype does not fit the inheritance</span>"),
+                                       "<br><span class='small'>genotype does not fit the inheritance</span>")
+                     + ("<br><span class='small'>low-confidence call counted at "
+                        f"{RANK['lowconf']:g}&times;</span>" if any(len(e) > 3 and e[3] for e in f["entries"]) else ""),
                      f"{sc:.2f}", gene_lit_html(g)] + ([expression_html(g, R.expr_organs)] if EXPR else []))
     for k, (sc, g) in enumerate(R.ranked, 1):
         f = feats[g]
@@ -6559,6 +6601,8 @@ def build(args):
         R.rows.append(("ranked_gene", None, (g, f"rank {k}", f"score {sc:.2f}; variant probability {vprob:.2f}"
                                              + (f"; phenotype {ph:.2f} {f.get('disease', '')}" if ph is not None else "")
                                              + ("" if any(e[1] for e in f["entries"]) else "; genotype does not fit")
+                                             + ("; low-confidence call counted at " f"{RANK['lowconf']:g}x"
+                                                if any(len(e) > 3 and e[3] for e in f["entries"]) else "")
                                              + (f"; {expression_text(g, R.expr_organs)}" if g in EXPR else ""))))
     R.parts.insert(mark_section, "".join(rh) + (
         "<table><thead><tr>" + "".join(f"<th>{x}</th>" for x in ("Rank", "Gene", "Best-matching disease",

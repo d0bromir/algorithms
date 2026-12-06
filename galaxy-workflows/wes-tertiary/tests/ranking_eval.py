@@ -393,7 +393,7 @@ def score(a):
     held = [r for r in res if r["split"] == "held-out"]
     best = None
     for w, eps, mis in itertools.product(GRID["w"], GRID["eps"], GRID["misfit"]):
-        p = {"w": w, "eps": eps, "misfit": mis}
+        p = {"w": w, "eps": eps, "misfit": mis, "lowconf": rep.RANK.get("lowconf", 1.0)}
         s = summary(ranks(tune, rep, "combined", p))
         key = (s["top1"], s["top5"], s["top10"])
         if best is None or key > best[0]:
@@ -408,6 +408,11 @@ def score(a):
             sub = [r for r in rs if r["moi"] == moi]
             if sub:
                 print(f"  combined, {moi} ({len(sub)}): {fmt(summary(ranks(sub, rep, 'combined', p)))}")
+    lc = sum(1 for r in res if any(len(e) > 3 and e[3] for e in r["features"].get(r["gene"], {}).get("entries", [])))
+    print(f"low-confidence calls (report 0.35): the disease gene's own call low confidence in {lc} cases")
+    for part, rs in (("tuning", tune), ("held-out", held)):
+        for f in sorted({1.0, rep.RANK.get("lowconf", 1.0), 0.1}, reverse=True):
+            print(f"  {part}, low-confidence factor {f:g}: {fmt(summary(ranks(rs, rep, 'combined', dict(p, lowconf=f))))}")
     secs = [r["seconds"] for r in res]
     print(f"report time per case: median {statistics.median(secs):.0f} s (max {max(secs):.0f} s); peak memory per "
           f"worker max {max(r['max_rss_mb'] for r in res)} MB")

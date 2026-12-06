@@ -1067,6 +1067,42 @@ def test_gene_ranking():
     assert html.index("Most likely diagnoses") < html.index("<h2>1. Sample and data quality</h2>")
 
 
+def test_low_confidence_ranks_lower():
+    """A low-confidence call (QUAL < 30, indel in a repeat, ...) counts its probability times RANK['lowconf']."""
+    f = {"A": {"entries": [(0.99, True, "het", True)], "recessive_only": False, "phenotype": None},
+         "B": {"entries": [(0.6, True, "het", False)], "recessive_only": False, "phenotype": None},
+         "C": {"entries": [(0.6, True, "het")], "recessive_only": False, "phenotype": None}}
+    assert [g for _s, g in rep.rank_genes(f)][:2] == ["B", "C"], "a confident 0.6 outranks a low-confidence 0.99"
+    assert abs(rep.rank_parts(f["A"])[0] - 0.99 * rep.RANK["lowconf"]) < 1e-9
+    assert rep.rank_parts(f["C"])[0] == 0.6, "entries without the flag (older saved features) are unchanged"
+
+
+def test_carrier_with_automated_second_allele():
+    """A ClinVar P/LP carrier allele plus a second allele that only the automated rules rate P/LP, in a recessive
+    gene: possibly two-hit, reported for review instead of as carrier status (lab exome L5, PAH)."""
+    d = tempfile.mkdtemp()
+    vcf = os.path.join(d, "a.vcf")
+    with open(os.path.join(DATA, "annotated.vcf")) as f, open(vcf, "w") as o:
+        for line in f:
+            o.write(line)
+        o.write("\t".join(["12", "102917000", ".", "C", "T", "200", "PASS",
+                            "ANN=T|stop_gained|HIGH|PAH|PAH|transcript|TXP|protein_coding|2/10|c.200C>T|p.Gln67*|||||",
+                            "GT:DP:AD", "0/1:50:25,25"]) + "\n")
+    out = tempfile.mkdtemp()
+    html, tsv, txt = (os.path.join(out, x) for x in ("r.html", "r.tsv", "s.txt"))
+    rep.main(["--vcf", vcf, "--gencc", os.path.join(DATA, "gencc.tsv"), "--constraint",
+              os.path.join(DATA, "constraint.tsv"), "--html", html, "--tsv", tsv, "--summary-txt", txt])
+    rows = list(csv.DictReader(open(tsv), delimiter="\t"))
+    known = [r for r in rows if r["gene"] == "PAH" and r["pos"] == "102840474"]
+    assert {r["category"] for r in known} == {"pathogenic_review"}, "no longer a plain carrier"
+    assert "possibly two disease-causing alleles" in known[0]["note"] and "p.Gln67*" in known[0]["note"]
+    plain = " ".join(open(txt).read().split())
+    assert "Possibly two disease-causing variants in PAH" in plain, plain
+    assert "Carrier of Phenylketonuria" not in plain
+    rows, _h = run_report()
+    assert "carrier" in categories(rows, "PAH"), "one allele alone stays a carrier"
+
+
 def test_cyp2d6_copy_number():
     txt = os.path.join(tempfile.mkdtemp(), "s.txt")
     rows, html = run_report(["--cyp2d6", os.path.join(DATA, "cyp2d6_summary.json"), "--summary-txt", txt])
