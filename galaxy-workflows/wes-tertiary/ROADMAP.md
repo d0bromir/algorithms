@@ -45,7 +45,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.36 | Mobile-element insertions near coding exons (`wes_mei`) | |
+| 0.36 | Mobile-element insertions near coding exons (`wes_mei`) | #118 |
 | 0.35.2 | Report fixes from the first laboratory run (ranking, possible two-hit carriers) | #116 |
 | 0.34 | Structural variants from split and discordant reads (`wes_manta`, `wes_sv`) | #107 |
 | 0.33 | NCF1 c.75_76delGT read together with NCF1B and NCF1C (`wes_ncf1`) | #105 |
