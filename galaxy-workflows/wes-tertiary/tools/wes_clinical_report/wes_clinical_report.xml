@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.35.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.36.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -192,6 +192,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $sv:
         --sv '$sv'
     #end if
+    #if $mei:
+        --mei '$mei'
+    #end if
     #if $paralog:
         --paralog '$paralog'
     #end if
@@ -347,6 +350,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="The summary of the NCF1 tool (wes_ncf1): NCF1 copies with the GT at c.75_76 (chronic granulomatous disease; carrier), in section 6."/>
         <param name="sv" type="data" format="json" optional="true" label="Structural variants (wes_sv JSON)"
                help="The summary of the structural-variant tool (wes_sv on wes_manta's calls): deletions, duplications, insertions, inversions and translocations with a breakpoint near the exons, and retrocopies, in section 4."/>
+        <param name="mei" type="data" format="json" optional="true" label="Mobile-element insertions (wes_mei JSON)"
+               help="The summary of the mobile-element insertion tool (wes_mei): new Alu, LINE-1, SVA and HERV-K copies in or next to coding exons, in section 4."/>
         <param name="paralog" type="data" format="json" optional="true" label="Pseudogene-derived alleles (wes_paralog JSON)"
                help="The summary of the pseudogene-allele tool (wes_paralog): CYP21A2 (congenital adrenal hyperplasia) and GBA1 (Gaucher, Parkinson risk) gene conversions and fusions, in section 6."/>
         <param name="pms2" type="data" format="json" optional="true" label="PMS2 exons 11-15 (wes_pms2 JSON)"
@@ -476,11 +481,13 @@ python3 '$__tool_directory__/wes_clinical_report.py'
             <param name="father_cnv" value="father_cnv.tsv" ftype="tabular"/>
             <param name="affected_parents" value="none"/>
             <param name="sv" value="sv_hg002.json" ftype="json"/>
+            <param name="mei" value="mei_hg002.json" ftype="json"/>
             <output name="report" ftype="html">
                 <assert_contents>
                     <has_text text="4. Copy-number variants and chromosome dosage"/>
                     <has_text text="Down syndrome"/>
                     <has_text text="deletion 13:19,173,946-19,174,718, 772 bp"/>
+                    <has_text text="Alu insertion at 11:47,785,104"/>
                 </assert_contents>
             </output>
             <output name="findings" ftype="tabular">
@@ -488,6 +495,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                     <has_text_matching expression="\tcnv_pathogenic\tBRCA2\t13\t32315001\t\t&lt;DEL&gt;\t"/>
                     <has_text_matching expression="\tPAH\t.*possible compound heterozygote"/>
                     <has_text_matching expression="\tsv_retrocopy\tTYRO3\t"/>
+                    <has_text_matching expression="\tmei_review\tNUP160\t"/>
                 </assert_contents>
             </output>
         </test>
@@ -504,9 +512,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
             </output>
             <output name="findings" ftype="tabular">
                 <assert_contents>
-                    <has_text_matching expression="	change_new	PLN	"/>
-                    <has_text_matching expression="	change_changed	BRCA2	"/>
-                    <has_text_matching expression="	report_meta	wes_clinical_report	"/>
+                    <has_text_matching expression="\tchange_new\tPLN\t"/>
+                    <has_text_matching expression="\tchange_changed\tBRCA2\t"/>
+                    <has_text_matching expression="\treport_meta\twes_clinical_report\t"/>
                 </assert_contents>
             </output>
         </test>
@@ -529,7 +537,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
             </output>
             <output name="findings" ftype="tabular">
                 <assert_contents>
-                    <has_text_matching expression="	report_meta	fingerprint	"/>
+                    <has_text_matching expression="\treport_meta\tfingerprint\t"/>
                     <has_text text="NC_000013.11:g.32340301C&gt;T"/>
                 </assert_contents>
             </output>

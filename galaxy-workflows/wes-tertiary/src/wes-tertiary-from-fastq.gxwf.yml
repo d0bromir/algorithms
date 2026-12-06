@@ -450,6 +450,15 @@ inputs:
       (wes_sv.py --build-reference, README section 4u). Without it, structural variants recurrent in the laboratory's
       exomes (most likely artefacts) are not flagged.
     position: {left: 0, top: 7680}
+  "MEI kit reference (wes_mei)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Built once from wes_mei calls of at least 3 of the laboratory's other exomes of this capture kit
+      (wes_mei.py --build-reference, README section 4v). Without it, mobile-element insertions recurrent in the
+      laboratory's exomes are not flagged.
+    position: {left: 0, top: 7820}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -546,6 +555,10 @@ outputs:
     outputSource: sv_calls/summary
   sv_table:
     outputSource: sv_calls/calls
+  mei_summary:
+    outputSource: mei_calls/summary
+  mei_table:
+    outputSource: mei_calls/calls
   mosaic_calls:
     outputSource: mosaic_scan/calls
   mosaic_summary:
@@ -1104,6 +1117,23 @@ steps:
       summary: {rename: "Structural variants (summary)"}
       calls: {rename: "Structural variants (calls)"}
 
+  mei_calls:
+    doc: >-
+      Mobile-element insertions (Alu, L1, SVA, HERV-K) in and next to coding exons from clipped reads and their mates,
+      with genes, gnomAD-SV frequency and the kit reference (local tool tools/wes_mei).
+    tool_id: wes_mei
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1600, top: 2740}
+    in:
+      bam: mark_duplicates/outFile
+      reference: "Reference genome (FASTA)"
+      targets: "Exome target regions (BED)"
+      exons: "Coding regions (BED)"
+      kit: "MEI kit reference (wes_mei)"
+    out:
+      summary: {rename: "Mobile-element insertions (summary)"}
+      calls: {rename: "Mobile-element insertions (calls)"}
+
   y_haplogroup:
     doc: >-
       Y-chromosome haplogroup with Yleaf (YFull and ISOGG trees) from the Y reads, after a Y/X read-ratio check
@@ -1189,6 +1219,7 @@ steps:
       "STRC copy number (wes_strc JSON)": strc_copies/summary
       "NCF1 c.75_76delGT (wes_ncf1 JSON)": ncf1_gt/summary
       "Structural variants (wes_sv JSON)": sv_calls/summary
+      "Mobile-element insertions (wes_mei JSON)": mei_calls/summary
       "Sample identity (wes_identity JSON)": sample_identity/summary
       "Repeat sizes (wes_repeats TSV)": repeat_sizing/repeats
       "Repeat summary (wes_repeats JSON)": repeat_sizing/summary

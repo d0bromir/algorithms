@@ -307,6 +307,29 @@
     },
     "tool_version": "3.1.1.0"
   },
+  "WES tertiary analysis from FASTQ (v1)/mei_calls": {
+    "tool_id": "wes_mei",
+    "tool_state": {
+      "__page__": 0,
+      "__rerun_remap_job_id__": null,
+      "bam": {
+        "__class__": "ConnectedValue"
+      },
+      "exons": {
+        "__class__": "ConnectedValue"
+      },
+      "kit": {
+        "__class__": "ConnectedValue"
+      },
+      "reference": {
+        "__class__": "ConnectedValue"
+      },
+      "targets": {
+        "__class__": "ConnectedValue"
+      }
+    },
+    "tool_version": "0.1.0+galaxy0"
+  },
   "WES tertiary analysis from FASTQ (v1)/mito_calling": {
     "tool_id": "wes_mito",
     "tool_state": {
@@ -905,9 +928,12 @@
       },
       "yhaplo": {
         "__class__": "ConnectedValue"
+      },
+      "mei": {
+        "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.35.0+galaxy0"
+    "tool_version": "0.36.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/tertiary/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
@@ -1907,9 +1933,12 @@
       },
       "yhaplo": {
         "__class__": "ConnectedValue"
+      },
+      "mei": {
+        "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.35.0+galaxy0"
+    "tool_version": "0.36.0+galaxy0"
   },
   "WES tertiary analysis from VCF (v2)/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",

@@ -1,0 +1,93 @@
+{
+ "tool": "wes_mei",
+ "version": "0.1.0",
+ "params": {
+  "min_clip": 20,
+  "min_bq": 20,
+  "min_mapq": 20,
+  "min_cover": 0.5,
+  "min_clips": 2,
+  "min_reads": 3,
+  "min_element": 2,
+  "min_af": 0.3,
+  "hc_reads": 5,
+  "pad": 300,
+  "cluster": 5,
+  "local_bp": 3000,
+  "tsd_max": 40,
+  "near_exon": 50,
+  "kit_recurrent": 2,
+  "common_af": 0.01
+ },
+ "stats": {
+  "reads_clipped": 168851,
+  "clip_groups": 15962,
+  "junctions": 721,
+  "seconds_pass1": 22.9,
+  "seconds": 27.6
+ },
+ "counts": {
+  "calls": 14,
+  "coding": 2,
+  "not coding": 12,
+  "common": 2
+ },
+ "kit_exomes": 0,
+ "of_interest": [],
+ "coding_calls": [
+  {
+   "chrom": "3",
+   "pos": 50841745,
+   "tsd": null,
+   "junctions": 1,
+   "lbp": null,
+   "rbp": 50841745,
+   "spanning": 12,
+   "discordant": 6,
+   "group": "Alu",
+   "mate_reads": 5,
+   "element_reads": 0,
+   "polya_reads": 5,
+   "support": 10,
+   "alt_fraction": 0.455,
+   "genotype": "het",
+   "location": "within 50 bp of a coding exon",
+   "genes": [
+    "DOCK3"
+   ],
+   "gnomad_af": 0.77,
+   "kit_exomes": null,
+   "confidence": "high",
+   "category": "common"
+  },
+  {
+   "chrom": "11",
+   "pos": 47785104,
+   "tsd": null,
+   "junctions": 1,
+   "lbp": null,
+   "rbp": 47785104,
+   "spanning": 8,
+   "discordant": 3,
+   "group": "Alu",
+   "mate_reads": 2,
+   "element_reads": 3,
+   "polya_reads": 4,
+   "support": 9,
+   "alt_fraction": 0.529,
+   "genotype": "het",
+   "location": "within 50 bp of a coding exon",
+   "genes": [
+    "NUP160"
+   ],
+   "gnomad_af": 0.363,
+   "kit_exomes": null,
+   "confidence": "high",
+   "category": "common"
+  }
+ ],
+ "data": {
+  "consensus": "Dfam 4.0 curated consensus sequences (CC0): 4 groups",
+  "gnomad": "gnomAD-SV v4.1 INS:ME sites near canonical coding exons"
+ }
+}
