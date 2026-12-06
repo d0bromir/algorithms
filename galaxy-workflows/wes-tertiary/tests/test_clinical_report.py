@@ -1315,8 +1315,40 @@ def test_sv():
     # without a summary: not analysed, and the limitations say structural variants are not detected
     rows, html = run_report([])
     assert "Not analysed: no wes_sv summary given" in html
-    assert "structural variants, repeat expansions" in html
+    assert "structural variants, mobile-element insertions" in html
     assert not [r for r in rows if r["category"].startswith("sv_")]
+
+
+def test_mei():
+    d = tempfile.mkdtemp()
+    txt = os.path.join(d, "s.txt")
+    rows, html = run_report(["--mei", os.path.join(DATA, "mei_hg002.json"), "--summary-txt", txt])
+    sec = html.split("<h3>Mobile-element insertions</h3>")[1].split("<h2>")[0]
+    assert "14 insertions near the targets, 2 in or within 50 bp of a coding exon" in sec
+    assert "<h4>Of interest (0)</h4>" in sec and "<h4>Other insertions in or next to coding exons (2)</h4>" in sec
+    assert "Alu insertion at 11:47,785,104" in sec and "<b>NUP160</b>" in sec and "common in gnomAD-SV" in sec
+    cats = collections.Counter(r["category"] for r in rows if r["category"].startswith("mei_"))
+    assert cats == {"mei_review": 2}
+    plain = " ".join(open(txt).read().split())
+    assert "2 other mobile-element insertions in or next to coding exons, not of interest" in plain
+    assert "most mobile-element insertions (section 4 finds about 2 in 5" in html
+    # a rare, high-confidence call next to a coding exon is of interest, with a plain-language statement
+    s = json.load(open(os.path.join(DATA, "mei_hg002.json")))
+    x = dict(s["coding_calls"][1], gnomad_af=None, category="of interest", junctions=2, tsd=14, kit_exomes=0)
+    s.update(of_interest=[x], coding_calls=[x], kit_exomes=10)
+    p = os.path.join(d, "mei.json")
+    json.dump(s, open(p, "w"))
+    rows, html = run_report(["--mei", p, "--summary-txt", txt])
+    sec = html.split("<h3>Mobile-element insertions</h3>")[1].split("<h2>")[0]
+    assert "<h4>Of interest (1)</h4>" in sec and "14 bp target-site duplication" in sec and "10 other exomes" in sec
+    assert [r["category"] for r in rows if r["category"].startswith("mei_")] == ["mei_of_interest"]
+    plain = " ".join(open(txt).read().split())
+    assert "A mobile-element insertion (a new copy of a repetitive DNA element): Alu insertion at 11:47,785,104" in plain
+    assert "PCR across the insertion" in plain
+    # without a summary: not analysed, and the limitations say mobile-element insertions are not detected
+    rows, html = run_report([])
+    assert "Not analysed: no wes_mei summary given" in html and "mobile-element insertions (Alu, LINE-1, SVA)" in html
+    assert not [r for r in rows if r["category"].startswith("mei_")]
 
 
 def test_ncf1_gt():

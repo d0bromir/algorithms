@@ -1069,13 +1069,67 @@ across the breakpoints, long reads, MLPA or a microarray). The data files are re
 **Not detected:** most structural variants near the exons (section 7: about 1 in 7 found), above all tandem-repeat
 length changes and insertions over 100 bp; deletions of whole exons whose breakpoints lie far from the targets (read
 depth, `wes_cnv`, sees those); SVs in segmental duplications (called, but low confidence); mobile-element insertions
-as such.
+as such (`wes_mei`, section 4v).
 
 | Output | Content |
 |---|---|
 | *Manta structural variants* (VCF) | Manta's diploid calls of the whole BAM |
 | *Structural variants (summary)* (JSON) | counts, the calls of interest, the other coding calls with their category, retrocopies, the data used |
 | *Structural variants (calls)* | every call near a target: position, type, length, genotype, read support, quality, filter, kept or why not, genes and coding exons, effect, gnomAD-SV frequency, segmental duplication, tandem repeat, kit exomes with the call, confidence, category |
+
+## 4v. Mobile-element insertions
+
+A new copy of a mobile element still active in humans (Alu, LINE-1, SVA, HERV-K) inserted in or next to a coding
+exon can disrupt the gene; such insertions cause a small share of Mendelian disease (diagnostic in 0.03 % of
+38,871 clinical exome cases, 0.15 % of those with a molecular diagnosis; Torene et al. 2020). The variant caller does not see them (an insertion of 300 bp
+to 6 kb), and Manta rarely assembles them. **`wes_mei`** (`tools/wes_mei`, Python with samtools) looks for them in the
+aligned reads of the FASTQ workflow:
+
+1. **Clipped reads.** Reads within 300 bp of a target with a soft clip of at least 20 bp (mapping quality at least
+   20) are grouped by position and side (within 5 bp). The clipped part of a read crossing a junction is element
+   sequence, its poly(A) tail, or both.
+2. **Naming.** Each clip is named by 13-mers of the Dfam 4.0 curated consensus sequences of the active families
+   (`data/mei_consensus.fa`, 60 families, CC0; k-mers shared between groups count for none): Alu, L1, SVA or HERVK.
+   A poly(A/T) run next to the junction counts as tail support and the rest of the clip is named. With the
+   reference, clips that are reference sequence (mismatch below 0.2 to the next reference bases) and clips whose
+   first 40 bp lie within 3 kb on either strand (local rearrangements, deletions) are dropped.
+3. **Junctions and mates.** A left and a right junction up to 40 bp apart are one insertion (the target-site
+   duplication between them). At each site the tool counts the reads spanning it unclipped, and the anchored reads
+   pointing at it whose mates map far away or not at all: the mates' sequences, wherever they map (often one of the
+   genome's many reference copies), are named the same way.
+4. **Call.** At least 3 supporting reads (clips naming the element, mates naming it, poly(A) clips), 2 of them naming
+   the element, and an alt fraction (support / (support + spanning reads)) of at least 0.3. High confidence: both
+   junctions, or at least 5 reads naming the element.
+
+Each call gets the coding exons it lies in or within 50 bp of (canonical coding-exon BED), the gnomAD-SV v4.1
+frequency of mobile-element insertions of the same group within 100 bp (`data/gnomad_sv_mei.tsv.gz`: the 21,701
+INS:ME sites near canonical coding exons), and the number of the laboratory's other exomes of the kit with the same
+call (optional kit reference). Categories: **of interest** (in or within 50 bp of a coding exon, high confidence,
+gnomAD-SV below 1 %, called in fewer than 2 exomes of the kit), or for review: *low confidence*, *common*,
+*recurrent in the kit* (in that order); calls away from coding exons are listed in the table only.
+
+The kit reference is built once from wes_mei calls of at least 3 of the laboratory's other exomes of the same kit:
+
+```
+python3 tools/wes_mei/wes_mei.py --build-reference mei_kit.tsv exome1.mei.tsv exome2.mei.tsv ...
+```
+
+Give it to the FASTQ workflow (input *MEI kit reference (wes_mei)*); the VCF workflow takes the tool's JSON (input
+*Mobile-element insertions (wes_mei JSON)*). The report shows the calls in section 4 after the structural variants,
+and the plain-language summary states them with the confirmation needed (PCR across the insertion, which also gives
+its length, or long reads). The consensus file is rebuilt with `tools/wes_mei/build_consensus.py` from Dfam's
+curated EMBL release.
+
+**Not detected:** most mobile-element insertions (section 7: about 2 in 5 near the targets are found, Alu about 1 in
+2, SVA and HERV-K not in validation). The inserted allele is under-represented in capture, and reads that lie mostly
+in the element map elsewhere, so most reads at an insertion span it unclipped on the other allele. Insertion length,
+orientation and whether the element is full-length are not known. Processed copies of genes (retrocopies) are found
+by `wes_sv` (section 4u).
+
+| Output | Content |
+|---|---|
+| *Mobile-element insertions (summary)* (JSON) | counts, the calls of interest, every call near a coding exon with its category, the data used |
+| *Mobile-element insertions (calls)* | every call near a target: position, element group, junctions, target-site duplication, reads naming the element (clipped, mates), poly(A) reads, support, spanning reads, alt fraction, genotype, discordant reads, location, genes, gnomAD-SV frequency, kit exomes with the call, confidence, category |
 
 ## 5. Filters and how to change them
 
@@ -2253,6 +2307,69 @@ and of the plain-language summary say how much is seen, and all 401 finding rows
 - The data files (gnomAD-SV, repeats, segmental duplications) were cut to 1 kb around the coding exons after the
   evaluation; the evaluation was rerun with the cut files and gave identical results.
 
+### Mobile-element insertions (wes_mei 0.1.0, report 0.36.0)
+
+**Exomes**: the GIAB Google Brain IDT exomes of HG002 and HG005, aligned and duplicate-marked as in the FASTQ
+workflow (the same BAMs as for the structural variants above). **Truth**: insertions of at least 50 bp within 150 bp
+of an IDT target. HG002 (tuning): GIAB v5.0q inside its benchmark regions. HG005 (held out): its HPRC phased assembly
+as the HPRC aligned it to GRCh38 (winnowmap), insertions taken from the CIGAR of each haplotype
+(`tests/asm_insertions.py`; callable where each haplotype covers the reference exactly once, 2,661 Mb). Checked
+first on HG002's own assembly: scored against it, the calls gave the same found and true counts as against v5.0q.
+Each inserted sequence, its poly(A/T) ends trimmed, is named by the tool's own classifier (Dfam k-mers, share at
+least 0.5), and one site is kept per element within 50 bp. **Scored** (`tests/mei_eval.py`): a call matches a truth
+mobile-element insertion within 50 bp; calls inside the truth's regions and within 150 bp of a target count.
+
+| Near the IDT targets | HG002 (tuning) | HG005 (held out) |
+|---|---|---|
+| Truth mobile-element insertions: Alu, SVA, L1, HERV-K | 21: 16, 2, 2, 1 | 22: 14, 5, 2, 1 |
+| **wes_mei**: found / truth (recall); true, false calls (precision) | **9/21 (43 %); 9, 2 (0.82)** | **10/22 (45 %); 10, 1 (0.91)** |
+| Found by group: Alu, SVA, L1, HERV-K | 9/16, 0/2, 0/2, 0/1 | 9/14, 0/5, 1/2, 0/1 |
+| Calls matching another (non-mobile-element) insertion | 0 | 1 |
+| Calls in or within 50 bp of a coding exon | 2, both true and common in gnomAD-SV (DOCK3, NUP160 Alu) | 2, both true: NUP160 Alu (common); BCO2 L1 (of interest: not in gnomAD-SV) |
+| All calls per exome (also away from targets) | 14 | 15 |
+| Time; memory | 28 s; 175-210 MB | 28 s; 175-210 MB |
+
+The BCO2 LINE-1 insertion is in both HG002 and HG005 (HG002's copy was missed: alt fraction 0.294, just under the 0.3 cut), so it is a
+polymorphism absent from gnomAD-SV's sites near that exon; a kit reference would mark it recurrent once two
+laboratory exomes carry it. **Why most are missed**: at the missed sites nearly all reads span the site unclipped.
+The inserted allele is captured less (the bait is broken by the insertion), and reads lying mostly in the element
+map to one of its reference copies; this is a limit of exome data, not of the call thresholds (with support 2 and
+no alt-fraction cut HG002 gave 10 of 21 found, with 129 false calls).
+
+**Disclosed changes and choices.** All were made on HG002; HG005 was scored once, with the settings fixed.
+- **Mate evidence** (naming the sequences of mates of reads pointing at the site) was added after the first HG002
+  run, which found 6 of 21 with 118 false calls; so was naming the clip after a poly(A/T) tail.
+- **Local-rearrangement filter.** Dropping clips found within 3 kb was added after seeing HG002's false calls. It was
+  first 20 bp of the clip, which lost a true Alu, and was changed to 40 bp.
+- **Alt fraction** at least 0.3 was chosen on HG002 from a grid of minimum support (2-8 reads) and alt fraction
+  (0-0.3), by the rule most found at precision at least 0.8: 9 of 21 at 0.82 (support 2-5 give the same; support 3
+  kept). The best without the rule was 10 of 21 at 0.77 (support 5, alt fraction 0.1); the alt-fraction cut costs
+  the BCO2 L1.
+- **L1P1_orf2** was added to the consensus after HG002's L1 clips from ORF2 went unnamed (L1HS_3end covers 902 bp).
+- The truth is named by the tool's own classifier, so a call and its truth agree on the group by construction; an
+  inserted sequence the classifier cannot name counts as another insertion, not as a mobile element.
+
+**On the 12 laboratory exomes** (Twist Exome 2.5, DRAGEN 4.2 BAMs with chr names; Galaxy, each with a
+leave-one-out kit reference built from the command-line calls of 10 of the other 11 good exomes, L10 left out):
+
+| | Laboratory exomes (L1-L12) |
+|---|---|
+| Calls per exome near the targets; in or within 50 bp of a coding exon | 12-68 (median 45); 2-9 (median 6), Alu 61, L1 9 in all |
+| Coding calls by category, all exomes: common; recurrent in the kit; low confidence; of interest | 43; 22; 2; 3 |
+| Of interest without the kit reference | 0-4 per exome (25 in all; the BCO2 L1 in 8, DHTKD1, BBS9 and BPIFC Alu in 3-4) |
+| **Of interest with the kit reference** | **3 exomes, one each: Alu next to coding exons of DSCAM (L2), CACNB2 (L6, both junctions, 30-bp target-site duplication), SYNE2 (L7)**; not in gnomAD-SV, 17-21 supporting reads, alt fraction 0.48-0.61 |
+| Time; memory | command line 21-256 s at 8 threads, 112-373 MB; Galaxy jobs 30-343 s |
+
+The report rows of the 12 reports rerun with report 0.36.0 and the wes_mei JSON are those of 0.35.2 plus the
+mobile-element rows (3 of interest, 67 for review); nothing else changed, and the plain-language summary states
+them. The three calls of interest are unconfirmed (no PCR or long reads yet).
+
+**In Galaxy** (release 0.36): the tool tests pass (wes_mei 10 s; the 7 report tests). The FASTQ workflow has the
+wes_mei step after duplicate marking; the VCF workflow, invoked on L3 with its earlier inputs plus L3's wes_mei JSON,
+ran 16 jobs in 31 min (most of it queued behind the 12 wes_mei jobs; report 39 s). Its report has the
+mobile-element section, 7 mobile-element rows (all for review), the limitations text, and every finding row stated
+in the plain-language summary.
+
 ### SMA and alpha-thalassaemia couple risks (wes_couple 0.2.0)
 
 **Data.** The calls are the wes_smn and wes_hba calls of the validations below, made with the settings chosen on
@@ -2933,7 +3050,7 @@ green genes against 18 for *max*).
 
 Germline SNVs and short indels in the exome targets, and CNVs of several exons from read depth (section 7).
 Not covered: CNVs of one or two exons (none of 24 GIAB deletions found at 100×; a scan for them was tested and not adopted, section 7), most structural variants (split and discordant
-reads find about 1 in 7 of those near the exons, section 4u), CNV breakpoints, CNVs in segmental duplications (marked low confidence), large mtDNA deletions and repeat
+reads find about 1 in 7 of those near the exons, section 4u), most mobile-element insertions (about 2 in 5 of those near the exons found, section 4v), CNV breakpoints, CNVs in segmental duplications (marked low confidence), large mtDNA deletions and repeat
 expansions. mtDNA variants come from the off-target reads: heteroplasmy below about 25 % is not detectable in
 low-coverage exomes (median 11-14× in one GIAB batch), and NUMT reads can mimic low heteroplasmy (the mixture check
 flags it). MITOMAP refuses automated downloads, so mtDNA classifications come from ClinVar and gnomAD only. dbNSFP
