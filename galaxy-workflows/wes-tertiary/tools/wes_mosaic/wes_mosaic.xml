@@ -1,4 +1,4 @@
-<tool id="wes_mosaic" name="Mosaic variants" version="0.1.0+galaxy1" profile="23.0">
+<tool id="wes_mosaic" name="Mosaic variants" version="0.2.0+galaxy0" profile="23.0">
     <description>low allele-fraction SNVs in the coding exons of an exome</description>
     <requirements>
         <requirement type="package" version="1.22">bcftools</requirement>
@@ -61,7 +61,7 @@ python3 '$__tool_directory__/wes_mosaic.py'
                help="The workflow's gnomAD extract: alleles with AF >= 0.001 are not called (a common variant at a low fraction is contamination or a mapping artefact)."/>
         <param name="segdups" type="data" format="bed" optional="true" label="Segmental duplications (BED)"/>
         <param name="pon" type="data" format="vcf,vcf_bgzip,tabular" optional="true" label="Panel of normals (VCF)"
-               help="Sites where low allele-fraction candidates recur in the laboratory's other exomes (data/build_mosaic_pon.py); dropped."/>
+               help="Sites where low allele-fraction candidates recur in the laboratory's own exomes of the same kit (data/build_mosaic_pon.py --min-samples 2); dropped."/>
         <param name="min_alt" type="integer" value="6" min="2" label="Reads needed for the alternative allele"/>
         <param name="min_vaf" type="float" value="0.01" min="0" max="0.5" label="Lowest allele fraction"/>
         <param name="max_vaf" type="float" value="0.25" min="0.05" max="0.5" label="Highest allele fraction" help="Above it the allele is taken as germline (heterozygotes with allelic imbalance reach 0.3)."/>
@@ -87,6 +87,17 @@ python3 '$__tool_directory__/wes_mosaic.py'
                 </assert_contents>
             </output>
         </test>
+        <test expect_num_outputs="2">
+            <!-- the same reads with the contig named chrt (as in DRAGEN BAMs): read from the BAM as named, reported as t -->
+            <param name="bam" value="mosaic_chr.bam" ftype="bam"/>
+            <param name="reference" value="mosaic_ref.fa" ftype="fasta"/>
+            <param name="regions" value="mosaic_regions.bed" ftype="bed"/>
+            <output name="calls" ftype="tabular">
+                <assert_contents>
+                    <has_text_matching expression="t\t1001\tC\tA\tTESTGENE\t191\t43"/>
+                </assert_contents>
+            </output>
+        </test>
     </tests>
     <help><![CDATA[
 **What it does**
@@ -96,6 +107,14 @@ reports as reference or drops. The reads of the coding exons are piled up (bcfto
 >= 20) and an SNV allele is called when it has at least 6 reads on both strands, an allele fraction of 1-25 %, is
 unlikely to be a sequencing error (binomial test, error 0.2 %, p <= 1e-6), is not a germline call of the sample,
 not common in gnomAD, not in a homopolymer of >= 6 bases, a segmental duplication or the panel of normals.
+
+The BAM may name chromosomes either way (1 or chr1, MT or chrM, as DRAGEN does): the regions and the reference keep
+the workflow's Ensembl names and the reads are read under the BAM's own names.
+
+**Panel of normals**: the sites where candidates recur in at least 2 of the laboratory's own unrelated exomes of the
+same capture kit (data/build_mosaic_pon.py on wes_mosaic --all scans), merged with the GIAB panel. With 10 Twist
+exomes it cut the calls of a held-out pure exome 2-5 fold against the GIAB panel alone (to 8-56) and removed no
+variant found in read mixtures (README section 7).
 
 **How far it reaches** (read mixtures of GIAB exomes, held-out pair; README section 7): at a typical exome depth
 of about 100 reads, 73 % of the variants at ~20 % allele fraction and 41 % at ~10 % were found, with 96-98 %

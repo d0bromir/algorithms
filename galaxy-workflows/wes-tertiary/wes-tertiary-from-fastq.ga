@@ -2072,7 +2072,7 @@
             "annotation": "Possible mosaic SNVs (1-25 % allele fraction) in the coding exons, which the germline caller misses (local tool tools/wes_mosaic).",
             "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null, \"bam\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"germline\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gnomad\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"max_vaf\": \"\\\"0.25\\\"\", \"min_alt\": \"\\\"6\\\"\", \"min_vaf\": \"\\\"0.01\\\"\", \"pon\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"reference\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"regions\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"segdups\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\"}",
             "tool_id": "wes_mosaic",
-            "tool_version": "0.1.0+galaxy1",
+            "tool_version": "0.2.0+galaxy0",
             "position": {
                 "top": 1780,
                 "left": 1340

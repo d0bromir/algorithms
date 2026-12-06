@@ -222,7 +222,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **KIR alleles (IPD-KIR kir.dat)** (FASTQ workflow, optional) | [`kir.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/kir/) of the current IPD-KIR release (37 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | KIR gene content of the reads with T1K (`wes_kir`, section 4e). Without it the KIR genes are not typed. |
 | **Gene panels (PanelApp snapshot)** (optional) | `panelapp_panels.tsv`, built by [`data/build_panelapp.py`](data/build_panelapp.py) (`install.sh data`, refreshed by `update.sh`): the 691 panels of Genomics England PanelApp and PanelApp Australia with each gene's rating and mode of inheritance (20 MB; non-commercial use, with acknowledgement) | Panels applied to the report and panels suggested from the HPO terms (section 4f) |
 | **Panels to apply** (optional text) | A Genomics England test code (e.g. `R169`), `ge:ID` / `au:ID`, or an exact panel name; comma separated | Which panels the report applies |
-| **Mosaic panel of normals (VCF)** (FASTQ workflow, optional) | Sites where low allele-fraction candidates recur in the laboratory's own exomes: `data/build_mosaic_pon.py --min-samples 2 pon.vcf scan1.tsv scan2.tsv …` on `wes_mosaic --all` scans of unrelated exomes of the same kit | Mosaic calls at these sites are dropped (section 4g). Without it more artefacts remain (20 instead of about 12 calls per exome in the evaluation). |
+| **Mosaic panel of normals (VCF)** (FASTQ workflow, optional) | Sites where low allele-fraction candidates recur in the laboratory's own exomes: `data/build_mosaic_pon.py --min-samples 2 pon.vcf scan1.tsv scan2.tsv …` on `wes_mosaic --all` scans of unrelated exomes of the same kit, merged with the GIAB panel (section 7, *Laboratory panel of normals*) | Mosaic calls at these sites are dropped (section 4g). Without it more artefacts remain: with the GIAB panel alone 20-150 calls per Twist exome of the laboratory, with the laboratory's panel 8-56. |
 | **Mosaic calls and summary (wes_mosaic)** (VCF workflow, optional) | The *Mosaic calls* (TSV) and *Mosaic summary* (JSON) of `wes_mosaic` (the FASTQ workflow connects them) | The report's mosaic section. |
 | **KIR genes (wes_kir summary)** (VCF workflow, optional) | The *KIR summary* of `wes_kir` on the sample's reads (the FASTQ workflow connects it) | KIR genes, A/B genotype, B content and KIR-HLA ligand pairs in the report. |
 | **HLA types (wes_hla summary)**, **HLA outside calls (PharmCAT TSV)** (VCF workflow, optional) | The *HLA summary* and *HLA outside calls (PharmCAT)* of `wes_hla` on the sample's reads (the FASTQ workflow connects them) | HLA alleles and associations in the report; HLA-A/B drug recommendations in PharmCAT. |
@@ -359,7 +359,7 @@ outputs: BAM with `.bai`, hard-filtered VCF and gVCF, SV VCF and QC metrics.
   - Galaxy keeps no index for such a BAM, so the read-based tools (+galaxy1) use the `.bai` beside it, or index the
     BAM in the job if there is none.
   - DRAGEN BAMs name chromosomes `chr1`…; wes_hla, wes_identity, wes_repeats, wes_smn, wes_hba and wes_cyp2d6
-    handle that. wes_mito, wes_kir and wes_mosaic do not yet.
+    handle that, and so does wes_mosaic (0.2.0). wes_mito and wes_kir do not yet.
 - **Variants (VCF).** The VCF workflow uses Ensembl names (`1`, `MT`), so rename DRAGEN's VCF and the kit's target
   BED first, keeping the primary chromosomes:
   ```
@@ -625,6 +625,12 @@ sequencing errors. It drops alleles that are germline calls of the sample, commo
 homopolymer of ≥ 6 bases, in a segmental duplication, or at a site of the **panel of normals**: the sites where
 candidates recur in the laboratory's own exomes, built with [`data/build_mosaic_pon.py`](data/build_mosaic_pon.py)
 from `wes_mosaic --all` scans of a few unrelated exomes of the same kit (optional input *Mosaic panel of normals*).
+For the laboratory's Twist exomes the panel holds the sites with candidates in at least 2 of its 11 unrelated exomes
+plus the GIAB panel (50,025 sites); it cut the calls of a held-out exome 2-5 fold against the GIAB panel alone and
+lost no variant found in read mixtures (section 7). The BAM may name chromosomes `chr1`/`chrM` (DRAGEN) or `1`/`MT`:
+the tool reads it under its own names and reports Ensembl names. bcftools links OpenBLAS, which starts one thread per
+core in every process although mosaic calling uses none of it; the tool sets `OPENBLAS_NUM_THREADS=1`, without which
+several scans in parallel reached the host's limit of 4,096 processes per user.
 The report lists the calls after the candidate variants, genes with a disease association first, with the allele
 fraction detectable at the sample's depth. Every call needs confirmation by an orthogonal method.
 
@@ -1985,6 +1991,106 @@ unresolved alleles more often than mosaicism. The VCF workflow 0.19 on HG001 wit
 (835 s); the report lists the 29 calls (8 in GenCC disease genes, clustered ones last) and puts the 7 unclustered
 disease-gene calls into the findings table.
 
+### Laboratory panel of normals for mosaic calls (wes_mosaic 0.2.0, Twist Exome 2.5)
+
+With the GIAB panel (three IDT exomes) the laboratory's good Twist exomes of run 261008 gave 20-150 possible
+mosaic calls each, most of them sites that recur across the kit's exomes. The panel was rebuilt from the
+laboratory's own exomes. **Data**: the 11 good exomes (L10, an 8× exome, left out; all 55 pairs unrelated by
+`wes_identity`), each scanned once with `wes_mosaic --all` and no panel on its DRAGEN BAM
+([`tests/mosaic_pon_scan.sh`](tests/mosaic_pon_scan.sh)). The panels were then applied in
+[`tests/mosaic_pon_eval.py`](tests/mosaic_pon_eval.py). Tuning exomes: L1-L6; held out: L7, L8, L9, L11, L12.
+Every panel used on an exome was built without that exome (leave-one-out; for a mixture, without both exomes).
+
+- **Pure exomes**: the calls of an exome without known mosaicism, nearly all of them artefacts to review.
+- **Truth inside the panel**: for every ordered pair of exomes in the same group, the minor exome's PASS heterozygous
+  SNVs that the major exome lacks, inside the coding regions and rare in gnomAD (AF < 0.001), are the variants a
+  mixture would carry at a low fraction. The share of them at panel sites bounds the recall a panel can cost.
+- **Read mixtures** ([`tests/mosaic_pon_mix.sh`](tests/mosaic_pon_mix.sh)): the coding-exon reads (CDS ± 50 bp) of
+  two exomes merged so that the minor one makes up 20 % or 40 % of the reads (samtools subsample, seed 7), on
+  chromosomes 1-6 only, because the system disk could not hold whole-exome slices. Truth as above, on chromosomes
+  1-6. Tuning: L4 + 20/40 % L2 (117 truth variants); held out: L7 + 20/40 % L12 (190).
+
+**Rule fixed before scoring, and the change made after seeing the mixtures.** The rule was: among panels of sites
+with candidates in at least 2, 3, 4 or 5 of the other exomes, take the one with the fewest median calls on the
+tuning exomes, provided at most 2 % of the tuning truth falls inside it. Only 5 met the bound (1.59 %; 4 gave 2.08 %),
+and the GIAB panel already in use would fail it too (2.82 %). The mixtures then showed that the bound measures
+the wrong thing. Truth variants at panel sites were never callable in the first place: in all four mixtures, no
+Twist panel removed a single variant that was found without it, while ≥ 2 left 2-3 times fewer other calls than
+≥ 5. The laboratory panel therefore uses **≥ 2**, chosen after seeing the mixtures, including the held-out pair,
+and the held-out pure exomes. This is disclosed as a change after results, so the ≥ 2 numbers below are not a
+clean held-out estimate.
+
+| Pure exome (group) | No panel | GIAB panel | GIAB + lab ≥ 5 | GIAB + lab ≥ 2 | Scan time (no panel) | Peak memory |
+|---|---|---|---|---|---|---|
+| L1 (tuning) | 203 | 115 | 75 | 28 | 806 s | 0.28 GB |
+| L2 (tuning) | 169 | 63 | 40 | 11 | 535 s | 0.28 GB |
+| L3 (tuning) | 222 | 95 | 71 | 18 | 977 s | 0.28 GB |
+| L4 (tuning) | 123 | 48 | 31 | 13 | 421 s | 0.28 GB |
+| L5 (tuning) | 258 | 150 | 107 | 37 | 1,124 s | 0.28 GB |
+| L6 (tuning) | 215 | 116 | 73 | 15 | 1,014 s | 0.28 GB |
+| L7 (held out) | 120 | 47 | 36 | 9 | 110 s | 0.28 GB |
+| L8 (held out) | 223 | 116 | 80 | 56 | 989 s | 0.28 GB |
+| L9 (held out) | 81 | 20 | 12 | 8 | 128 s | 0.28 GB |
+| L11 (held out) | 171 | 70 | 47 | 13 | 329 s | 0.28 GB |
+| L12 (held out) | 82 | 36 | 29 | 10 | 74 s | 0.28 GB |
+
+The leave-one-out panels held 33-40 thousand sites at ≥ 2 and 4.5-5.2 thousand at ≥ 5, before the GIAB sites were
+added. Scans ran 4 at a time with 16 threads each on the galaxy host, on the full DRAGEN BAMs (memory: maximum
+resident size of the scan and its pipes, 283-286 MB). Times vary with how busy the host was, not only with BAM size.
+
+| Truth inside the panel | GIAB | Lab ≥ 2 | Lab ≥ 3 | Lab ≥ 4 | Lab ≥ 5 |
+|---|---|---|---|---|---|
+| Tuning pairs (12,725 truth variants) | 2.82 % | 3.92 % | 2.90 % | 2.08 % | 1.59 % |
+| Held-out pairs (8,610) | 2.87 % | 5.11 % | 4.26 % | 3.46 % | 2.60 % |
+
+| Mixture (chromosomes 1-6) | Truth | No panel: found / other calls | GIAB | GIAB + lab ≥ 5 | GIAB + lab ≥ 2 | Scan time, memory |
+|---|---|---|---|---|---|---|
+| L4 + 20 % L2 (tuning) | 117 | 41 / 49 | 41 / 31 | 41 / 23 | 41 / 8 | 76-129 s, 0.28 GB |
+| L4 + 40 % L2 (tuning) | 117 | 76 / 79 | 76 / 50 | 76 / 39 | 76 / 12 | |
+| L7 + 20 % L12 (held out) | 190 | 69 / 69 | 69 / 36 | 69 / 30 | 69 / 11 | |
+| L7 + 40 % L12 (held out) | 190 | 127 / 81 | 126 / 45 | 126 / 38 | 126 / 16 | |
+
+At 20 % of the reads, the minor exome's heterozygous variants sit at about 10 % allele fraction, so 35-36 % of them
+were found. At 40 % (about 20 % allele fraction) 65-67 % were found, close to the GIAB validation above (41 % and 73 %).
+The one variant lost in the held-out 40 % mixture was removed by the GIAB panel, not by the laboratory's. The Twist
+panels alone, without the GIAB sites, also kept every found variant. The evaluation itself took 85 s and
+0.26 GB. The production panel holds the sites with candidates in ≥ 2 of all 11 exomes (41,739), plus the GIAB
+panel's 8,286 other sites, so 50,025 sites in total:
+
+    build_mosaic_pon.py --min-samples 2 --add giab_mosaic_pon.vcf mosaic_pon_twist_lab.vcf scan/L{1..9,11,12}.tsv
+
+**Limits.**
+- The panels were built from exomes of the same sequencing run they were tested on. Exomes of later runs may carry
+  run-specific artefacts that no panel built from this run removes.
+- Up to 5 % of true mosaic sites lie at panel sites. Such a site could be called only if it were callable in the
+  sample, and the mixtures found none, but a real mosaic variant there would be dropped.
+- A patient's own exome must never be in the panel used on it. The laboratory's 11 exomes are reanalysed with their
+  leave-one-out panels.
+
+**Reading DRAGEN BAMs.** `wes_mosaic` 0.2.0 reads BAMs that name chromosomes `chr1`…`chrM` directly. For each
+chromosome it pipes the reads of the regions through `samtools reheader` with Ensembl names into
+`bcftools mpileup`, so the regions, reference, germline calls, gnomAD and panel keep Ensembl names. On L3 it gave
+the same 95 calls as 0.1.0 on a copy of the BAM with renamed chromosomes (625 s, 290 MB). bcftools links OpenBLAS
+through GSL. OpenBLAS starts one thread per core (128 on the host) in every bcftools process, although mosaic
+calling never uses it. Four scans in parallel, each running 16 chromosomes at a time, reached the host's limit of
+4,096 processes per user. The tool now sets `OPENBLAS_NUM_THREADS=1`.
+
+**In Galaxy** (release 0.37):
+- Tool tests and workflow: both `wes_mosaic` 0.2.0 tests pass, including the new `chr`-named BAM, and the FASTQ
+  workflow now runs 0.2.0.
+- Mosaic reruns: on all 12 laboratory histories it ran on the linked DRAGEN BAM with the exome's leave-one-out
+  panel; L10 got the panel of all 11 exomes. All 12 jobs finished ok in 22-1,059 s; Galaxy records no peak memory,
+  so see the scan above, 0.28 GB. Each of the 11 good exomes gave exactly the evaluation's count (28, 11, 18, 13, 37,
+  15, 9, 56, 8, 13, 10), and L10 gave 1.
+- Report reruns: report 0.36.0 was rerun with only the mosaic inputs changed (checked job by job). Calls in
+  disease genes that the report puts in the findings table fell from 90 to 27 across the 12 exomes. Every other
+  finding row is unchanged, and the plain-language summary states every row.
+- Calls that remain: some disease-gene calls sit at the same positions in two exomes: KRT10 in L5 and L9, PCNT in
+  L4 and L12, and six DSPP positions in L3 and L11. 22 of the 25 calls in these three genes are at sites with
+  candidates in exactly 2 of the 11 exomes, so the leave-one-out panel built from the other 10 cannot drop them.
+  The production panel, built from all 11, drops these sites for later patients. The other 3 are at sites seen in
+  1 exome only.
+
 ### CYP21A2 and GBA1 pseudogene alleles (wes_paralog 0.1.0, report 0.29.0)
 
 **Truth**: the 231 people of the HPRC release 2 phased assemblies, read remotely from their GRCh38 alignments
@@ -3079,7 +3185,7 @@ fingerprints. SMN1 copies need a kit reference and at least 100 reads at exon 7 
 and a mention is not evidence of pathogenicity. CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes
 exomes of several kits, misses about 20 % of duplications and does not see *36-type conversions or star alleles
 defined by small variants. Mosaic variants are found reliably only from about 10–20 %
-allele fraction at exome depth (SNVs in the coding exons only; the panel of normals has three exomes; the
+allele fraction at exome depth (SNVs in the coding exons only; the panel of normals has three GIAB exomes plus, where built, the laboratory's own exomes of the kit; the
 consequence of a call is not annotated); every call needs orthogonal confirmation. KIR typing gives gene content,
 not copy number; KIR2DL5A and KIR2DL5B are the genes most often called present
 wrongly (paralogues), and three-digit KIR alleles were not validated. Haplogroups from an exome are often less resolved than from a genome (the Y call in 63 of 104

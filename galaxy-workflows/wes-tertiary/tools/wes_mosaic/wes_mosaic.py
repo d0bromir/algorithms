@@ -16,6 +16,9 @@ mpileup, mapping and base quality >= 20, per chromosome in parallel) and keeps S
     data/build_mosaic_pon.py from the laboratory's own exomes). A candidate within 10 bp of another is marked
     "clustered" (often misaligned reads) but kept.
 Every call needs confirmation by an orthogonal method (deep amplicon sequencing, another tissue).
+A BAM with other chromosome names than the reference and the regions (chr1 and chrM against 1 and MT, as DRAGEN
+writes them) is read as it is: each chromosome's reads are streamed through samtools reheader with the names of the
+reference (BAM records point to chromosomes by index, so only the header changes).
 Standard library plus bcftools and samtools on the PATH.
 """
 import argparse
@@ -31,7 +34,7 @@ import subprocess
 import sys
 import time
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 # defaults: chosen on the tuning mixtures (HG003 + HG004 reads; tests/mosaic_eval.py) for at most 20 calls in a
 # pure exome; MAX_VAF 0.25 keeps germline heterozygotes with allelic imbalance out
 MIN_ALT, MIN_DEPTH, MIN_VAF, MAX_VAF, ERROR, MAX_P = 6, 20, 0.01, 0.25, 0.002, 1e-6
@@ -91,15 +94,58 @@ def gene_at(idx, chrom, pos, pad=50):
     return ""
 
 
-def pileup_chrom(bam, ref, chrom, ivs, work, a):
+def bam_names(bam, chroms, work):
+    """chromosome of the regions -> its name in the BAM, and a header with the regions' names when they differ
+    (chr1 -> 1, chrM -> MT), or None when the BAM already uses them"""
+    hdr = subprocess.run(["samtools", "view", "-H", bam], capture_output=True, text=True, check=True).stdout
+    names = {f[3:] for ln in hdr.splitlines() if ln.startswith("@SQ") for f in ln.split("\t") if f.startswith("SN:")}
+    m = {}
+    for c in chroms:
+        for b in (c, "chr" + c, "chrM" if c == "MT" else None, c[3:] if c.startswith("chr") else None):
+            if b in names:
+                m[c] = b
+                break
+    if all(m.get(c, c) == c for c in chroms):
+        return m, None
+    back = {b: c for c, b in m.items()}
+    out = []
+    for ln in hdr.splitlines():
+        if ln.startswith("@SQ"):
+            ln = "\t".join("SN:" + back.get(f[3:], f[3:]) if f.startswith("SN:") else f for f in ln.split("\t"))
+        out.append(ln)
+    path = os.path.join(work, "header.sam")
+    with open(path, "w") as f:
+        f.write("\n".join(out) + "\n")
+    return m, path
+
+
+def pileup_chrom(bam, ref, chrom, ivs, work, a, names=None, header=None):
     """One chromosome: bcftools mpileup over its regions -> candidate SNV alleles (list of dicts)."""
+    if names is not None and chrom not in names:
+        return []  # a chromosome of the regions that the BAM does not have
     bed = os.path.join(work, f"{chrom}.bed")
     with open(bed, "w") as f:
         for s, e in ivs:
             f.write(f"{chrom}\t{s}\t{e}\n")
-    cmd = ["bcftools", "mpileup", "--no-version", "-f", ref, "-R", bed, "--ignore-RG", "-I", "-q", "20", "-Q", "20",
-           "-d", "100000", "-a", "FORMAT/AD,FORMAT/ADF,FORMAT/ADR,FORMAT/DP", "-Ou", bam]
-    p1 = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    bname = (names or {}).get(chrom, chrom)
+    mp = ["bcftools", "mpileup", "--no-version", "-f", ref, "--ignore-RG", "-I", "-q", "20", "-Q", "20",
+          "-d", "100000", "-a", "FORMAT/AD,FORMAT/ADF,FORMAT/ADR,FORMAT/DP", "-Ou"]
+    p0 = None
+    if header and bname != chrom:
+        # this chromosome's reads streamed with the header renamed to the reference's names
+        bbed = os.path.join(work, f"{chrom}.bam.bed")
+        with open(bbed, "w") as f:
+            for s, e in ivs:
+                f.write(f"{bname}\t{s}\t{e}\n")
+        v = subprocess.Popen(["samtools", "view", "-u", "-L", bbed, bam, bname], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL)
+        p0 = subprocess.Popen(["samtools", "reheader", header, "-"], stdin=v.stdout, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL)
+        v.stdout.close()
+        p1 = subprocess.Popen(mp + ["-T", bed, "-"], stdin=p0.stdout, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        p0.stdout.close()
+    else:
+        p1 = subprocess.Popen(mp + ["-R", bed, bam], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     p2 = subprocess.Popen(["bcftools", "view", "--no-version", "-e", 'N_ALT=1 && ALT="<*>"', "-Ov"], stdin=p1.stdout,
                           stdout=subprocess.PIPE, text=True)
     p1.stdout.close()
@@ -125,13 +171,14 @@ def pileup_chrom(bam, ref, chrom, ivs, work, a):
             out.append({"chrom": t[0], "pos": int(t[1]), "ref": t[3], "alt": alt, "depth": depth,
                         "alt_reads": ad[i], "alt_fwd": adf[i], "alt_rev": adr[i], "vaf": round(vaf, 4)})
     p2.wait()
-    if p1.wait() or p2.returncode:
+    if p1.wait() or p2.returncode or (p0 is not None and p0.wait()):
         raise SystemExit(f"bcftools mpileup failed on {chrom}")
     return out
 
 
 def load_germline(path):
-    """(chrom, pos) of the sample's germline calls (any genotype with an ALT allele)."""
+    """(chrom, pos) of the sample's germline calls (any genotype with an ALT allele), under both chromosome namings
+    (1 and chr1, MT and chrM), so a VCF or panel written with either matches the regions"""
     out = set()
     if not path:
         return out
@@ -140,7 +187,9 @@ def load_germline(path):
         for line in f:
             if line[0] != "#":
                 t = line.split("\t", 3)
-                out.add((t[0], int(t[1])))
+                c, p = t[0], int(t[1])
+                e = "MT" if c == "chrM" else c[3:] if c.startswith("chr") else c
+                out.update({(c, p), (e, p), ("chrM" if e == "MT" else "chr" + e, p)})
     return out
 
 
@@ -226,11 +275,18 @@ def main(argv=None):
     ap.add_argument("--all", action="store_true", help="write the candidates that failed a filter too (flagged)")
     a = ap.parse_args(argv)
     t0 = time.time()
+    # bcftools links OpenBLAS (through GSL), which starts one thread per core when it loads even though mpileup never
+    # uses it: 128 threads per process on a 128-core host, enough with parallel chromosomes to exhaust the user's
+    # process limit
+    for k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
+        os.environ.setdefault(k, "1")
     work = os.path.abspath(f"wes_mosaic_{os.getpid()}")
     os.makedirs(work, exist_ok=True)
     regs = regions_by_chrom(a.regions)
+    names, header = bam_names(a.bam, sorted(regs), work)
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.threads)) as ex:
-        parts = list(ex.map(lambda c: pileup_chrom(a.bam, a.reference, c, regs[c], work, a), sorted(regs)))
+        parts = list(ex.map(lambda c: pileup_chrom(a.bam, a.reference, c, regs[c], work, a, names, header),
+                            sorted(regs)))
     cands = [c for p in parts for c in p]
     germ = load_germline(a.germline)
     genes = gene_index(a.regions)
