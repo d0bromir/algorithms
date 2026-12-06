@@ -122,6 +122,15 @@ that sacrifices HG005 as a holdout. HPRC eval graphs exclude HG002/HG005/NA19240
 
 ### Pillar C — Speed (fast *and* correct)
 
+> **Status (2026-12-06): explored and closed at the findings report.** C0–C4 (baseline/profile,
+> single-thread memoisation, GPU scope/diagnosis, pinned/async transfers) were all
+> byte-identical-verified and timed; the micro-optimizations were neutral-to-negative and
+> reverted. The single-thread cost is the band DP fills (not the scan); the GPU cost is structural
+> data movement (index upload + kernel sync). Remaining levers (GPU pair-pass port, x86 SIMD
+> widening) are heavy/host-constrained/uncertain. See
+> [`Pillar C speed findings.md`](Pillar%20C%20speed%20findings.md). CERTA is already ~1.46× minibwa
+> (SE) / ~6× bwa-mem2; prioritize biological correctness.
+
 Measured costs (galaxy, 64 cores): `--bio` **16–17× default** (211/379 s vs
 13.5/22.0 s; ≈1.0× BWA-MEM2 wall, ≈5× minibwa); `--t2t` **1.9–2.2×** CPU/wall,
 +21 GiB; default interval mode already ~1.8–2.4× faster than minibwa wall.
