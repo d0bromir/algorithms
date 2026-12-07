@@ -31,7 +31,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 TAB = "\t"
 TREE = "phylotree-fu-rcrs@1.2"  # PhyloTree 17 Forensic Update 1.2 (HaploGrep3 default)
 # Below this fraction of the mtDNA covered the haplogroup is low confidence. Set on the tuning half of the 1000 Genomes
@@ -78,11 +78,35 @@ def mt_contig(bam):
     raise SystemExit("no mitochondrial contig (MT/chrM) in the BAM")
 
 
+MT_NAMES = ("MT", "chrM", "M", "chrMT", "NC_012920.1")
+
+
+def mt_reference(ref, contig, work):
+    """The reference to pile up against: itself if it names the mitochondrial genome as the BAM does, else its
+    mitochondrial sequence written under the BAM's name (a DRAGEN BAM says chrM, the workflow's reference MT)."""
+    fai = ref + ".fai"
+    if not os.path.exists(fai):
+        subprocess.run(["samtools", "faidx", ref], check=True)
+    names = [ln.split("\t", 1)[0] for ln in open(fai)]
+    if contig in names:
+        return ref
+    mt = [n for n in names if n in MT_NAMES]
+    if not mt:
+        raise SystemExit("no mitochondrial sequence (MT/chrM) in the reference")
+    seq = subprocess.run(["samtools", "faidx", ref, mt[0]], capture_output=True, text=True, check=True).stdout
+    out = os.path.join(work, "mt.fa")
+    with open(out, "w") as f:
+        f.write(">" + contig + "\n" + seq.split("\n", 1)[1])
+    subprocess.run(["samtools", "faidx", out], check=True)
+    return out
+
+
 def pileup(bam, ref, contig, min_mapq, min_bq):
     """Per position: depth, base counts by strand, indel counts by strand (allele as VCF ref/alt)."""
     cmd = ["samtools", "mpileup", "-r", contig, "-f", ref, "-q", str(min_mapq), "-Q", str(min_bq), "-B", "-d", "0",
            "-a", bam]
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    err = tempfile.TemporaryFile(mode="w+")  # not a pipe: samtools warnings must never block its output
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True)
     for line in p.stdout:
         t = line.rstrip("\n").split("\t")
         pos, rb, depth, s = int(t[1]), t[2].upper(), int(t[3]), t[4] if len(t) > 4 else ""
@@ -118,7 +142,8 @@ def pileup(bam, ref, contig, min_mapq, min_bq):
         yield pos, rb, depth, counts, indels
     p.wait()
     if p.returncode:
-        raise SystemExit("samtools mpileup failed: " + p.stderr.read()[:500])
+        err.seek(0)
+        raise SystemExit("samtools mpileup failed: " + err.read()[:500])
 
 
 def ranges(covered):
@@ -237,11 +262,13 @@ def main(argv=None):
     ap.add_argument("--sample", default="sample")
     a = ap.parse_args(argv)
     contig = mt_contig(a.bam)
+    work = tempfile.mkdtemp(prefix="wes_mito_")
+    ref = mt_reference(a.reference, contig, work)
     gn = load_vcf_mt(a.gnomad_mt, {"AF_hom", "AF_het", "max_hl", "hap_defining_variant", "common_low_heteroplasmy",
                                   "mitotip_trna_prediction", "pon_mt_trna_prediction", "filters"})
     cv = load_vcf_mt(a.clinvar, {"CLNSIG", "CLNREVSTAT", "CLNDN"})
     depths, rows, pgx_depth, covered, majority = [], [], {}, [], []
-    for pos, rb, depth, counts, indels in pileup(a.bam, a.reference, contig, a.min_mapq, a.min_bq):
+    for pos, rb, depth, counts, indels in pileup(a.bam, ref, contig, a.min_mapq, a.min_bq):
         depths.append(depth)
         if depth >= a.min_depth_hom and "N" not in rb:  # consensus for the haplogroup: majority allele (> 50 %)
             covered.append(pos)
@@ -305,6 +332,7 @@ def main(argv=None):
     with open(a.json, "w") as f:
         json.dump(summary, f, indent=1)
     print(json.dumps(summary), file=sys.stderr)
+    shutil.rmtree(work, ignore_errors=True)
 
 
 if __name__ == "__main__":

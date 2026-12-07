@@ -38,6 +38,7 @@ an analysis (and [`COMPONENTS.md`](COMPONENTS.md) with it). Agreed 2026-11-28.
 | 17 | Mobile-element insertions in coding exons | Alu, L1 and SVA insertions into exons (a known cause of e.g. BRCA2, NF1 and CLCN5 disease) from clipped reads with a mobile-element consensus, which neither the variant caller nor Manta reports | GIAB HG002 v5.0q insertions classified by sequence against Dfam consensus sequences (tuning) and HG005's assembly (held out); recall and precision near the targets; time and memory | done (0.36), README section 7 |
 | 18 | Report fixes from the first laboratory run | Low-confidence calls no longer ranked first; a carrier with a second allele that only the automated rules rate P/LP is flagged as possibly two-hit | Published-patient ranking benchmark rerun (held out); the 12 laboratory exomes | done (0.35.2), README section 7 |
 | 19 | Mosaic panel of normals for the laboratory's kit (Twist Exome 2.5) | The good lab exomes give 20-150 possible mosaic calls each with the GIAB (IDT) panel of normals, most of them recurrent artefacts of the kit; a panel built from the laboratory's own exomes (leave-one-out for evaluation), and `wes_mosaic` reading DRAGEN BAMs (chr names) directly | Calls per pure laboratory exome with the IDT panel against the Twist panel; recall on read mixtures of two unrelated laboratory exomes (minor sample's private rare heterozygous SNVs; tuning pairs from L1-L6, held out from L7-L12) and the share of truth sites a panel would remove; the panel's minimum exome count chosen on tuning by a rule fixed beforehand; time and memory | done (0.37; >= 2 of 11 exomes, chosen after the mixtures, disclosed: the rule fixed beforehand picked 5; 2-5 fold fewer calls than the IDT panel alone on held-out exomes, no found mixture variant lost), README sections 4g and 7 |
+| 20 | Every read-based tool on DRAGEN BAMs as they are | The laboratory's BAM tools ran on renamed copies of the DRAGEN BAMs (chr1 -> 1), which were deleted for disk space, so no lab sample can be rerun from its reads; each tool reads the linked BAM with chr names directly, and the README stops listing tools that need renamed copies | Every BAM job of a laboratory exome rerun in Galaxy on the DRAGEN BAM against the earlier run on the renamed copy: identical outputs (after the chromosome names), or each difference explained and fixed; time and memory | done (0.38; wes_mito 0.2.1 hung on chrM BAMs and was fixed, identical on all 12 exomes; mosdepth needs chr-named BEDs; Manta needs the hs38DH reference (downloaded, 3.3 GB); every other tool unchanged on L3), README sections 3 and 7 |
 
 Not planned: polygenic risk scores (an exome lacks the genome-wide variants they need), OMIM and HGMD (licences),
 MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration).
@@ -46,7 +47,8 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.37 | Mosaic panel of normals for the laboratory's Twist kit; `wes_mosaic` reads DRAGEN BAMs | (this PR) |
+| 0.38 | Read-based tools on DRAGEN BAMs as they are (`wes_mito` 0.2.1, Manta with hs38DH) | (this PR) |
+| 0.37 | Mosaic panel of normals for the laboratory's Twist kit; `wes_mosaic` reads DRAGEN BAMs | #119 |
 | 0.36 | Mobile-element insertions near coding exons (`wes_mei`) | #118 |
 | 0.35.2 | Report fixes from the first laboratory run (ranking, possible two-hit carriers) | #116 |
 | 0.34 | Structural variants from split and discordant reads (`wes_manta`, `wes_sv`) | #107 |
