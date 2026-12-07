@@ -920,7 +920,7 @@ steps:
       Possible mosaic SNVs (1-25 % allele fraction) in the coding exons, which the germline caller misses (local tool
       tools/wes_mosaic).
     tool_id: wes_mosaic
-    tool_version: 0.1.0+galaxy1
+    tool_version: 0.2.0+galaxy0
     position: {left: 1340, top: 1780}
     in:
       bam: mark_duplicates/outFile

@@ -56,4 +56,23 @@ def test_panel_of_normals():
     pon.main(["--min-samples", "2", out] + scans)
     body = [line.split("\t") for line in open(out) if not line.startswith("#")]
     assert [(t[0], t[1], t[7].strip()) for t in body] == [("1", "10", "PON_N=3"), ("2", "5", "PON_N=2")]
-    assert mos.load_germline(out) == {("1", 10), ("2", 5)}, "the tool reads the panel like a VCF"
+    got = mos.load_germline(out)
+    assert {("1", 10), ("2", 5)} <= got and ("1", 20) not in got, "the tool reads the panel like a VCF"
+    assert ("chr1", 10) in got, "and matches either chromosome naming"
+    # another panel merged in (chr names normalised), scans' counts kept where both have the site
+    giab = os.path.join(d, "giab.vcf")
+    with open(giab, "w") as f:
+        f.write("##fileformat=VCFv4.2\n#CHROM\tPOS\n1\t10\t.\nchr4\t9\t.\n")
+    pon.main(["--min-samples", "2", "--add", giab, out] + scans)
+    body = [line.split("\t") for line in open(out) if not line.startswith("#")]
+    assert [(t[0], t[1], t[7].strip()) for t in body] == [("1", "10", "PON_N=3"), ("2", "5", "PON_N=2"),
+                                                           ("4", "9", "PON_N=.")]
+
+
+def test_chromosome_names():
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "g.vcf")
+    with open(p, "w") as f:
+        f.write("##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\n" "chr7\t100\t.\tA\tG\nchrM\t50\t.\tC\tT\nX\t9\t.\tG\tA\n")
+    got = mos.load_germline(p)
+    assert {("7", 100), ("chr7", 100), ("MT", 50), ("chrM", 50), ("X", 9), ("chrX", 9)} <= got

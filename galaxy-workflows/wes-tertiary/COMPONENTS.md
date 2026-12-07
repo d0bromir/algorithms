@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.36 (2026-12-06). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.37 (2026-12-07). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.36 (2026-12-06). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.37 | 2026-12-07 | Mosaic panel of normals for the laboratory's kit: sites with candidates in >= 2 of its 11 unrelated Twist Exome 2.5 exomes plus the GIAB panel (50,025 sites); `wes_mosaic` 0.2.0 reads BAMs with `chr` names (DRAGEN) directly and keeps OpenBLAS to one thread | Mosaic variants |
 | release 0.36 | 2026-12-06 | Mobile-element insertions (Alu, LINE-1, SVA, HERV-K) in or next to coding exons from clipped reads and their mates, named by Dfam 4.0 consensus k-mers (local tool `wes_mei`: genes, gnomAD-SV v4.1 INS:ME frequency, optional kit reference); report 0.36.0 | Mobile-element insertions |
 | release 0.35.2 | 2026-12-06 | Report 0.35.0: low-confidence calls count their probability times 0.3 in the gene ranking (a homopolymer artefact was ranked first in 4 of 12 laboratory exomes); a ClinVar P/LP carrier allele with a second allele in the same recessive gene that only the automated rules rate P/LP is reported for review as possibly two disease-causing alleles, not as carrier status | Published patients held out (1,434): first 92.0 % → 92.1 %; 12 laboratory exomes |
 | release 0.35.1 | 2026-12-05 | Fixes found on the first laboratory run: runs of homozygosity on autosomes 1-22 only (bcftools roh 1.24 crashed on male VCFs with haploid chrX/chrY genotypes, as DRAGEN 4.2 writes them, so the report of every such male sample stopped); the report names the VCF's sample, not the workflow's dataset label, and the SMN1 screening sentence reads "SMN1 2 copies; SMN2 1 copies" instead of "2 copies; SMN2 1 copies of SMN1" (report 0.34.1); `wes_identity` 0.1.1 estimates nothing from fewer than 500 sites (a 6× exome was called contaminated from 7) | 12 laboratory exomes (Twist Exome 2.5, DRAGEN 4.2.11): the 6 male samples failed before, pass after |
@@ -89,7 +90,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_hla` | 0.2.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.14 (KIR ligands 0.16) |
 | `wes_yhaplo` | 0.1.0 | yleaf 4.1.7, samtools 1.22, python 3.12 | Yleaf: GPL-3.0 | 0.15 |
 | `wes_kir` | 0.1.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.16 |
-| `wes_mosaic` | 0.1.0 | bcftools 1.22, samtools 1.22, python 3.12 | this repository | 0.19 |
+| `wes_mosaic` | 0.2.0 | bcftools 1.22, samtools 1.22, python 3.12 | this repository | 0.37 |
 | `wes_repeats` | 0.1.0 | expansionhunter 5.0.0, samtools 1.22, python 3.12 | ExpansionHunter: Apache-2.0; repeats from gnomAD v3.1.3 (CC0), ranges from STRchive (MIT), `data/build_repeat_loci.py` | 0.25 |
 | `wes_identity` | 0.1.1 | samtools 1.22, python 3.12 | this repository; sites from gnomAD v4.1 (CC0) | 0.24 |
 | `wes_cyp2d6` | 0.1.0 | samtools 1.22, python 3.12 | this repository; paralogous sites from Cyrius v1.1.1 (Apache-2.0) | 0.22 |
@@ -159,7 +160,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `smn_kit.tsv` (laboratory's own) | `wes_smn.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | SMN1/SMN2 calibration | 0.27 |
 | `tools/wes_smn/data/smn_sites.tsv`, `smn_exons.tsv`, `control_exons.bed` | SMNCopyNumberCaller `data/SMN_SNP_38.txt` (Illumina), Ensembl canonical CDS, GRCh38 segmental duplications; `data/build_smn_data.py` | Apache-2.0 (sites) | SMN1/SMN2 sites and exons | 0.27 |
 | `cyp2d6_kit.tsv` (laboratory's own) | `wes_cyp2d6.py --build-reference` on ≥ 15 of the laboratory's exomes of one capture kit | laboratory data | CYP2D6 calibration | 0.22 |
-| `mosaic_pon.vcf` (laboratory's own) | `wes_mosaic --all` scans of the laboratory's unrelated exomes, `data/build_mosaic_pon.py` | laboratory data | mosaic artefact sites | 0.19 |
+| `mosaic_pon.vcf` (laboratory's own) | `wes_mosaic --all` scans of the laboratory's unrelated exomes, `data/build_mosaic_pon.py --min-samples 2`, merged with the GIAB panel (for the Twist Exome 2.5 exomes of run 261008: 11 exomes, 50,025 sites; README section 7) | laboratory data | mosaic artefact sites | 0.19, 0.37 |
 | `gnomad.v3.1.chrM.vcf.gz` | gnomAD v3.1 chrM | CC0 | mtDNA frequencies | 0.11 |
 | `gnomad_exome_coverage.tsv`, `gnomad_pext.tsv` | gnomAD v4.0 coverage, GTEx v10 pext; `data/build_gnomad_sites.py` (needs `--regions`) | CC0 | PM2 gate, pext | 0.12 |
 | `carrier_genes.tsv` | ClinVar × gnomAD v4.1 × gene-disease table × ClinGen actionability; `data/build_carrier_genes.py` (needs `--regions`) | as its sources | couple screening | 0.13 |
