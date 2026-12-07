@@ -34,6 +34,8 @@
 #   --configure             "local-tools": write a missing local_tool_conf.xml and add the report tools to the
 #                           HTML allowlist; without it the Galaxy configuration is only checked, never changed
 #   --dry-run               print the commands that change something instead of running them
+#   --dragen-reference      "data": also download the hg38 analysis set the DRAGEN BAMs are aligned to (1000 Genomes
+#                           GRCh38_full_analysis_set_plus_decoy_hla, 3.3 GB), needed only by Manta on DRAGEN BAMs
 #
 # The Galaxy admin API key is read from $GALAXY_API_KEY or ~/.galaxy_admin_key, and handed to the Python helper in
 # its environment, never on a command line. Every stage can be re-run: what is already in place is left alone.
@@ -55,6 +57,7 @@ USE_CONDA=0
 UPDATE=0
 CONFIGURE=0
 DRY=0
+DRAGEN_REF=0
 VENV="${VENV:-$HOME/wes-venv}"
 PREFIX="${PREFIX:-$HOME/wes-env}"
 LOCAL_TOOL_IDS=(wes_clinical_report spliceai_score pharmcat_pgx wes_cnv wes_mito wes_couple wes_hla wes_yhaplo wes_kir wes_mosaic wes_cyp2d6 wes_identity wes_repeats wes_smn wes_hba wes_paralog wes_pms2 wes_strc wes_ncf1 wes_manta wes_sv wes_mei)
@@ -82,6 +85,7 @@ while (($#)); do
         --update) UPDATE=1; shift ;;
         --configure) CONFIGURE=1; shift ;;
         --dry-run) DRY=1; shift ;;
+        --dragen-reference) DRAGEN_REF=1; shift ;;
         -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         all) STAGES+=(system venv tools local-tools workflows data upload); shift ;;
         check|system|venv|tools|local-tools|workflows|data|upload) STAGES+=("$1"); shift ;;
@@ -351,6 +355,13 @@ stage_data() {
     fetch https://ftp.ebi.ac.uk/pub/databases/ipd/kir/kir.dat kir.dat
     local kir_v; kir_v="$(grep -m1 -o 'IPD-KIR Release Version [0-9.]*' kir.dat | cut -d' ' -f4 || true)"
     manifest kir.dat txt "https://ftp.ebi.ac.uk/pub/databases/ipd/kir/ (IPD-KIR ${kir_v:-release unknown}, CC BY-ND 4.0; KIR typing with wes_kir)"
+    if ((DRAGEN_REF)); then  # Manta needs every contig of the BAM in its reference (README section 3)
+        local K="https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/GRCh38_reference_genome"
+        local HS="GRCh38_full_analysis_set_plus_decoy_hla.fa"
+        fetch "$K/$HS" "$HS"
+        fetch "$K/$HS.fai" "$HS.fai"
+        manifest "$HS" fasta "$K/ (1000 Genomes hs38DH: GRCh38 + alternative haplotypes, decoys, HLA; the contigs of DRAGEN hg38 BAMs; Manta on DRAGEN BAMs)"
+    fi
     if [[ ! -s panelapp_panels.tsv ]]; then
         echo "  panelapp_panels.tsv <- PanelApp Genomics England + Australia (about 20 min at 1 request/s)"
         python3 "$HERE/data/build_panelapp.py" panelapp_panels.tsv.tmp && mv panelapp_panels.tsv.tmp panelapp_panels.tsv

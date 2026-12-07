@@ -25,7 +25,7 @@ Release 0.38 (2026-12-07). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
-| release 0.38 | 2026-12-07 | Read-based tools on DRAGEN BAMs as they are (chr names, 3,366 contigs, duplicates marked): `wes_mito` 0.2.1 (mitochondrial sequence written under the BAM's name; samtools stderr no longer a pipe, which hung on chrM BAMs); mosdepth with chr-named BEDs; all other tools checked unchanged on a laboratory exome | Mitochondrial DNA; every read-based analysis |
+| release 0.38 | 2026-12-07 | Read-based tools on DRAGEN BAMs as they are (chr names, 3,366 contigs, duplicates marked): `wes_mito` 0.2.1 (mitochondrial sequence written under the BAM's name; samtools stderr no longer a pipe, which hung on chrM BAMs); mosdepth with chr-named BEDs; Manta with the 1000 Genomes hs38DH reference; all other tools checked unchanged on a laboratory exome | Mitochondrial DNA; every read-based analysis |
 | release 0.37 | 2026-12-07 | Mosaic panel of normals for the laboratory's kit: sites with candidates in >= 2 of its 11 unrelated Twist Exome 2.5 exomes plus the GIAB panel (50,025 sites); `wes_mosaic` 0.2.0 reads BAMs with `chr` names (DRAGEN) directly and keeps OpenBLAS to one thread | Mosaic variants |
 | release 0.36 | 2026-12-06 | Mobile-element insertions (Alu, LINE-1, SVA, HERV-K) in or next to coding exons from clipped reads and their mates, named by Dfam 4.0 consensus k-mers (local tool `wes_mei`: genes, gnomAD-SV v4.1 INS:ME frequency, optional kit reference); report 0.36.0 | Mobile-element insertions |
 | release 0.35.2 | 2026-12-06 | Report 0.35.0: low-confidence calls count their probability times 0.3 in the gene ranking (a homopolymer artefact was ranked first in 4 of 12 laboratory exomes); a ClinVar P/LP carrier allele with a second allele in the same recessive gene that only the automated rules rate P/LP is reported for review as possibly two disease-causing alleles, not as carrier status | Published patients held out (1,434): first 92.0 % → 92.1 %; 12 laboratory exomes |
@@ -86,7 +86,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.3.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
-| `wes_mito` | 0.2.0 | python 3.12, samtools 1.22, haplogrep3 3.2.2 | HaploGrep3: MIT | 0.11 (haplogroup 0.15) |
+| `wes_mito` | 0.2.1 | python 3.12, samtools 1.22, haplogrep3 3.2.2 | HaploGrep3: MIT | 0.11 (haplogroup 0.15, DRAGEN BAMs 0.38) |
 | `wes_couple` | 0.2.0 | python 3.12 | this repository | 0.13 (0.2.0: 0.29) |
 | `wes_hla` | 0.2.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.14 (KIR ligands 0.16) |
 | `wes_yhaplo` | 0.1.0 | yleaf 4.1.7, samtools 1.22, python 3.12 | Yleaf: GPL-3.0 | 0.15 |
@@ -161,6 +161,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `smn_kit.tsv` (laboratory's own) | `wes_smn.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | SMN1/SMN2 calibration | 0.27 |
 | `tools/wes_smn/data/smn_sites.tsv`, `smn_exons.tsv`, `control_exons.bed` | SMNCopyNumberCaller `data/SMN_SNP_38.txt` (Illumina), Ensembl canonical CDS, GRCh38 segmental duplications; `data/build_smn_data.py` | Apache-2.0 (sites) | SMN1/SMN2 sites and exons | 0.27 |
 | `cyp2d6_kit.tsv` (laboratory's own) | `wes_cyp2d6.py --build-reference` on ≥ 15 of the laboratory's exomes of one capture kit | laboratory data | CYP2D6 calibration | 0.22 |
+| `GRCh38_full_analysis_set_plus_decoy_hla.fa` (optional, `install.sh data --dragen-reference`) | 1000 Genomes `technical/reference/GRCh38_reference_genome` (3.3 GB; the contigs of DRAGEN hg38 BAMs) | public | reference for Manta on DRAGEN BAMs | 0.38 |
 | `mosaic_pon.vcf` (laboratory's own) | `wes_mosaic --all` scans of the laboratory's unrelated exomes, `data/build_mosaic_pon.py --min-samples 2`, merged with the GIAB panel (for the Twist Exome 2.5 exomes of run 261008: 11 exomes, 50,025 sites; README section 7) | laboratory data | mosaic artefact sites | 0.19, 0.37 |
 | `gnomad.v3.1.chrM.vcf.gz` | gnomAD v3.1 chrM | CC0 | mtDNA frequencies | 0.11 |
 | `gnomad_exome_coverage.tsv`, `gnomad_pext.tsv` | gnomAD v4.0 coverage, GTEx v10 pext; `data/build_gnomad_sites.py` (needs `--regions`) | CC0 | PM2 gate, pext | 0.12 |

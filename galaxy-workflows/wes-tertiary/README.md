@@ -365,8 +365,10 @@ outputs: BAM with `.bai`, hard-filtered VCF and gVCF, SV VCF and QC metrics.
     wes_strc, wes_ncf1 and wes_mosaic (0.2.0), with the workflow's Ensembl-named reference and BEDs.
   - **mosdepth** (a Tool Shed tool) matches region names literally: give it `chr`-named copies of the target and
     coding-exon BEDs (`awk 'BEGIN{OFS="\t"} {$1 = ($1 == "MT" ? "chrM" : "chr" $1); print}'`).
-  - **Manta** needs a reference with every contig of the BAM, so it cannot run on a DRAGEN BAM with the workflow's
-    reference.
+  - **Manta** needs a reference with every contig of the BAM: for DRAGEN hg38 BAMs that is the 1000 Genomes
+    analysis set with decoys and HLA (`GRCh38_full_analysis_set_plus_decoy_hla.fa`, 3.3 GB; `install.sh data
+    --dragen-reference`). Link it into a data library (*link to files*) rather than uploading a copy, and give it
+    to wes_manta as the reference. wes_sv reads Manta's `chr` names as Ensembl names.
 - **Variants (VCF).** The VCF workflow uses Ensembl names (`1`, `MT`), so rename DRAGEN's VCF and the kit's target
   BED first, keeping the primary chromosomes:
   ```
@@ -2119,12 +2121,25 @@ and the dataset name. Galaxy on this server records run time but not memory.
 | wes_kir | the same 7 genes present and 10 absent, the same alleles; read support of 4 genes higher (KIR2DL1 22 → 60, KIR2DS4 35 → 60) | 10 → 19 s |
 | wes_repeats | JPH3 15/16 → 16/16 and TBP 29/36 → 29/34 (screened, all normal), GLS 14/15 → 15/15 (sizes only); 7 loci the report lists as not assessable changed | 14 → 18 s |
 | mosdepth (targets, coding exons) | with `chr`-named BEDs: per-target and per-exon depth and thresholds identical; total and X/Y region means identical (the report's inputs); the whole-genome total now includes the alternative contigs | 47 → 69-72 s |
-| Manta | fails: the reference lacks the BAM's `chr1` and the 3,340 other non-primary contigs | 79 s → error |
+| Manta with the workflow's reference | fails: the reference lacks the BAM's `chr1` and the 3,340 other non-primary contigs | 79 s → error |
+| Manta with the hs38DH reference, then wes_sv | all 176 calls near targets found again at the same positions, all 112 kept calls kept, the same 2 of interest; 9 new calls, none of interest (below) | Manta 79 → 122 s; wes_sv 7 s |
 
 The differences in wes_hla, wes_kir, wes_repeats and wes_yhaplo come from the reads, not the names. The renamed
 copies had duplicates removed (69 % of the reads on chr21 are marked duplicates), while the DRAGEN BAM keeps them
 marked, like the workflow's own BAMs, on which these tools were validated. No reported genotype, lineage or copy
 number changed.
+
+**Manta on the DRAGEN BAM.** DRAGEN's reference is the 1000 Genomes hs38DH analysis set: its 3,366 contigs match
+the BAM header exactly (names, lengths and order). It was downloaded from the project's S3 mirror (the EBI FTP
+gave 150 KB/s), checked against the published index, and linked into Galaxy without a copy. Manta then found 242
+calls in place of 230. The 9 new calls near the targets:
+- 4 are breakends whose mate is a decoy contig, which the renamed copy did not have. All are classed as no coding
+  exon, and one was not kept.
+- 5 are 96-200 bp insertions and deletions at FOXO6, GATD1, ESPL1, KRTAP4-7 and one place without a gene. They are
+  classed as common, low confidence or no coding exon, and the duplicate reads add support to them.
+
+The calls the report shows as of interest did not change. DRAGEN's own SV caller was not used instead: on L3 it gave
+171 calls near the targets and 7 of interest against Manta's 176 and 2, and it was never validated here.
 
 **wes_mito 0.2.1**: with a BAM naming the mitochondrial genome `chrM` and a reference naming it `MT`, samtools
 wrote a warning for every position to its error stream. wes_mito read only the output stream, so the pipe filled
