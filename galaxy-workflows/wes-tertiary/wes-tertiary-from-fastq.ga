@@ -1941,7 +1941,7 @@
             "annotation": "Mitochondrial DNA variants and heteroplasmy from the off-target chrM reads, and the mtDNA haplogroup with HaploGrep3 (local tool tools/wes_mito).",
             "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null, \"bam\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"clinvar\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gnomad_mt\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"haplogroup\": \"true\", \"min_alt\": \"\\\"3\\\"\", \"min_depth\": \"\\\"20\\\"\", \"min_depth_hom\": \"\\\"5\\\"\", \"min_hl\": \"\\\"0.1\\\"\", \"reference\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\"}",
             "tool_id": "wes_mito",
-            "tool_version": "0.2.0+galaxy1",
+            "tool_version": "0.2.1+galaxy0",
             "position": {
                 "top": 820,
                 "left": 1340

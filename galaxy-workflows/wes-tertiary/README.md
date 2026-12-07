@@ -358,8 +358,15 @@ outputs: BAM with `.bai`, hard-filtered VCF and gVCF, SV VCF and QC metrics.
   - A 13 GB BAM takes about 12 min, because Galaxy reads it once, and no space is used on the system disk.
   - Galaxy keeps no index for such a BAM, so the read-based tools (+galaxy1) use the `.bai` beside it, or index the
     BAM in the job if there is none.
-  - DRAGEN BAMs name chromosomes `chr1`…; wes_hla, wes_identity, wes_repeats, wes_smn, wes_hba and wes_cyp2d6
-    handle that, and so does wes_mosaic (0.2.0). wes_mito and wes_kir do not yet.
+  - DRAGEN BAMs name chromosomes `chr1`…`chrM` and carry the full hg38 analysis set (3,366 contigs: alternative
+    haplotypes, decoys, HLA alleles); duplicates are marked, not removed, as in the workflow's own BAMs. Every
+    read-based tool reads them as they are (README section 7, *Read-based tools on DRAGEN BAMs*): wes_mito (0.2.1),
+    wes_yhaplo, wes_hla, wes_kir, wes_identity, wes_repeats, wes_smn, wes_hba, wes_cyp2d6, wes_paralog, wes_pms2,
+    wes_strc, wes_ncf1 and wes_mosaic (0.2.0), with the workflow's Ensembl-named reference and BEDs.
+  - **mosdepth** (a Tool Shed tool) matches region names literally: give it `chr`-named copies of the target and
+    coding-exon BEDs (`awk 'BEGIN{OFS="\t"} {$1 = ($1 == "MT" ? "chrM" : "chr" $1); print}'`).
+  - **Manta** needs a reference with every contig of the BAM, so it cannot run on a DRAGEN BAM with the workflow's
+    reference.
 - **Variants (VCF).** The VCF workflow uses Ensembl names (`1`, `MT`), so rename DRAGEN's VCF and the kit's target
   BED first, keeping the primary chromosomes:
   ```
@@ -2090,6 +2097,42 @@ calling never uses it. Four scans in parallel, each running 16 chromosomes at a 
   candidates in exactly 2 of the 11 exomes, so the leave-one-out panel built from the other 10 cannot drop them.
   The production panel, built from all 11, drops these sites for later patients. The other 3 are at sites seen in
   1 exome only.
+
+### Read-based tools on DRAGEN BAMs (wes_mito 0.2.1, release 0.38)
+
+**Why**: the laboratory's first run gave the read-based tools copies of the DRAGEN BAMs with Ensembl chromosome
+names. To make those copies, duplicates were removed and only the primary chromosomes kept. The copies were then
+deleted for disk space. **Test**: every read-based job of laboratory exome L3 (Twist Exome 2.5, about 120× on the
+targets) was rerun in Galaxy on the linked DRAGEN BAM as it is, with the same tool versions and inputs. Each output
+was compared with the earlier run's, after mapping `chr1` to `1` and `chrM` to `MT` and ignoring run times, paths
+and the dataset name. Galaxy on this server records run time but not memory.
+
+| Tool | Result on the DRAGEN BAM | Time: renamed copy → DRAGEN BAM |
+|---|---|---|
+| wes_cyp2d6, wes_smn, wes_hba, wes_pms2, wes_strc, wes_ncf1 | identical | 5-34 s → 6-112 s |
+| wes_paralog | identical (run time only) | 7 → 10 s |
+| wes_identity | identical fingerprint and estimates | 10 → 18 s |
+| wes_mito 0.2.0 | **hung**; fixed in 0.2.1 (below) | 24 s → stopped after 7.5 h |
+| wes_mito 0.2.1 | identical calls and summary | 24 → 24 s |
+| wes_yhaplo | same Y lineage; Y/X read ratio 0.27 → 0.20 (duplicates and the extra contigs counted) | 15 → 15 s |
+| wes_hla | the same alleles at all 11 loci; read support of 3 genes higher (DQA1, DQB1; DRB1 from 22-23 to 60, low to high confidence) | 245 → 772 s |
+| wes_kir | the same 7 genes present and 10 absent, the same alleles; read support of 4 genes higher (KIR2DL1 22 → 60, KIR2DS4 35 → 60) | 10 → 19 s |
+| wes_repeats | JPH3 15/16 → 16/16 and TBP 29/36 → 29/34 (screened, all normal), GLS 14/15 → 15/15 (sizes only); 7 loci the report lists as not assessable changed | 14 → 18 s |
+| mosdepth (targets, coding exons) | with `chr`-named BEDs: per-target and per-exon depth and thresholds identical; total and X/Y region means identical (the report's inputs); the whole-genome total now includes the alternative contigs | 47 → 69-72 s |
+| Manta | fails: the reference lacks the BAM's `chr1` and the 3,340 other non-primary contigs | 79 s → error |
+
+The differences in wes_hla, wes_kir, wes_repeats and wes_yhaplo come from the reads, not the names. The renamed
+copies had duplicates removed (69 % of the reads on chr21 are marked duplicates), while the DRAGEN BAM keeps them
+marked, like the workflow's own BAMs, on which these tools were validated. No reported genotype, lineage or copy
+number changed.
+
+**wes_mito 0.2.1**: with a BAM naming the mitochondrial genome `chrM` and a reference naming it `MT`, samtools
+wrote a warning for every position to its error stream. wes_mito read only the output stream, so the pipe filled
+and both processes waited on each other forever. Two changes fix it:
+- The tool writes the reference's mitochondrial sequence under the BAM's name (16.6 kb, in the job's directory).
+- samtools' error stream goes to a file instead of a pipe.
+
+A Galaxy test runs the tool on the test reads with the contig renamed to `chrM`.
 
 ### CYP21A2 and GBA1 pseudogene alleles (wes_paralog 0.1.0, report 0.29.0)
 

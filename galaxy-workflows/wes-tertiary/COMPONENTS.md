@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.37 (2026-12-07). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.38 (2026-12-07). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.37 (2026-12-07). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.38 | 2026-12-07 | Read-based tools on DRAGEN BAMs as they are (chr names, 3,366 contigs, duplicates marked): `wes_mito` 0.2.1 (mitochondrial sequence written under the BAM's name; samtools stderr no longer a pipe, which hung on chrM BAMs); mosdepth with chr-named BEDs; all other tools checked unchanged on a laboratory exome | Mitochondrial DNA; every read-based analysis |
 | release 0.37 | 2026-12-07 | Mosaic panel of normals for the laboratory's kit: sites with candidates in >= 2 of its 11 unrelated Twist Exome 2.5 exomes plus the GIAB panel (50,025 sites); `wes_mosaic` 0.2.0 reads BAMs with `chr` names (DRAGEN) directly and keeps OpenBLAS to one thread | Mosaic variants |
 | release 0.36 | 2026-12-06 | Mobile-element insertions (Alu, LINE-1, SVA, HERV-K) in or next to coding exons from clipped reads and their mates, named by Dfam 4.0 consensus k-mers (local tool `wes_mei`: genes, gnomAD-SV v4.1 INS:ME frequency, optional kit reference); report 0.36.0 | Mobile-element insertions |
 | release 0.35.2 | 2026-12-06 | Report 0.35.0: low-confidence calls count their probability times 0.3 in the gene ranking (a homopolymer artefact was ranked first in 4 of 12 laboratory exomes); a ClinVar P/LP carrier allele with a second allele in the same recessive gene that only the automated rules rate P/LP is reported for review as possibly two disease-causing alleles, not as carrier status | Published patients held out (1,434): first 92.0 % → 92.1 %; 12 laboratory exomes |

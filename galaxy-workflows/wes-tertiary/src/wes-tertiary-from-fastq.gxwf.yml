@@ -881,7 +881,7 @@ steps:
       Mitochondrial DNA variants and heteroplasmy from the off-target chrM reads, and the mtDNA haplogroup with
       HaploGrep3 (local tool tools/wes_mito).
     tool_id: wes_mito
-    tool_version: 0.2.0+galaxy1
+    tool_version: 0.2.1+galaxy0
     position: {left: 1340, top: 820}
     in:
       bam: mark_duplicates/outFile
