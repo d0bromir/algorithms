@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.38 (2026-12-07). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.39 (2026-12-08). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.38 (2026-12-07). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.39 | 2026-12-08 | One command for a whole DRAGEN sequencing run (`run_dragen.py`): renamed VCFs, linked BAMs, the read-based tools, leave-one-out laboratory references (kit references, SV and MEI kits, CNV panel, mosaic panel of normals, artefact list), the VCF workflow with every input, reports collected; re-runnable from its state file | One command for a DRAGEN run (run 261008 against the hand-run release 0.37) |
 | release 0.38 | 2026-12-07 | Read-based tools on DRAGEN BAMs as they are (chr names, 3,366 contigs, duplicates marked): `wes_mito` 0.2.1 (mitochondrial sequence written under the BAM's name; samtools stderr no longer a pipe, which hung on chrM BAMs); mosdepth with chr-named BEDs; Manta with the 1000 Genomes hs38DH reference; all other tools checked unchanged on a laboratory exome | Mitochondrial DNA; every read-based analysis |
 | release 0.37 | 2026-12-07 | Mosaic panel of normals for the laboratory's kit: sites with candidates in >= 2 of its 11 unrelated Twist Exome 2.5 exomes plus the GIAB panel (50,025 sites); `wes_mosaic` 0.2.0 reads BAMs with `chr` names (DRAGEN) directly and keeps OpenBLAS to one thread | Mosaic variants |
 | release 0.36 | 2026-12-06 | Mobile-element insertions (Alu, LINE-1, SVA, HERV-K) in or next to coding exons from clipped reads and their mates, named by Dfam 4.0 consensus k-mers (local tool `wes_mei`: genes, gnomAD-SV v4.1 INS:ME frequency, optional kit reference); report 0.36.0 | Mobile-element insertions |
@@ -61,8 +62,8 @@ Used by the data scripts (`data/`), not by Galaxy jobs (those get their own Cond
 | bcftools, samtools, tabix/bgzip (htslib) | 1.21 (apt) | MIT/Expat | `system` (apt, or Conda with `--conda`) |
 | bedtools | 2.31.1 | MIT | `system` |
 | curl, gawk, python3 (+ venv) | distribution | various | `system` |
-| Ephemeris, BioBlend (Python) | 0.10.11, 1.9.0 | AFL-3.0, MIT | `venv` (`~/wes-venv`) |
-| minimap2 (to rebuild `tools/wes_paralog/data`, `tools/wes_pms2/data`, `tools/wes_strc/data` and `tools/wes_ncf1/data` and the validation truth) | 2.27 (apt) | MIT | apt, by hand; the `wes_pms2`, `wes_strc` and `wes_ncf1` tools themselves use minimap2 2.28 from bioconda, installed by Galaxy with the tool |
+| Ephemeris, BioBlend (Python; BioBlend also runs `run_dragen.py`) | 0.10.11, 1.9.0 | AFL-3.0, MIT | `venv` (`~/wes-venv`) |
+| minimap2 (the kit-reference builders of `wes_pms2`, `wes_strc` and `wes_ncf1` that `run_dragen.py` runs; to rebuild `tools/wes_paralog/data`, `tools/wes_pms2/data`, `tools/wes_strc/data` and `tools/wes_ncf1/data` and the validation truth) | 2.27 (apt) | MIT | `system` (since 0.39); the Galaxy tools themselves use minimap2 2.28 from bioconda, installed by Galaxy with the tool |
 | gxformat2 (Python, only to rebuild the `.ga` files with `build.py`) | 0.29.2 | AFL-3.0 | a throwaway venv |
 
 ## 3. Galaxy tools

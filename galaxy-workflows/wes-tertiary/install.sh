@@ -6,7 +6,7 @@
 #
 # Stages (run in the order given; "all" = system venv tools local-tools workflows data upload):
 #   check        report what is installed and what is missing; changes nothing
-#   system       command-line programs for the data scripts (bcftools, bedtools, samtools, tabix, curl, gawk,
+#   system       command-line programs for the data scripts (bcftools, bedtools, samtools, tabix, minimap2, curl, gawk,
 #                python3-venv) from apt, or into a conda environment with --conda
 #   venv         Python virtual environment with Ephemeris and BioBlend ($VENV)
 #   tools        Tool Shed repositories from tools.yml (Ephemeris shed-tools)
@@ -107,7 +107,7 @@ helper() {  # Python helper with the API key in its environment
     run env GALAXY_URL="$GALAXY_URL" "$VENV/bin/python" "$HERE/install/galaxy_setup.py" "$@"
 }
 
-PROGRAMS=(bcftools bedtools samtools tabix bgzip curl gawk python3)
+PROGRAMS=(bcftools bedtools samtools tabix bgzip minimap2 curl gawk python3)
 stage_check() {
     say "programs"
     local p
@@ -145,12 +145,12 @@ stage_system() {
         [[ -n "$c" ]] || die "--conda: no micromamba, mamba or conda on PATH"
         if [[ -d "$PREFIX/conda-meta" ]]; then echo "  $PREFIX exists"
         else run "$c" create -y -p "$PREFIX" -c conda-forge -c bioconda \
-                 "bcftools>=1.17" bedtools samtools htslib curl gawk python=3.12; fi
+                 "bcftools>=1.17" bedtools samtools htslib minimap2 curl gawk python=3.12; fi
         return
     fi
     have apt-get || die "no apt-get: use --conda, or install ${PROGRAMS[*]} with the system's package manager"
     local missing=() p
-    for p in bcftools bedtools samtools tabix curl gawk python3-venv ca-certificates; do
+    for p in bcftools bedtools samtools tabix minimap2 curl gawk python3-venv ca-certificates; do
         dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
     done
     if ((${#missing[@]} == 0)); then echo "  all present"; return; fi
