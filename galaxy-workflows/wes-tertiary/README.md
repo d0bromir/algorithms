@@ -380,6 +380,58 @@ outputs: BAM with `.bai`, hard-filtered VCF and gVCF, SV VCF and QC metrics.
   same capture kit (sections 4j, 4o, 4p). Until a Twist Exome 2.5 reference exists, they are reported as not counted
   (CYP2D6 as uncalibrated).
 
+**One command for a whole run: [`run_dragen.py`](run_dragen.py)** (release 0.39). It does all of the above for every
+exome of a DRAGEN run folder. It runs on the Galaxy server as a Galaxy admin: the API key comes from
+`~/.galaxy_admin_key` or `$GALAXY_API_KEY`. It needs the `install.sh` venv (BioBlend) and samtools, bcftools
+(>= 1.17) and minimap2 on the PATH.
+
+```
+~/wes-venv/bin/python run_dragen.py --run-dir /data/seqruns/<run>/Analysis/1/Data --name <run> \
+    --kit-bed twist_exome_2.5.bed --kit-name "Twist Exome 2.5" \
+    --reference-history "WES reference data release-2026-11-28" --reference-history "WES reference data release-2026-11" \
+    --hs38dh /data/galaxy/wes-ref/hs38DH/GRCh38_full_analysis_set_plus_decoy_hla.fa \
+    --prefix L --exclude 10 --work ~/runs/<run> [--phenotypes hpo.tsv] [--panel-dir DIR | --save-panel DIR]
+```
+
+It runs five steps; without arguments it runs all of them in order:
+
+- `prepare`: finds the samples (`<id>/enrich_seq/<id>.bam` with `<id>.hard-filtered.vcf.gz`).
+  - Renames each VCF to Ensembl names, keeps the primary chromosomes and their `##contig` lines, and renames its
+    sample to `<prefix><id>`.
+  - Writes the kit BED in Ensembl names, plus `chr`-named copies of it and of the coding exons for mosdepth.
+  - Makes one Galaxy history per sample and links the BAMs and hs38DH into a data library.
+- `reads`: the tools that need no laboratory reference:
+  - mosdepth over the targets and over the coding exons;
+  - `wes_mito`, `wes_yhaplo`, `wes_hla`, then `wes_kir`;
+  - `wes_repeats`, `wes_identity`;
+  - `wes_manta` with hs38DH;
+  - a first `wes_mei` pass.
+- `panels`: the laboratory references, built on the server with the tools' own builders:
+  - the seven kit references (`wes_cyp2d6`, `wes_smn`, `wes_hba`, `wes_paralog`, `wes_pms2`, `wes_strc`, `wes_ncf1`);
+  - the SV and MEI kit references;
+  - the CNV panel (per-target depths);
+  - the mosaic panel of normals: `wes_mosaic --all` scans, sites in >= 2 exomes, merged with the GIAB panel;
+  - the recurrent-artefact list, counted with the run's quality filter.
+
+  By default each sample gets panels built from the run's other exomes, leaving out `--exclude` samples
+  (leave-one-out, as validated in section 7). Use `--save-panel DIR` to build the panels from all of the run's
+  exomes, and `--panel-dir DIR` to use them for later runs of the same kit.
+- `analyse`: the kit tools, `wes_sv`, `wes_cnv`, `wes_mosaic` and `wes_mei` with those references, then the VCF
+  workflow with every result. The workflow's reference data are found by dataset name in the `--reference-history`
+  histories:
+  - Each input has a list of names in order of preference: the name `install.sh upload` gives the file, then older
+    names (for the missense scores `insilico_scores.hg38.bcf` with AlphaMissense, REVEL and CADD before
+    `alphamissense.hg38.bcf`).
+  - The first name found in any history is used; for that name, the histories are searched in the order given.
+  - `--ref ROLE=NAME` overrides a name.
+  - Each choice is logged in `WORK/references.tsv`.
+- `collect`: waits for the reports and downloads each report (HTML), its findings (TSV) and the plain-language
+  summary (text) into `WORK/results`.
+
+Every Galaxy job and upload is recorded in `WORK/state.json`, so a step that stops can be run again: what is done
+is skipped. `--samples` analyses only some samples. The quality filter is depth only, `FMT/DP >= 10`, because
+DRAGEN's QUAL is not on FreeBayes' scale. Validation on run 261008: section 7, *One command for a DRAGEN run*.
+
 ## 4. Outputs
 
 | Output | v1 | v2 | Content |
@@ -2148,6 +2200,58 @@ and both processes waited on each other forever. Two changes fix it:
 - samtools' error stream goes to a file instead of a pipe.
 
 A Galaxy test runs the tool on the test reads with the contig renamed to `chrM`.
+
+### One command for a DRAGEN run (run_dragen.py, release 0.39)
+
+**Test**: run 261008 (12 Twist Exome 2.5 exomes, DRAGEN 4.2.11) was run again from its folder with `run_dragen.py`
+into new histories. L10, the 8× exome, was kept out of every panel, as before. Everything was compared with the
+hand-run release 0.37 results of the same exomes (`~/lab`, made step by step with unversioned scripts):
+- every panel;
+- every tool output, after mapping the chromosome names and ignoring run times;
+- every report's findings table.
+
+The reference data were the hand run's, from the same three histories. The FASTA and the ClinVar residue table
+were pinned to the hand run's copies with `--ref`.
+
+| Compared | Result |
+|---|---|
+| Renamed VCFs (12) | identical records and headers |
+| Kit references of `wes_cyp2d6`, `wes_smn`, `wes_hba`, `wes_paralog`, `wes_pms2`, `wes_strc`, `wes_ncf1`; mosaic panel of normals; artefact list (leave-one-out, checked for L1, L3, L10) | identical |
+| `wes_mito`, `wes_mosaic` calls; kit-tool summaries | identical (kit tools: run time only) |
+| mosdepth | identical but for the `chr` names and the genome total, which now counts the BAM's 3,366 contigs; target mean identical (L3 119.60×) |
+| `wes_hla`, `wes_kir`, `wes_yhaplo`, `wes_repeats`, `wes_sv` | differ as in release 0.38: duplicates marked instead of removed, Manta with hs38DH |
+| `wes_cnv` | differs: the hand run took its per-target depths from mosdepth outside Galaxy without fast mode. `run_dragen.py` uses the workflow's mosdepth (fast mode, which counts overlapping mates twice), like the FASTQ workflow and the GIAB CNV validation (L3 first target 0.16 → 0.21×) |
+| Reports, findings tables | 6-33 of 116-406 rows differ per exome, all of them CNV, SV and the 3 rows below. Given the hand run's CNV calls, only 1-6 rows differ per exome: SV review rows, and the rows below |
+
+The rows that differ besides CNVs and SVs come from the reads:
+- **L6, ARX_2 (Partington syndrome, X-linked).** The hand run put it in the pathogenic range, 12/33, from one
+  read inside the repeat with duplicates removed. On the DRAGEN BAM it is a normal 12/12, from 376 spanning reads.
+- **L2, HLA-DQ.** DQA1 and DQB1 are now typed with high confidence (the same alleles), so the celiac-disease
+  haplotype DQ2.2 is reported as present instead of not determined.
+- **L12, HLA.** DRB1, DRB4 and DQB1 are now typed with high confidence, with the same alleles.
+- **L3, AP3S1.** A breakend with 124 split reads, of interest in the hand run, is found in 6 of the other 10
+  exomes by the new SV kit reference (Manta with hs38DH) and is now marked recurrent in the kit.
+
+**Faults found and fixed while testing**:
+- **Missense scores.** The first version searched the histories before the names. In the HG001 history it took
+  `alphamissense.hg38.bcf`, which lacks CADD and REVEL, ahead of release-2026-11-28's `insilico_scores.hg38.bcf`.
+  That changed 1-8 candidate variants per exome. Names now come first (`tests/test_run_dragen.py`), and the
+  workflows were run again.
+- **Server disk.** The run filled the server's disk, PostgreSQL stopped and Slurm drained its node. The causes:
+  - Each sample's history got its own copy of the other exomes' per-target depths: 121 uploads of 13 MB. Now each
+    is uploaded once, into the run's history.
+  - Every upload left a staging copy in Galaxy's temporary directory: 280 files, 1.3 GB.
+  - The panels held copies instead of hard links.
+- **Report download.** The API serves an HTML dataset as a zip archive; the dataset files are now copied instead.
+
+Time on the server (128 cores; Galaxy records no memory; the driver's own peak was 55 MB):
+
+| Step | Wall time | Note |
+|---|---|---|
+| prepare | 41 min | almost all Galaxy reading the 12 linked BAMs (12 × 5-20 GB) |
+| reads | 1 h 25 min | 9 Galaxy tools × 12 exomes |
+| panels | 4 h 22 min | mosaic scans 33 min (4 at a time); then 12 leave-one-out panels one after another, 17-21 min each, of which `wes_smn --build-reference` takes 18 min. Since then `--jobs` (default 4) builds several samples' panels at once: L1's and L2's together took 21 min instead of 39, were identical, and peaked at 133 MB, so 12 panels should take about 1 h (not measured for 12) |
+| analyse + collect | 1 h 44 min | 12 workflows; SpliceAI and SnpEff ask for 64 GB each, so 3 run at a time |
 
 ### CYP21A2 and GBA1 pseudogene alleles (wes_paralog 0.1.0, report 0.29.0)
 
