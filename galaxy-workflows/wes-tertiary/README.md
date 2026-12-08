@@ -383,7 +383,8 @@ outputs: BAM with `.bai`, hard-filtered VCF and gVCF, SV VCF and QC metrics.
 **One command for a whole run: [`run_dragen.py`](run_dragen.py)** (release 0.39). It does all of the above for every
 exome of a DRAGEN run folder. It runs on the Galaxy server as a Galaxy admin: the API key comes from
 `~/.galaxy_admin_key` or `$GALAXY_API_KEY`. It needs the `install.sh` venv (BioBlend) and samtools, bcftools
-(>= 1.17) and minimap2 on the PATH.
+(>= 1.17) and minimap2 on the PATH, and ExpansionHunter 5 (on the PATH, or `--expansionhunter PATH`, e.g. in the
+Conda environment Galaxy made for `wes_repeats`; `install.sh system --conda` installs it).
 
 ```
 ~/wes-venv/bin/python run_dragen.py --run-dir /data/seqruns/<run>/Analysis/1/Data --name <run> \
@@ -403,12 +404,14 @@ It runs five steps; without arguments it runs all of them in order:
 - `reads`: the tools that need no laboratory reference:
   - mosdepth over the targets and over the coding exons;
   - `wes_mito`, `wes_yhaplo`, `wes_hla`, then `wes_kir`;
-  - `wes_repeats`, `wes_identity`;
+  - `wes_identity`;
   - `wes_manta` with hs38DH;
   - a first `wes_mei` pass.
 - `panels`: the laboratory references, built on the server with the tools' own builders:
   - the seven kit references (`wes_cyp2d6`, `wes_smn`, `wes_hba`, `wes_paralog`, `wes_pms2`, `wes_strc`, `wes_ncf1`);
   - the SV and MEI kit references;
+  - the repeat kit reference (`wes_repeats --build-reference`, from one ExpansionHunter run per exome, kept as
+    `local/<sample>/expansionhunter.json`); panels of release 0.39 get it added when the step runs again;
   - the CNV panel (per-target depths);
   - the mosaic panel of normals: `wes_mosaic --all` scans, sites in >= 2 exomes, merged with the GIAB panel;
   - the recurrent-artefact list, counted with the run's quality filter.
@@ -416,7 +419,8 @@ It runs five steps; without arguments it runs all of them in order:
   By default each sample gets panels built from the run's other exomes, leaving out `--exclude` samples
   (leave-one-out, as validated in section 7). Use `--save-panel DIR` to build the panels from all of the run's
   exomes, and `--panel-dir DIR` to use them for later runs of the same kit.
-- `analyse`: the kit tools, `wes_sv`, `wes_cnv`, `wes_mosaic` and `wes_mei` with those references, then the VCF
+- `analyse`: the kit tools, `wes_sv`, `wes_cnv`, `wes_mosaic`, `wes_mei` and `wes_repeats` with those references
+  (a `--panel-dir` without a repeat kit reference: `wes_repeats` without one), then the VCF
   workflow with every result. The workflow's reference data are found by dataset name in the `--reference-history`
   histories:
   - Each input has a list of names in order of preference: the name `install.sh upload` gives the file, then older
@@ -829,12 +833,33 @@ builds the two data files; `tools/wes_repeats/data/repeat_loci.tsv` states each 
 Reads entirely inside a repeat mean an allele longer than the reads, whose size is an estimate. A possible
 expansion needs a targeted test (repeat-primed PCR); a normal result does not exclude a long expansion. The report
 shows the table and a box for any possible expansion; the plain-language summary states it. Time: about 2.5 s and
-55 MB per exome.
+55 MB per exome (IDT exomes in the FASTQ workflow), 6-23 s and 165-210 MB on a laboratory DRAGEN exome.
+
+**Kit reference** (release 0.40, optional; input *Repeat kit reference (wes_repeats)* of the FASTQ workflow,
+`run_dragen.py` builds it per sample). At some repeats a kit's reads carry noise longer than the normal size in
+every exome: at ARX's second alanine repeat (normal 12 units) 10-21 % of the reads of 11 of the laboratory's 12
+DRAGEN exomes are longer than 14 units, and ExpansionHunter called an allele in the pathogenic range from that noise
+in 2 of them (12/33 and 12/34; the hand run of release 0.37 had another, 12/33 in L6). A true expansion gives no
+more reads than that noise: the simulated ones that were flagged had 1-50 % of their reads above the flagged size,
+and those longer than a read were often supported by only 1-3 reads. Read counts therefore cannot tell them apart; the kit's own exomes can. Built once from at least 3
+exomes of the same kit and pipeline:
+
+```
+python3 tools/wes_repeats/wes_repeats.py --build-reference repeat_kit.tsv --reference ref.fa L1.bam L2.bam ...
+```
+
+it records, per screened repeat, the per mille of each exome's reads (spanning, flanking and in-repeat) above the
+size flagged. Where the median exome has 50 per mille or more (the weakest tenth of simulated true expansions,
+section 7), the repeat is reported as *kit background*: not classified, with the kit's noise in the note and the
+advice to test by repeat-primed PCR if an expansion is suspected; the report's limitations and the plain-language
+summary name it among the expansions not detected. With the GIAB IDT exomes no repeat is kit background; with the
+laboratory's Twist DRAGEN exomes only ARX is. `--eh-json` keeps ExpansionHunter's result, which `--build-reference`
+also takes in place of a BAM (each exome sized once for many leave-one-out references).
 
 | Output | Content |
 |---|---|
-| *Repeat sizes* | Per repeat: gene, disease, inheritance, status, genotype and confidence interval, ranges, result, reads (spanning, flanking, in repeat) |
-| *Repeat summary* (JSON) | Sex used, repeats assessed and called, possible expansions, repeats in the pathogenic range, repeats not assessable |
+| *Repeat sizes* | Per repeat: gene, disease, inheritance, status, genotype and confidence interval, ranges, result, reads (spanning, flanking, in repeat), per mille of reads above the size flagged (the sample's and the kit's median) |
+| *Repeat summary* (JSON) | Sex used, repeats assessed and called, possible expansions, repeats in the pathogenic range, kit background, repeats not assessable |
 
 ## 4n. Tissue expression
 
@@ -2810,6 +2835,56 @@ tissue) would be pushed down. On Galaxy, the VCF workflow 0.26 on HG001 (phenoty
 brain and nerve) ran 16/16 jobs ok in 838 s; the report job took 39 s (40 s for 0.25), its ten ranked genes are
 in the same order as with 0.25 and each shows its brain expression (all at least 6 TPM, none low), and the
 plain-language summary states all 339 finding rows.
+
+### Repeat call guard: the kit reference (wes_repeats 0.2.0, report 0.37.0)
+
+**Problem**: in run 261008, ExpansionHunter called ARX's second alanine repeat (PRTS, X-linked; normal 12,
+pathogenic from 20 units) in the pathogenic range in healthy exomes: L4 12/33 and L9 12/34 with `run_dragen.py`,
+L6 12/33 in the hand run. An allele of 33 units (99 bp) fits in a 150 bp read, yet no spanning read had that size;
+the calls rested on 4-5 flanking and in-repeat reads among 100-150x coverage.
+
+**What was measured** (`tests/repeats_kit_eval.py`; ExpansionHunter's JSON of each exome, `wes_repeats --eh-json`):
+per screened repeat, the per mille of an exome's reads (spanning, flanking, in-repeat) longer than the size the
+tool flags.
+
+| | ARX_2 | the other 18 screened repeats |
+|---|---|---|
+| Laboratory DRAGEN exomes (Twist Exome 2.5), 12 | 100-207 per mille in 11 (L10, a male, has 9x and no call); median 125 | median 0-4, at most 11 |
+| GIAB IDT exomes (BWA-MEM), 7 | 0 | 0, but HG003's real ATXN2 30 allele (164) |
+| Simulated expansions that were flagged (README section above) | | tuning (HG003, HG006): 73, 10th percentile 47.6, median 167; held out (NA12892): 34, 10th percentile 67, median 183 |
+
+A per-call threshold cannot separate the two. The simulated true expansions longer than a read were often
+supported by only 1-3 reads, at 1-4 % of the locus depth, as the false ARX calls were (2.5-5 %). A rule asking
+spanning reads for an allele that fits in a read would also drop them: ExpansionHunter sizes such expansions at
+23-41 units, within a read. What separates them is the kit: the noise is in almost every exome of the laboratory's
+kit and in none of the GIAB kit's. So the guard works per repeat and per kit: where the kit's median exome has
+>= 50 per mille above the flagged size, a weak true expansion could not stand out from the noise, and the repeat is
+reported as *kit background*, not classified. The cut-off is the tuning simulations' 10th percentile, rounded; the
+rule was designed after seeing the ARX calls (disclosed).
+
+**Result** (leave-one-out kit references, each exome against the run's other exomes; L10 out of the panels as in
+release 0.39):
+
+| | Before (0.39) | With the kit reference (0.40) |
+|---|---|---|
+| Laboratory exomes: repeats in the pathogenic range | 2 (L4, L9: ARX_2) | 0 |
+| Laboratory exomes: repeats reported as kit background | - | ARX_2 in 11 (L10: not called) |
+| Laboratory exomes: any other class changed | - | none |
+| GIAB exomes (leave-one-out among the 7) | HG003 ATXN2 possible expansion | the same; no repeat is kit background |
+| Simulated expansions flagged (GIAB backgrounds) | 17/19 and 17/19 held out | unchanged (no GIAB repeat is kit background) |
+| Held-out simulated expansions below the cut-off | | 3/34 (9 %): the weakest true signal a kit's median noise would hide |
+
+**End to end** (Galaxy, run 261008 with `run_dragen.py --ref` as in release 0.39; reports against those of 0.39):
+the findings and plain-language summaries are identical but for the report version, the two ARX_2
+pathogenic-range rows of L4 and L9, now absent (with their summary statements), and the limitations sentence,
+which names ARX_2 as too noisy in this kit's exomes in the 11 exomes where it is kit background.
+
+| Step | Time | Memory |
+|---|---|---|
+| ExpansionHunter once per exome (`run_dragen.py` panels step, 12 DRAGEN exomes) | 2 min 40 s (6-23 s each) | 165-210 MB |
+| `wes_repeats --build-reference` from the 11 JSONs (per panel) | 0.1 s (about 10 s with the panel's other references) | 14 MB |
+| `wes_repeats` in Galaxy with the kit reference | as before: 6-23 s per DRAGEN exome | 165-210 MB |
+| analyse + collect, 12 exomes (VCF workflow 0.40) | 1 h 45 min | 49 MB (driver) |
 
 ### Repeat expansions (wes_repeats 0.1.0, report 0.25.0)
 

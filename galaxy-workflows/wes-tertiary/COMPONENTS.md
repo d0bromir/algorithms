@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.39 (2026-12-08). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.40 (2026-12-08). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.39 (2026-12-08). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.40 | 2026-12-08 | Repeat call guard: `wes_repeats` 0.2.0 with a kit reference (`--build-reference`), so that a screened repeat where the kit's own exomes carry reads beyond the normal size is reported as kit background instead of classified (ARX in the laboratory's DRAGEN exomes); `run_dragen.py` builds it per sample (leave-one-out) and runs `wes_repeats` with it; report 0.37.0 shows it and names it in the limitations | Repeat call guard (12 laboratory exomes, GIAB exomes, simulated expansions) |
 | release 0.39 | 2026-12-08 | One command for a whole DRAGEN sequencing run (`run_dragen.py`): renamed VCFs, linked BAMs, the read-based tools, leave-one-out laboratory references (kit references, SV and MEI kits, CNV panel, mosaic panel of normals, artefact list), the VCF workflow with every input, reports collected; re-runnable from its state file | One command for a DRAGEN run (run 261008 against the hand-run release 0.37) |
 | release 0.38 | 2026-12-07 | Read-based tools on DRAGEN BAMs as they are (chr names, 3,366 contigs, duplicates marked): `wes_mito` 0.2.1 (mitochondrial sequence written under the BAM's name; samtools stderr no longer a pipe, which hung on chrM BAMs); mosdepth with chr-named BEDs; Manta with the 1000 Genomes hs38DH reference; all other tools checked unchanged on a laboratory exome | Mitochondrial DNA; every read-based analysis |
 | release 0.37 | 2026-12-07 | Mosaic panel of normals for the laboratory's kit: sites with candidates in >= 2 of its 11 unrelated Twist Exome 2.5 exomes plus the GIAB panel (50,025 sites); `wes_mosaic` 0.2.0 reads BAMs with `chr` names (DRAGEN) directly and keeps OpenBLAS to one thread | Mosaic variants |
@@ -64,6 +65,7 @@ Used by the data scripts (`data/`), not by Galaxy jobs (those get their own Cond
 | curl, gawk, python3 (+ venv) | distribution | various | `system` |
 | Ephemeris, BioBlend (Python; BioBlend also runs `run_dragen.py`) | 0.10.11, 1.9.0 | AFL-3.0, MIT | `venv` (`~/wes-venv`) |
 | minimap2 (the kit-reference builders of `wes_pms2`, `wes_strc` and `wes_ncf1` that `run_dragen.py` runs; to rebuild `tools/wes_paralog/data`, `tools/wes_pms2/data`, `tools/wes_strc/data` and `tools/wes_ncf1/data` and the validation truth) | 2.27 (apt) | MIT | `system` (since 0.39); the Galaxy tools themselves use minimap2 2.28 from bioconda, installed by Galaxy with the tool |
+| ExpansionHunter (the repeat kit references `run_dragen.py` builds; the Galaxy tool `wes_repeats` gets its own from bioconda) | 5.0.0 | Apache-2.0 | `system --conda` (no apt package; or `run_dragen.py --expansionhunter` with Galaxy's environment of `wes_repeats`) |
 | gxformat2 (Python, only to rebuild the `.ga` files with `build.py`) | 0.29.2 | AFL-3.0 | a throwaway venv |
 
 ## 3. Galaxy tools
@@ -83,7 +85,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.34.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.37.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.3.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
@@ -93,7 +95,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_yhaplo` | 0.1.0 | yleaf 4.1.7, samtools 1.22, python 3.12 | Yleaf: GPL-3.0 | 0.15 |
 | `wes_kir` | 0.1.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.16 |
 | `wes_mosaic` | 0.2.0 | bcftools 1.22, samtools 1.22, python 3.12 | this repository | 0.37 |
-| `wes_repeats` | 0.1.0 | expansionhunter 5.0.0, samtools 1.22, python 3.12 | ExpansionHunter: Apache-2.0; repeats from gnomAD v3.1.3 (CC0), ranges from STRchive (MIT), `data/build_repeat_loci.py` | 0.25 |
+| `wes_repeats` | 0.2.0 | expansionhunter 5.0.0, samtools 1.22, python 3.12 | ExpansionHunter: Apache-2.0; repeats from gnomAD v3.1.3 (CC0), ranges from STRchive (MIT), `data/build_repeat_loci.py`; kit reference from the laboratory's exomes | 0.25, 0.40 |
 | `wes_identity` | 0.1.1 | samtools 1.22, python 3.12 | this repository; sites from gnomAD v4.1 (CC0) | 0.24 |
 | `wes_cyp2d6` | 0.1.0 | samtools 1.22, python 3.12 | this repository; paralogous sites from Cyrius v1.1.1 (Apache-2.0) | 0.22 |
 | `wes_smn` | 0.2.0 | samtools 1.22, python 3.12 | this repository; SMN1/SMN2 sites from SMNCopyNumberCaller (Apache-2.0) | 0.27 |

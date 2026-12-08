@@ -7,7 +7,8 @@
 # Stages (run in the order given; "all" = system venv tools local-tools workflows data upload):
 #   check        report what is installed and what is missing; changes nothing
 #   system       command-line programs for the data scripts (bcftools, bedtools, samtools, tabix, minimap2, curl, gawk,
-#                python3-venv) from apt, or into a conda environment with --conda
+#                python3-venv) from apt, or into a conda environment with --conda (which adds ExpansionHunter for
+#                run_dragen.py's repeat kit references)
 #   venv         Python virtual environment with Ephemeris and BioBlend ($VENV)
 #   tools        Tool Shed repositories from tools.yml (Ephemeris shed-tools)
 #   local-tools  copy tools/* to the local tool directory, check the local tool config and the HTML allowlist
@@ -114,6 +115,8 @@ stage_check() {
     for p in "${PROGRAMS[@]}"; do
         if have "$p"; then printf '  %-9s %s\n' "$p" "$(command -v "$p")"; else printf '  %-9s MISSING\n' "$p"; fi
     done
+    if have ExpansionHunter; then printf '  %-9s %s\n' ExpansionHunter "$(command -v ExpansionHunter)"
+    else echo "  ExpansionHunter: not on the PATH (run_dragen.py --expansionhunter)"; fi
     if have bcftools; then
         local v; v="$(bcftools --version | head -1 | awk '{print $2}')"
         printf '  bcftools version %s (data scripts need >= 1.17)\n' "$v"
@@ -145,7 +148,7 @@ stage_system() {
         [[ -n "$c" ]] || die "--conda: no micromamba, mamba or conda on PATH"
         if [[ -d "$PREFIX/conda-meta" ]]; then echo "  $PREFIX exists"
         else run "$c" create -y -p "$PREFIX" -c conda-forge -c bioconda \
-                 "bcftools>=1.17" bedtools samtools htslib minimap2 curl gawk python=3.12; fi
+                 "bcftools>=1.17" bedtools samtools htslib minimap2 expansionhunter=5.0.0 curl gawk python=3.12; fi
         return
     fi
     have apt-get || die "no apt-get: use --conda, or install ${PROGRAMS[*]} with the system's package manager"
@@ -153,6 +156,8 @@ stage_system() {
     for p in bcftools bedtools samtools tabix minimap2 curl gawk python3-venv ca-certificates; do
         dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
     done
+    have ExpansionHunter || echo "  ExpansionHunter (run_dragen.py's repeat kit references) has no apt package:" \
+        "use --conda, or run_dragen.py --expansionhunter <Galaxy's Conda environment of wes_repeats>/bin/ExpansionHunter"
     if ((${#missing[@]} == 0)); then echo "  all present"; return; fi
     echo "  installing: ${missing[*]}"
     as_root apt-get update -q

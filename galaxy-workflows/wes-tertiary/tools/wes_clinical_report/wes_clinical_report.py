@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.36.0"
+VERSION = "0.37.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3174,13 +3174,14 @@ def kir_section(R, kir):
 
 def repeats_section(R, tsv, js):
     """Repeat expansions (wes_repeats: ExpansionHunter on the STRchive loci an exome can assess). Returns the genes
-    an exome cannot assess (for the limits), or None without the tool's output."""
+    an exome cannot assess and those too noisy in the kit's exomes (kit background), for the limits; (None, [])
+    without the tool's output."""
     R.h("<h3>Repeat expansions</h3>")
     if not tsv:
         R.h("<p class='none'>Not analysed: no repeat sizing given (wes_repeats on the aligned reads). Repeat "
             "expansions (Huntington disease, spinocerebellar ataxias, myotonic dystrophy, fragile X ...) are not "
             "visible to the variant caller.</p>")
-        return None
+        return None, []
     rows = list(csv.DictReader(opener(tsv), delimiter="\t"))
     summ = json.load(opener(js)) if js else {}
     shown = [r for r in rows if r["status"] != "not assessable"]
@@ -3193,6 +3194,15 @@ def repeats_section(R, tsv, js):
         "triplet) are often underestimated, so a normal result does not exclude a long expansion and a possible "
         "expansion needs a targeted test (repeat-primed PCR). Not assessable from an exome: "
         + esc(", ".join(na)) + ".</p>")
+    kb = [r for r in shown if r["class"] == "kit background"]
+    kit = summ.get("kit_reference") or {}
+    if kit:
+        R.h(f"<p class='small'>Kit reference: {esc(kit.get('exomes'))} exomes of the same kit and pipeline. "
+            + ("Kit background at " + esc(", ".join(f"{r['gene']} (a median {r['kit_permille']} per mille of the "
+                                                    "reads longer than the normal size)" for r in kb))
+               + ": in this kit's exomes the reads there carry noise beyond the normal size, so an expansion cannot be "
+               "told from it and the repeat is not classified; test by repeat-primed PCR if one is suspected."
+               if kb else "No screened repeat is noisy in this kit's exomes.") + "</p>")
     if hits:
         R.h("<div class='box alert'><b>Possible repeat expansion</b>: " + "; ".join(
             esc(f"{r['gene']} {r['genotype']} (normal up to {r['normal_max']}, pathogenic from {r['pathogenic_min']}; "
@@ -3206,7 +3216,8 @@ def repeats_section(R, tsv, js):
               esc(f"{r['normal_max']} / {r['pathogenic_min']}") if r["normal_max"] else "-",
               tag(r["class"] or ("sizes only" if r["status"] == "sizes only" else "-"),
                   "t-red" if r["class"] == "pathogenic range" else ("t-amb" if r["class"] in ("possible expansion",
-                                                                                            "not called") else
+                                                                                            "not called",
+                                                                                            "kit background") else
                                                                     "t-grn" if r["class"] == "normal" else ""))
               + (f"<br><span class='small'>{esc(r['note'])}</span>" if r["note"] else ""),
               f"{esc(r['spanning_reads'])}, {esc(r['flanking_reads'])}, {esc(r['inrepeat_reads'])}"] for r in shown])
@@ -3214,7 +3225,7 @@ def repeats_section(R, tsv, js):
         R.rows.append(("repeat_expansion" if r["class"] == "pathogenic range" else "repeat_possible", None,
                        (r["gene"], r["genotype"], f"{r['disease']} ({r['inheritance']}); normal up to {r['normal_max']}, "
                                                   f"pathogenic from {r['pathogenic_min']}")))
-    return na
+    return na, sorted({r["gene"] for r in kb})
 
 
 def mosaic_section(R, tsv, js, gencc):
@@ -5924,7 +5935,7 @@ def build(args):
 
     # copy-number variants and chromosome dosage
     mosaic_section(R, args.mosaic_tsv, args.mosaic_json, K.gencc)
-    repeat_na = repeats_section(R, args.repeats_tsv, args.repeats_json)
+    repeat_na, repeat_kb = repeats_section(R, args.repeats_tsv, args.repeats_json)
     R.h("<h2>4. Copy-number variants and chromosome dosage</h2>")
     if not args.cnv_calls:
         R.h("<p class='none'>Not analysed: no copy-number calls given (the FASTQ workflow calls them from the "
@@ -6718,8 +6729,10 @@ def build(args):
                           "about 1 in 7 of those near the exons), " if sv_done else "structural rearrangements, ")
                          + ("most insertions of mobile DNA elements (about 2 in 5 of those near the exons are found), "
                             if mei_done else "insertions of mobile DNA elements (Alu, LINE-1, SVA), ")
-                         + (f"repeat expansions at {', '.join(repeat_na)} (an exome does not cover them) and long "
-                            "expansions elsewhere" if repeat_na else "repeat expansions (e.g. FMR1, HTT, C9orf72)")
+                         + (f"repeat expansions at {', '.join(repeat_na)} (an exome does not cover them)"
+                            + (f", at {', '.join(repeat_kb)} (too noisy in this kit's exomes)," if repeat_kb else "")
+                            + " and long expansions elsewhere" if repeat_na
+                            else "repeat expansions (e.g. FMR1, HTT, C9orf72)")
                          + ", most changes outside "
                          "the exons (deep intronic and regulatory), methylation and imprinting defects, genes with "
                          "near-identical copies"

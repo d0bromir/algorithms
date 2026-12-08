@@ -46,6 +46,38 @@ def test_classification():
     assert first["variant"] == "HD_HTT_4:1-2", "findings first"
 
 
+def test_kit_background():
+    """a screened repeat whose kit median noise is >= 50 per mille is kit background, whatever the call"""
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "loci.tsv")
+    open(p, "w").write(LOCI)
+    loci = rep.load_loci(p)
+    noisy = {"Genotype": "12/40", "GenotypeConfidenceInterval": "12-12/38-41",
+             "CountsOfSpanningReads": "(12, 90), (30, 2)", "CountsOfFlankingReads": "(5, 40), (40, 8)",
+             "CountsOfInrepeatReads": "(41, 1)"}
+    assert rep.above_permille(noisy, 36) == round(1000 * 9 / 141, 1), "flanking 40 and in-repeat 41 above 36"
+    calls = []
+    real, real_sex = rep.run, rep.sex_of
+    try:
+        rep.run = lambda bam, *a, **k: calls.append(bam) or eh({"SCA1_ATXN1": noisy, "SCA2_ATXN2": {
+            "Genotype": "22/23", "CountsOfSpanningReads": "(22, 9), (23, 7)"}})
+        rep.sex_of = lambda bam: "female"
+        kit = os.path.join(d, "kit.tsv")
+        rep.main(["--build-reference", kit, "--reference", "r.fa", "a.bam", "b.bam", "c.bam", "--loci", p])
+    finally:
+        rep.run, rep.sex_of = real, real_sex
+    assert calls == ["a.bam", "b.bam", "c.bam"]
+    k = rep.load_kit(kit)
+    assert k["SCA1_ATXN1"] == (3, 63.8) and k["SCA2_ATXN2"] == (3, 0.0)
+    rows = {r["variant"]: r for r in rep.rows_from(eh({"SCA1_ATXN1": noisy}), loci, k)}
+    assert rows["SCA1_ATXN1"]["class"] == "kit background" and "repeat-primed PCR" in rows["SCA1_ATXN1"]["note"]
+    assert rows["SCA1_ATXN1"]["kit_permille"] == 63.8
+    rows = {r["variant"]: r for r in rep.rows_from(eh({"SCA1_ATXN1": noisy}), loci, {"SCA1_ATXN1": (3, 49.9)})}
+    assert rows["SCA1_ATXN1"]["class"] == "pathogenic range", "below the cut-off: classified as before"
+    rows = {r["variant"]: r for r in rep.rows_from(eh({"SCA1_ATXN1": noisy}), loci)}
+    assert rows["SCA1_ATXN1"]["class"] == "pathogenic range", "no kit reference: as release 0.25"
+
+
 def test_classify():
     assert rep.classify([20, 25], 26, 36) == "normal"
     assert rep.classify([20, 30], 26, 36) == "possible expansion"

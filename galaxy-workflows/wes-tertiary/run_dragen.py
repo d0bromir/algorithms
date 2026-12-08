@@ -8,7 +8,7 @@
         --exclude 10 --prefix L --work ~/runs/<run> [prepare] [reads] [panels] [analyse] [collect]
 
 Runs on the Galaxy server as a Galaxy admin (the API key is read from ~/.galaxy_admin_key or $GALAXY_API_KEY), with
-bioblend (install.sh venv), samtools and bcftools on the PATH (or --bin). Every step can be re-run: what is done is
+bioblend (install.sh venv), samtools and bcftools on the PATH (or --bin), and ExpansionHunter (or --expansionhunter). Every step can be re-run: what is done is
 recorded in WORK/state.json and skipped. Without steps, all are run in order. README section 3 describes the run.
 
 prepare  The samples (DIR/<id>/enrich_seq/<id>.bam and <id>.hard-filtered.vcf.gz); each VCF restricted to the
@@ -16,14 +16,16 @@ prepare  The samples (DIR/<id>/enrich_seq/<id>.bam and <id>.hard-filtered.vcf.gz
          names, and chr-named copies of it and of the coding exons for mosdepth. A Galaxy history per sample and one
          for the run's shared files; the BAMs linked into a data library, not copied (README section 3).
 reads    The read-based tools that need no laboratory reference, on the DRAGEN BAMs as they are: mosdepth over the
-         targets and the coding exons, wes_mito, wes_yhaplo, wes_hla then wes_kir, wes_repeats, wes_identity, wes_manta
-         (with the hs38DH reference the BAMs were aligned to) and a first wes_mei pass.
+         targets and the coding exons, wes_mito, wes_yhaplo, wes_hla then wes_kir, wes_identity, wes_manta (with the
+         hs38DH reference the BAMs were aligned to) and a first wes_mei pass.
 panels   The laboratory references: kit references of wes_cyp2d6, wes_smn, wes_hba, wes_paralog, wes_pms2, wes_strc,
-         wes_ncf1, wes_sv and wes_mei, the CNV panel (per-target depths), the mosaic panel of normals (wes_mosaic --all
-         scans, sites in >= 2 exomes, plus the GIAB panel) and the recurrent-artefact list. With --panel-dir they are
+         wes_ncf1, wes_sv, wes_mei and wes_repeats (the kit's noise at each repeat, from one ExpansionHunter run per
+         exome), the CNV panel (per-target depths), the mosaic panel of normals (wes_mosaic --all scans, sites in >= 2
+         exomes, plus the GIAB panel) and the recurrent-artefact list. With --panel-dir they are
          read from there (built from earlier runs with --save-panel); otherwise each sample gets panels built from
          the run's other exomes, leaving out --exclude samples (leave-one-out, as validated in README section 7).
-analyse  The tools that need those references (the seven kit tools, wes_sv, wes_cnv, wes_mosaic, wes_mei), then the
+analyse  The tools that need those references (the seven kit tools, wes_sv, wes_cnv, wes_mosaic, wes_mei,
+         wes_repeats), then the
          VCF workflow with every result, the reference data found by name in the --reference-history histories
          (newest history first), and --phenotypes (sample, HPO terms, panels) if given.
 collect  Waits for the workflows and downloads each report (HTML), findings (TSV) and plain-language summary (text)
@@ -403,7 +405,6 @@ def reads(R):
                                             "clinvar": D(R.ref("clinvar")), "haplogroup": "true"})
         R.tool(s, "wes_yhaplo", "wes_yhaplo", {"bam": b, "reference": fa})
         R.tool(s, "wes_hla", "wes_hla", {"bam": b, "hla_dat": D(R.ref("hla_dat"))})
-        R.tool(s, "wes_repeats", "wes_repeats", {"bam": b, "reference": fa})
         R.tool(s, "wes_identity", "wes_identity", {"bam": b, "sample": s["name"]})
         R.tool(s, "wes_manta", "wes_manta", {"bam": b, "reference": D(s["hs38dh"])})
         R.tool(s, "wes_mei_pass1", "wes_mei", {"bam": b, "reference": fa, "targets": D(sh["kit"]), "exons": cds})
@@ -441,6 +442,7 @@ def local_inputs(R, sid):
     files["bam"] = s["bam"]
     scan = os.path.join(d, "mosaic_scan.tsv")
     files["scan"] = scan
+    files["eh"] = os.path.join(d, "expansionhunter.json")
     return files
 
 
@@ -468,15 +470,39 @@ def mosaic_scans(R, sids):
         os.replace(x + ".part", x)
 
 
+def repeat_scans(R, sids):
+    """ExpansionHunter once per exome (wes_repeats --eh-json): the repeat kit references are built from these"""
+    for sid in sids:
+        f = local_inputs(R, sid)
+        if os.path.exists(f["eh"]):
+            continue
+        log("repeat scan", R.st["samples"][sid]["name"])
+        d = os.path.dirname(f["eh"])
+        subprocess.run([sys.executable, os.path.join(TOOLS, "wes_repeats", "wes_repeats.py"), "--bam", f["bam"],
+                        "--reference", R.local("fasta"), "--threads", "4", "--expansionhunter", R.a.expansionhunter,
+                        "--tsv", os.path.join(d, "repeats.tsv"),
+                        "--json", os.path.join(d, "repeats.json"), "--eh-json", f["eh"] + ".part"],
+                       check=True, env=R.env, stdout=subprocess.DEVNULL)
+        os.replace(f["eh"] + ".part", f["eh"])
+
+
+def repeats_job(R, f, members, out):
+    return [sys.executable, os.path.join(TOOLS, "wes_repeats", "wes_repeats.py"), "--build-reference",
+            os.path.join(out, "repeats.tsv"), "--reference", R.local("fasta")] + [f[m]["eh"] for m in members]
+
+
 def build_panel(R, members, out):
     """every laboratory reference from the exomes in members -> directory out (the layout of --panel-dir)"""
     done = os.path.join(out, "DONE")
     if os.path.exists(done):
+        if not os.path.exists(os.path.join(out, "repeats.tsv")):  # a panel of release 0.39: add the repeats
+            subprocess.run(repeats_job(R, {m: local_inputs(R, m) for m in members}, members, out), check=True,
+                           env=R.env, stdout=subprocess.DEVNULL)
         return out
     os.makedirs(out, exist_ok=True)
     f = {m: local_inputs(R, m) for m in members}
     fa = R.local("fasta")
-    jobs = []
+    jobs = [repeats_job(R, f, members, out)]
     for t in KIT_TOOLS:
         jobs.append([sys.executable, os.path.join(TOOLS, f"wes_{t}", f"wes_{t}.py"), "--build-reference",
                      os.path.join(out, f"{t}.tsv"), "--reference", fa] + [f[m]["bam"] for m in members])
@@ -519,11 +545,15 @@ def panels(R):
         return
     everyone = [x for x in R.samples() if x not in a.exclude]
     mosaic_scans(R, everyone)
+    repeat_scans(R, everyone)
     for role in ("fasta", "gnomad", "giab_pon"):  # resolved and indexed once, before the builds run in parallel
         R.local(role)
     for m in everyone:
         local_inputs(R, m)
-    todo = [sid for sid in R.selected() if "panel_dir" not in st["samples"][sid]]
+    own = os.path.join(R.work, "panels")
+    todo = [sid for sid in R.selected() if "panel_dir" not in st["samples"][sid]
+            or (st["samples"][sid]["panel_dir"].startswith(own)  # built by an earlier release: add what is missing
+                and not os.path.exists(os.path.join(st["samples"][sid]["panel_dir"], "repeats.tsv")))]
 
     def one(sid):
         t0 = time.time()
@@ -561,8 +591,11 @@ def analyse(R):
         h, nm, pd = s["history"], s["name"], s["panel_dir"]
         tag = os.path.basename(pd.rstrip("/"))
         up = s.setdefault("panel_uploads", {})
-        for k, fn, ft in [(t, f"{t}.tsv", "tabular") for t in KIT_TOOLS + ("sv", "mei")] + [
+        for k, fn, ft in [(t, f"{t}.tsv", "tabular") for t in KIT_TOOLS + ("sv", "mei", "repeats")] + [
                 ("mosaic_pon", "mosaic_pon.vcf", "vcf"), ("artefacts", "artefacts.vcf.gz", "vcf_bgzip")]:
+            if k == "repeats" and not os.path.exists(os.path.join(pd, fn)):
+                log(nm, "no repeat kit reference in", pd, "(a panel of release 0.39): wes_repeats without one")
+                continue
             if k not in up:
                 up[k] = R.upload(os.path.join(pd, fn), h, f"{k} laboratory reference ({tag})", ft)
                 R.save()
@@ -601,6 +634,8 @@ def analyse(R):
                                                 "pon": D(up["mosaic_pon"])})
         R.tool(s, "wes_mei", "wes_mei", {"bam": b, "reference": fa, "targets": D(sh["kit"]), "exons": cds,
                                           "kit": D(up["mei"])})
+        R.tool(s, "wes_repeats", "wes_repeats", dict({"bam": b, "reference": fa},
+                                                     **({"kit_reference": D(up["repeats"])} if "repeats" in up else {})))
     for sid in R.selected():
         s = st["samples"][sid]
         if "invocation" in s:
@@ -712,6 +747,9 @@ def main(argv=None):
                                                         "each runs about 10 single-threaded builders)")
     ap.add_argument("--galaxy", default="http://localhost")
     ap.add_argument("--bin", help="directory with samtools and bcftools (default: the PATH)")
+    ap.add_argument("--expansionhunter", default="ExpansionHunter",
+                    help="ExpansionHunter 5 for the repeat kit references (default: the PATH; e.g. the bin directory "
+                         "of the Conda environment Galaxy made for wes_repeats)")
     ap.add_argument("--ref", action="append", default=[], metavar="ROLE=NAME",
                     help="dataset name for a reference role instead of the default names (roles: " + ", ".join(REF) + ")")
     a = ap.parse_args(argv)
