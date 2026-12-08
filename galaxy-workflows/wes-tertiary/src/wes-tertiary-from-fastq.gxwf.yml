@@ -459,6 +459,16 @@ inputs:
       (wes_mei.py --build-reference, README section 4v). Without it, mobile-element insertions recurrent in the
       laboratory's exomes are not flagged.
     position: {left: 0, top: 7820}
+  "Repeat kit reference (wes_repeats)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Built once from at least 3 of the laboratory's other exomes of this capture kit and pipeline
+      (wes_repeats.py --build-reference, README section 7): the reads beyond the normal size each repeat carries in
+      the kit's exomes. Where most exomes carry such noise (ARX in the laboratory's DRAGEN exomes), the repeat is
+      reported as kit background instead of classified. Without it, every screened repeat is classified.
+    position: {left: 0, top: 7960}
   "Gene panels (PanelApp snapshot)":
     type: data
     format: [tabular]
@@ -961,11 +971,12 @@ steps:
       Repeat expansions at the STRchive disease loci an exome can size (ExpansionHunter 5; local tool
       tools/wes_repeats).
     tool_id: wes_repeats
-    tool_version: 0.1.0+galaxy1
+    tool_version: 0.2.0+galaxy0
     position: {left: 1340, top: 1960}
     in:
       bam: mark_duplicates/outFile
       reference: "Reference genome (FASTA)"
+      kit_reference: "Repeat kit reference (wes_repeats)"
     state:
       sex: auto
     out:

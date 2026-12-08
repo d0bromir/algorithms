@@ -1,4 +1,4 @@
-<tool id="wes_repeats" name="Repeat expansions" version="0.1.0+galaxy1" profile="23.0">
+<tool id="wes_repeats" name="Repeat expansions" version="0.2.0+galaxy0" profile="23.0">
     <description>disease repeats an exome can size (ExpansionHunter, gnomAD repeats, STRchive ranges)</description>
     <requirements>
         <requirement type="package" version="5.0.0">expansionhunter</requirement>
@@ -20,6 +20,9 @@ python3 '$__tool_directory__/wes_repeats.py'
     --bam input.bam
     --reference reference.fa
     --sex '$sex'
+    #if $kit_reference:
+        --kit-reference '$kit_reference'
+    #end if
     #if $adv.catalog:
         --catalog '$adv.catalog'
     #end if
@@ -38,6 +41,7 @@ python3 '$__tool_directory__/wes_repeats.py'
             <option value="female">Female</option>
             <option value="male">Male</option>
         </param>
+        <param name="kit_reference" type="data" format="tabular" optional="true" label="Kit reference of the repeats (wes_repeats --build-reference)" help="Per screened repeat, how many reads longer than the normal size the kit's exomes carry (exomes of the same kit and pipeline, the sample left out). Where the kit's median exome has 50 per mille or more, the repeat is reported as kit background instead of classified (README section 7)."/>
         <section name="adv" title="Other catalogue (testing)" expanded="false">
             <param name="catalog" type="data" format="json" optional="true" label="ExpansionHunter catalogue" help="Default: the bundled STRchive catalogue (GRCh38, Ensembl names)."/>
             <param name="loci" type="data" format="tabular" optional="true" label="Repeat table" help="Default: the bundled table (statuses from the validation)."/>
@@ -68,6 +72,27 @@ python3 '$__tool_directory__/wes_repeats.py'
                 </assert_contents>
             </output>
         </test>
+        <test expect_num_outputs="2">
+            <!-- the same reads with a kit reference in which ATXN1 is noisy: kit background, not classified -->
+            <param name="bam" value="repeats.bam" ftype="bam"/>
+            <param name="reference" value="repeats_ref.fa" ftype="fasta"/>
+            <param name="sex" value="female"/>
+            <param name="kit_reference" value="repeats_kit.tsv" ftype="tabular"/>
+            <section name="adv">
+                <param name="catalog" value="repeats_catalog.json" ftype="json"/>
+                <param name="loci" value="repeats_loci.tsv" ftype="tabular"/>
+            </section>
+            <output name="repeats" ftype="tabular">
+                <assert_contents>
+                    <has_text_matching expression="SCA1_ATXN1	ATXN1	.*	screened	31/32	.*	kit background	"/>
+                </assert_contents>
+            </output>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text_matching expression="&quot;kit_background&quot;: \[\s*&quot;ATXN1&quot;\s*\]"/>
+                </assert_contents>
+            </output>
+        </test>
     </tests>
     <help><![CDATA[
 **What it does**
@@ -83,6 +108,12 @@ can say (README sections 4m and 7):
 * **sizes only** (20 repeats, among them AR, ATXN3, CACNA1A and PABPN1): sized reliably, without a classification (an
   expansion is not excluded);
 * **not assessable**: an exome does not cover the repeat (FMR1, C9orf72, FXN, RFC1 and others).
+
+**Kit reference** (optional; ``wes_repeats.py --build-reference kit.tsv --reference ref.fa BAM ...`` on exomes of the
+same kit and pipeline): at some repeats a kit's reads carry noise longer than the normal size in every exome (ARX's
+second alanine repeat in the laboratory's DRAGEN exomes), from which ExpansionHunter calls a pathogenic-range allele
+in some healthy exomes. Where the kit's median exome has at least 50 per mille of its reads above the size flagged,
+the repeat is reported as *kit background*: an expansion there cannot be told from the noise.
 
 Expansions longer than a read (about 50 units of a triplet) are often underestimated. A possible expansion needs a
 targeted test (repeat-primed PCR); a normal result does not exclude a long expansion.

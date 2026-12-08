@@ -1,0 +1,3 @@
+# wes_repeats 0.2.0 kit reference: 3 exomes (test: ATXN1 marked noisy)
+#variant	exomes	median_permille	max_permille	per_exome
+SCA1_ATXN1	3	60	80	40,60,80
