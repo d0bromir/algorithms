@@ -324,6 +324,15 @@ rare in gnomAD. Use unrelated individuals only; relatives and a cohort from one 
 alleles. Rebuild the list as samples accumulate (three samples took 33 s and 51 MB) and upload it with datatype
 `vcf_bgzip`.
 
+Since release 0.41 the list also holds **noisy sites** (`<NOISY>` records with `END`, `NOISY_N` and
+`NOISY_ALLELES`): stretches of at most 50 bp (`NOISY_SPAN`, calls at most 5 bp apart, `NOISY_GAP`) where at least 30 %
+of the samples (`NOISY_FRACTION`, and at least `MIN_SAMPLES`) have a call of any quality, the calls carry at least 3
+different alleles (`NOISY_ALLELES`) and their median QUAL is below 30 (`NOISY_QUAL`). These are unstable
+homopolymers and repeats, where every sample gets a different low-quality insertion or deletion, so that no single
+allele recurs and the allele list above misses them (MSH2's poly(A) at 2:47414419 in all 12 laboratory exomes of run
+261008). The report marks a rare call inside a noisy site as a recurrent artefact and moves an ACMG secondary finding
+there to *review*, to be confirmed (e.g. by Sanger) before it is reported.
+
 ## 3. Running
 
 **v1 (FASTQ).** Upload the FASTQ files (`fastqsanger.gz`) and build a *List of Dataset Pairs*. Name each pair
@@ -474,7 +483,7 @@ laboratory.
 | Section | Rule |
 |---|---|
 | Sample and data quality | Ts/Tv, het/hom, het allele-fraction distribution (contamination hint), genetic sex from chrX heterozygosity and chrY coverage, target coverage at 10/20/30×; with `wes_mito` 0.2 and `wes_yhaplo`, the mtDNA (maternal) and Y (paternal) haplogroups, and a warning when a Y haplogroup is called in a genetically female sample or none in a male |
-| Diagnostic findings | ClinVar pathogenic/likely pathogenic (not conflicting) **and** a genotype that fits the gene's mode of inheritance in GenCC: one allele for dominant genes, hemizygous for X-linked genes in males, two alleles for recessive genes. Genes with both dominant and recessive disorders, X-linked heterozygous females and genes without a GenCC entry go to a *review* table |
+| Diagnostic findings | ClinVar pathogenic/likely pathogenic (not conflicting) **and** a genotype that fits the gene's mode of inheritance in GenCC: one allele for dominant genes, hemizygous for X-linked genes in males, two alleles for recessive genes. Genes with both dominant and recessive disorders, X-linked heterozygous females and genes without a GenCC entry go to a *review* table. A gene's mode of inheritance is the set of GenCC modes, less a minority mode that has neither a Strong/Definitive submission nor two submitters at Moderate or above when another mode has a Strong/Definitive one (since 0.41: one Ambry Moderate AD entry made NARS2 "dominant"); X-linked genes are never counted as dominant |
 | Candidate variants | Not classified in ClinVar (or VUS/conflicting), gnomAD frequency below the cut-off (default 1 %), in a GenCC gene: predicted loss-of-function; missense with AlphaMissense (and REVEL, when the predictions file has it) ≥ 0.906 (PP3_Moderate or stronger); missense at a residue with a pathogenic ClinVar missense variant (PS1/PM5); predicted splice-altering outside the canonical sites (SpliceAI ≥ 0.5, or ≥ 0.2 in genes matching the HPO terms); missense/in-frame variants in genes matching the HPO terms. An automated ACMG/AMP class (next row), inheritance fit (incl. compound heterozygotes, phased from the reads where possible) and ranking by phenotype match, disease-level phenotype match and evidence |
 | Phenotype match by disease | With HPO terms: for every gene with a finding, the HPO-annotated disease that explains the largest share of the patient's terms, each term weighted by its information content; which terms it explains and which it does not, with the disease's onset, course and inheritance |
 | Automated ACMG/AMP class | For every candidate and de novo variant, and beside the ClinVar class of every P/LP finding (flagged when the automated class is benign): the evidence codes a VCF supports, combined by the Bayesian point system (Tavtigian et al. 2018, 2020; Supporting 1, Moderate 2, Strong 4, Very strong 8 points; pathogenic ≥ 10, likely pathogenic 6–9, uncertain 0–5, likely benign −1 to −6, benign ≤ −7; BA1 alone is benign). **PVS1** by the ClinGen SVI decision tree as far as SnpEff supports it, on the principal transcript (the longest protein the variant hits; SnpEff lists minor isoforms first) (nonsense/frameshift before the penultimate exon or SnpEff-predicted NMD, canonical splice site outside UTR introns, exon loss: Very strong; NMD-escaping truncation removing > 10 % of the protein: Strong, else Moderate; start loss: Moderate), only where loss of function is a disease mechanism. **PM2_Supporting**, **BA1** (> 5 %, except the ClinGen BA1 exception list), **BS1** (above the rare-variant cut-off; 0.1 % for genes with only dominant disorders), **BS2_Supporting** (≥ 2 gnomAD homozygotes, recessive-only autosomal gene). **PS1**, **PM5** and **PM1_Supporting** (≥ 3 pathogenic and no benign ClinVar missense variants at other residues within 5; PM1 + PP3 ≤ 4 points) from the ClinVar residue table. **PM4** (in-frame indel or stop loss outside a repeat) / **BP3** (in a repeat). **PP2** (missense Z > 3.09). **PP3/BP4** (AlphaMissense, SpliceAI; calibrated strengths) and **BP7** (synonymous, SpliceAI ≤ 0.1). With HPO terms matching the gene: **PP4**, **PM3** (ClinGen SVI points: in trans, phase unknown or homozygous with a ClinVar P/LP variant) and **PS2/PM6** (trio). Not used: functional data, case counts, segregation, VCEP gene-specific rules, literature. A draft for the analyst, validated against ClinVar in section 7 |
@@ -538,7 +547,7 @@ AlphaMissense's own "likely pathogenic" cut-off (0.564) is inside the calibrated
 not used. Variant-specific VCEP rules (ClinGen CSpec) override these defaults and are not applied automatically.
 
 Each reported variant carries QC flags: low depth, allele imbalance, low QUAL, indel, homopolymer or tandem
-repeat context (from the reference), difficult/polymorphic region (HLA, KIR, mucins), segmental duplication / pseudogene genes, recurrent artefact of the laboratory. A call is marked **low confidence** when it has a het alt fraction < 0.25, QUAL < 30, an indel in a homopolymer or tandem repeat of ≥ 8, lies in a paralogous/hypervariable gene, or is on the laboratory's recurrent-artefact list; low-confidence findings stay listed, after the confident ones. In the GIAB validation below every false-positive finding was low confidence and no confirmed finding was.
+repeat context (from the reference), difficult/polymorphic region (HLA, KIR, mucins), segmental duplication / pseudogene genes, recurrent artefact of the laboratory. A call is marked **low confidence** when it has a het alt fraction < 0.25, QUAL < 30, an indel in a homopolymer or tandem repeat of ≥ 8, lies in a paralogous/hypervariable gene, or is on the laboratory's recurrent-artefact list (an allele listed there, or, since 0.41, a rare call inside one of its noisy sites; an ACMG secondary finding there goes to *review*, to be confirmed by an independent method); low-confidence findings stay listed, after the confident ones. In the GIAB validation below every false-positive finding was low confidence and no confirmed finding was.
 
 Intermediate datasets are hidden in the history. Use *show hidden* to inspect them.
 
@@ -2835,6 +2844,64 @@ tissue) would be pushed down. On Galaxy, the VCF workflow 0.26 on HG001 (phenoty
 brain and nerve) ran 16/16 jobs ok in 838 s; the report job took 39 s (40 s for 0.25), its ten ranked genes are
 in the same order as with 0.25 and each shows its brain expression (all at least 6 TPM, none low), and the
 plain-language summary states all 339 finding rows.
+
+### Report wording and noisy sites (report 0.38.0, artefact list with noisy sites)
+
+**Problem**: a review of the run 261008 reports found three errors. (1) G6PD c.563C>T (Mediterranean) in a woman
+was handled as if G6PD were a dominant gene: X-linked genes counted as "dominant" in the diagnostic rules. (2) The
+CNV notes called NARS2 and SELENON "dominant genes where loss of function causes disease": each has Definitive
+recessive GenCC submissions and one weak dominant one (NARS2: Ambry, Moderate; SELENON: Orphanet, Supportive).
+(3) MSH2 c.942+2 calls in L3, L6 and L11 (three different alleles at the poly(A) next to the exon 5 splice donor,
+QUAL below 30) were reported as ACMG secondary findings (Lynch syndrome). All 12 exomes have low-quality calls of
+different alleles there, so no single allele recurs and the recurrent-artefact list did not hold it.
+
+**Changes**: (1) X-linked genes are never counted as dominant; a heterozygous woman with a G6PD variant gets a note
+that her enzyme activity ranges from normal to deficient and should be measured before oxidant drugs (CPIC).
+(2) A minority inheritance mode is dropped when another mode has a Strong/Definitive submission and the minority
+mode has neither one nor two submitters at Moderate or above. (3) The artefact list gains **noisy sites** (README
+section 2): at most 50 bp, calls at most 5 bp apart, in >= 30 % of the samples, >= 3 different alleles, median
+QUAL < 30. A rare call (gnomAD AF < 0.1 % or absent) inside one is marked as a recurrent artefact (low confidence),
+and an ACMG secondary finding there goes to *review*, to be confirmed by an independent method. The noisy-site rule
+and its thresholds were designed after seeing the MSH2 calls (disclosed); they were then checked on the GIAB exomes
+below, which played no part in choosing them.
+
+**Noisy sites on GIAB** (`tests/noisy_sites_eval.py`; GIAB IDT exomes, truth v4.2.1 inside the benchmark regions;
+calls passing the workflow's default quality filter):
+
+| Noisy-site list | Exome | Noisy sites | Rare calls marked | In the benchmark | Real (in the truth) | False | Build time | Build memory |
+|---|---|---|---|---|---|---|---|---|
+| Leave-one-out from the other 2 GIAB exomes | HG001 | 2 | 0 | 0 | 0 | 0 | 28 s | 22 MB |
+| | HG002 | 0 | 0 | 0 | 0 | 0 | 28 s | 20 MB |
+| | HG005 | 1 | 0 | 0 | 0 | 0 | 28 s | 22 MB |
+| The laboratory's (10 Twist exomes of run 261008) | HG001 | 350 | 50 | 13 | 0 | 13 | 29.5 s | 47 MB |
+| | HG002 | 350 | 25 | 0 | 0 | 0 | | |
+| | HG005 | 350 | 28 | 0 | 0 | 0 | | |
+
+Two exomes are too few for noisy sites to form (each needs >= 2 samples with >= 3 alleles), so the leave-one-out
+rows only show that the rule is quiet on a small set. The laboratory's list, from another kit and caller (DRAGEN),
+is the harder test: of 103 rare GIAB calls it would mark, the 13 inside the benchmark regions are all false calls
+and no real variant is marked; the other 90 lie outside the benchmark (difficult regions, where truth is not known).
+
+**End to end** (Galaxy, run 261008 with `run_dragen.py` as in release 0.40: panels rebuilt with noisy sites, 347-361
+per leave-one-out list, then the VCF workflow and the reports; against the reports of 0.40):
+
+| Change | Exomes | Rows |
+|---|---|---|
+| MSH2 c.942+2 secondary finding: reportable -> review (noisy site; summary: not reported unless confirmed) | L3, L6, L11 | 3 |
+| G6PD c.563C>T: the activity note added (still review: heterozygous woman) | L4 | 1 |
+| NARS2 and SELENON deletions: "dominant gene" -> "recessive gene: carrier" (class unchanged, uncertain) | L6, L9 | 2 |
+| Heterozygous ClinVar P/LP in a gene now recessive only: "relevance unclear" -> carrier (ABCA4, RSPH3, MADD, PLCE1, DNAAF19, DNAAF4, CRB2) | L1, L2, L4, L7, L10, L11 | 7 |
+| Candidate in a gene now recessive only, one allele: candidate -> inheritance not met (MAGI2 twice, CACNA1B, DOCK3, ODAD2) | L1, L2, L5, L7 | 5 |
+| GARS1 c.1359+1G>A: now dominant only (its recessive mode was one Moderate submission), where loss of function is not the mechanism (LOEUF 0.65), so no PVS1: likely pathogenic -> uncertain | L1 | 1 |
+| Rows whose flags or notes changed only (noisy site or inheritance text), and the gene ranks that follow | all | the rest |
+| Rare calls of each exome inside a noisy site (methods sentence) | all | 10-27, median 14 |
+
+Every changed row is one of these. The plain-language summaries changed with the rows (the three MSH2 statements,
+the G6PD note, the new carrier statements). A first rerun showed the MSH2 review statement saying the variant "is not
+classified in ClinVar" (wrong: ClinVar lists them as likely pathogenic); the statement was rewritten and the 12
+report jobs rerun, which changed only those three statements. Report time and memory are unchanged: L3, L6, L11
+28.3-28.8 s and 1.18-1.19 GiB with 0.37.0 and 0.38.0 alike. The panels step (12 leave-one-out artefact lists with
+the other panels) took about 2.5 min.
 
 ### Repeat call guard: the kit reference (wes_repeats 0.2.0, report 0.37.0)
 

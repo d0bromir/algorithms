@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.40 (2026-12-08). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.41 (2026-12-09). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.40 (2026-12-08). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.41 | 2026-12-09 | Report wording and noisy sites: the artefact list (`data/build_artefact_list.sh`) also holds noisy sites (`<NOISY>`: short stretches where many of the laboratory's samples carry different low-quality calls, e.g. MSH2's poly(A)); report 0.38.0 marks a rare call there as a recurrent artefact and moves an ACMG secondary finding there to review; a gene's minority inheritance mode (one weak GenCC submission against Definitive or Strong ones) is no longer used, so NARS2 and SELENON are recessive in the CNV notes; X-linked genes are no longer treated as dominant (G6PD), with a G6PD activity note for heterozygous women; `run_dragen.py` rebuilds outdated artefact lists and re-uploads changed panels | Report wording and noisy sites (GIAB leave-one-out, run 261008 against 0.40) |
 | release 0.40 | 2026-12-08 | Repeat call guard: `wes_repeats` 0.2.0 with a kit reference (`--build-reference`), so that a screened repeat where the kit's own exomes carry reads beyond the normal size is reported as kit background instead of classified (ARX in the laboratory's DRAGEN exomes); `run_dragen.py` builds it per sample (leave-one-out) and runs `wes_repeats` with it; report 0.37.0 shows it and names it in the limitations | Repeat call guard (12 laboratory exomes, GIAB exomes, simulated expansions) |
 | release 0.39 | 2026-12-08 | One command for a whole DRAGEN sequencing run (`run_dragen.py`): renamed VCFs, linked BAMs, the read-based tools, leave-one-out laboratory references (kit references, SV and MEI kits, CNV panel, mosaic panel of normals, artefact list), the VCF workflow with every input, reports collected; re-runnable from its state file | One command for a DRAGEN run (run 261008 against the hand-run release 0.37) |
 | release 0.38 | 2026-12-07 | Read-based tools on DRAGEN BAMs as they are (chr names, 3,366 contigs, duplicates marked): `wes_mito` 0.2.1 (mitochondrial sequence written under the BAM's name; samtools stderr no longer a pipe, which hung on chrM BAMs); mosdepth with chr-named BEDs; Manta with the 1000 Genomes hs38DH reference; all other tools checked unchanged on a laboratory exome | Mitochondrial DNA; every read-based analysis |
@@ -85,7 +86,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.37.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.38.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.3.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
