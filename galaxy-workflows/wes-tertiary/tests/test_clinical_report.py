@@ -982,7 +982,7 @@ def test_bloodgroup_section():
     assert "<b>K- k+</b>" in sec and "not assessable from an exome" in sec, "M/N is shown as not assessable"
     r = next(r for r in rows if r["category"] == "blood_group")
     assert r["gene"] == "ABO/RHD" and "anti-D prophylaxis" in r["note"]
-    assert "Blood group, predicted from the DNA: ABO O, RhD negative, Rh E/e E- e+, Kell K- k+" in html
+    assert "Blood group, predicted from the DNA: ABO O, RhD negative, Rh C/c, E/e C- c+ E- e+, Kell K- k+" in html
     _, html0 = run_report()
     assert "Not typed: no blood group summary given" in html0
     bg = json.load(open(os.path.join(DATA, "bloodgroup_summary.json")))

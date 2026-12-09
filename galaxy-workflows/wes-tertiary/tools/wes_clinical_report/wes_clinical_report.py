@@ -43,7 +43,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.39.0"
+VERSION = "0.39.1"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3205,7 +3205,7 @@ def kir_section(R, kir):
 
 BLOODGROUP_AMBIGUOUS = "More than one explanation fits the DNA for"
 BLOODGROUP_UNREAD = "A rarer type that differs only at DNA sites without reads cannot be excluded for"
-BLOODGROUP_MAIN = (("ABO", "ABO"), ("RHD", "RhD"), ("RHCE", "Rh E/e"), ("KEL", "Kell"), ("FY", "Duffy"),
+BLOODGROUP_MAIN = (("ABO", "ABO"), ("RHD", "RhD"), ("RHCE", "Rh C/c, E/e"), ("KEL", "Kell"), ("FY", "Duffy"),
                    ("JK", "Kidd"), ("GYPB", "MNS (S/s)"), ("GYPA", "MNS (M/N)"))
 
 

@@ -93,3 +93,30 @@ def test_fit_prefers_fewer_differences_then_frequency():
     assert sorted(x["name"] for x in res[0][3]) == ["X*01", "X*03"], "b untyped: the frequent allele wins the tie"
     res = bg.fit(al, {"a": 1}, uncovered={"b"})
     assert sorted(x["name"] for x in res[0][3]) == ["X*01", "X*02"], "b without reads: assume as little as possible"
+
+
+def test_rhc_alleles():
+    # D-like share = (RHD copies + C alleles) / (RHD copies + 2)
+    assert bg.rhc_alleles(0, 100, 0) == (0.0, 0), "rr: no RHD, c/c"
+    assert bg.rhc_alleles(67, 100, 1)[1] == 1, "one RHD copy and one C: 2/3"
+    assert bg.rhc_alleles(50, 100, 2)[1] == 0, "two RHD copies, c/c: 1/2"
+    assert bg.rhc_alleles(75, 100, 2)[1] == 1 and bg.rhc_alleles(100, 100, 2)[1] == 2
+    assert bg.rhc_alleles(10, 20, 2) == (0.5, None), "too few reads: not counted"
+    assert bg.rhc_alleles(50, 100, None) == (0.5, None), "RHD copies unknown: not counted"
+
+
+def test_rhc_phenotype():
+    rows = bg.type_systems({"RHCE": ALLELES["RHCE"]}, VARIANTS, geno("RHCE", {}), (1.0, 2), INVERTED, (0.75, 1))
+    assert rows[0]["phenotype"] == "C+ c+ E- e+" and "C alleles 1" in rows[0]["note"]
+    rows = bg.type_systems({"RHCE": ALLELES["RHCE"]}, VARIANTS, geno("RHCE", {}), (1.0, 2), INVERTED, (1.0, 2))
+    assert rows[0]["phenotype"] == "C+ c- E- e+"
+    assert any("anti-c" in x for x in bg.clinical(rows))
+    rows = bg.type_systems({"RHCE": ALLELES["RHCE"]}, VARIANTS, geno("RHCE", {}), (1.0, 2), INVERTED)
+    assert rows[0]["phenotype"] == "C/c not counted E- e+"
+
+
+def test_pileup_parsing(monkeypatch):
+    line = "chr1\t25408711\tG\t9\t.,A+2ACa-1G,^]a$.*\tIIIIIIIII\n"
+    monkeypatch.setattr(bg, "run", lambda cmd, **kw: line)
+    c = bg.pileup_bases("x.bam", "ref.fa", "chr1", [25408711], True)[25408711]
+    assert c["G"] == 4 and c["A"] == 3, c

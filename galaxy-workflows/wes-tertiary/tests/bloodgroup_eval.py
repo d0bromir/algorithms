@@ -10,12 +10,14 @@ repeatedly. Samples sorted by name: even positions tuning, odd positions held ou
 
     bloodgroup_eval.py regions --targets exonic_annotation.hg38.BGStarget.txt --out regions.bed
     bloodgroup_eval.py genomes --regions regions.bed --out genomes.bcf
-    bloodgroup_eval.py panel --index exome.index --genomes genomes.bcf --per-pop N --out panel.tsv
+    bloodgroup_eval.py panel --index exome.index --genomes genomes.bcf (--per-pop N | --samples ids.txt) --out panel.tsv
     bloodgroup_eval.py slices --panel panel.tsv --regions regions.bed --reference hs38DH.fa --dir slices [--jobs 16]
     bloodgroup_eval.py genome-rhd --panel panel.tsv --index hc.sequence.index [--index related.index]
         --reference hs38DH.fa --out genome_rhd.tsv [--jobs 16]
     bloodgroup_eval.py measure --tool wes_bloodgroup.py --panel panel.tsv --dir slices --reference hs38DH.fa
         --cache measured.jsonl [--jobs 16]
+    bloodgroup_eval.py rhc --tool wes_bloodgroup.py --panel panel_hprc.tsv --dir slices --reference hs38DH.fa
+        --truth rh_truth.tsv --cache rhc.jsonl [--half tuning]
     bloodgroup_eval.py score --tool wes_bloodgroup.py --panel panel.tsv --genomes genomes.bcf --genome-rhd genome_rhd.tsv
         --reference hs38DH.fa --cache measured.jsonl [--mapq 20] [--min-depth 8] [--half tuning] [--detail out.tsv]
 
@@ -104,9 +106,13 @@ def panel(a):
     for s in sorted(urls):
         by[pops[s]].append(s)
     chosen = []
-    for p in sorted(by):
-        r = random.Random(p)
-        chosen += sorted(r.sample(by[p], min(a.per_pop, len(by[p]))))
+    if a.samples:  # a given list (the HPRC people with an exome, for Rh C/c): all of them
+        want = {x.strip() for x in open(a.samples) if x.strip()}
+        chosen = [s for s in urls if s in want]
+    else:
+        for p in sorted(by):
+            r = random.Random(p)
+            chosen += sorted(r.sample(by[p], min(a.per_pop, len(by[p]))))
     chosen.sort()
     with open(a.out, "w") as f:
         f.write("sample\tpopulation\thalf\turl\n")
@@ -296,6 +302,86 @@ def truth_types(t, alleles, variants, haps, typed_sites, copies, inverted=frozen
     return rows
 
 
+def rhc_one(x):
+    tool, s, bam, ref = x
+    t = load_tool(tool)
+    t0 = time.time()
+    d, tot = t.rhc_share(bam, ref)
+    ratio, cn = t.rhd_copies(bam, os.path.join(t.DATA, "exonic_annotation.hg38.BGStarget.txt"))
+    return {"sample": s, "dlike": d, "total": tot, "rhd_ratio": ratio, "rhd_copies": cn,
+            "seconds": round(time.time() - t0, 2)}
+
+
+def rhc(a):
+    """Rh C/c and RHD copies from the exome slices against the HPRC assemblies (rh_truth.py)."""
+    t = load_tool(a.tool)
+    rows = [line.rstrip("\n").split("\t") for line in open(a.panel)][1:]
+    half = {r[0]: r[2] for r in rows}
+    cache = {}
+    if os.path.exists(a.cache):
+        for line in open(a.cache):
+            r = json.loads(line)
+            cache[r["sample"]] = r
+    todo = [(a.tool, r[0], os.path.join(a.dir, r[0] + ".bam"), a.reference) for r in rows
+            if r[0] not in cache and os.path.exists(os.path.join(a.dir, r[0] + ".bam.bai"))]
+    with multiprocessing.Pool(a.jobs) as p, open(a.cache, "a") as f:
+        for r in p.imap_unordered(rhc_one, todo):
+            cache[r["sample"]] = r
+            f.write(json.dumps(r) + "\n")
+    truth = collections.defaultdict(list)
+    for line in open(a.truth):
+        x = line.rstrip("\n").split("\t")
+        if x[0] != "sample":
+            truth[x[0]].append((x[3], x[4]))
+    st = collections.Counter()
+    detail = []
+    for s, r in sorted(cache.items()):
+        if half.get(s) not in a.half.split(",") or s not in truth:
+            continue
+        hs = truth[s]
+        if len(hs) != 2 or any(h[0] in ("unknown", "partial") for h in hs):
+            st["rhd_no_truth"] += 1
+        else:
+            nd = sum(h[0] == "present" for h in hs)
+            st["rhd_n"] += 1
+            st["rhd_exact"] += r["rhd_copies"] == nd
+            st["neg_true"] += nd == 0
+            st["neg_called"] += r["rhd_copies"] == 0
+            st["neg_both"] += nd == 0 and r["rhd_copies"] == 0
+        if len(hs) != 2 or any(h[1] not in ("C", "c") for h in hs):
+            st["c_no_truth"] += 1
+            continue
+        nc = sum(h[1] == "C" for h in hs)
+        share, call = t.rhc_alleles(r["dlike"], r["total"], r["rhd_copies"])
+        st["c_n"] += 1
+        if call is None:
+            st["c_not_counted"] += 1
+            continue
+        st["c_counted"] += 1
+        st["c_exact"] += call == nc
+        st["C_true"] += nc >= 1
+        st["C_called"] += call >= 1
+        st["C_both"] += nc >= 1 and call >= 1
+        st["c_true"] += nc <= 1
+        st["c_called"] += call <= 1
+        st["c_both"] += nc <= 1 and call <= 1
+        st["phen_ok"] += (nc >= 1) == (call >= 1) and (nc <= 1) == (call <= 1)
+        if call != nc:
+            detail.append((s, half[s], share, r["total"], r["rhd_copies"], call, nc, hs))
+    print(f"half {a.half}  min reads {t.RHC_MIN_READS}")
+    print(f"RHD copies vs assemblies: {st['rhd_exact']}/{st['rhd_n']} exact ({st['rhd_no_truth']} without truth); "
+          f"RhD negative: assemblies {st['neg_true']}, called {st['neg_called']}, both {st['neg_both']}")
+    print(f"Rh C/c: {st['c_n']} with truth ({st['c_no_truth']} without), {st['c_counted']} counted, "
+          f"{st['c_not_counted']} too few reads; C alleles exact {st['c_exact']}; phenotype (C, c) agrees "
+          f"{st['phen_ok']}/{st['c_counted']}")
+    print(f"C+: assemblies {st['C_true']}, called {st['C_called']}, both {st['C_both']};  "
+          f"c+: assemblies {st['c_true']}, called {st['c_called']}, both {st['c_both']}")
+    secs = sorted(r["seconds"] for r in cache.values())
+    print(f"time per exome slice (C/c pileup and RHD depth) median {secs[len(secs) // 2]} s")
+    for x in detail:
+        print("\t".join(str(y) for y in x))
+
+
 def score(a):
     t = load_tool(a.tool)
     t.MIN_DEPTH = a.min_depth
@@ -357,7 +443,10 @@ def score(a):
             if any(x is not None and x not in typed_sites for x in need):
                 st["uncheckable"] += 1
                 continue
-            ok = r["phenotype"] == truth[sy][0]
+            ex = r["phenotype"]
+            if sy == "RHCE":  # the genomes cannot type C/c (the rhc command checks it against assemblies): E/e
+                ex = " ".join(x for x in ex.split() if x[0] in "Ee")
+            ok = ex == truth[sy][0]
             st["typed"] += 1
             st["phen_ok"] += ok
             st["allele_ok"] += "/".join(sorted(r["alleles"].split("/"))) == truth[sy][1]
@@ -401,6 +490,7 @@ def main():
     p.add_argument("--index", required=True)
     p.add_argument("--genomes", required=True)
     p.add_argument("--per-pop", type=int, default=12)
+    p.add_argument("--samples", help="take exactly these samples (one per line) instead of --per-pop per population")
     p.add_argument("--out", required=True)
     p = sp.add_parser("slices")
     p.add_argument("--panel", required=True)
@@ -419,6 +509,11 @@ def main():
     for x in ("--tool", "--panel", "--dir", "--reference", "--cache"):
         p.add_argument(x, required=True)
     p.add_argument("--jobs", type=int, default=16)
+    p = sp.add_parser("rhc")
+    for x in ("--tool", "--panel", "--dir", "--reference", "--truth", "--cache"):
+        p.add_argument(x, required=True)
+    p.add_argument("--half", default="tuning")
+    p.add_argument("--jobs", type=int, default=16)
     p = sp.add_parser("score")
     for x in ("--tool", "--panel", "--genomes", "--genome-rhd", "--reference", "--cache"):
         p.add_argument(x, required=True)
@@ -430,7 +525,7 @@ def main():
     p.add_argument("--detail")
     a = ap.parse_args()
     {"regions": regions, "genomes": genomes, "panel": panel, "slices": slices, "genome-rhd": genome_rhd,
-     "measure": measure, "score": score}[a.cmd](a)
+     "measure": measure, "score": score, "rhc": rhc}[a.cmd](a)
 
 
 if __name__ == "__main__":

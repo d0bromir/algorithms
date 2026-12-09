@@ -1,8 +1,10 @@
 {
- "version": "0.1.0",
+ "version": "0.2.0",
  "sample": "HG00150",
  "rhd_ratio": 0.053,
  "rhd_copies": 0,
+ "rhc_share": 0.006,
+ "c_alleles": 0,
  "systems": [
   {
    "system": "ABO",
@@ -337,12 +339,12 @@
   {
    "system": "RHCE",
    "alleles": "RHCE*01/RHCE*01",
-   "phenotype": "E- e+",
+   "phenotype": "C- c+ E- e+",
    "differences": 0,
    "sites_typed": 99,
    "sites_not_covered": 1,
    "ambiguous": false,
-   "note": "C/c not assessable: the C allele carries an RHD-like exon 2 whose reads align to RHD (no C allele was found in 311 1000 Genomes exomes or their 30x genomes, where about 70 % of Europeans are C+)"
+   "note": "C alleles 0 (C/c from the RHD-like share 0.006 of the exon 2 reads of RHD and RHCE)"
   },
   {
    "system": "RHD",
@@ -409,7 +411,7 @@
   "Blood group O, RhD negative.",
   "RhD negative (no RHD gene): transfusions need RhD-negative blood; in pregnancy, anti-D prophylaxis prevents RhD immunisation if the baby may be RhD positive."
  ],
- "seconds": 2.4,
+ "seconds": 2.5,
  "summary": {
   "ABO": "O",
   "FY": "Fy(a)+ Fy(b)+",
@@ -417,7 +419,7 @@
   "GYPB": "S- s+",
   "JK": "Jk(a)+ Jk(b)+",
   "KEL": "K- k+",
-  "RHCE": "E- e+",
+  "RHCE": "C- c+ E- e+",
   "RHD": "RhD negative"
  }
 }

@@ -1053,7 +1053,7 @@ steps:
       other ISBT systems) from the reads at the allele-defining sites of the ISBT tables (local tool
       tools/wes_bloodgroup; tables from bloodAGENT, BSD-2).
     tool_id: wes_bloodgroup
-    tool_version: 0.1.0+galaxy0
+    tool_version: 0.2.0+galaxy0
     position: {left: 1340, top: 2720}
     in:
       bam: mark_duplicates/outFile

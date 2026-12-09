@@ -1,4 +1,4 @@
-<tool id="wes_bloodgroup" name="Blood groups" version="0.1.0+galaxy0" profile="23.0">
+<tool id="wes_bloodgroup" name="Blood groups" version="0.2.0+galaxy0" profile="23.0">
     <description>ABO, RhD, RhCE, Kell, Duffy, Kidd, MNS and other ISBT blood group systems from exome reads</description>
     <requirements>
         <requirement type="package" version="1.22">samtools</requirement>
@@ -38,7 +38,7 @@ python3 '$__tool_directory__/wes_bloodgroup.py'
             <output name="summary" ftype="json">
                 <assert_contents>
                     <has_text text="&quot;RHD&quot;: &quot;RhD negative&quot;"/>
-                    <has_text text="&quot;RHCE&quot;: &quot;E- e+&quot;"/>
+                    <has_text text="&quot;RHCE&quot;: &quot;C- c+ E- e+&quot;"/>
                     <has_text text="&quot;rhd_copies&quot;: 0"/>
                 </assert_contents>
             </output>
@@ -52,7 +52,7 @@ python3 '$__tool_directory__/wes_bloodgroup.py'
     <help><![CDATA[
 **What it does**
 
-Predicts the red-cell blood group of a person from their exome reads: ABO, RhD, Rh E/e, Kell (K/k),
+Predicts the red-cell blood group of a person from their exome reads: ABO, RhD, RhCE (C/c, E/e), Kell (K/k),
 Duffy (Fy a/b, Duffy-null), Kidd (Jk a/b, Kidd-null), S/s and the other ISBT systems whose alleles are defined by
 coding variants.
 
@@ -62,8 +62,10 @@ coding variants.
   Equally good pairs with another phenotype are named ("also fits").
 - **RhD**: the common RhD-negative cause is a deletion of the whole RHD gene, which leaves no variant to see. The
   read depth of the RHD exons against the RHCE exons gives the number of RHD copies (0, 1, 2).
-- **Not assessable from an exome**: Rh C/c (the C allele's RHD-like exon 2 aligns to RHD), M/N (GYPA, shared with
-  GYPB and GYPE) and P1/P2 (an intronic variant).
+- **Rh C/c**: the C allele's exon 2 is RHD's, so its reads align to RHD as often as to RHCE. At the five exon 2
+  sites where C and c differ, the share of reads of both genes with the RHD-like base is (RHD copies + C alleles) /
+  (RHD copies + 2), which gives the number of C alleles (at least 40 reads needed).
+- **Not assessable from an exome**: M/N (GYPA, shared with GYPB and GYPE) and P1/P2 (an intronic variant).
 
 Validation (README section 7): 1000 Genomes exomes against the same people's 30x genomes (tuning and held-out halves).
 This is a genotype prediction, not a serological typing: transfusion and pregnancy decisions need a blood bank typing.
