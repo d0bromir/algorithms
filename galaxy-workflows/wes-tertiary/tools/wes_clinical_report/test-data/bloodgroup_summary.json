@@ -1,0 +1,423 @@
+{
+ "version": "0.1.0",
+ "sample": "HG00150",
+ "rhd_ratio": 0.053,
+ "rhd_copies": 0,
+ "systems": [
+  {
+   "system": "ABO",
+   "alleles": "ABO*O.01.01/ABO*O.01.02",
+   "phenotype": "O",
+   "differences": 0,
+   "sites_typed": 142,
+   "sites_not_covered": 2,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "AUG",
+   "alleles": "AUG*01/AUG*01",
+   "phenotype": "AUG*01 / AUG*01",
+   "differences": 0,
+   "sites_typed": 2,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "CD59",
+   "alleles": "CD59*01/CD59*01",
+   "phenotype": "CD59*01 / CD59*01",
+   "differences": 0,
+   "sites_typed": 4,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "CO",
+   "alleles": "CO*01.01/CO*01.01",
+   "phenotype": "Co(a)+ Co(b)-",
+   "differences": 0,
+   "sites_typed": 8,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "CROM",
+   "alleles": "CROM*01/CROM*01",
+   "phenotype": "CROM*01 / CROM*01",
+   "differences": 0,
+   "sites_typed": 17,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "DI",
+   "alleles": "DI*02/DI*02",
+   "phenotype": "Di(a)- Di(b)+",
+   "differences": 0,
+   "sites_typed": 21,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "DO",
+   "alleles": "DO*02/DO*01",
+   "phenotype": "Do(a)+ Do(b)+",
+   "differences": 0,
+   "sites_typed": 15,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "FORS",
+   "alleles": "GBGT1*01N.01/GBGT1*01N.02",
+   "phenotype": "GBGT1*01N.01 / GBGT1*01N.02",
+   "differences": 0,
+   "sites_typed": 3,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "FUT2",
+   "alleles": "secretor/non-secretor",
+   "phenotype": "non-secretor / secretor",
+   "differences": 0,
+   "sites_typed": 1,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "FY",
+   "alleles": "FY*01/FY*02",
+   "phenotype": "Fy(a)+ Fy(b)+",
+   "differences": 0,
+   "sites_typed": 21,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "GATA1",
+   "alleles": "GATA1*01/GATA1*01",
+   "phenotype": "GATA1*01 / GATA1*01",
+   "differences": 0,
+   "sites_typed": 1,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "GE",
+   "alleles": "GE*01/GE*01",
+   "phenotype": "GE*01 / GE*01",
+   "differences": 0,
+   "sites_typed": 9,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "GIL",
+   "alleles": "GIL*01/GIL*01",
+   "phenotype": "GIL*01 / GIL*01",
+   "differences": 0,
+   "sites_typed": 1,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "GLOB",
+   "alleles": "GLOB*01/GLOB*01",
+   "phenotype": "GLOB*01 / GLOB*01",
+   "differences": 0,
+   "sites_typed": 13,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "GYPA",
+   "alleles": "not typed",
+   "phenotype": "not assessable from an exome",
+   "differences": null,
+   "sites_typed": 0,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": "M/N: the N-defining sequence of GYPA exon 2 is shared with GYPB and GYPE, so short reads cannot place it"
+  },
+  {
+   "system": "GYPB",
+   "alleles": "GYPB*04/GYPB*04",
+   "phenotype": "S- s+",
+   "differences": 0,
+   "sites_typed": 13,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "H",
+   "alleles": "FUT1*01/FUT1*01",
+   "phenotype": "FUT1*01 / FUT1*01",
+   "differences": 0,
+   "sites_typed": 54,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "I",
+   "alleles": "GCNT2*01/GCNT2*01",
+   "phenotype": "GCNT2*01 / GCNT2*01",
+   "differences": 0,
+   "sites_typed": 10,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "IN",
+   "alleles": "IN*02/IN*02",
+   "phenotype": "IN*02 / IN*02",
+   "differences": 0,
+   "sites_typed": 4,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "JK",
+   "alleles": "JK*02/JK*01W.01",
+   "phenotype": "Jk(a)+ Jk(b)+",
+   "differences": 0,
+   "sites_typed": 28,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": "weak expression: JK*01W.01"
+  },
+  {
+   "system": "JMH",
+   "alleles": "JMH*01/JMH*01",
+   "phenotype": "JMH*01 / JMH*01",
+   "differences": 0,
+   "sites_typed": 5,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "JR",
+   "alleles": "ABCG2*01/ABCG2*01",
+   "phenotype": "ABCG2*01 / ABCG2*01",
+   "differences": 0,
+   "sites_typed": 27,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "KEL",
+   "alleles": "KEL*02/KEL*02",
+   "phenotype": "K- k+",
+   "differences": 0,
+   "sites_typed": 71,
+   "sites_not_covered": 1,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "KLF1",
+   "alleles": "KLF1*01/KLF1*01",
+   "phenotype": "KLF1*01 / KLF1*01",
+   "differences": 0,
+   "sites_typed": 57,
+   "sites_not_covered": 17,
+   "ambiguous": true,
+   "note": "also fits if the sites without reads carry its variants: KLF1*01 / KLF1*BGM01, KLF1*01 / KLF1*BGM02, KLF1*01 / KLF1*BGM03"
+  },
+  {
+   "system": "KN",
+   "alleles": "KN*01/KN*01",
+   "phenotype": "KN*01 / KN*01",
+   "differences": 0,
+   "sites_typed": 6,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "LAN",
+   "alleles": "ABCB6*01/ABCB6*01",
+   "phenotype": "ABCB6*01 / ABCB6*01",
+   "differences": 0,
+   "sites_typed": 39,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "LE",
+   "alleles": "FUT3/FUT3",
+   "phenotype": "FUT3 / FUT3",
+   "differences": 0,
+   "sites_typed": 40,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "LU",
+   "alleles": "LU*02/LU*01",
+   "phenotype": "Lu(a)+ Lu(b)+",
+   "differences": 0,
+   "sites_typed": 28,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "LW",
+   "alleles": "LW*05/LW*05",
+   "phenotype": "LW*05 / LW*05",
+   "differences": 0,
+   "sites_typed": 2,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "OK",
+   "alleles": "OK*01.01/OK*01.01",
+   "phenotype": "OK*01.01 / OK*01.01",
+   "differences": 0,
+   "sites_typed": 3,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "P1PK",
+   "alleles": "not typed",
+   "phenotype": "not assessable from an exome",
+   "differences": null,
+   "sites_typed": 0,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": "P1/P2: decided by an intronic variant (A4GALT c.-188+2252C>T) outside the exome"
+  },
+  {
+   "system": "RAPH",
+   "alleles": "RAPH*01/RAPH*01",
+   "phenotype": "RAPH*01 / RAPH*01",
+   "differences": 0,
+   "sites_typed": 3,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "RHAG",
+   "alleles": "RHAG*01/RHAG*04",
+   "phenotype": "RHAG*01 / RHAG*04",
+   "differences": 0,
+   "sites_typed": 30,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "RHCE",
+   "alleles": "RHCE*01/RHCE*01",
+   "phenotype": "E- e+",
+   "differences": 0,
+   "sites_typed": 99,
+   "sites_not_covered": 1,
+   "ambiguous": false,
+   "note": "C/c not assessable: the C allele carries an RHD-like exon 2 whose reads align to RHD (no C allele was found in 311 1000 Genomes exomes or their 30x genomes, where about 70 % of Europeans are C+)"
+  },
+  {
+   "system": "RHD",
+   "alleles": "RHD*01N.01/RHD*01N.01",
+   "phenotype": "RhD negative",
+   "differences": 0,
+   "sites_typed": 29,
+   "sites_not_covered": 309,
+   "ambiguous": false,
+   "note": "RHD copies 0 (RHD/RHCE exon depth 0.053)"
+  },
+  {
+   "system": "SC",
+   "alleles": "SC*01/SC*01",
+   "phenotype": "Sc1+ Sc2-",
+   "differences": 0,
+   "sites_typed": 7,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "VEL",
+   "alleles": "VEL*01/VEL*01",
+   "phenotype": "VEL*01 / VEL*01",
+   "differences": 0,
+   "sites_typed": 3,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "XG",
+   "alleles": "not typed",
+   "phenotype": "not typed",
+   "differences": null,
+   "sites_typed": 0,
+   "sites_not_covered": 1,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "XK",
+   "alleles": "XK*01/XK*01",
+   "phenotype": "XK*01 / XK*01",
+   "differences": 0,
+   "sites_typed": 23,
+   "sites_not_covered": 1,
+   "ambiguous": false,
+   "note": ""
+  },
+  {
+   "system": "YT",
+   "alleles": "YT*01/YT*01",
+   "phenotype": "Yt(a)+ Yt(b)-",
+   "differences": 0,
+   "sites_typed": 1,
+   "sites_not_covered": 0,
+   "ambiguous": false,
+   "note": ""
+  }
+ ],
+ "clinical": [
+  "Blood group O, RhD negative.",
+  "RhD negative (no RHD gene): transfusions need RhD-negative blood; in pregnancy, anti-D prophylaxis prevents RhD immunisation if the baby may be RhD positive."
+ ],
+ "seconds": 2.4,
+ "summary": {
+  "ABO": "O",
+  "FY": "Fy(a)+ Fy(b)+",
+  "GYPA": "not assessable from an exome",
+  "GYPB": "S- s+",
+  "JK": "Jk(a)+ Jk(b)+",
+  "KEL": "K- k+",
+  "RHCE": "E- e+",
+  "RHD": "RhD negative"
+ }
+}

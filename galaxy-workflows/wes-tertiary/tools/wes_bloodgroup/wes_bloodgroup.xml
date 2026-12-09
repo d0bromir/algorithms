@@ -1,0 +1,76 @@
+<tool id="wes_bloodgroup" name="Blood groups" version="0.1.0+galaxy0" profile="23.0">
+    <description>ABO, RhD, RhCE, Kell, Duffy, Kidd, MNS and other ISBT blood group systems from exome reads</description>
+    <requirements>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="1.22">bcftools</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_bloodgroup.py' --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$reference' reference.fa &&
+samtools faidx reference.fa &&
+ln -s '$bam' sample.bam &&
+ln -s '$bam.metadata.bam_index' sample.bam.bai &&
+python3 '$__tool_directory__/wes_bloodgroup.py'
+    --bam sample.bam
+    --reference reference.fa
+    --sample '$bam.element_identifier'
+    --threads \${GALAXY_SLOTS:-2}
+    --json '$summary'
+    --tsv '$systems'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)"
+               help="The sample's exome reads aligned to GRCh38 (chr1 or 1 naming)."/>
+        <param name="reference" type="data" format="fasta" label="Reference genome (FASTA)"
+               help="The reference the reads were aligned to."/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="systems" format="tabular" label="${tool.name} on ${on_string}: systems"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- 1000 Genomes HG00150 exome (RhD negative: no RHD in its 30x genome), reads of chr1:25.2-25.8 Mb
+                 (RHD and RHCE); the reference is chr1 with only that stretch kept (the rest N) -->
+            <param name="bam" value="bg_rhdneg.bam" ftype="bam"/>
+            <param name="reference" value="bg_chr1.fa.gz" ftype="fasta"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;RHD&quot;: &quot;RhD negative&quot;"/>
+                    <has_text text="&quot;RHCE&quot;: &quot;E- e+&quot;"/>
+                    <has_text text="&quot;rhd_copies&quot;: 0"/>
+                </assert_contents>
+            </output>
+            <output name="systems" ftype="tabular">
+                <assert_contents>
+                    <has_text_matching expression="RHD\tRHD\*01N\.01/RHD\*01N\.01\tRhD negative"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Predicts the red-cell blood group of a person from their exome reads: ABO, RhD, Rh E/e, Kell (K/k),
+Duffy (Fy a/b, Duffy-null), Kidd (Jk a/b, Kidd-null), S/s and the other ISBT systems whose alleles are defined by
+coding variants.
+
+- **Alleles**: the ISBT allele tables as packaged by bloodAGENT (Kiel University, BSD-2): 1,378 alleles of 40 systems, defined by 1,230 variants.
+  Every defining site is genotyped with bcftools (mapping quality 20, at least 8 reads); for each system the pair of
+  alleles that explains the genotypes with the fewest differences is chosen, ties broken by the alleles' frequency.
+  Equally good pairs with another phenotype are named ("also fits").
+- **RhD**: the common RhD-negative cause is a deletion of the whole RHD gene, which leaves no variant to see. The
+  read depth of the RHD exons against the RHCE exons gives the number of RHD copies (0, 1, 2).
+- **Not assessable from an exome**: Rh C/c (the C allele's RHD-like exon 2 aligns to RHD), M/N (GYPA, shared with
+  GYPB and GYPE) and P1/P2 (an intronic variant).
+
+Validation (README section 7): 1000 Genomes exomes against the same people's 30x genomes (tuning and held-out halves).
+This is a genotype prediction, not a serological typing: transfusion and pregnancy decisions need a blood bank typing.
+
+**Outputs**: a summary (JSON: phenotypes, clinical notes, RHD copies) and a table of all systems (TSV).
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1093/bioinformatics/btr509</citation>
+    </citations>
+</tool>

@@ -414,6 +414,15 @@ inputs:
       The summary (JSON) of the KIR tool (wes_kir) on the sample's reads: KIR gene content, A/B genotype, B-content
       group and KIR-HLA ligand pairs for the report.
     position: {left: 0, top: 5760}
+  "Blood groups (wes_bloodgroup summary)":
+    type: data
+    format: [json]
+    optional: true
+    doc: >-
+      The summary (JSON) of the blood group tool (wes_bloodgroup) on the sample's reads: ABO, RhD (with the RHD gene
+      deletion), RhCE, Kell, Duffy, Kidd and S/s predicted with the ISBT allele tables, for section 8 and the
+      plain-language summary.
+    position: {left: 0, top: 7940}
   "Repeat sizes (wes_repeats TSV)":
     type: data
     format: [tabular]
@@ -971,7 +980,7 @@ steps:
       Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report;
       install it on the Galaxy server, see README).
     tool_id: wes_clinical_report
-    tool_version: 0.38.0+galaxy0
+    tool_version: 0.39.0+galaxy0
     position: {left: 2380, top: 300}
     in:
       vcf: functional_annotation/snpeff_output
@@ -1020,6 +1029,7 @@ steps:
       hla: "HLA types (wes_hla summary)"
       yhaplo: "Y haplogroup (wes_yhaplo summary)"
       kir: "KIR genes (wes_kir summary)"
+      bloodgroup: "Blood groups (wes_bloodgroup summary)"
       cyp2d6: "CYP2D6 copy number (wes_cyp2d6 JSON)"
       smn: "SMN1/SMN2 copy number (wes_smn JSON)"
       hba: "Alpha-globin genes (wes_hba JSON)"

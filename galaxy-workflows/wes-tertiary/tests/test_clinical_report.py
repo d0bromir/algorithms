@@ -975,6 +975,33 @@ def test_kir_section():
     assert "Not typed: no KIR summary given" in html0
 
 
+def test_bloodgroup_section():
+    rows, html = run_report(["--bloodgroup", os.path.join(DATA, "bloodgroup_summary.json")])
+    sec = html.split("<h3>Blood groups</h3>")[1].split("<h2>")[0]
+    assert "RHD copies: 0" in sec and "<b>RhD negative</b>" in sec and "anti-D prophylaxis" in sec
+    assert "<b>K- k+</b>" in sec and "not assessable from an exome" in sec, "M/N is shown as not assessable"
+    r = next(r for r in rows if r["category"] == "blood_group")
+    assert r["gene"] == "ABO/RHD" and "anti-D prophylaxis" in r["note"]
+    assert "Blood group, predicted from the DNA: ABO O, RhD negative, Rh E/e E- e+, Kell K- k+" in html
+    _, html0 = run_report()
+    assert "Not typed: no blood group summary given" in html0
+    bg = json.load(open(os.path.join(DATA, "bloodgroup_summary.json")))
+    for r in bg["systems"]:
+        if r["system"] == "RHD":
+            r.update(ambiguous=True, note="also fits if the sites without reads carry its variants: RhD variant")
+        if r["system"] == "FY":
+            r.update(ambiguous=True, note="also fits: Fy(a)+ Fy(b)-")
+    p = os.path.join(tempfile.mkdtemp(), "bg.json")
+    json.dump(bg, open(p, "w"))
+    rows, _ = run_report(["--bloodgroup", p])
+    note = next(r for r in rows if r["category"] == "blood_group")["note"]
+    assert "More than one explanation fits the DNA for Duffy." in note
+    assert "cannot be excluded for RhD." in note, "an alternative only at unread sites is said as such"
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    run_report(["--bloodgroup", p, "--summary-txt", txt])
+    assert "[confidence: moderate" in " ".join(open(txt).read().split()).split("Blood group, predicted")[1][:600]
+
+
 def test_gene_panels():
     hpo = ["--hpo-genes", os.path.join(DATA, "p2g.txt"), "--hpo-terms", "HP:0001250,HP:0001263"]
     rows, html = run_report(["--panels", os.path.join(DATA, "panels.tsv"), "--panel-ids", "R59, au:3, ge:99"] + hpo)
@@ -1038,7 +1065,7 @@ FULL = ["--hpo-genes", "p2g.txt", "--hpo-terms", "HP:0001250", "--hpo-annotation
         "--clingen-dosage", "clingen_dosage.tsv", "--mother-vcf", "mother.vcf", "--father-vcf", "father.vcf",
         "--cnv-calls", "cnv_calls.tsv", "--cnv-summary", "cnv_summary.json", "--clingen-regions", "clingen_regions.tsv",
         "--pharmcat", "pharmcat.tsv", "--mito-tsv", "mito_calls.tsv", "--mito-json", "mito_summary_haplogroup.json",
-        "--hla", "hla_summary.json", "--kir", "kir_summary.json", "--yhaplo", "yhaplo_summary.json",
+        "--hla", "hla_summary.json", "--kir", "kir_summary.json", "--bloodgroup", "bloodgroup_summary.json", "--yhaplo", "yhaplo_summary.json",
         "--mosaic-tsv", "mosaic_calls.tsv", "--mosaic-json", "mosaic_summary.json", "--gene-disease",
         "gene_disease.tsv", "--panels", "panels.tsv"]
 

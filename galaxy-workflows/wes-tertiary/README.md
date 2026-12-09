@@ -225,6 +225,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **Panels to apply** (optional text) | A Genomics England test code (e.g. `R169`), `ge:ID` / `au:ID`, or an exact panel name; comma separated | Which panels the report applies |
 | **Mosaic panel of normals (VCF)** (FASTQ workflow, optional) | Sites where low allele-fraction candidates recur in the laboratory's own exomes: `data/build_mosaic_pon.py --min-samples 2 pon.vcf scan1.tsv scan2.tsv …` on `wes_mosaic --all` scans of unrelated exomes of the same kit, merged with the GIAB panel (section 7, *Laboratory panel of normals*) | Mosaic calls at these sites are dropped (section 4g). Without it more artefacts remain: with the GIAB panel alone 20-150 calls per Twist exome of the laboratory, with the laboratory's panel 8-56. |
 | **Mosaic calls and summary (wes_mosaic)** (VCF workflow, optional) | The *Mosaic calls* (TSV) and *Mosaic summary* (JSON) of `wes_mosaic` (the FASTQ workflow connects them) | The report's mosaic section. |
+| **Blood groups (wes_bloodgroup summary)** (VCF workflow, optional) | The *Blood groups* summary of `wes_bloodgroup` on the sample's reads (the FASTQ workflow connects it) | ABO, RhD, Rh E/e, Kell, Duffy, Kidd and S/s with transfusion and pregnancy notes in the report (section 4x). |
 | **KIR genes (wes_kir summary)** (VCF workflow, optional) | The *KIR summary* of `wes_kir` on the sample's reads (the FASTQ workflow connects it) | KIR genes, A/B genotype, B content and KIR-HLA ligand pairs in the report. |
 | **HLA types (wes_hla summary)**, **HLA outside calls (PharmCAT TSV)** (VCF workflow, optional) | The *HLA summary* and *HLA outside calls (PharmCAT)* of `wes_hla` on the sample's reads (the FASTQ workflow connects them) | HLA alleles and associations in the report; HLA-A/B drug recommendations in PharmCAT. |
 
@@ -441,7 +442,7 @@ It runs five steps; without arguments it runs all of them in order:
   - Each choice is logged in `WORK/references.tsv`.
 - `collect`: waits for the reports and downloads each report (HTML), its findings (TSV) and the plain-language
   summary (text) into `WORK/results`, with the confirmation primers (`NAME.primers.tsv`, `NAME.primers.html`; since
-  0.42).
+  0.42) and the blood group table (`NAME.bloodgroups.tsv`; since 0.43).
 
 Every Galaxy job and upload is recorded in `WORK/state.json`, so a step that stops can be run again: what is done
 is skipped. `--samples` analyses only some samples. The quality filter is depth only, `FMT/DP >= 10`, because
@@ -471,6 +472,7 @@ DRAGEN's QUAL is not on FreeBayes' scale. Validation on run 261008: section 7, *
 | `repeats_tsv`, `repeats_summary` | ✔ | | **Repeat expansions** at the disease repeats an exome can size, with those it cannot (section 4m) |
 | `identity_summary`, `identity_fingerprint` | ✔ | | **DNA contamination**, duplicates and relatives among the laboratory's samples; the fingerprint to keep (section 4l) |
 | `cyp2d6_summary`, `cyp2d6_sites` | ✔ | | **CYP2D6 copy number**: deletion (*5), duplications, *68 hybrid (section 4j) |
+| `bloodgroup_summary`, `bloodgroup_systems` | ✔ | | **Blood groups**: ABO, RhD (with the RHD gene deletion), Rh E/e, Kell, Duffy, Kidd, S/s and the other ISBT systems predicted from the reads, with transfusion and pregnancy notes (section 4x) |
 | `kir_genes`, `kir_summary` | ✔ | | **KIR genes**: presence, alleles (three digits), A/B genotype, centromeric/telomeric motifs, B-content group, KIR-HLA ligand pairs (section 4e) |
 | `yhaplo_summary`, `yhaplo_lineage` | ✔ | | **Y-chromosome haplogroup** (Yleaf: YFull and ISOGG names, markers, QC) and the derived nodes from the root (section 4d) |
 | `cnv_calls`, `cnv_targets`, `cnv_summary` | ✔ | | Copy-number calls (deletions, duplications with genes, confidence), per-target ratios (for plots and as a parent's input) and a JSON summary (noise, chromosome dosage, sex chromosomes) |
@@ -505,6 +507,7 @@ laboratory.
 | Mitochondrial DNA (with the *Mitochondrial calls/summary* of `wes_mito`) | Homoplasmic (≥ 90 % of ≥ 5 reads) and heteroplasmic (≥ 10 % of ≥ 20 reads, ≥ 3 reads) mtDNA variants from the exome's off-target chrM reads: chrM coverage and the heteroplasmy detectable at the median depth; ClinVar pathogenic/likely pathogenic variants with their level; rare tRNA variants predicted pathogenic by MitoTIP or PON-mt-tRNA; gnomAD v3.1 homoplasmic/heteroplasmic frequencies; MT-RNR1 m.1555A>G, m.1494C>T, m.1095T>C for aminoglycosides (CPIC), with the read depth so that *not carried* is told apart from *not covered*; a mixture check (heteroplasmy at ≥ 3 common variants of other haplogroups: contamination or nuclear mitochondrial segments); with `wes_mito` 0.2 the haplogroup with its quality, coverage, the next best haplogroups, the expected variants not found and the private variants |
 | HLA (with the *HLA summary* of `wes_hla`), in the pharmacogenomics section | The two alleles of HLA-A, -B, -C, -DRB1, -DRB3/4/5, -DQA1, -DQB1, -DPA1, -DPB1 with confidence; the CPIC pharmacogenomic alleles HLA-B\*57:01 (abacavir), HLA-B\*15:02 (carbamazepine, oxcarbazepine, phenytoin), HLA-A\*31:01 (carbamazepine), HLA-B\*58:01 (allopurinol); disease associations HLA-B\*27, HLA-B\*51, HLA-DQB1\*06:02 and the celiac-disease heterodimers DQ2.5/DQ2.2/DQ8 (their absence makes celiac disease very unlikely). With the *HLA outside calls*, PharmCAT adds the CPIC/DPWG/FDA recommendations for these drugs |
 | Gene panels (with the *PanelApp snapshot*) | The applied panels (version, signed-off version, green/amber/red gene counts) and how many of their green genes reach 95 % of coding bases at 20× (the genes below listed); the findings in panel genes; every variant marked *panel: green / amber / red* or *not in panel*, and a `panel` column in the findings TSV; with *restrict*, diagnostic, candidate and de novo findings only in green or amber panel genes (the genes left out are named; secondary findings, carrier status and PGx are not restricted); with HPO terms, suggested panels (section 4f) |
+| Blood groups (with the *Blood groups* summary of `wes_bloodgroup`), in section 8 | ABO, RhD (RHD copies), Rh E/e, Kell, Duffy, Kidd and S/s with their alleles and notes, the clinical notes (RhD negative or variant, K positive, Duffy-null, Kidd-null), the other systems with a null or weak allele; one statement in the plain-language summary |
 | KIR (with the *KIR summary* of `wes_kir`), in section 8 | The KIR genes present and absent, alleles at three digits, the A/B genotype, centromeric/telomeric motifs and the B-content group (Cooley et al. 2010: Best / Better / Neutral, for unrelated-donor selection in acute myeloid leukaemia), and the KIR-HLA ligand pairs (KIR2DL1-C2, KIR2DL2/3-C1, KIR3DL1-Bw4, KIR2DS1-C2, KIR3DS1-Bw4-80I) with the ligand groups that `wes_hla` 0.2 reads from each HLA-A/B/C allele's exon 2 |
 | Changes since the previous report | With the findings TSV of an earlier report of the same sample (*Previous report: findings (TSV)*): the results that are **new**, **changed** or **no longer reported**, matched by variant, by gene for gene-level results (pharmacogenomics, APOE) and by ≥ 50 % reciprocal overlap for CNVs and UPD. Each change shows what both reports said and the evidence that differs: category, ClinVar classification and review status, automated ACMG class, genotype, gnomAD frequency, QC flags, or a variant no longer called. Results and findings to review (diagnostic, secondary findings, de novo, UPD, pathogenic CNVs; candidates, carrier status, pharmacogenomics) come first, other listed variants after. The TSV records the report version and the HPO, GenCC, ClinGen and SnpEff releases (`report_meta` rows), shown beside the previous report's. A **same-person check**: if < 65 % of the previous report's listed variants have the same genotype in the current calls, the section warns that the previous report is probably of another sample |
 | Coverage | Per-gene coding coverage at 10/20×; clinically relevant genes below 95 % at 20× are listed, because a negative result there is not reliable |
@@ -1267,6 +1270,42 @@ in section 7.
 |---|---|
 | *Confirmation primers (table)* | one row per variant: gene, variant, categories, status (designed, no unique pair, no pair, not designed), forward and reverse primer, Tm, product size, amplicon, distance of the variant from each primer, sites kept out, repeat bases masked, note |
 | *Confirmation primers (sheet)* | the same as a printable page |
+
+## 4x. Blood groups
+
+Since release 0.43 the FASTQ workflow runs `wes_bloodgroup` on the aligned reads, and the report shows the predicted
+red-cell blood groups in section 8 and in the plain-language summary (the VCF workflow takes its summary as an
+optional input; `run_dragen.py` runs it on the DRAGEN BAMs).
+
+- **Alleles**: the ISBT allele tables as bloodAGENT (Kiel University, BSD-2) packages them for DRAGEN calls:
+  1,378 alleles of 40 systems defined by 1,230 variants, with hg38 VCF records (`tools/wes_bloodgroup/data`).
+  Where GRCh38 itself carries the named change (ABO c.261delG, the O allele's deletion; RHD c.1136, the DAU0 base;
+  11 variants, found by comparing each VCF record with the change's name), the dosage is inverted.
+- **Genotypes**: every defining site is genotyped from the reads with bcftools (mapping quality 20, base quality 13,
+  at least 8 reads; heterozygous at 15-85 % alternate reads). Sites with fewer reads are counted as not covered.
+- **Alleles from genotypes**: for each system, the pair of alleles that explains the genotypes with the fewest
+  differences, then with the fewest defining variants at sites without reads, then the most frequent. Pairs that fit
+  as well, with another phenotype and at least 10 % of the best pair's frequency, are named ("also fits"; "if the
+  sites without reads carry its variants" when only unread sites separate them).
+- **RhD**: most RhD-negative people lack the whole RHD gene, which leaves no variant to see. The read depth of the
+  RHD exons against the RHCE exons (mapping quality 20) gives the RHD copies: 0 below 0.25, 1 below 0.75, otherwise
+  2 (the same cut-offs fit the 1000 Genomes kits and the laboratory's Twist exomes). With 0 copies the person is
+  RhD negative; with 1, the other copy is typed from the variants.
+- **Phenotypes**: antigen level (A, B, O; RhD positive, negative, weak D, DEL or variant; E/e; K/k; Fy a/b; Jk a/b;
+  S/s). A weak allele counts as antigen positive with a note. Other systems are given as their alleles.
+- **Not assessable from an exome**: Rh C/c (the C allele's RHD-like exon 2 aligns to RHD; section 7), M/N (GYPA
+  exon 2 is shared with GYPB and GYPE) and P1/P2 (an intronic variant).
+- **Clinical notes**: RhD negative (RhD-negative blood; anti-D prophylaxis in pregnancy), RhD variant (managed as
+  RhD negative until a blood bank has typed it), weak D, DEL, K positive (a K-negative partner's pregnancy; K-negative
+  blood), Duffy-null (Plasmodium vivax resistance; Duffy-null associated neutrophil count, benign) and Kidd-null.
+
+This is a genotype prediction, not a serological typing: transfusion and pregnancy decisions need a blood bank
+typing. Validation in section 7.
+
+| Output | Content |
+|---|---|
+| *Blood groups* (`bloodgroup_summary`) | JSON: the phenotype of each main system, the clinical notes, the RHD copies and their depth ratio, every system's alleles |
+| *Blood group systems* (`bloodgroup_systems`) | one row per system: alleles, phenotype, differences, sites typed and not covered, ambiguous, note |
 
 ## 5. Filters and how to change them
 
@@ -2881,6 +2920,79 @@ brain and nerve) ran 16/16 jobs ok in 838 s; the report job took 39 s (40 s for 
 in the same order as with 0.25 and each shows its brain expression (all at least 6 TPM, none low), and the
 plain-language summary states all 339 finding rows.
 
+### Blood groups (wes_bloodgroup 0.1.0, release 0.43)
+
+**Question**: does `wes_bloodgroup` give the blood groups the same people's whole genomes give, and does it find
+the RhD-negative people?
+
+**Samples**: 312 people of the 1000 Genomes Project (12 per population, 26 populations; random, seeded by the population's name) who have both
+an exome (the project's GRCh38 exome CRAMs, several older capture kits) and a 30x genome (NYGC). Sorted by sample and
+split in two halves (every other sample): tuning (156) and held-out (156, of which 155 scored: one has no genome
+RHD measure).
+Script: `tests/bloodgroup_eval.py`; the exomes are read only in the 41 blood group regions (1.3 Mb).
+
+**Truth**: the genomes' phased SNV and indel calls (NYGC 3,202-sample panel, 2022): each haplotype is matched to its
+best single ISBT allele, the two combined as in the exome. The RHD copies come from the genome's read depth over RHD
+against two flanking control regions (the common RHD deletion is not in the genome SV calls). A comparison counts only
+where the genome typed every variant of both answers' alleles (RHD c.1136 has no genome record: 68 and 72 RHD
+comparisons cannot be checked).
+
+| System | Tuning: compared (not typed) | Tuning: agree | Held-out: compared (not typed) | Held-out: agree |
+|---|---|---|---|---|
+| ABO | 123 (33) | 119 (96.7 %) | 131 (24) | **127 (96.9 %)** |
+| RhD (phenotype) | 88 | 88 (100 %) | 83 | **83 (100 %)** |
+| RHD copies (0/1/2) | 156 | 154 (98.7 %) | 155 | **151 (97.4 %)** |
+| RhD negative (no RHD) | genome 10, called 11 | 10 found, 1 false | genome 11, called 11 | **11 found, 0 false** |
+| Rh E/e | 156 | 156 (100 %) | 155 | **155 (100 %)** |
+| Kell K/k | 156 | 156 (100 %) | 155 | **155 (100 %)** |
+| Duffy Fy a/b | 156 | 156 (100 %) | 155 | **155 (100 %)** |
+| Kidd Jk a/b | 156 | 156 (100 %) | 155 | **154 (99.4 %)** |
+| MNS S/s | 156 | 155 (99.4 %) | 154 (1) | **153 (99.4 %)** |
+
+The other 29 typed systems agree in 94-100 % of the held-out samples, except KLF1 (58 %: c.304T>C, a common benign
+variant, sits in GC-rich exon 2 without reads in most of these exomes; the tool flags it as ambiguous); Xg is never
+typed (its variants are outside the exome). ABO is not typed in 24-33 samples with too few reads at its sites (older
+capture kits). Time: 5.7 s per exome (median, both mapping-quality
+pileups of the 41 regions), peak 0.44 GB; on whole laboratory exomes see below.
+
+**Antigen frequencies** (both halves, exome / genome; `bloodgroup_eval.py score --phenotypes`, then
+`tests/bloodgroup_antigen_freq.py`): in the 60 Europeans K+ 0.08 / 0.08, Fy(a)+ 0.65 / 0.65, Fy(b)+ 0.90 / 0.90,
+Jk(a)+ 0.78 / 0.78, E+ 0.28 / 0.28, S+ 0.67 / 0.67, RhD negative 0.22 / 0.22, close to published European
+frequencies (9 %, 66 %, 83 %, 77 %, 30 %, 55 %, 15-17 %); Duffy-null in 77 of the 84 Africans in both. **Rh C**: 2 of
+311 exomes and none of the same people's genomes were C+, where about 70 % of Europeans and 90 % of East Asians are. The C
+allele's exon 2 is RHD-like, so its reads align to RHD in both: the genomes share the exome's blind spot, and their
+agreement on C/c was no evidence. C/c is reported as not assessable.
+
+**Changes after seeing results** (disclosed; the tuning half unless stated):
+- Antigen-level phenotypes: a weak allele counts as antigen positive (with a note), because the phase of a weak
+  Kidd allele was ambiguous; phenotypes of systems without an antigen pair list their alleles in a fixed order; the
+  GYPB allele families 3 and 4 carry S and s.
+- Inverted sites: first taken from the tables' "!" mark, then derived from the VCF records, because the mark also
+  flags variants recorded the usual way (11 variants; ABO from 83 % to 100 % of the then 88 compared).
+- A fit that weighs differences against allele frequencies (one difference worth 2-6 log units) was tested and
+  lost (ABO 35 %, Duffy 75 % at cost 4-6); the fewest differences are kept, with fewer assumed variants at sites
+  without reads as the next criterion.
+- When RHD copies are measured, the whole-gene deletion allele is not a candidate for the remaining copy (it made
+  every one-copy sample "also fit" RhD negative).
+- M/N (GYPA, 31-50 % agreement) and P1/P2 (33 %) declared not assessable.
+- The evaluation counts a comparison only where the genome typed every variant of both answers, and treats an
+  inverted site without any genome record as not typed in the genome.
+- The tuning half grew from 118 to 156 samples as the exome slices finished; the table above is on all 156.
+- **After the held-out score**: (1) an RhD-negative laboratory exome (no reads at any RHD site) came out "not typed";
+  fixed, and both halves' scores did not change. (2) Rh C/c was dropped (above): the held-out Rh share went from 154
+  to 155 of 155 (the one disagreement was a C/c call). (3) The "also fits" note names alternatives that need variants
+  at sites without reads.
+
+**In Galaxy** (release 0.43): the tool test passes (an RhD-negative 1000 Genomes exome, chr1:25.2-25.8 Mb).
+`wes_bloodgroup` ran in the histories of the 12 exomes of run 261008 (section 3) on the DRAGEN BAMs with hs38DH, as
+`run_dragen.py` runs it, and the 12 reports were run again with its summary. All 12 were typed for ABO, RhD, E/e,
+Kell, Duffy, Kidd and S/s; RHD depth ratios fell into the three copy groups (1 exome at 0, 8 at 0.55-0.68, 3 at
+1.19-1.31), so the 1000 Genomes cut-offs hold for the Twist kit. Galaxy's tables are identical to the command line's in
+12 of 12. 14-18 s per exome in Galaxy; outside Galaxy 2.1-5.8 s and 0.45 GB peak (`/usr/bin/time`). In 11 exomes the
+only doubt is RHD c.1136 (DAU0) without reads; the low-coverage exome L10 (8x) leaves ABO, E/e and Duffy open too
+and its plain-language statement says moderate confidence. Both workflows were updated in Galaxy with no upgrade
+messages.
+
 ### Confirmation primers (wes_primers 0.1.0, release 0.42)
 
 **Question**: does `wes_primers` find a Sanger primer pair for the variants a laboratory confirms, and are the pairs
@@ -3573,6 +3685,10 @@ Confirmation primers (section 4w) are checked against GRCh38 only, with up to 3 
 chosen pairs still has a second product of 0.6-3.5 kb that BLAST finds (section 7); SNPs rarer than 1 %, gnomAD sites
 outside the exome extract and structural variants under a primer are not avoided, and every pair needs laboratory
 validation before clinical use.
+Blood groups (section 4x) are predicted from the DNA, not typed serologically: Rh C/c, M/N and P1/P2 cannot be
+read from an exome; RHD-RHCE hybrid alleles and new alleles are not recognised; RHD c.1136 (DAU0) has no reads in
+most exomes, so RhD variants of the DAU family stay possible ("also fits"); ABO needs reads over exon 7. Every
+result needs a blood bank typing before a transfusion or pregnancy decision.
 Contamination is estimated against gnomAD's global allele frequencies: a contaminant of a population far from
 the sample's, or contamination by a relative, is under- or misestimated; kinship needs the other samples'
 fingerprints. SMN1 copies need a kit reference and at least 100 reads at exon 7 (an exome at about 45x, like the GIAB IDT exomes, has fewer): otherwise only a complete absence of SMN1 is reported, and a '2+0' silent carrier looks like two copies. Alpha-globin genes need a kit reference and at least 600 reads over the HBA exons. STRC copies need a kit reference of at least 20 exomes; a deletion on one chromosome together with an extra gene-like copy on the other looks like two copies, and STRC point variants come only from the variant calls. On the older 1000 Genomes exomes, 87 % of the deletion carriers were found; the rest were counted as four genes. Cis and trans two-gene deletions are told apart only when HBQ1 is clearly deleted. Point variants and HS-40 deletions are not seen. Tissue expression is GTEx's adult tissues: a gene expressed only during development or in a tissue GTEx does not sample (eye, inner ear, cartilage) shows as low without being excluded. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,

@@ -21,7 +21,8 @@ earlier report of the sample, a section lists what is new, changed or no longer 
 Optional knowledge (0.11): MANE transcripts (RefSeq and genomic HGVS names), ClinGen/G2P/Orphanet disease context with
 genotype fit, ClinGen expert-panel rules and classifications, REVEL, MaveDB functional assays, Collins dosage and
 gnomAD exome CNV frequencies for CNVs, UniProt features, mitochondrial calls and mtDNA haplogroup (wes_mito),
-Y haplogroup (wes_yhaplo), HLA types (wes_hla), KIR genes (wes_kir), and input provenance.
+Y haplogroup (wes_yhaplo), HLA types (wes_hla), KIR genes (wes_kir), blood groups (wes_bloodgroup), and input
+provenance.
 
 Standard library only (Python >= 3.8).
 """
@@ -42,7 +43,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.38.0"
+VERSION = "0.39.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3202,6 +3203,56 @@ def kir_section(R, kir):
                                           ", ".join(g["gene"] for g in present))))
 
 
+BLOODGROUP_AMBIGUOUS = "More than one explanation fits the DNA for"
+BLOODGROUP_UNREAD = "A rarer type that differs only at DNA sites without reads cannot be excluded for"
+BLOODGROUP_MAIN = (("ABO", "ABO"), ("RHD", "RhD"), ("RHCE", "Rh E/e"), ("KEL", "Kell"), ("FY", "Duffy"),
+                   ("JK", "Kidd"), ("GYPB", "MNS (S/s)"), ("GYPA", "MNS (M/N)"))
+
+
+def bloodgroup_section(R, bg):
+    """Red-cell blood groups predicted from the reads (wes_bloodgroup), in section 8. True when typed."""
+    R.h("<h3>Blood groups</h3>")
+    if not bg:
+        R.h("<p class='none'>Not typed: no blood group summary given (wes_bloodgroup on the aligned reads).</p>")
+        return False
+    by = {r["system"]: r for r in bg.get("systems", [])}
+    R.h(f"<p class='small'>wes_bloodgroup {esc(bg.get('version', ''))}, ISBT allele tables (bloodAGENT). Alleles are "
+        "predicted from the variants at their defining sites; the RHD gene deletion (the usual cause of RhD negative) "
+        "from the read depth of RHD against RHCE (RHD copies: "
+        + esc("not measured" if bg.get("rhd_copies") is None else str(bg["rhd_copies"]))
+        + "). A genotype prediction, not a serological typing: transfusion and pregnancy decisions need a blood bank "
+        "typing.</p>")
+    for x in bg.get("clinical", [])[1:]:
+        R.h(f"<div class='box warn'>{esc(x)}</div>")
+    rows = []
+    for sy, label in BLOODGROUP_MAIN:
+        r = by.get(sy)
+        if r:
+            rows.append([f"<b>{esc(label)}</b>", f"<b>{esc(r['phenotype'])}</b>", esc(r["alleles"]),
+                         esc(r["note"]) + (" " + tag("ambiguous", "") if r["ambiguous"] else "")])
+    R.table(["System", "Predicted phenotype", "Alleles", "Note"], rows)
+    other = [r for r in bg.get("systems", []) if r["system"] not in dict(BLOODGROUP_MAIN)
+             and re.search(r"\*[0-9A-Z.]*[NW]\.", r["alleles"] or "")]
+    if other:
+        R.h("<p class='small'>Other blood group systems with a null or weak allele (the rest have common alleles or "
+            "were not typed; all are in the wes_bloodgroup table):</p>")
+        R.table(["System", "Alleles", "Note"], [[esc(r["system"]), esc(r["alleles"]), esc(r["note"])] for r in other])
+    main = bg.get("summary", {})
+    if all(main.get(s, "not typed") in ("not typed", "not assessable from an exome") for s, _ in BLOODGROUP_MAIN):
+        return False
+    text = ", ".join(main[s] if s == "RHD" else f"{label} {main[s]}" for s, label in BLOODGROUP_MAIN
+                     if main.get(s) not in (None, "not typed", "not assessable from an exome"))
+    amb = [s for s, _ in BLOODGROUP_MAIN if s in by and by[s]["ambiguous"]]
+    # "also fits if the sites without reads carry its variants" (wes_bloodgroup): only unread sites separate them
+    unread = [s for s in amb if "also fits if the sites without reads" in by[s]["note"]]
+    seen = [dict(BLOODGROUP_MAIN)[s] for s in amb if s not in unread]
+    unread = [dict(BLOODGROUP_MAIN)[s] for s in unread]
+    R.rows.append(("blood_group", None, ("ABO/RHD", text, " ".join(
+        bg.get("clinical", [])[1:] + ([f"{BLOODGROUP_AMBIGUOUS} {', '.join(seen)}."] if seen else [])
+        + ([f"{BLOODGROUP_UNREAD} {', '.join(unread)}."] if unread else [])))))
+    return True
+
+
 def repeats_section(R, tsv, js):
     """Repeat expansions (wes_repeats: ExpansionHunter on the STRchive loci an exome can assess). Returns the genes
     an exome cannot assess and those too noisy in the kit's exomes (kit background), for the limits; (None, [])
@@ -4454,7 +4505,7 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "cnv_uncertain_significance", "cnv_likely_benign", "cnv_benign", "upd", "mosaic_candidate", "mito_pathogenic", "mito_candidate",
               "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
-              "kir_genotype", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
+              "kir_genotype", "blood_group", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
               "sample_relative", "repeat_expansion", "repeat_possible", "smn_absent", "smn_carrier",
               "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number", "paralog_affected",
               "paralog_carrier", "paralog_screen", "pms2_variant", "pms2_exon_loss", "pms2_screen",
@@ -4981,6 +5032,13 @@ def plain_sections(R, F):
     for i, _v, note in by["kir_genotype"]:
         s.append(Stmt(f"KIR immune-receptor genes: {note[1]}. Relevant for choosing stem-cell donors; not a "
                       "diagnosis.", "moderate", "", [i]))
+    for i, _v, note in by["blood_group"]:
+        s.append(Stmt(f"Blood group, predicted from the DNA: {note[1]}." + (f" {note[2]}" if note[2] else ""),
+                      "moderate (a prediction from the DNA; some groups have more than one fitting explanation)"
+                      if BLOODGROUP_AMBIGUOUS in note[2]
+                      or (BLOODGROUP_UNREAD in note[2] and f"{BLOODGROUP_UNREAD} RhD." not in note[2])
+                      else "high for ABO and RhD in the validation, but a prediction from the DNA",
+                      "a blood bank typing before a transfusion or in pregnancy", [i]))
     for i, _v, note in by["haplogroup"]:
         line = "maternal (mitochondrial DNA)" if note[0] == "mtDNA" else "paternal (Y chromosome)"
         s.append(Stmt(f"The {line} line belongs to haplogroup {note[1]}. This traces one ancestral line only and "
@@ -5081,6 +5139,7 @@ def build(args):
     hla = load_hla(args.hla)
     yhaplo = load_hla(args.yhaplo)  # any JSON summary
     kir = load_hla(args.kir)
+    bloodgroup = load_hla(args.bloodgroup)
     load_runs(args.gnomad_coverage, variants, "coverage")
     PEXT_MAX.clear()
     load_runs(args.pext, variants, "pext")
@@ -6218,6 +6277,7 @@ def build(args):
         for v in other_assoc:
             R.rows.append(("clinvar_association", v, ""))
     kir_section(R, kir)
+    bloodgroup_section(R, bloodgroup)
 
     # ROH
     R.h("<h2>9. Runs of homozygosity and uniparental disomy</h2>")
@@ -6768,7 +6828,7 @@ def build(args):
         low_rel = sorted(g for g in rel if g in gene_cov and gene_cov[g][0] and gene_cov[g][1] / gene_cov[g][0] < 0.95)
     not_given = [what for given, what in (
         (args.cnv_calls, "copy-number changes"), (mito_rows or mito_sum, "mitochondrial DNA"), (hla, "HLA types"),
-        (kir, "KIR genes"), (args.mosaic_tsv, "mosaic variants"), (args.roh, "runs of homozygosity"),
+        (kir, "KIR genes"), (bloodgroup, "blood groups"), (args.mosaic_tsv, "mosaic variants"), (args.roh, "runs of homozygosity"),
         (trio, "parents' samples (inheritance and new variants)"), (args.pharmcat, "PharmCAT star alleles")) if not given]
     trio_txt = ""
     if trio:
@@ -6949,6 +7009,7 @@ def main(argv=None):
     ap.add_argument("--hla", help="wes_hla summary (JSON): HLA types, pharmacogenomic HLA alleles, disease associations")
     ap.add_argument("--yhaplo", help="wes_yhaplo summary (JSON): Y-chromosome haplogroup")
     ap.add_argument("--kir", help="wes_kir summary (JSON): KIR gene content, genotype, B content, HLA ligands")
+    ap.add_argument("--bloodgroup", help="wes_bloodgroup summary (JSON): ABO, RhD and the other blood groups")
     ap.add_argument("--literature-variants", help="PubTator3 variant table (data/build_pubtator.py): articles per "
                                                   "variant (rsID, gene:HGVS)")
     ap.add_argument("--literature-genes", help="PubTator3 gene table (data/build_pubtator.py): articles per gene and "
