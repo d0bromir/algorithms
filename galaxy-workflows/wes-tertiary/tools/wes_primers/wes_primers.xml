@@ -1,0 +1,137 @@
+<tool id="wes_primers" name="Confirmation primers" version="0.1.0+galaxy0" profile="23.0">
+    <description>Sanger primer pairs for the variants a WES report asks to confirm, checked for specificity in the genome</description>
+    <requirements>
+        <requirement type="package" version="2.6.1">primer3</requirement>
+        <requirement type="package" version="0.7.19">bwa</requirement>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="1.22">bcftools</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_primers.py' --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$reference' reference.fa &&
+#if $gnomad and $gnomad.ext == 'bcf':
+    ln -s '$gnomad' gnomad.bcf &&
+    #if $gnomad.metadata.bcf_index:
+        ln -s '$gnomad.metadata.bcf_index' gnomad.bcf.csi &&
+    #end if
+#elif $gnomad:
+    ln -s '$gnomad' gnomad.vcf.gz &&
+    #if $gnomad.ext == 'vcf_bgzip' and $gnomad.metadata.tabix_index:
+        ln -s '$gnomad.metadata.tabix_index' gnomad.vcf.gz.tbi &&
+    #end if
+#end if
+samtools faidx reference.fa &&
+#if $index.source == 'history':
+    bwa index reference.fa 2> bwa_index.log &&
+    #set $idx = 'reference.fa'
+#else:
+    #set $idx = $index.genome.fields.path
+#end if
+python3 '$__tool_directory__/wes_primers.py'
+    --findings '$findings'
+    --reference reference.fa
+    --bwa-index '$idx'
+    #if $vcf:
+        --vcf '$vcf'
+    #end if
+    #if $gnomad:
+        #if $gnomad.ext == 'bcf':
+            --gnomad gnomad.bcf
+        #else:
+            --gnomad gnomad.vcf.gz
+        #end if
+    #end if
+    --threads \${GALAXY_SLOTS:-4}
+    --tsv '$primers'
+    --html '$report'
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="findings" type="data" format="tabular" label="Report findings (TSV)"
+               help="The findings table of the clinical report (wes_clinical_report). Primers are designed for the variants in the categories that need confirmation: diagnostic, secondary findings (reportable and review), de novo, pathogenic for review, carrier, candidate and mosaic."/>
+        <param name="reference" type="data" format="fasta" label="Reference genome (FASTA)"
+               help="The reference the variants were called on (the workflow's reference FASTA)."/>
+        <conditional name="index">
+            <param name="source" type="select" label="BWA index of the same reference">
+                <option value="cached" selected="true">Built-in (cached) BWA index</option>
+                <option value="history">Build from the history FASTA (small references only: a human genome takes about an hour)</option>
+            </param>
+            <when value="cached">
+                <param name="genome" type="select" label="Built-in BWA index" help="Must be the same assembly and contig names as the reference FASTA.">
+                    <options from_data_table="bwa_mem_indexes">
+                        <validator type="no_options" message="No BWA index is installed (data table bwa_mem_indexes)"/>
+                    </options>
+                </param>
+            </when>
+            <when value="history"/>
+        </conditional>
+        <param name="vcf" type="data" format="vcf,vcf_bgzip" optional="true" label="The sample's variant calls (VCF)"
+               help="Its other variants are kept out of the primers: a heterozygous variant under a primer can make one allele drop out of the PCR."/>
+        <param name="gnomad" type="data" format="bcf,vcf_bgzip" optional="true" label="gnomAD frequencies (BCF)"
+               help="The workflow's gnomAD extract (INFO/gnomAD_grpmax_AF): SNPs of 1 % or more in any genetic ancestry group are kept out of the primers. Only the extract's regions are checked."/>
+    </inputs>
+    <outputs>
+        <data name="primers" format="tabular" label="${tool.name} on ${on_string}: primers"/>
+        <data name="report" format="html" label="${tool.name} on ${on_string}: primer sheet"/>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="3">
+            <!-- Two contigs cut from GRCh38: t1 (13:32,330,001-32,336,000, BRCA2) and t2, an unrelated 4 kb of
+                 chromosome 7 with t1's bases 3,601-5,100 pasted in at 1,201. The variant at t1:1,500 is in unique
+                 sequence; the one at t1:4,300 lies in the copied segment, so no pair reaches it uniquely. -->
+            <param name="findings" value="primers_findings.tsv" ftype="tabular"/>
+            <param name="reference" value="primers_ref.fa" ftype="fasta"/>
+            <conditional name="index">
+                <param name="source" value="history"/>
+            </conditional>
+            <output name="primers" ftype="tabular">
+                <assert_contents>
+                    <has_text_matching expression="BRCA2\tt1\t1500\tT\tC.*\tdesigned\t"/>
+                    <has_text_matching expression="BRCA2\tt1\t4300\tT\tC.*\tno_unique_pair\t"/>
+                </assert_contents>
+            </output>
+            <output name="report" ftype="html">
+                <assert_contents>
+                    <has_text text="Sanger confirmation primers"/>
+                </assert_contents>
+            </output>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;designed&quot;: 1"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Designs a Sanger sequencing primer pair for each variant the clinical report asks to confirm, so the laboratory can
+order primers without designing them by hand.
+
+- **Design**: Primer3 2.6 (primers 18-27 nt, Tm 57-63 °C, products 250-700 bp) on 500 bp either side of the variant,
+  with the variant at least 60 bp from each primer (the first bases of a Sanger read are poor).
+- **Kept out of the primers**: genome-wide repeats (stretches whose 18-mers occur 5 or more times in the genome),
+  common SNPs (gnomAD group frequency of 1 % or more) and, with the sample's VCF, its other variants (a heterozygous
+  variant under a primer can make one allele drop out).
+- **Specificity**: every primer is searched in the whole genome with up to 3 mismatches (BWA, exhaustive). A site
+  counts as a priming site unless it has at least 2 mismatches in all and at least 2 in the primer's last 5 bases at
+  the 3' end (Primer-BLAST's default). A pair is chosen only when its sole PCR product up to 4 kb is the intended one.
+- **Not designed**: variants no pair reaches uniquely (paralogous genes, segmental duplications: the method to use
+  instead is named), changes longer than 200 bp (breakpoint PCR or MLPA) and mitochondrial variants. Notes flag
+  homopolymers in the amplicon (sequence from both primers) and allele fractions below 20 % (below Sanger's
+  sensitivity).
+
+Validation (README section 7): ClinVar pathogenic variants of the ACMG secondary-finding genes, tuning and held-out
+gene halves, every chosen pair re-checked with BLAST+. Primers are a starting point: check them before ordering,
+and validate each assay in the laboratory.
+
+**Outputs**: the primer table (TSV), a printable primer sheet (HTML) and a summary (JSON).
+    ]]></help>
+    <citations>
+        <citation type="doi">10.1093/nar/gks596</citation>
+        <citation type="doi">10.1093/bioinformatics/btp324</citation>
+        <citation type="doi">10.1186/1471-2105-13-134</citation>
+    </citations>
+</tool>

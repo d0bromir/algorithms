@@ -987,6 +987,31 @@
     },
     "tool_version": "1.24+galaxy0"
   },
+  "WES tertiary analysis from FASTQ (v1)/tertiary/confirmation_primers": {
+    "tool_id": "wes_primers",
+    "tool_state": {
+      "__page__": 0,
+      "__rerun_remap_job_id__": null,
+      "findings": {
+        "__class__": "ConnectedValue"
+      },
+      "gnomad": {
+        "__class__": "ConnectedValue"
+      },
+      "index": {
+        "__current_case__": 0,
+        "genome": "GRCh38_primary",
+        "source": "cached"
+      },
+      "reference": {
+        "__class__": "ConnectedValue"
+      },
+      "vcf": {
+        "__class__": "ConnectedValue"
+      }
+    },
+    "tool_version": "0.1.0+galaxy0"
+  },
   "WES tertiary analysis from FASTQ (v1)/tertiary/functional_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/snpeff/snpEff/5.4+galaxy0",
     "tool_state": {
@@ -1991,6 +2016,31 @@
       }
     },
     "tool_version": "1.24+galaxy0"
+  },
+  "WES tertiary analysis from VCF (v2)/confirmation_primers": {
+    "tool_id": "wes_primers",
+    "tool_state": {
+      "__page__": 0,
+      "__rerun_remap_job_id__": null,
+      "findings": {
+        "__class__": "ConnectedValue"
+      },
+      "gnomad": {
+        "__class__": "ConnectedValue"
+      },
+      "index": {
+        "__current_case__": 0,
+        "genome": "GRCh38_primary",
+        "source": "cached"
+      },
+      "reference": {
+        "__class__": "ConnectedValue"
+      },
+      "vcf": {
+        "__class__": "ConnectedValue"
+      }
+    },
+    "tool_version": "0.1.0+galaxy0"
   },
   "WES tertiary analysis from VCF (v2)/functional_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/snpeff/snpEff/5.4+galaxy0",

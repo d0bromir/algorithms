@@ -605,6 +605,10 @@ outputs:
     outputSource: tertiary/clinical_findings
   plain_summary:
     outputSource: tertiary/plain_summary
+  confirmation_primers:
+    outputSource: tertiary/confirmation_primers
+  primer_sheet:
+    outputSource: tertiary/primer_sheet
   pharmcat_report:
     outputSource: tertiary/pharmcat_report
   pharmcat_calls:

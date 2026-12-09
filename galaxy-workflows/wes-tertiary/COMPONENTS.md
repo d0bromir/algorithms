@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.41 (2026-12-09). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.42 (2026-12-09). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.41 (2026-12-09). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.42 | 2026-12-09 | Confirmation primers: a Sanger primer pair for every variant the report asks to confirm (local tool `wes_primers`: Primer3, whole-genome specificity with BWA and Primer-BLAST's mismatch rule, common gnomAD SNPs, the sample's own variants and genome-wide repeats kept out of the primers; variants no unique pair reaches named with the method to use); `install.sh bwa-index` registers the reference's BWA index in Galaxy; `run_dragen.py` collects the primer table and sheet | Confirmation primers |
 | release 0.41 | 2026-12-09 | Report wording and noisy sites: the artefact list (`data/build_artefact_list.sh`) also holds noisy sites (`<NOISY>`: short stretches where many of the laboratory's samples carry different low-quality calls, e.g. MSH2's poly(A)); report 0.38.0 marks a rare call there as a recurrent artefact and moves an ACMG secondary finding there to review; a gene's minority inheritance mode (one weak GenCC submission against Definitive or Strong ones) is no longer used, so NARS2 and SELENON are recessive in the CNV notes; X-linked genes are no longer treated as dominant (G6PD), with a G6PD activity note for heterozygous women; `run_dragen.py` rebuilds outdated artefact lists and re-uploads changed panels | Report wording and noisy sites (GIAB leave-one-out, run 261008 against 0.40) |
 | release 0.40 | 2026-12-08 | Repeat call guard: `wes_repeats` 0.2.0 with a kit reference (`--build-reference`), so that a screened repeat where the kit's own exomes carry reads beyond the normal size is reported as kit background instead of classified (ARX in the laboratory's DRAGEN exomes); `run_dragen.py` builds it per sample (leave-one-out) and runs `wes_repeats` with it; report 0.37.0 shows it and names it in the limitations | Repeat call guard (12 laboratory exomes, GIAB exomes, simulated expansions) |
 | release 0.39 | 2026-12-08 | One command for a whole DRAGEN sequencing run (`run_dragen.py`): renamed VCFs, linked BAMs, the read-based tools, leave-one-out laboratory references (kit references, SV and MEI kits, CNV panel, mosaic panel of normals, artefact list), the VCF workflow with every input, reports collected; re-runnable from its state file | One command for a DRAGEN run (run 261008 against the hand-run release 0.37) |
@@ -67,6 +68,8 @@ Used by the data scripts (`data/`), not by Galaxy jobs (those get their own Cond
 | Ephemeris, BioBlend (Python; BioBlend also runs `run_dragen.py`) | 0.10.11, 1.9.0 | AFL-3.0, MIT | `venv` (`~/wes-venv`) |
 | minimap2 (the kit-reference builders of `wes_pms2`, `wes_strc` and `wes_ncf1` that `run_dragen.py` runs; to rebuild `tools/wes_paralog/data`, `tools/wes_pms2/data`, `tools/wes_strc/data` and `tools/wes_ncf1/data` and the validation truth) | 2.27 (apt) | MIT | `system` (since 0.39); the Galaxy tools themselves use minimap2 2.28 from bioconda, installed by Galaxy with the tool |
 | ExpansionHunter (the repeat kit references `run_dragen.py` builds; the Galaxy tool `wes_repeats` gets its own from bioconda) | 5.0.0 | Apache-2.0 | `system --conda` (no apt package; or `run_dragen.py --expansionhunter` with Galaxy's environment of `wes_repeats`) |
+| BWA (the index `install.sh bwa-index` builds for `wes_primers`) | 0.7.19 (Conda; the galaxy host has no bwa on the PATH, its index was already registered) | GPL-3.0 | `system` (since 0.42) |
+| BLAST+ (only to validate `wes_primers`: `tests/primers_eval.py`) | 2.16.0 (apt) | public domain | not installed by `install.sh` |
 | gxformat2 (Python, only to rebuild the `.ga` files with `build.py`) | 0.29.2 | AFL-3.0 | a throwaway venv |
 
 ## 3. Galaxy tools
@@ -108,6 +111,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_manta` | 1.6.0 | manta 1.6.0 | Manta: GPL-3.0 | 0.34 |
 | `wes_sv` | 0.1.0 | python 3.12 | this repository; data from gnomAD-SV v4.1 (CC0) and GIAB stratifications v3.6 (public domain) | 0.34 |
 | `wes_mei` | 0.1.0 | samtools 1.22, python 3.12 | this repository; data from Dfam 4.0 curated families (CC0) and gnomAD-SV v4.1 (CC0) | 0.36 |
+| `wes_primers` | 0.1.0 | primer3 2.6.1, bwa 0.7.19, samtools 1.22, bcftools 1.22, python 3.12 | this repository; Primer3: GPL-2.0; BWA: GPL-3.0; uses the server's cached BWA index of the reference (`bwa_mem_indexes`) | 0.42 |
 
 Tested on aarch64 (Ubuntu, Galaxy 26.2); every requirement also has a bioconda/conda-forge build for x86-64.
 SpliceAI's TensorFlow 2.19 is the only aarch64 build and needs numpy 1.26.
@@ -158,6 +162,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `tools/wes_ncf1/data/ncf1_block.fa`, `ncf1_exons.tsv`, `ncf1_sites.tsv`, `control_exons.bed` | GRCh38 chr7:74,770,001-74,792,000, Ensembl 115 canonical CDS, NCF1B and NCF1C aligned to the block; `build_data.py` (minimap2) | public domain | NCF1 realignment target, exons, pseudogene differences | 0.33 |
 | `sv_kit.tsv` (laboratory's own) | `wes_sv.py --build-reference` on Manta calls (wes_manta) of >= 3 of the laboratory's exomes of one capture kit | laboratory data | structural variants recurrent in the kit | 0.34 |
 | `tools/wes_sv/data/gnomad_sv_coding.tsv.gz`, `tandem_repeats_coding.bed.gz`, `segdups_coding.bed.gz` | gnomAD-SV v4.1 sites (genomes), GIAB stratifications v3.6 GRCh38 AllTandemRepeats and segdups, each within 1 kb of the canonical coding exons; `build_data.py` (streamed, nothing else kept) | CC0; public domain | SV frequency, repeat and segmental-duplication flags | 0.34 |
+| BWA index of `GRCh38.ensembl115.primary_assembly.fa` (`.amb .ann .bwt .pac .sa`, 5.5 GB) | `install.sh bwa-index` (`bwa index`, about 1 h), registered in Galaxy's `bwa_mem_indexes` table | derived from the Ensembl FASTA (no restrictions) | primer specificity in `wes_primers` | 0.42 |
 | `mei_kit.tsv` (laboratory's own) | `wes_mei.py --build-reference` on wes_mei calls (TSV) of >= 3 of the laboratory's exomes of one capture kit | laboratory data | mobile-element insertions recurrent in the kit | 0.36 |
 | `tools/wes_mei/data/mei_consensus.fa`, `gnomad_sv_mei.tsv.gz` | Dfam 4.0 curated families (`Dfam-curated_only-1.embl.gz`): the 60 consensus sequences of AluY/S/J, L1HS, L1PA1-8, L1P1_orf2, SVA_A-F, LTR5_Hs and HERVK (`build_consensus.py`); gnomAD-SV v4.1 INS:ME sites near canonical coding exons (21,701, from the wes_sv extract) | CC0; CC0 | naming inserted sequence; mobile-element insertion frequency | 0.36 |
 | `hba_kit.tsv` (laboratory's own) | `wes_hba.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | alpha-globin calibration | 0.28 |

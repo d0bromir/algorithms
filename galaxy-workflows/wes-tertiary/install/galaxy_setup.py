@@ -5,6 +5,7 @@
     galaxy_setup.py tools TOOLS_YML                 install the Tool Shed repositories (Ephemeris shed-tools)
     galaxy_setup.py local-deps TOOL_ID...           install the Conda dependencies of local tools that lack them
     galaxy_setup.py workflows [--update] GA...      import workflows (or update those with the same name)
+    galaxy_setup.py reload-table NAME             reload a tool data table (e.g. bwa_mem_indexes) and list it
     galaxy_setup.py upload DATA_DIR HISTORY SNPEFF [PREVIOUS_HISTORY]
                                                 upload the MANIFEST.tsv files to a new history, fetch SnpEff db;
                                                 files unchanged since PREVIOUS_HISTORY are copied from it
@@ -84,7 +85,8 @@ def local_deps(*tool_ids):
         if reqs and all(r.get("dependency_type") not in (None, "null") and r.get("exact", True) for r in reqs):
             print(f"  {tid}: resolved ({reqs[0].get('environment_path', '')})")
             continue
-        print(f"  {tid}: installing {', '.join(r['name'] + ' ' + r['version'] for r in reqs)} ...", flush=True)
+        names = ", ".join(f"{r.get('name')} {r.get('version') or '?'}" for r in reqs)
+        print(f"  {tid}: installing {names} ...", flush=True)
         t0 = time.time()
         gi.tools.install_dependencies(tid)
         reqs = gi.tools.requirements(tid)
@@ -188,8 +190,16 @@ def upload(data_dir, history, snpeff_db, previous=""):
     wait(ids, f"{len(ids)} datasets")
 
 
+def reload_table(name):
+    """Reload a tool data table from its .loc files and list its entries."""
+    gi.tool_data.reload_data_table(name)
+    for row in gi.tool_data.show_data_table(name)["fields"]:
+        print("  " + "\t".join(row))
+
+
 if __name__ == "__main__":
-    cmds = {"check": check, "tools": tools, "local-deps": local_deps, "workflows": workflows, "upload": upload}
+    cmds = {"check": check, "tools": tools, "local-deps": local_deps, "workflows": workflows, "upload": upload,
+            "reload-table": reload_table}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         sys.exit(__doc__)
     cmds[sys.argv[1]](*sys.argv[2:])

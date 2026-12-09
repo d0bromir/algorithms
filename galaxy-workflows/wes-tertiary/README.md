@@ -55,13 +55,14 @@ addition follows:
 | Stage | What it does |
 |---|---|
 | `check` | Reports what is installed and what is missing; changes nothing |
-| `system` | Installs bcftools, bedtools, samtools, tabix, curl, gawk and python3-venv with apt (`--conda`: into a conda environment instead) |
+| `system` | Installs bcftools, bedtools, samtools, tabix, minimap2, bwa, curl, gawk and python3-venv with apt (`--conda`: into a conda environment instead) |
 | `venv` | Creates a Python environment with Ephemeris and BioBlend (`$VENV`, default `~/wes-venv`) |
 | `tools` | Installs the [`tools.yml`](tools.yml) repositories with Ephemeris; already-installed repositories are skipped |
-| `local-tools` | Copies the thirteen local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
+| `local-tools` | Copies the 23 local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
 | `workflows` | Imports both `.ga` files; with `--update`, adds a new version to workflows already present |
 | `data` | Downloads and builds the section 2 files into `--data-dir`, with a `MANIFEST.tsv` (source, date, size) |
 | `upload` | Uploads the `MANIFEST.tsv` files into a new history and runs *SnpEff download* there |
+| `bwa-index` | Builds the BWA index of the reference FASTA (about 1 h, 5.5 GB; skipped when present) and registers it in Galaxy's `bwa_mem_indexes` table (`bwa_mem_index.loc` in the tool-data directory, `--tool-data` or `tool_data_path` of `galaxy.yml`); `wes_primers` checks primer specificity against it (section 4w). Not part of `all` |
 
 - **API key:** read from `$GALAXY_API_KEY` or `~/.galaxy_admin_key`, and passed to the Python helper ([`install/galaxy_setup.py`](install/galaxy_setup.py)) in its environment, not on a command line.
 - **Galaxy configuration:** changed only with `--configure`, which writes a missing `local_tool_conf.xml` and adds the report tools to the allowlist. Otherwise the script prints what to add, since Galaxy servers managed by Ansible should change it in their templates.
@@ -439,7 +440,8 @@ It runs five steps; without arguments it runs all of them in order:
   - `--ref ROLE=NAME` overrides a name.
   - Each choice is logged in `WORK/references.tsv`.
 - `collect`: waits for the reports and downloads each report (HTML), its findings (TSV) and the plain-language
-  summary (text) into `WORK/results`.
+  summary (text) into `WORK/results`, with the confirmation primers (`NAME.primers.tsv`, `NAME.primers.html`; since
+  0.42).
 
 Every Galaxy job and upload is recorded in `WORK/state.json`, so a step that stops can be run again: what is done
 is skipped. `--samples` analyses only some samples. The quality filter is depth only, `FMT/DP >= 10`, because
@@ -460,6 +462,7 @@ DRAGEN's QUAL is not on FreeBayes' scale. Validation on run 261008: section 7, *
 | `clinical_report` | ✔ | ✔ | **Human-readable HTML report** of the medically significant findings (section 4a), with the ranked candidate genes (section 4i) |
 | `clinical_findings` | ✔ | ✔ | Every finding of the report as a table: category, gene, variant, genotype, depth, allele fraction, HGVS, gnomAD AF, ClinVar, QC flags, evidence |
 | `plain_summary` | ✔ | ✔ | **What this exome shows, in plain language**: every result with a clinical or biological meaning in words, with its confidence and the confirmation it needs (section 4h; also section 14 of the report) |
+| `confirmation_primers`, `primer_sheet` | ✔ | ✔ | **Sanger primer pairs** for every variant the report asks to confirm, checked for specificity in the whole genome, as a table and a printable sheet (section 4w) |
 | `runs_of_homozygosity` | ✔ | ✔ | bcftools roh regions, autosomes 1-22 only (since 0.35.1: bcftools 1.24 crashed on the haploid chrX/chrY genotypes that DRAGEN and GATK write for males; ROH on X or Y in a male carries no meaning) |
 | `coding_coverage_thresholds` | ✔ | | Bases covered at 1/10/20/30/50× per coding exon |
 | `target_mean_depth` | ✔ | | Mean depth per target (mosdepth regions): the input of the CNV calls; collect these as the laboratory's CNV reference panel |
@@ -1231,6 +1234,39 @@ by `wes_sv` (section 4u).
 |---|---|
 | *Mobile-element insertions (summary)* (JSON) | counts, the calls of interest, every call near a coding exon with its category, the data used |
 | *Mobile-element insertions (calls)* | every call near a target: position, element group, junctions, target-site duplication, reads naming the element (clipped, mates), poly(A) reads, support, spanning reads, alt fraction, genotype, discordant reads, location, genes, gnomAD-SV frequency, kit exomes with the call, confidence, category |
+
+## 4w. Confirmation primers
+
+Since release 0.42 the workflows end with `wes_primers`, which designs a Sanger sequencing primer pair for every
+variant the report asks to confirm: diagnostic findings, secondary findings (reportable and for review), de novo,
+pathogenic-for-review, carrier, candidate and mosaic variants. The laboratory can order them without designing them
+by hand.
+
+- **Design**: Primer3 2.6 (18-27 nt, Tm 57-63 °C, pair Tm within 3 °C, GC 30-70 %, no run of more than 4 of one
+  base; products 250-500 bp preferred, up to 700 bp) on 500 bp either side of the variant, with the variant at least
+  60 bp from each primer's 3' end, in the readable part of both Sanger reads.
+- **Kept out of the primers**: genome-wide repeats (stretches whose 18-mers occur 5 or more times in GRCh38; the
+  Ensembl FASTA is not repeat-masked), common SNPs (gnomAD v4.1 group-maximum frequency of 1 % or more; only within
+  the gnomAD extract's regions) and the sample's other variants (a heterozygous variant under a primer can make one
+  allele drop out of the PCR, a known cause of false-negative Sanger results).
+- **Specificity**: every primer is searched in the whole genome with up to 3 mismatches (`bwa aln -N`, exhaustive,
+  against the server's cached BWA index: `install.sh bwa-index`). A site counts as a priming site unless it has at
+  least 2 mismatches in all and at least 2 in the primer's last 5 bases at the 3' end (Primer-BLAST's default rule).
+  The first pair in Primer3's order whose only PCR product up to 4 kb is the intended amplicon is chosen.
+- **Not designed**: variants no pair reaches uniquely (paralogous genes and segmental duplications; the method to use
+  instead is named, the report's gene-specific test for PMS2, SMN1, CYP21A2, GBA1, STRC, NCF1 and others),
+  changes longer than 200 bp (breakpoint PCR or MLPA) and mitochondrial variants.
+- **Notes**: a homopolymer of 10 or more in the amplicon (sequence from both primers: the read can slip after it, as
+  at MSH2's poly(A) in run 261008), an allele fraction below 20 % (below Sanger's sensitivity: deep amplicon
+  sequencing), a gene with a near-identical copy where a unique pair was found (gene conversions are missed).
+
+The primers are a starting point: check them before ordering and validate each assay in the laboratory. Validation
+in section 7.
+
+| Output | Content |
+|---|---|
+| *Confirmation primers (table)* | one row per variant: gene, variant, categories, status (designed, no unique pair, no pair, not designed), forward and reverse primer, Tm, product size, amplicon, distance of the variant from each primer, sites kept out, repeat bases masked, note |
+| *Confirmation primers (sheet)* | the same as a printable page |
 
 ## 5. Filters and how to change them
 
@@ -2845,6 +2881,56 @@ brain and nerve) ran 16/16 jobs ok in 838 s; the report job took 39 s (40 s for 
 in the same order as with 0.25 and each shows its brain expression (all at least 6 TPM, none low), and the
 plain-language summary states all 339 finding rows.
 
+### Confirmation primers (wes_primers 0.1.0, release 0.42)
+
+**Question**: does `wes_primers` find a Sanger primer pair for the variants a laboratory confirms, and are the pairs
+it calls unique really unique in the genome?
+
+**Variants**: ClinVar (release 2026-11-28) pathogenic or likely pathogenic SNVs and indels up to 200 bp with 2 or more
+stars (multiple submitters without conflicts, expert panel, practice guideline) in the 84 ACMG SF v3.2 genes, up to
+20 per gene (random, seeded by the gene name). The genes were sorted by name and split in two halves (every other
+gene): a tuning half and a held-out half, each 42 genes. The design parameters were fixed beforehand from the Primer3
+and Primer-BLAST defaults (section 4w). The tuning half was run first; the held-out half was run once, after the
+changes listed below.
+
+**Independent check**: every chosen pair was searched again with BLAST+ 2.16 (`blastn-short`, word size 7, no
+filtering, E-value 1000) against the whole GRCh38 primary assembly, a different search from the tool's own (BWA,
+ungapped, up to 3 mismatches). A BLAST hit counts as a priming site with Primer-BLAST's three defaults: the primer's
+3' end aligns; targets with 6 or more differences (mismatches, gaps, unaligned 5' bases) are ignored; otherwise it
+primes unless it has 2 or more differences in all and 2 or more in the last 5 bases. A pair fails if its primers make
+any other product up to 4 kb. Script: `tests/primers_eval.py`.
+
+| Half | Genes | Variants | Pair designed | No unique pair | No pair | BLAST: other product | In segmental duplications: variants / designed / other product | Design time, peak memory | BLAST time |
+|---|---|---|---|---|---|---|---|---|---|
+| tuning | 42 | 692 | 668 (96.5 %) | 12 | 12 | 11 of 668 (1.6 %) | 0 / 0 / 0 | 62 s, 4.4 GB | 181 s |
+| held-out | 42 | 719 | **698 (97.1 %)** | 8 | 13 | **11 of 698 (1.6 %)** | 22 / 6 / **0** | 59 s, 4.4 GB | 176 s |
+
+Times on 16 threads of the galaxy host (aarch64); memory is the peak resident size (`/usr/bin/time`), mostly the BWA
+index. Of the held-out failures, 16 are in PMS2 (8 with no unique pair because of PMS2CL; 8 with no pair at all, where
+the exons sit in repeats and the duplicated block); the report already sends PMS2 exons 11-15 to `wes_pms2`
+(section 4r) and long-range PCR. The 22 other-product pairs (both halves) make products of 0.6-3.5 kb from sites with
+4-5 mismatches or a gap, which the tool's 3-mismatch search does not see. In a PCR such a product competes with a
+250-700 bp intended product and usually shows as a faint second band, but the laboratory should check the gel.
+
+**Changes after seeing results** (disclosed):
+- The 18-mer repeat mask (stretches whose 18-mers occur 5 or more times in GRCh38) was added after the first run on
+  laboratory exome L3 (MSH2: 142 off-target products in Alu/L1), before either half was run.
+- The BLAST check first lacked Primer-BLAST's "6 or more mismatches are ignored" rule and called 312 of the tuning
+  half's 668 pairs non-unique, nearly all from 7-12 bases aligned at the 3' end. The rule was added to the check
+  (a Primer-BLAST default; the tool's own rule did not change).
+- A minimum product of 40 bp was added to the tool after the tuning half showed a 10 bp "product" from two
+  overlapping sites (TSC1); the tuning half went from 12 to 11 other-product pairs.
+- **Tested, not adopted**: a 4-mismatch genome search on the tuning half. It took 319 s instead of 62 s (peak
+  6.4 GB) and designed only 181 of 692 pairs, because most primers gain a 4-mismatch site that the 3' rule lets prime;
+  the one BLAST failure left among those 181 shows it would not remove them all either.
+
+**In Galaxy** (release 0.42): the tool test passes (14 s). `wes_primers` ran in the histories of the 12 exomes of run
+261008 (section 3), with the inputs the workflow step uses (the report's findings, the reference, the annotated VCF,
+the gnomAD extract and the cached BWA index): 207 variants to confirm, **190 pairs designed**, 10 with no unique pair
+(genes with near-identical copies), 7 with no pair; 23 s per exome in Galaxy, 4.3 GB peak (the same command outside
+Galaxy, 31 s), and Galaxy's tables are identical to the command line's. Both workflows were updated in Galaxy with no
+upgrade messages; the workflows were not run again from the start for this release (the new step adds no input).
+
 ### Report wording and noisy sites (report 0.38.0, artefact list with noisy sites)
 
 **Problem**: a review of the run 261008 reports found three errors. (1) G6PD c.563C>T (Mediterranean) in a woman
@@ -3483,6 +3569,10 @@ rules; it states what the report found, not a clinical interpretation, and lists
 or mosaic variants by name (the rest are counted). Runs of homozygosity from an exome do not show parental
 relatedness unless the total is well above the GIAB range (6–187 Mb). Repeat expansions: 19 repeats are screened from an exome and 20 only sized; FMR1, C9orf72, FXN, RFC1 and 45 others are
 not assessable, long expansions are underestimated, and every possible expansion needs a targeted test.
+Confirmation primers (section 4w) are checked against GRCh38 only, with up to 3 mismatches and no gaps: about 1 in 60
+chosen pairs still has a second product of 0.6-3.5 kb that BLAST finds (section 7); SNPs rarer than 1 %, gnomAD sites
+outside the exome extract and structural variants under a primer are not avoided, and every pair needs laboratory
+validation before clinical use.
 Contamination is estimated against gnomAD's global allele frequencies: a contaminant of a population far from
 the sample's, or contamination by a relative, is under- or misestimated; kinship needs the other samples'
 fingerprints. SMN1 copies need a kit reference and at least 100 reads at exon 7 (an exome at about 45x, like the GIAB IDT exomes, has fewer): otherwise only a complete absence of SMN1 is reported, and a '2+0' silent carrier looks like two copies. Alpha-globin genes need a kit reference and at least 600 reads over the HBA exons. STRC copies need a kit reference of at least 20 exomes; a deletion on one chromosome together with an extra gene-like copy on the other looks like two copies, and STRC point variants come only from the variant calls. On the older 1000 Genomes exomes, 87 % of the deletion carriers were found; the rest were counted as four genes. Cis and trans two-gene deletions are told apart only when HBQ1 is clearly deleted. Point variants and HS-40 deletions are not seen. Tissue expression is GTEx's adult tissues: a gene expressed only during development or in a tissue GTEx does not sample (eye, inner ear, cartilage) shows as low without being excluded. Literature links are text-mined (PubTator3): articles without an rsID or with an unusual variant name are missed,

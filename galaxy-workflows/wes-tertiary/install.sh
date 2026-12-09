@@ -6,7 +6,7 @@
 #
 # Stages (run in the order given; "all" = system venv tools local-tools workflows data upload):
 #   check        report what is installed and what is missing; changes nothing
-#   system       command-line programs for the data scripts (bcftools, bedtools, samtools, tabix, minimap2, curl, gawk,
+#   system       command-line programs for the data scripts (bcftools, bedtools, samtools, tabix, minimap2, bwa, curl, gawk,
 #                python3-venv) from apt, or into a conda environment with --conda (which adds ExpansionHunter for
 #                run_dragen.py's repeat kit references)
 #   venv         Python virtual environment with Ephemeris and BioBlend ($VENV)
@@ -16,6 +16,9 @@
 #   workflows    import the two .ga workflows (with --update: new version of workflows already present)
 #   data         download and build the reference and knowledge files into --data-dir, with MANIFEST.tsv
 #   upload       upload the --data-dir files into a new Galaxy history and fetch the SnpEff database there
+#   bwa-index    BWA index of the --data-dir reference FASTA (about 1 h, 5.5 GB), registered in Galaxy's bwa_mem_indexes
+#                data table (bwa_mem_index.loc in the tool-data directory); wes_primers checks primer specificity
+#                against it (not part of "all")
 #
 # Options:
 #   --galaxy URL            Galaxy server (default http://localhost)
@@ -35,6 +38,7 @@
 #   --configure             "local-tools": write a missing local_tool_conf.xml and add the report tools to the
 #                           HTML allowlist; without it the Galaxy configuration is only checked, never changed
 #   --dry-run               print the commands that change something instead of running them
+#   --tool-data DIR         Galaxy's tool-data directory for "bwa-index" (default: tool_data_path of galaxy.yml)
 #   --dragen-reference      "data": also download the hg38 analysis set the DRAGEN BAMs are aligned to (1000 Genomes
 #                           GRCh38_full_analysis_set_plus_decoy_hla, 3.3 GB), needed only by Manta on DRAGEN BAMs
 #
@@ -59,9 +63,10 @@ UPDATE=0
 CONFIGURE=0
 DRY=0
 DRAGEN_REF=0
+TOOL_DATA=""
 VENV="${VENV:-$HOME/wes-venv}"
 PREFIX="${PREFIX:-$HOME/wes-env}"
-LOCAL_TOOL_IDS=(wes_clinical_report spliceai_score pharmcat_pgx wes_cnv wes_mito wes_couple wes_hla wes_yhaplo wes_kir wes_mosaic wes_cyp2d6 wes_identity wes_repeats wes_smn wes_hba wes_paralog wes_pms2 wes_strc wes_ncf1 wes_manta wes_sv wes_mei)
+LOCAL_TOOL_IDS=(wes_clinical_report spliceai_score pharmcat_pgx wes_cnv wes_mito wes_couple wes_hla wes_yhaplo wes_kir wes_mosaic wes_cyp2d6 wes_identity wes_repeats wes_smn wes_hba wes_paralog wes_pms2 wes_strc wes_ncf1 wes_manta wes_sv wes_mei wes_primers)
 
 die() { echo "install.sh: $*" >&2; exit 1; }
 say() { printf '\n== %s\n' "$*"; }
@@ -87,9 +92,10 @@ while (($#)); do
         --configure) CONFIGURE=1; shift ;;
         --dry-run) DRY=1; shift ;;
         --dragen-reference) DRAGEN_REF=1; shift ;;
+        --tool-data) TOOL_DATA="$2"; shift 2 ;;
         -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         all) STAGES+=(system venv tools local-tools workflows data upload); shift ;;
-        check|system|venv|tools|local-tools|workflows|data|upload) STAGES+=("$1"); shift ;;
+        check|system|venv|tools|local-tools|workflows|data|upload|bwa-index) STAGES+=("$1"); shift ;;
         *) die "unknown argument '$1' (see --help)" ;;
     esac
 done
@@ -108,7 +114,7 @@ helper() {  # Python helper with the API key in its environment
     run env GALAXY_URL="$GALAXY_URL" "$VENV/bin/python" "$HERE/install/galaxy_setup.py" "$@"
 }
 
-PROGRAMS=(bcftools bedtools samtools tabix bgzip minimap2 curl gawk python3)
+PROGRAMS=(bcftools bedtools samtools tabix bgzip minimap2 bwa curl gawk python3)
 stage_check() {
     say "programs"
     local p
@@ -148,12 +154,12 @@ stage_system() {
         [[ -n "$c" ]] || die "--conda: no micromamba, mamba or conda on PATH"
         if [[ -d "$PREFIX/conda-meta" ]]; then echo "  $PREFIX exists"
         else run "$c" create -y -p "$PREFIX" -c conda-forge -c bioconda \
-                 "bcftools>=1.17" bedtools samtools htslib minimap2 expansionhunter=5.0.0 curl gawk python=3.12; fi
+                 "bcftools>=1.17" bedtools samtools htslib minimap2 bwa expansionhunter=5.0.0 curl gawk python=3.12; fi
         return
     fi
     have apt-get || die "no apt-get: use --conda, or install ${PROGRAMS[*]} with the system's package manager"
     local missing=() p
-    for p in bcftools bedtools samtools tabix minimap2 curl gawk python3-venv ca-certificates; do
+    for p in bcftools bedtools samtools tabix minimap2 bwa curl gawk python3-venv ca-certificates; do
         dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
     done
     have ExpansionHunter || echo "  ExpansionHunter (run_dragen.py's repeat kit references) has no apt package:" \
@@ -467,6 +473,31 @@ stage_upload() {
     say "upload $DATA_DIR into Galaxy"
     [[ -f "$DATA_DIR/MANIFEST.tsv" ]] || die "no $DATA_DIR/MANIFEST.tsv: run the 'data' stage first"
     helper upload "$DATA_DIR" "${HISTORY:-WES reference data $(basename "$DATA_DIR")}" "GRCh38.$ENSEMBL" "$PREV_HISTORY"
+}
+
+stage_bwa_index() {
+    local fa="$DATA_DIR/GRCh38.ensembl$ENSEMBL.primary_assembly.fa" value="GRCh38_ensembl$ENSEMBL" loc
+    say "BWA index of $fa"
+    [[ -s "$fa" ]] || die "no $fa: run the 'data' stage first"
+    if [[ -z "$TOOL_DATA" ]]; then
+        TOOL_DATA="$(as_root sed -n 's/^ *tool_data_path: *//p' "$GX_CONF/galaxy.yml" 2>/dev/null | tr -d "\"'" | head -1 || true)"
+        [[ -n "$TOOL_DATA" ]] || die "tool_data_path not found in $GX_CONF/galaxy.yml: give --tool-data DIR"
+    fi
+    loc="$TOOL_DATA/bwa_mem_index.loc"
+    if as_root test -f "$loc" && as_root cut -f4 "$loc" | grep -qxF "$fa"; then echo "  already in $loc"
+    else
+        if [[ -s "$fa.bwt" && -s "$fa.sa" ]]; then echo "  index present"
+        else
+            have bwa || die "bwa missing: run the 'system' stage"
+            echo "  bwa index (about 1 h)"; run bwa index "$fa"
+        fi
+        echo "  adding $value to $loc"
+        if ((! DRY)); then
+            printf '%s\t%s\t%s\t%s\n' "$value" GRCh38 "Human GRCh38 Ensembl $ENSEMBL primary assembly (BWA)" "$fa" |
+              as_root tee -a "$loc" >/dev/null
+        fi
+    fi
+    helper reload-table bwa_mem_indexes
 }
 
 for s in "${STAGES[@]}"; do "stage_${s//-/_}"; done

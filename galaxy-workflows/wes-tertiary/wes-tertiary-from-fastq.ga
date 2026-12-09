@@ -3532,6 +3532,14 @@
                     "output_name": "plain_summary"
                 },
                 {
+                    "label": "confirmation_primers",
+                    "output_name": "confirmation_primers"
+                },
+                {
+                    "label": "primer_sheet",
+                    "output_name": "primer_sheet"
+                },
+                {
                     "label": "pharmcat_report",
                     "output_name": "pharmcat_report"
                 },
@@ -6195,6 +6203,79 @@
                                 "action_arguments": {
                                     "newname": "Plain-language summary (text)"
                                 }
+                            }
+                        }
+                    },
+                    "85": {
+                        "id": 85,
+                        "name": "wes_primers",
+                        "type": "tool",
+                        "label": "confirmation_primers",
+                        "annotation": "Sanger primer pairs for the variants the report asks to confirm, checked for specificity against the whole genome with the server's cached BWA index of the same reference (local tool tools/wes_primers; install.sh bwa-index registers one, README section 4w).",
+                        "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null, \"findings\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"gnomad\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"index\": \"{\\\"__current_case__\\\": 0, \\\"genome\\\": \\\"GRCh38_primary\\\", \\\"source\\\": \\\"cached\\\"}\", \"reference\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\", \"vcf\": \"{\\\"__class__\\\": \\\"ConnectedValue\\\"}\"}",
+                        "tool_id": "wes_primers",
+                        "tool_version": "0.1.0+galaxy0",
+                        "position": {
+                            "top": 300,
+                            "left": 2660
+                        },
+                        "input_connections": {
+                            "findings": [
+                                {
+                                    "id": 84,
+                                    "output_name": "findings"
+                                }
+                            ],
+                            "reference": [
+                                {
+                                    "id": 1,
+                                    "output_name": "output"
+                                }
+                            ],
+                            "vcf": [
+                                {
+                                    "id": 78,
+                                    "output_name": "snpeff_output"
+                                }
+                            ],
+                            "gnomad": [
+                                {
+                                    "id": 6,
+                                    "output_name": "output"
+                                }
+                            ]
+                        },
+                        "inputs": [],
+                        "outputs": [],
+                        "workflow_outputs": [
+                            {
+                                "label": "confirmation_primers",
+                                "output_name": "primers"
+                            },
+                            {
+                                "label": "primer_sheet",
+                                "output_name": "report"
+                            }
+                        ],
+                        "post_job_actions": {
+                            "RenameDatasetActionprimers": {
+                                "action_type": "RenameDatasetAction",
+                                "output_name": "primers",
+                                "action_arguments": {
+                                    "newname": "Confirmation primers (table)"
+                                }
+                            },
+                            "RenameDatasetActionreport": {
+                                "action_type": "RenameDatasetAction",
+                                "output_name": "report",
+                                "action_arguments": {
+                                    "newname": "Confirmation primers (sheet)"
+                                }
+                            },
+                            "HideDatasetActionsummary": {
+                                "action_type": "HideDatasetAction",
+                                "output_name": "summary",
+                                "action_arguments": {}
                             }
                         }
                     }
