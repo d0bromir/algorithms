@@ -491,6 +491,29 @@ def repeats_job(R, f, members, out):
             os.path.join(out, "repeats.tsv"), "--reference", R.local("fasta")] + [f[m]["eh"] for m in members]
 
 
+def artefact_job(R, f, members, out):
+    return ["bash", os.path.join(HERE, "data", "build_artefact_list.sh"), R.local("fasta"), R.local("gnomad"),
+            os.path.join(out, "artefacts.vcf.gz")] + [f[m]["vcf"] for m in members]
+
+
+def has_noisy_sites(path):
+    """does an artefact list carry the noisy-site records (build_artefact_list.sh from release 0.41)?"""
+    with gzip.open(path, "rt") as fh:
+        for line in fh:
+            if not line.startswith("##"):
+                return False
+            if line.startswith("##ALT=<ID=NOISY"):
+                return True
+    return False
+
+
+def panel_outdated(d):
+    """a panel of an earlier release that build_panel completes: no repeat kit reference (0.39), an artefact list
+    without noisy sites (0.40)"""
+    return (not os.path.exists(os.path.join(d, "repeats.tsv"))
+            or not has_noisy_sites(os.path.join(d, "artefacts.vcf.gz")))
+
+
 def build_panel(R, members, out):
     """every laboratory reference from the exomes in members -> directory out (the layout of --panel-dir)"""
     done = os.path.join(out, "DONE")
@@ -498,6 +521,10 @@ def build_panel(R, members, out):
         if not os.path.exists(os.path.join(out, "repeats.tsv")):  # a panel of release 0.39: add the repeats
             subprocess.run(repeats_job(R, {m: local_inputs(R, m) for m in members}, members, out), check=True,
                            env=R.env, stdout=subprocess.DEVNULL)
+        if not has_noisy_sites(os.path.join(out, "artefacts.vcf.gz")):  # before release 0.41: add the noisy sites
+            subprocess.run(artefact_job(R, {m: local_inputs(R, m) for m in members}, members, out), check=True,
+                           env=dict(R.env, QUALITY=WF_PARAMS["Quality filter (bcftools expression)"]),
+                           stdout=subprocess.DEVNULL)
         return out
     os.makedirs(out, exist_ok=True)
     f = {m: local_inputs(R, m) for m in members}
@@ -513,8 +540,7 @@ def build_panel(R, members, out):
     jobs.append([sys.executable, os.path.join(HERE, "data", "build_mosaic_pon.py"), "--min-samples", "2",
                  "--add", R.local("giab_pon"), os.path.join(out, "mosaic_pon.vcf")]
                 + [f[m]["scan"] for m in members])
-    jobs.append(["bash", os.path.join(HERE, "data", "build_artefact_list.sh"), fa, R.local("gnomad"),
-                 os.path.join(out, "artefacts.vcf.gz")] + [f[m]["vcf"] for m in members])
+    jobs.append(artefact_job(R, f, members, out))
     # the artefact list counts the calls the report sees: the run's quality filter, not the FreeBayes default
     env = dict(R.env, QUALITY=WF_PARAMS["Quality filter (bcftools expression)"])
     procs = [subprocess.Popen(j, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) for j in jobs]
@@ -553,7 +579,7 @@ def panels(R):
     own = os.path.join(R.work, "panels")
     todo = [sid for sid in R.selected() if "panel_dir" not in st["samples"][sid]
             or (st["samples"][sid]["panel_dir"].startswith(own)  # built by an earlier release: add what is missing
-                and not os.path.exists(os.path.join(st["samples"][sid]["panel_dir"], "repeats.tsv")))]
+                and panel_outdated(st["samples"][sid]["panel_dir"]))]
 
     def one(sid):
         t0 = time.time()
@@ -596,8 +622,12 @@ def analyse(R):
             if k == "repeats" and not os.path.exists(os.path.join(pd, fn)):
                 log(nm, "no repeat kit reference in", pd, "(a panel of release 0.39): wes_repeats without one")
                 continue
-            if k not in up:
-                up[k] = R.upload(os.path.join(pd, fn), h, f"{k} laboratory reference ({tag})", ft)
+            sig = s.setdefault("panel_sigs", {})
+            p = os.path.join(pd, fn)
+            now = f"{os.path.getsize(p)}:{int(os.path.getmtime(p))}"
+            if k not in up or sig.get(k) != now:  # new, or the panel file was rebuilt since (an upgrade path)
+                up[k] = R.upload(p, h, f"{k} laboratory reference ({tag})", ft)
+                sig[k] = now
                 R.save()
         if "cnv_sample" not in up:
             # per-target depths are uploaded once, into the run's shared history, and used from there by every

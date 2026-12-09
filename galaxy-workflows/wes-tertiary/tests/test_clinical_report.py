@@ -108,6 +108,39 @@ def test_artefact_list():
     assert g["confidence"].startswith("low") and "recurrent assay artefact" in g["confidence"]
     assert categories(rows, "GENEX") == {"candidate"}, "flagged, not removed"
     assert "2 alleles called in many" in html and "1 calls of this sample match it" in html
+    s = next(r for r in rows if r["gene"] == "GENES")
+    assert "noisy site, 30/40" in s["qc_flags"] and "7 different alleles" in s["qc_flags"], "a rare call in a noisy site"
+    assert s["confidence"].startswith("low") and "recurrent assay artefact" in s["confidence"]
+    assert "1 noisy sites" in html and "2 rare calls of this sample lie in one" in html
+    a = rep.load_artefacts(os.path.join(DATA, "artefacts.vcf"))
+    assert a.noisy_site("2", 2000505, 2000510) and not a.noisy_site("2", 2000506, 2000510)
+
+
+def test_artefact_secondary_finding():
+    """A secondary finding on a noisy site (the MSH2 poly(A) splice donor of run 261008) is review, not reportable."""
+    rows, _ = run_report()
+    assert "acmg_sf_reportable" in categories(rows, "BRCA2")
+    p = os.path.join(tempfile.mkdtemp(), "noisy.vcf")
+    with open(p, "w") as f:
+        f.write("##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+                "13\t32340299\t.\tC\t<NOISY>\t.\t.\tEND=32340303;NOISY_N=12;NOISY_ALLELES=9;ARTEFACT_TOTAL=12\n")
+    rows, html = run_report(["--artefacts", p])
+    r = next(r for r in rows if r["gene"] == "BRCA2" and r["category"].startswith("acmg_sf"))
+    assert r["category"] == "acmg_sf_review" and "confirm (e.g. Sanger) before reporting" in r["note"]
+    assert "would be a medically actionable finding (ACMG list), but it lies" in html, "plain-language summary"
+    assert "BRCA2 c.68_69delAG (described above) is in a gene on the ACMG list" not in html
+
+
+def test_minority_moi():
+    """A single weak dominant submission does not make a recessive gene dominant (NARS2, SELENON in run 261008)."""
+    nars2 = [("COXPD24", "Autosomal recessive", "Definitive", "G2P"), ("COXPD24", "Autosomal recessive", "Strong", "x"),
+             ("COXPD24", "Autosomal dominant", "Moderate", "Ambry")]
+    assert rep.gene_moi(nars2) == {"AR"}
+    assert rep.gene_moi(nars2 + [("y", "Autosomal dominant", "Moderate", "other")]) == {"AR", "AD"}, "two submitters"
+    assert rep.gene_moi(nars2[2:]) == {"AD"}, "the only mode stays, however weak"
+    assert rep.gene_moi([("a", "Autosomal recessive", "Moderate", "s"), ("b", "Autosomal dominant", "Supportive", "o")]) \
+        == {"AR", "AD"}, "nothing to outweigh it without a Strong or Definitive mode"
+    assert rep.gene_moi([("G6PD deficiency", "X-linked", "Definitive", "ClinGen")]) == {"XL"}
 
 
 def test_gencc_formats(tmp_path=None):

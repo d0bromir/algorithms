@@ -42,7 +42,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.37.0"
+VERSION = "0.38.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -1132,19 +1132,33 @@ def load_gencc(path):
     return genes
 
 
+def moi_code(moi):
+    m = moi.lower()
+    if "x-linked" in m:
+        return "XL"
+    if "recessive" in m:
+        return "AR"
+    if "dominant" in m or "semidominant" in m:
+        return "AD"
+    return "MT" if "mitochondrial" in m else None
+
+
 def gene_moi(entries):
-    """Summarise modes of inheritance: set of 'AD', 'AR', 'XL', 'MT', 'other'."""
-    out = set()
-    for _d, moi, _c, _s in entries:
-        m = moi.lower()
-        if "x-linked" in m:
-            out.add("XL")
-        elif "recessive" in m:
-            out.add("AR")
-        elif "dominant" in m or "semidominant" in m:
-            out.add("AD")
-        elif "mitochondrial" in m:
-            out.add("MT")
+    """Summarise modes of inheritance: set of 'AD', 'AR', 'XL', 'MT'. A minority mode is dropped: one with no Strong or
+    Definitive submission and fewer than two submitters at Moderate or above, when another mode of the gene is Strong
+    or Definitive (NARS2: a single Moderate dominant submission against a Definitive recessive consensus; SELENON: an
+    Orphanet Supportive one)."""
+    best = collections.defaultdict(int)  # mode -> best classification rank
+    solid = collections.defaultdict(set)  # mode -> submitters at Moderate or above
+    for _d, moi, c, s in entries:
+        m = moi_code(moi)
+        if m:
+            best[m] = max(best[m], GENCC_RANK.get(c, 0))
+            if GENCC_RANK.get(c, 0) >= 2:
+                solid[m].add(s)
+    out = set(best)
+    if any(r >= 3 for r in best.values()):
+        out = {m for m in out if best[m] >= 3 or len(solid[m]) >= 2}
     return out
 
 
@@ -1183,10 +1197,22 @@ def load_constraint(path):
     return out
 
 
+class Artefacts(dict):
+    """(chrom, pos, ref, alt) -> (samples with the allele, samples examined), plus .noisy: chrom -> [(start, end,
+    samples with a call, distinct alleles, samples examined)], the sites where many samples carry different low-quality
+    calls (homopolymers and other unstable repeats: every sample shows a different length, so no allele recurs)."""
+    def __init__(self):
+        super().__init__()
+        self.noisy = collections.defaultdict(list)
+
+    def noisy_site(self, chrom, pos, end):
+        return next((r for r in self.noisy.get(chrom, ()) if r[0] <= end and pos <= r[1]), None)
+
+
 def load_artefacts(path):
-    """Recurrent-artefact list (data/build_artefact_list.sh): (chrom, pos, ref, alt) -> (samples with the allele,
-    samples examined). Alleles called in many of the laboratory's own samples but rare or absent in gnomAD."""
-    out = {}
+    """Recurrent-artefact list (data/build_artefact_list.sh): Artefacts. Alleles called in many of the laboratory's
+    own samples but rare or absent in gnomAD, and noisy sites (ALT <NOISY>, INFO END/NOISY_N/NOISY_ALLELES)."""
+    out = Artefacts()
     if not path:
         return out
     with opener(path) as f:
@@ -1198,6 +1224,10 @@ def load_artefacts(path):
                 continue
             info = parse_info(t[7])
             n, total = info.get("ARTEFACT_N"), info.get("ARTEFACT_TOTAL")
+            if t[4] == "<NOISY>":
+                out.noisy[norm_chrom(t[0])].append((int(t[1]), int(info.get("END", t[1])), int(info.get("NOISY_N", 0)),
+                                                    int(info.get("NOISY_ALLELES", 0)), int(total or 0)))
+                continue
             for alt in t[4].split(","):
                 if alt not in ("*", "."):
                     out[(norm_chrom(t[0]), int(t[1]), t[3], alt)] = (
@@ -4744,6 +4774,14 @@ def plain_sections(R, F):
                       "prevention may be offered; relatives may want testing.", _plain_conf(v),
                       "yes, by an independent method; report only if the person opted in", [i]))
     for i, v, note in by["acmg_sf_review"]:
+        if getattr(v, "artefact", None):   # a reportable finding held back at a recurrent-artefact site
+            txt = (f"{v.gene} {v.hgvs_p or v.hgvs_c} would be a medically actionable finding (ACMG list), but it lies "
+                   "where many of the laboratory's samples carry calls that are assay errors; it is not reported "
+                   "unless an independent method (e.g. Sanger sequencing) confirms it.")
+            if v.key() not in seen:
+                txt = f"{_plain_variant(v, sex)}: " + txt
+            s.append(Stmt(txt, _plain_conf(v, "low"), "yes, by an independent method, before it is reported", [i]))
+            continue
         if v.key() in seen:
             s.append(Stmt(f"{v.gene} {v.hgvs_p or v.hgvs_c} (described above) is in a gene on the ACMG list of "
                           "medically actionable genes; it is not classified in ClinVar.", _plain_conf(v, "low"),
@@ -5120,7 +5158,7 @@ def build(args):
         t = origin_note(v, dominant)
         return f"{note}; {t}" if t and note else (t or note)
     artefacts = load_artefacts(args.artefacts)
-    n_artefact = 0
+    n_artefact = n_noisy = 0
     for v in variants:
         v.flags = variant_flags(v)
         if MANE:
@@ -5133,6 +5171,13 @@ def build(args):
             n, total = v.artefact
             seen = f"{n}/{total}" if n and total else "several"
             v.flags.append(f"recurrent artefact: called in {seen} of the laboratory's samples, rare or absent in gnomAD")
+        elif freq(v) is None or freq(v) < 1e-3:
+            site = artefacts.noisy_site(v.chrom, v.pos, v.pos + max(len(v.ref) - 1, 0))
+            if site:
+                v.artefact = site[2], site[4]
+                n_noisy += 1
+                v.flags.append(f"recurrent artefact: noisy site, {site[2]}/{site[4]} of the laboratory's samples have "
+                               f"low-quality calls here ({site[3]} different alleles)")
     by_pos = {(v.chrom, v.pos, v.alt): v for v in variants}
 
     # de novo screen (trio): good-quality rare variants absent from both parents' calls; >= 3 of them within 10 bp are
@@ -5228,7 +5273,7 @@ def build(args):
         if v.zyg == "hom" and v.nhomalt and v.nhomalt >= 2:
             two += (f" ({int(v.nhomalt)} homozygotes in gnomAD: the condition is probably mild, late-onset or of "
                     "reduced penetrance)")
-        dominant_only = bool(moi) and "AR" not in moi
+        dominant_only = bool(moi) and not ({"AR", "XL"} & moi)  # X-linked genes take the recessive cut-off
         if is_low_penetrance_only(v):
             lowpen.append(v)
         elif freq(v) is not None and (freq(v) > 0.05 or (dominant_only and freq(v) > 0.001)):
@@ -5249,7 +5294,10 @@ def build(args):
                 diag.append((v, "X-linked: " + ("hemizygous" if sex == "male" else "homozygous")))
             else:
                 review.append((v, "X-linked gene, heterozygous female: usually a carrier of an X-linked recessive "
-                                  "condition; affected if the condition is X-linked dominant or with skewed X-inactivation"))
+                                  "condition; affected if the condition is X-linked dominant or with skewed X-inactivation"
+                                  + ("; G6PD activity in heterozygous women ranges from normal to deficient: measure it "
+                                     "before oxidant drugs (primaquine, tafenoquine, rasburicase, dapsone; CPIC)"
+                                     if g == "G6PD" else "")))
         elif "AR" not in moi:
             diag.append((v, "autosomal dominant: one allele is sufficient (penetrance may be incomplete)"))
         elif biallelic:
@@ -5438,6 +5486,10 @@ def build(args):
             elif (not v.clnsig or "uncertain" in v.clnsig.lower()) and is_lof(v, g) and (freq(v) is None or freq(v) < 1e-4):
                 sf.append((v, g, "review", "rare predicted loss-of-function, not classified in ClinVar"))
             break
+    # a call on the laboratory's artefact list (the allele, or a noisy site) is not reported unconfirmed
+    sf = [(v, g, "review", note + "; on the laboratory's recurrent-artefact list: confirm (e.g. Sanger) before "
+                                  "reporting") if st == "reportable" and v is not None and v.artefact
+          else (v, g, st, note) for v, g, st, note in sf]
 
     # ---------------------------------------------------------------- pharmacogenomics
     tc_index = collections.defaultdict(list)
@@ -6504,9 +6556,13 @@ def build(args):
             "share of the patient's terms, each weighted by its information content (-ln of the fraction of diseases "
             "annotated with the term or a descendant). A match of &ge; 50% adds one rank point to a candidate.</li>")
     if args.artefacts:
+        n_sites = sum(len(x) for x in artefacts.noisy.values())
         R.h(f"<li>Recurrent-artefact list: {len(artefacts)} alleles called in many of the laboratory's own samples but "
             f"rare or absent in gnomAD (systematic errors of the assay); {n_artefact} calls of this sample match it and "
-            "are marked low confidence, not removed.</li>")
+            "are marked low confidence, not removed."
+            + (f" Also {n_sites} noisy sites, where many samples carry different low-quality calls (unstable "
+               f"homopolymers and repeats); {n_noisy} rare calls of this sample lie in one and are marked the same way."
+               if n_sites else "") + "</li>")
     else:
         R.h("<li>No recurrent-artefact list was provided: recurrent false calls of the assay (e.g. in GC-rich targets) "
             "are not recognised.</li>")

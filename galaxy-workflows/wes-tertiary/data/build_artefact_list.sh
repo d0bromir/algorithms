@@ -19,10 +19,19 @@
 #
 # Output INFO: ARTEFACT_N (samples with the allele), ARTEFACT_HOM (of them homozygous), ARTEFACT_TOTAL (samples
 # examined), gnomAD_AF/gnomAD_FAF95 (when gnomAD has the allele).
+#
+# Noisy sites (ALT <NOISY>, INFO END, NOISY_N, NOISY_ALLELES): in unstable homopolymers every sample carries a
+# different length, so no single allele recurs, but the site does. Calls of all qualities whose positions lie within
+# NOISY_GAP bp (default 5) of each other form a site (at most NOISY_SPAN bp, default 50); it is listed when at least
+# NOISY_FRACTION (default 0.3) of the samples, and MIN_SAMPLES, have a call there, the calls are NOISY_ALLELES or more
+# different alleles (default 3), and their median QUAL is below NOISY_QUAL (default 30). The report marks rare calls
+# inside such a site low confidence (an MSH2 splice-donor poly(A) run gave 12 of 12 exomes 9 alleles, QUAL 3-30).
 set -euo pipefail
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 REF=$1 GNOMAD=$2 OUT=$3; shift 3
 MIN_SAMPLES=${MIN_SAMPLES:-2} MIN_FRACTION=${MIN_FRACTION:-0.1} MAX_GNOMAD=${MAX_GNOMAD:-0.001}
+NOISY_GAP=${NOISY_GAP:-5} NOISY_SPAN=${NOISY_SPAN:-50} NOISY_FRACTION=${NOISY_FRACTION:-0.3}
+NOISY_ALLELES=${NOISY_ALLELES:-3} NOISY_QUAL=${NOISY_QUAL:-30}
 QUALITY=${QUALITY:-'(FILTER="PASS" || FILTER=".") && QUAL>=20 && FMT/DP>=10'}  # the workflows' default quality filter
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -41,12 +50,26 @@ for vcf in "$@"; do
             print $1, $2, $3, $4, f ":" i, ($i ~ /^[1-9][\/|][1-9]$/ && substr($i, 1, 1) == substr($i, 3, 1))}'
 done | sort -u -k1,1 -k2,2n -k3,3 -k4,4 -k5,5 > "$TMP/carriers.tsv"
 
+# every call, of any quality: CHROM POS REF ALT sample QUAL (for the noisy sites)
+f=0
+for vcf in "$@"; do
+    f=$((f + 1))
+    bcftools norm --no-version -m -any --atomize -c x -f "$REF" -Ou "$vcf" 2>> "$TMP/norm.log" \
+      | bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t%QUAL[\t%GT]\n' \
+      | awk -v f="$f" 'BEGIN {OFS="\t"} {for (i = 6; i <= NF; i++) if ($i ~ /[1-9]/)
+            print $1, $2, $3, $4, f ":" i, ($5 == "." ? 0 : $5)}'
+done | sort -k1,1 -k2,2n > "$TMP/all_calls.tsv"
+
 {
     echo "##fileformat=VCFv4.2"
     awk '{print "##contig=<ID=" $1 ",length=" $2 ">"}' "$REF.fai"
     echo '##INFO=<ID=ARTEFACT_N,Number=1,Type=Integer,Description="Samples of the laboratory set with the allele">'
     echo '##INFO=<ID=ARTEFACT_HOM,Number=1,Type=Integer,Description="Of them, homozygous">'
     echo '##INFO=<ID=ARTEFACT_TOTAL,Number=1,Type=Integer,Description="Samples in the laboratory set">'
+    echo '##INFO=<ID=END,Number=1,Type=Integer,Description="Last position of a noisy site">'
+    echo '##INFO=<ID=NOISY_N,Number=1,Type=Integer,Description="Samples with a call at the noisy site">'
+    echo '##INFO=<ID=NOISY_ALLELES,Number=1,Type=Integer,Description="Distinct alleles called at the noisy site">'
+    echo '##ALT=<ID=NOISY,Description="Site where many samples carry different low-quality calls">'
     echo "##artefact_list=recurrent in >= $MIN_SAMPLES and >= $MIN_FRACTION of $total samples, gnomAD AF and FAF95 < $MAX_GNOMAD or absent; $(date +%F)"
     printf '#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n'
     awk -v N="$total" -v m="$MIN_SAMPLES" -v fr="$MIN_FRACTION" 'BEGIN {OFS="\t"}
@@ -55,6 +78,22 @@ done | sort -u -k1,1 -k2,2n -k3,3 -k4,4 -k5,5 > "$TMP/carriers.tsv"
          if (k != prev) {if (NR > 1) out(); prev = k; c = $1; p = $2; r = $3; a = $4; n = 0; h = 0}
          n++; h += $6}
         END {if (NR) out()}' "$TMP/carriers.tsv"
+    awk -v N="$total" -v m="$MIN_SAMPLES" -v fr="$NOISY_FRACTION" -v na="$NOISY_ALLELES" -v mq="$NOISY_QUAL" \
+        -v gap="$NOISY_GAP" -v span="$NOISY_SPAN" 'BEGIN {OFS="\t"}
+        function flush(   k, n, a, q, i, j, t, med) {
+            if (!c) return
+            n = 0; for (k in smp) n++
+            a = 0; for (k in all) a++
+            for (i = 2; i <= nq; i++) {t = qs[i]; for (j = i - 1; j >= 1 && qs[j] > t; j--) qs[j + 1] = qs[j]; qs[j + 1] = t}
+            med = nq % 2 ? qs[(nq + 1) / 2] : (qs[nq / 2] + qs[nq / 2 + 1]) / 2
+            if (n >= m && n >= fr * N && a >= na && med < mq)
+                print c, s, ".", b, "<NOISY>", ".", ".", "END=" e ";NOISY_N=" n ";NOISY_ALLELES=" a ";ARTEFACT_TOTAL=" N
+            delete smp; delete all; nq = 0; c = ""}
+        {end_ = $2 + length($3) - 1
+         if ($1 != c || $2 > e + gap || end_ > s + span) {flush(); c = $1; s = $2; e = end_; b = substr($3, 1, 1)}
+         if (end_ > e) e = end_
+         smp[$5] = 1; all[$2 SUBSEP $3 SUBSEP $4] = 1; qs[++nq] = $6 + 0}
+        END {flush()}' "$TMP/all_calls.tsv"
 } | bcftools sort -Ob -T "$TMP" -o "$TMP/recurrent.bcf" 2> /dev/null
 bcftools index "$TMP/recurrent.bcf"
 bcftools annotate --no-version -a "$GNOMAD" -c INFO/gnomAD_AF,INFO/gnomAD_FAF95 -Ou "$TMP/recurrent.bcf" \
