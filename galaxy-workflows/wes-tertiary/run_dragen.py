@@ -746,6 +746,16 @@ def collect(R):
             # is a zip archive of its page
             shutil.copyfile(R.file_of(out[k]), os.path.join(res, f"{s['name']}.{ext}"))
         s["report_job"] = job
+        pstep = [x for x in inv["steps"] if x.get("workflow_step_label") == "confirmation_primers"]
+        if pstep:  # release 0.42: Sanger primers for the variants to confirm
+            pjobs = gi.invocations.show_invocation_step(inv["id"], pstep[0]["id"])["jobs"]
+            if pjobs and R.wait_job(pjobs[0]["id"]) == "ok":
+                pout = R.outputs(pjobs[0]["id"])
+                for k, ext in (("primers", "primers.tsv"), ("report", "primers.html")):
+                    shutil.copyfile(R.file_of(pout[k]), os.path.join(res, f"{s['name']}.{ext}"))
+                s["primers_job"] = pjobs[0]["id"]
+            else:
+                log(s["name"], "primers", pjobs and R.wait_job(pjobs[0]["id"]))
         R.save()
     log("results in", res)
 

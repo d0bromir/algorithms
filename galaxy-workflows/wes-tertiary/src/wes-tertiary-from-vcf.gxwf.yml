@@ -561,6 +561,10 @@ outputs:
     outputSource: clinical_report/findings
   plain_summary:
     outputSource: clinical_report/summary_txt
+  confirmation_primers:
+    outputSource: confirmation_primers/primers
+  primer_sheet:
+    outputSource: confirmation_primers/report
   pharmcat_report:
     outputSource: pharmacogenomics/report
   pharmcat_calls:
@@ -1041,3 +1045,25 @@ steps:
       report: {rename: "Clinical interpretation report"}
       findings: {rename: "Clinical findings (table)"}
       summary_txt: {rename: "Plain-language summary (text)"}
+
+  confirmation_primers:
+    doc: >-
+      Sanger primer pairs for the variants the report asks to confirm, checked for specificity against the whole
+      genome with the server's cached BWA index of the same reference (local tool tools/wes_primers; install.sh
+      bwa-index registers one, README section 4w).
+    tool_id: wes_primers
+    tool_version: 0.1.0+galaxy0
+    position: {left: 2660, top: 300}
+    in:
+      findings: clinical_report/findings
+      reference: "Reference genome (FASTA)"
+      vcf: functional_annotation/snpeff_output
+      gnomad: "Population allele frequencies (VCF)"
+    state:
+      index:
+        source: cached
+    out:
+      primers: {rename: "Confirmation primers (table)"}
+      report: {rename: "Confirmation primers (sheet)"}
+      summary:
+        hide: true

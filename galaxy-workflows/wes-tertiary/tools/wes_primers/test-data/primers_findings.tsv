@@ -1,0 +1,4 @@
+sample	category	gene	chrom	pos	ref	alt	genotype	depth	alt_fraction	hgvs_c	hgvs_p
+test	acmg_sf_reportable	BRCA2	t1	1500	T	C	0/1	80	0.48	c.test1500	
+test	acmg_sf_reportable	BRCA2	t1	4300	T	C	0/1	80	0.48	c.test4300	
+test	clinvar_association	BRCA2	t1	2000	A	G	0/1	80	0.5		
