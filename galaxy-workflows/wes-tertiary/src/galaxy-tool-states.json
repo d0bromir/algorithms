@@ -40,6 +40,20 @@
     },
     "tool_version": "2.0.9"
   },
+  "WES tertiary analysis from FASTQ (v1)/blood_groups": {
+    "tool_id": "wes_bloodgroup",
+    "tool_state": {
+      "__page__": 0,
+      "__rerun_remap_job_id__": null,
+      "bam": {
+        "__class__": "ConnectedValue"
+      },
+      "reference": {
+        "__class__": "ConnectedValue"
+      }
+    },
+    "tool_version": "0.1.0+galaxy0"
+  },
   "WES tertiary analysis from FASTQ (v1)/cnv_calling": {
     "tool_id": "wes_cnv",
     "tool_state": {
@@ -753,6 +767,9 @@
       "bam": {
         "__class__": "ConnectedValue"
       },
+      "bloodgroup": {
+        "__class__": "RuntimeValue"
+      },
       "clingen_dosage": {
         "__class__": "ConnectedValue"
       },
@@ -936,7 +953,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.38.0+galaxy0"
+    "tool_version": "0.39.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/tertiary/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
@@ -1783,6 +1800,9 @@
       "bam": {
         "__class__": "ConnectedValue"
       },
+      "bloodgroup": {
+        "__class__": "RuntimeValue"
+      },
       "clingen_dosage": {
         "__class__": "ConnectedValue"
       },
@@ -1966,7 +1986,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.38.0+galaxy0"
+    "tool_version": "0.39.0+galaxy0"
   },
   "WES tertiary analysis from VCF (v2)/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",

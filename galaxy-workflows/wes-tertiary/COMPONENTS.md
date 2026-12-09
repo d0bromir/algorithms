@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.42 (2026-12-09). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.43 (2026-12-09). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.42 (2026-12-09). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.43 | 2026-12-09 | Blood groups: ABO, RhD (the RHD gene deletion from read depth), Rh E/e, Kell, Duffy, Kidd, S/s and the other ISBT systems with exonic alleles predicted from the reads, with transfusion and pregnancy notes in the report and the plain-language summary (local tool `wes_bloodgroup`, ISBT allele tables from bloodAGENT; Rh C/c, M/N and P1/P2 named as not assessable); report 0.39.0; `run_dragen.py` runs it and collects the table | Blood groups |
 | release 0.42 | 2026-12-09 | Confirmation primers: a Sanger primer pair for every variant the report asks to confirm (local tool `wes_primers`: Primer3, whole-genome specificity with BWA and Primer-BLAST's mismatch rule, common gnomAD SNPs, the sample's own variants and genome-wide repeats kept out of the primers; variants no unique pair reaches named with the method to use); `install.sh bwa-index` registers the reference's BWA index in Galaxy; `run_dragen.py` collects the primer table and sheet | Confirmation primers |
 | release 0.41 | 2026-12-09 | Report wording and noisy sites: the artefact list (`data/build_artefact_list.sh`) also holds noisy sites (`<NOISY>`: short stretches where many of the laboratory's samples carry different low-quality calls, e.g. MSH2's poly(A)); report 0.38.0 marks a rare call there as a recurrent artefact and moves an ACMG secondary finding there to review; a gene's minority inheritance mode (one weak GenCC submission against Definitive or Strong ones) is no longer used, so NARS2 and SELENON are recessive in the CNV notes; X-linked genes are no longer treated as dominant (G6PD), with a G6PD activity note for heterozygous women; `run_dragen.py` rebuilds outdated artefact lists and re-uploads changed panels | Report wording and noisy sites (GIAB leave-one-out, run 261008 against 0.40) |
 | release 0.40 | 2026-12-08 | Repeat call guard: `wes_repeats` 0.2.0 with a kit reference (`--build-reference`), so that a screened repeat where the kit's own exomes carry reads beyond the normal size is reported as kit background instead of classified (ARX in the laboratory's DRAGEN exomes); `run_dragen.py` builds it per sample (leave-one-out) and runs `wes_repeats` with it; report 0.37.0 shows it and names it in the limitations | Repeat call guard (12 laboratory exomes, GIAB exomes, simulated expansions) |
@@ -89,7 +90,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.38.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.39.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.3.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
@@ -111,6 +112,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_manta` | 1.6.0 | manta 1.6.0 | Manta: GPL-3.0 | 0.34 |
 | `wes_sv` | 0.1.0 | python 3.12 | this repository; data from gnomAD-SV v4.1 (CC0) and GIAB stratifications v3.6 (public domain) | 0.34 |
 | `wes_mei` | 0.1.0 | samtools 1.22, python 3.12 | this repository; data from Dfam 4.0 curated families (CC0) and gnomAD-SV v4.1 (CC0) | 0.36 |
+| `wes_bloodgroup` | 0.1.0 | samtools 1.22, bcftools 1.22, python 3.12 | this repository; ISBT allele tables from bloodAGENT (BSD-2-Clause, Kiel University) | 0.43 |
 | `wes_primers` | 0.1.0 | primer3 2.6.1, bwa 0.7.19, samtools 1.22, bcftools 1.22, python 3.12 | this repository; Primer3: GPL-2.0; BWA: GPL-3.0; uses the server's cached BWA index of the reference (`bwa_mem_indexes`) | 0.42 |
 
 Tested on aarch64 (Ubuntu, Galaxy 26.2); every requirement also has a bioconda/conda-forge build for x86-64.
@@ -166,6 +168,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `mei_kit.tsv` (laboratory's own) | `wes_mei.py --build-reference` on wes_mei calls (TSV) of >= 3 of the laboratory's exomes of one capture kit | laboratory data | mobile-element insertions recurrent in the kit | 0.36 |
 | `tools/wes_mei/data/mei_consensus.fa`, `gnomad_sv_mei.tsv.gz` | Dfam 4.0 curated families (`Dfam-curated_only-1.embl.gz`): the 60 consensus sequences of AluY/S/J, L1HS, L1PA1-8, L1P1_orf2, SVA_A-F, LTR5_Hs and HERVK (`build_consensus.py`); gnomAD-SV v4.1 INS:ME sites near canonical coding exons (21,701, from the wes_sv extract) | CC0; CC0 | naming inserted sequence; mobile-element insertion frequency | 0.36 |
 | `hba_kit.tsv` (laboratory's own) | `wes_hba.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | alpha-globin calibration | 0.28 |
+| `tools/wes_bloodgroup/data/variation_annotation.dat`, `genotype_to_phenotype_annotation.dat`, `exonic_annotation.hg38.BGStarget.txt` | bloodAGENT ([ikmb/bloodAGENT](https://github.com/ikmb/bloodAGENT)) `config/` DRAGEN tables: the ISBT allele definitions (1,378 alleles of 40 systems, 1,230 variants with hg38 VCF records) and the RefSeq exons of the blood group genes; licence in `LICENSE.bloodAGENT` | BSD-2-Clause | blood groups | 0.43 |
 | `tools/wes_hba/data/globin_exons.tsv`, `control_exons.bed` | Ensembl canonical CDS, GRCh38 segmental duplications; `data/build_hba_data.py` | public | alpha-globin exons and chr16 control exons | 0.28 |
 | `smn_kit.tsv` (laboratory's own) | `wes_smn.py --build-reference` on >= 30 of the laboratory's exomes of one capture kit | laboratory data | SMN1/SMN2 calibration | 0.27 |
 | `tools/wes_smn/data/smn_sites.tsv`, `smn_exons.tsv`, `control_exons.bed` | SMNCopyNumberCaller `data/SMN_SNP_38.txt` (Illumina), Ensembl canonical CDS, GRCh38 segmental duplications; `data/build_smn_data.py` | Apache-2.0 (sites) | SMN1/SMN2 sites and exons | 0.27 |
@@ -181,7 +184,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `insilico_scores.hg38.bcf` | AlphaMissense + REVEL + CADD, `data/build_insilico.sh`; the file for the workflows' *Missense predictions* input | as its sources | in-silico evidence | 0.18 |
 | `panelapp_panels.tsv` | Genomics England PanelApp and PanelApp Australia, `data/build_panelapp.py` (one-time snapshot; no phenotype text) | non-commercial use, with acknowledgement | gene panels | 0.17 |
 
-Benchmark data (validation only, not used by the workflows): phenopacket-store 0.1.27 (Monarch Initiative,
+Benchmark data (validation only, not used by the workflows): the 1000 Genomes GRCh38 exome CRAMs and 30x genome CRAMs (NYGC) with the phased SNV/INDEL/SV panel of the 3,202 genomes (2022) for the blood groups (`tests/bloodgroup_eval.py`); phenopacket-store 0.1.27 (Monarch Initiative,
 `all_phenopackets.zip`, CC BY 4.0; published patients with HPO terms and GRCh38 variants) for the gene ranking
 (`tests/ranking_eval.py`, README section 7); Cyrius CYP2D6 calls of the 1000 Genomes genomes (Chen et al. 2021,
 preprint supplement Table S3) and the 1000 Genomes GRCh38 exome CRAMs (chr22 slices) for CYP2D6 copy number

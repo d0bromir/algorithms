@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.38.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.39.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -174,6 +174,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $kir:
         --kir '$kir'
     #end if
+    #if $bloodgroup:
+        --bloodgroup '$bloodgroup'
+    #end if
     #if $cyp2d6:
         --cyp2d6 '$cyp2d6'
     #end if
@@ -333,6 +336,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="The summary (JSON) of the Y-chromosome haplogroup tool (wes_yhaplo), shown with the genetic sex in section 1; a Y haplogroup in a genetically female sample (or none in a male) is flagged."/>
         <param name="kir" type="data" format="json" optional="true" label="KIR genes (wes_kir summary)"
                help="The summary (JSON) of the KIR tool (wes_kir): KIR gene content, A/B genotype, B-content group and KIR-HLA ligand pairs, shown in section 8."/>
+        <param name="bloodgroup" type="data" format="json" optional="true" label="Blood groups (wes_bloodgroup summary)"
+               help="The summary (JSON) of the blood group tool (wes_bloodgroup): ABO, RhD, RhCE, Kell, Duffy, Kidd and S/s predicted from the reads, with transfusion and pregnancy notes, in section 8 and the plain-language summary."/>
         <param name="repeats_tsv" type="data" format="tabular" optional="true" label="Repeat sizes (wes_repeats TSV)"
                help="The repeat sizes of the repeat-expansion tool (wes_repeats): possible expansions and the repeats an exome cannot assess."/>
         <param name="repeats_json" type="data" format="json" optional="true" label="Repeat summary (wes_repeats JSON)"/>

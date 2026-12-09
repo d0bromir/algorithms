@@ -523,6 +523,10 @@ outputs:
     outputSource: kir_typing/genes
   kir_summary:
     outputSource: kir_typing/summary
+  bloodgroup_summary:
+    outputSource: blood_groups/summary
+  bloodgroup_systems:
+    outputSource: blood_groups/systems
   cyp2d6_summary:
     outputSource: cyp2d6_copies/summary
   identity_summary:
@@ -1043,6 +1047,21 @@ steps:
       summary: {rename: "Alpha-globin gene copies"}
       exons: {rename: "Alpha-globin exon depths"}
 
+  blood_groups:
+    doc: >-
+      Red-cell blood groups (ABO, RhD with the RHD gene deletion from read depth, RhCE, Kell, Duffy, Kidd, S/s and the
+      other ISBT systems) from the reads at the allele-defining sites of the ISBT tables (local tool
+      tools/wes_bloodgroup; tables from bloodAGENT, BSD-2).
+    tool_id: wes_bloodgroup
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1340, top: 2720}
+    in:
+      bam: mark_duplicates/outFile
+      reference: "Reference genome (FASTA)"
+    out:
+      summary: {rename: "Blood groups"}
+      systems: {rename: "Blood group systems"}
+
   paralog_alleles:
     doc: >-
       CYP21A2 and GBA1 disease alleles copied from their pseudogenes (gene conversions, fusions) from the
@@ -1226,6 +1245,7 @@ steps:
       "HLA outside calls (PharmCAT TSV)": hla_typing/outside_calls
       "Y haplogroup (wes_yhaplo summary)": y_haplogroup/summary
       "KIR genes (wes_kir summary)": kir_typing/summary
+      "Blood groups (wes_bloodgroup summary)": blood_groups/summary
       "CYP2D6 copy number (wes_cyp2d6 JSON)": cyp2d6_copies/summary
       "SMN1/SMN2 copy number (wes_smn JSON)": smn_copies/summary
       "Alpha-globin genes (wes_hba JSON)": hba_copies/summary

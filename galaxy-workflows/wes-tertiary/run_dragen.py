@@ -16,8 +16,8 @@ prepare  The samples (DIR/<id>/enrich_seq/<id>.bam and <id>.hard-filtered.vcf.gz
          names, and chr-named copies of it and of the coding exons for mosdepth. A Galaxy history per sample and one
          for the run's shared files; the BAMs linked into a data library, not copied (README section 3).
 reads    The read-based tools that need no laboratory reference, on the DRAGEN BAMs as they are: mosdepth over the
-         targets and the coding exons, wes_mito, wes_yhaplo, wes_hla then wes_kir, wes_identity, wes_manta (with the
-         hs38DH reference the BAMs were aligned to) and a first wes_mei pass.
+         targets and the coding exons, wes_mito, wes_yhaplo, wes_hla then wes_kir, wes_identity, wes_manta and
+         wes_bloodgroup (with the hs38DH reference the BAMs were aligned to) and a first wes_mei pass.
 panels   The laboratory references: kit references of wes_cyp2d6, wes_smn, wes_hba, wes_paralog, wes_pms2, wes_strc,
          wes_ncf1, wes_sv, wes_mei and wes_repeats (the kit's noise at each repeat, from one ExpansionHunter run per
          exome), the CNV panel (per-target depths), the mosaic panel of normals (wes_mosaic --all scans, sites in >= 2
@@ -407,6 +407,7 @@ def reads(R):
         R.tool(s, "wes_hla", "wes_hla", {"bam": b, "hla_dat": D(R.ref("hla_dat"))})
         R.tool(s, "wes_identity", "wes_identity", {"bam": b, "sample": s["name"]})
         R.tool(s, "wes_manta", "wes_manta", {"bam": b, "reference": D(s["hs38dh"])})
+        R.tool(s, "wes_bloodgroup", "wes_bloodgroup", {"bam": b, "reference": D(s["hs38dh"])})
         R.tool(s, "wes_mei_pass1", "wes_mei", {"bam": b, "reference": fa, "targets": D(sh["kit"]), "exons": cds})
     for sid in R.needed():
         s = st["samples"][sid]
@@ -688,6 +689,7 @@ def analyse(R):
             "HLA outside calls (PharmCAT TSV)": D(o["wes_hla"]["outside_calls"]),
             "Y haplogroup (wes_yhaplo summary)": D(o["wes_yhaplo"]["summary"]),
             "KIR genes (wes_kir summary)": D(o["wes_kir"]["summary"]),
+            "Blood groups (wes_bloodgroup summary)": D(o["wes_bloodgroup"]["summary"]),
             "CYP2D6 copy number (wes_cyp2d6 JSON)": D(o["wes_cyp2d6"]["summary"]),
             "Mosaic calls (wes_mosaic TSV)": D(o["wes_mosaic"]["calls"]), "Mosaic summary (wes_mosaic JSON)": D(o["wes_mosaic"]["summary"]),
             "Sample identity (wes_identity JSON)": D(o["wes_identity"]["summary"]),
@@ -746,6 +748,9 @@ def collect(R):
             # is a zip archive of its page
             shutil.copyfile(R.file_of(out[k]), os.path.join(res, f"{s['name']}.{ext}"))
         s["report_job"] = job
+        bjob = s.get("jobs", {}).get("wes_bloodgroup")
+        if bjob and R.wait_job(bjob) == "ok":  # release 0.43: the blood group table
+            shutil.copyfile(R.file_of(R.outputs(bjob)["systems"]), os.path.join(res, f"{s['name']}.bloodgroups.tsv"))
         pstep = [x for x in inv["steps"] if x.get("workflow_step_label") == "confirmation_primers"]
         if pstep:  # release 0.42: Sanger primers for the variants to confirm
             pjobs = gi.invocations.show_invocation_step(inv["id"], pstep[0]["id"])["jobs"]
