@@ -14,6 +14,7 @@ import argparse
 import collections
 import itertools
 import json
+import math
 import os
 import re
 import subprocess
@@ -21,7 +22,7 @@ import sys
 import tempfile
 import time
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 MIN_DEPTH = 8          # reads below which a site is "not covered"
@@ -34,8 +35,8 @@ AMBIGUOUS_PRIOR = 0.1  # an equally good pair counts as an alternative when its 
 NOT_ASSESSABLE = {  # systems an exome cannot type (validation, README section 7)
     "GYPA": "M/N: the N-defining sequence of GYPA exon 2 is shared with GYPB and GYPE, so short reads cannot place it",
     "P1PK": "P1/P2: decided by an intronic variant (A4GALT c.-188+2252C>T) outside the exome"}
-RHCE_C_NOTE = ("C/c not assessable: the C allele carries an RHD-like exon 2 whose reads align to RHD (no C allele "
-               "was found in 311 1000 Genomes exomes or their 30x genomes, where about 70 % of Europeans are C+)")
+RHCE_C_NOTE = ("C/c not counted: the C allele's exon 2 is RHD's, so C is counted from the RHD-like reads at its "
+               "exon 2 sites, which needs the RHD copies and at least {} reads there")
 PAIR_SYSTEMS = {  # the two ISBT allele families of an antithetical antigen pair and the antigens they carry
     "KEL": ("K", "k"), "FY": ("Fy(a)", "Fy(b)"), "JK": ("Jk(a)", "Jk(b)"), "GYPA": ("M", "N"),
     "GYPB": ("S", "s"), "LU": ("Lu(a)", "Lu(b)"), "DI": ("Di(a)", "Di(b)"), "DO": ("Do(a)", "Do(b)"),
@@ -68,6 +69,7 @@ def load_variants(path):
 
 
 COMPLEMENT = str.maketrans("ACGT", "TGCA")
+COMPLEMENT_TABLE = COMPLEMENT
 
 
 def load_inverted(path):
@@ -210,6 +212,74 @@ def bedcov(bam, chrom, exons, chr_named):
     return sum(int(line.split("\t")[3]) for line in out.splitlines())
 
 
+# Rh C/c: the C allele's RHCE exon 2 is RHD's, so its reads align to RHD as often as to RHCE (README section 4x).
+# At the exon 2 sites where C differs from c, every read of RHD or RHCE with the D-like base comes from an RHD copy or
+# a C allele: D-like share = (RHD copies + C alleles) / (RHD copies + 2). Positions on GRCh38 (1-based), by RHCE cDNA
+# position: (RHCE position, RHCE c base, RHCE C base, RHD position, RHD base), genome strand (RHCE is on -, RHD on +).
+RHC_SITES = {150: (25408868, "G", "A", 25284574, "T"), 178: (25408840, "G", "T", 25284602, "A"),
+             201: (25408817, "T", "C", 25284625, "G"), 203: (25408815, "T", "C", 25284627, "G"),
+             307: (25408711, "G", "A", 25284731, "T")}
+RHC_MIN_READS = 40  # reads over the five sites (both genes) needed to count C alleles
+
+
+def pileup_bases(bam, ref, chrom, positions, chr_named):
+    """{position: Counter of read bases} at mapping quality 0 or more (reads placed on either gene count)."""
+    c = chrom if chr_named else chrom.replace("chr", "", 1)
+    with tempfile.NamedTemporaryFile("w", suffix=".bed", delete=False) as f:
+        for x in sorted(positions):
+            f.write(f"{c}\t{x - 1}\t{x}\n")
+    try:
+        # -r makes samtools jump through the index (-l alone streams the whole BAM)
+        out = run(["samtools", "mpileup", "-q", "0", "-Q", "13", "-B", "-l", f.name, "-r",
+                   f"{c}:{min(positions)}-{max(positions)}", "-f", ref, bam])
+    finally:
+        os.remove(f.name)
+    res = {}
+    for line in out.splitlines():
+        t = line.split("\t")
+        pos, refb, bases = int(t[1]), t[2].upper(), t[4]
+        bases = re.sub(r"\^.", "", bases).replace("$", "")
+        clean, i = [], 0
+        while i < len(bases):  # skip indel sequences (+2AC, -2AC)
+            if bases[i] in "+-":
+                n = re.match(r"\d+", bases[i + 1:]).group(0)
+                i += 1 + len(n) + int(n)
+                continue
+            clean.append(bases[i])
+            i += 1
+        cnt = collections.Counter()
+        for b in clean:
+            if b in ".,":
+                cnt[refb] += 1
+            elif b.upper() in "ACGT":
+                cnt[b.upper()] += 1
+        res[pos] = cnt
+    return res
+
+
+def rhc_share(bam, ref):
+    """(reads with the D-like base, reads with the D-like or the c base) over the C/c sites of both genes."""
+    chr_named = "chr1" in bam_chroms(bam)
+    pos = [v[0] for v in RHC_SITES.values()] + [v[3] for v in RHC_SITES.values()]
+    pile = pileup_bases(bam, ref, "chr1", pos, chr_named)
+    dlike = other = 0
+    for ce_pos, c_base, C_base, d_pos, d_base in RHC_SITES.values():
+        a, b = pile.get(ce_pos, {}), pile.get(d_pos, {})
+        dlike += a.get(C_base, 0) + b.get(d_base, 0)
+        # the c base read at RHD's position is RHCE's c base on the + strand of RHD (the complement)
+        other += a.get(c_base, 0) + b.get(c_base.translate(COMPLEMENT_TABLE), 0)
+    return dlike, dlike + other
+
+
+def rhc_alleles(dlike, total, rhd_cn):
+    """(D-like share, C alleles 0-2) from rhc_share and the RHD copies; (share, None) when it cannot be counted."""
+    share = round(dlike / total, 3) if total else None
+    if rhd_cn is None or total < RHC_MIN_READS:
+        return share, None
+    x = share * (rhd_cn + 2) - rhd_cn
+    return share, max(0, min(2, math.floor(x + 0.5)))
+
+
 def rhd_copies(bam, targets):
     chr_named = "chr1" in bam_chroms(bam)
     c, rhd = load_exons(targets, "RHD")
@@ -302,7 +372,7 @@ def phenotype(system, pair):
         if "DEL" in labels:
             return "RhD negative by serology (DEL)"
         return "RhD variant (" + ", ".join(a["name"] for a in pair if antigens(system, a) == "variant D") + ")"
-    if system == "RHCE":  # E/e only: C/c is not assessable (RHCE_C_NOTE)
+    if system == "RHCE":  # E/e from the alleles; type_systems adds C/c from read depth (rhc_alleles)
         e = "E+" if any("E" in x for x in labels) else "E-"
         ee = "e+" if any("e" in x for x in labels) else "e-"
         return f"{e} {ee}"
@@ -320,7 +390,7 @@ def weak_alleles(system, pair):
     return [a["name"] for a in pair if system in PAIR_SYSTEMS and antigens(system, a).endswith("w")]
 
 
-def type_systems(alleles, variants, geno, rhd, inverted=frozenset()):
+def type_systems(alleles, variants, geno, rhd, inverted=frozenset(), rhc=(None, None)):
     rows = []
     for system in sorted(alleles):
         al = alleles[system]
@@ -339,7 +409,10 @@ def type_systems(alleles, variants, geno, rhd, inverted=frozenset()):
                 uncovered.append(v)
             else:
                 d[v] = 2 - g if (system, v) in inverted else g
-        note = [RHCE_C_NOTE] if system == "RHCE" else []
+        note = []
+        if system == "RHCE":
+            note.append(RHCE_C_NOTE.format(RHC_MIN_READS) if rhc[1] is None else
+                        f"C alleles {rhc[1]} (C/c from the RHD-like share {rhc[0]} of the exon 2 reads of RHD and RHCE)")
         if system == "RHD" and rhd[1] is not None:
             null = next((a for a in al if a["name"] == "RHD*01N.01"), None)
             # the whole-gene deletion is measured as copies: not a candidate for the remaining copies
@@ -366,6 +439,11 @@ def type_systems(alleles, variants, geno, rhd, inverted=frozenset()):
         tied = [r for r in res if r[0] == best[0] and r[2] <= best[2] * AMBIGUOUS_PRIOR]
         phen = phenotype(system, best[3])
         other = sorted({phenotype(system, r[3]) for r in tied} - {phen})
+        if system == "RHCE":  # C/c from read depth, E/e from the alleles
+            cpart = "C/c not counted" if rhc[1] is None else \
+                ("C+" if rhc[1] >= 1 else "C-") + " " + ("c+" if rhc[1] <= 1 else "c-")
+            phen = f"{cpart} {phen}"
+            other = [f"{cpart} {x}" for x in other]
         if other:
             # alternatives that need more variants at sites without reads than the best: the exome cannot tell
             unseen = all(r[1] > best[1] for r in tied if phenotype(system, r[3]) != phen)
@@ -398,6 +476,9 @@ def clinical(rows):
                    "until a blood bank has typed them.")
     elif rhd and "DEL" in rhd:
         out.append("DEL variant: typed RhD negative by serology but carries some D; as a donor counted RhD positive.")
+    if "c-" in by.get("RHCE", {}).get("phenotype", "").split():
+        out.append("Rh c negative (C+ c-): can form anti-c, a cause of haemolytic disease of the newborn and of "
+                   "transfusion reactions; needs c-negative blood if anti-c forms.")
     for s, ag in (("KEL", "K+"), ("FY", "Fy(a-"), ("JK", "Jk(a-")):
         p = by.get(s, {}).get("phenotype", "")
         if s == "KEL" and ag in p:
@@ -412,8 +493,9 @@ def clinical(rows):
     return out
 
 
-def write(args, rows, rhd, sec):
+def write(args, rows, rhd, sec, rhc=(None, None)):
     js = {"version": VERSION, "sample": args.sample, "rhd_ratio": rhd[0], "rhd_copies": rhd[1],
+          "rhc_share": rhc[0], "c_alleles": rhc[1],
           "systems": rows, "clinical": clinical(rows), "seconds": round(sec, 1),
           "summary": {r["system"]: r["phenotype"] for r in rows if r["system"] in CLINICAL}}
     with open(args.json, "w") as f:
@@ -446,8 +528,9 @@ def main(argv=None):
     log(len(geno), "ISBT sites genotyped")
     rhd = rhd_copies(args.bam, os.path.join(args.data, "exonic_annotation.hg38.BGStarget.txt"))
     inverted = load_inverted(os.path.join(args.data, "variation_annotation.dat"))
-    rows = type_systems(alleles, variants, geno, rhd, inverted)
-    js = write(args, rows, rhd, time.time() - t0)
+    rhc = rhc_alleles(*rhc_share(args.bam, args.reference), rhd[1])
+    rows = type_systems(alleles, variants, geno, rhd, inverted, rhc)
+    js = write(args, rows, rhd, time.time() - t0, rhc)
     log({k: v for k, v in js["summary"].items()}, f"{js['seconds']} s")
     return 0
 
