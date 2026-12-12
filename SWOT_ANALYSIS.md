@@ -138,7 +138,7 @@ source material but are now standard reference points in the field:
 | 54 | mapquik | 2023 | Minimizer-space long-read mapper | k-min-mer seeds, unique-only index | citation only |
 | 55 | BLEND | 2023 | Fuzzy (SimHash) seeding | Seeds tolerant to substitutions | citation only |
 | 56 | Strobealign multi-context seeds | 2026 | Short-read aligner | Multi-length strobemer seeds | citation only |
-| 57 | minibwa | 2026 (preprint) | Short/HiFi aligner | BWA-MEM seeding + minimap2 chaining/DP | citation only |
+| 57 | minibwa | 2026 | Short/HiFi aligner | BWA-MEM seeding + minimap2 chaining/DP | citation only |
 | 58 | DRAGEN | 2024 | FPGA-accelerated clinical pipeline | Multigenome (graph) mapping + ML calling | citation only |
 | 59 | NVIDIA Parabricks | 2019– | GPU clinical pipeline | GPU BWA-MEM + GPU callers | citation only |
 | 60 | Minigraph / Minigraph-Cactus | 2020/2024 | Pangenome graph construction/mapping | Minimizer chaining on graphs | citation only |
@@ -804,8 +804,9 @@ DOI: [10.1093/bioinformatics/btac137](https://doi.org/10.1093/bioinformatics/bta
 [github.com/kaist-ina/BWA-MEME](https://github.com/kaist-ina/BWA-MEME)
 
 - **Strengths:** BWA-MEM's maximal-exact-match (MEM) seeding + chaining +
-  banded-SW-extension architecture, using a quality-aware scoring model,
-  became the de facto standard variant-calling aligner; BWA-MEM2 is a
+  banded-SW-extension architecture, with a fixed match/mismatch/affine-gap
+  score that ignores base qualities, became the de facto standard
+  variant-calling aligner; BWA-MEM2 is a
   drop-in re-implementation with output identical to BWA-MEM that is
   1.3-3.1x faster via SIMD and cache-aware data layout; BWA-MEME further
   accelerates seeding (up to 3.45x seeding throughput, ~1.4x end-to-end,
@@ -814,8 +815,8 @@ DOI: [10.1093/bioinformatics/btac137](https://doi.org/10.1093/bioinformatics/bta
   a bounded exact search. This makes its output identical to BWA-MEM2 by
   construction (and empirically verified), not by a formal proof about
   the learned model.
-- **Weaknesses:** The full pipeline (seed, chain, banded-extend, quality
-  scoring) is algorithmically complex, with many tuned heuristic
+- **Weaknesses:** The full pipeline (seed, chain, banded-extend, mapping
+  quality) is algorithmically complex, with many tuned heuristic
   parameters; BWA-MEME's learned index needs a reference-specific
   training pass and a much larger memory footprint (roughly 38-118 GB
   depending on mode) than BWA-MEM2's FM-index.
@@ -826,7 +827,7 @@ DOI: [10.1093/bioinformatics/btac137](https://doi.org/10.1093/bioinformatics/bta
 - **Threats:** Strobealign reports higher throughput than BWA-MEM2 at
   comparable accuracy for many short-read workloads by replacing MEM
   seeding with strobemers altogether, rather than accelerating MEM
-  seeding itself. minibwa (Li & Homer, 2026 preprint) keeps BWA-MEM's
+  seeding itself. minibwa (Li & Homer, 2026) keeps BWA-MEM's
   variable-length seeding but uses minimap2-style chaining/DP, and
   reports >2x speed over BWA-MEM2 at comparable accuracy. Commercial
   re-implementations (DRAGEN on FPGA, Parabricks on GPU, Sentieon on CPU)
@@ -840,9 +841,9 @@ HISAT-genotype. *Nature Biotechnology*, 37, 907-915.
 DOI: [10.1038/s41587-019-0201-4](https://doi.org/10.1038/s41587-019-0201-4)
 **Repo:** [github.com/DaehwanKimLab/hisat2](https://github.com/DaehwanKimLab/hisat2)
 
-- **Strengths:** A hierarchical (two-level) FM-index — a small number of
-  global indexes plus many small local ones covering short genomic
-  regions — supports fast, memory-efficient alignment across a graph
+- **Strengths:** A hierarchical (two-level) FM-index — one global graph
+  FM-index of the whole genome plus about 55,000 small local ones, each
+  covering about 56 kbp — supports fast, memory-efficient alignment across a graph
   genome that encodes known variation, improving accuracy for
   variant-dense regions versus a single linear reference.
 - **Weaknesses:** More complex index-build and maintenance than a flat
@@ -1168,8 +1169,10 @@ pre-alignment filter for CPUs, GPUs, and FPGAs. *Bioinformatics*, 36(22-23),
   baseline-specific.
 - **Weaknesses:** A filter, not an aligner — must be paired with a
   downstream exact/heuristic aligner for the candidates it does not
-  reject; filtering accuracy/threshold tuning affects the false-negative
-  rate (missed true alignments).
+  reject. Within its edit threshold the filter is lossless (the authors
+  prove that it never rejects a pair whose edit distance is within the
+  threshold), so the cost is *false accepts*: their rate grows with the
+  threshold, and each one is a wasted full alignment.
 - **Opportunities:** The SNR-reduction idea is a genuinely novel
   cross-domain technique (VLSI routing -> genomics) that could inspire
   further borrowing from combinatorial-optimization algorithms in other
@@ -1210,7 +1213,7 @@ The previous version of this entry confused the two.)
 
 **Citation:** Pham, M., Tu, Y., & Lv, X. (2023). Accelerating BWA-MEM read
 mapping on GPUs. In *Proceedings of the 37th ACM International Conference on
-Supercomputing (ICS '23)*. DOI: [10.1145/3577193.3593703](https://doi.org/10.1145/3577193.3593703)
+Supercomputing (ICS '23)*, 155-166. DOI: [10.1145/3577193.3593703](https://doi.org/10.1145/3577193.3593703)
 
 - **Strengths:** Ports the BWA-MEM pipeline (seeding, chaining and
   banded Smith-Waterman extension) to the GPU and tackles the
@@ -1342,7 +1345,7 @@ the authors' own unless stated, measured on their hardware and baselines.)*
   *Caveat:* heuristic; optimality is not guaranteed when the path leaves
   the block.
 - **TALCO** — Walia, S., et al. (2024). TALCO: tiling genome sequence
-  alignment using convergence of traceback pointers. *HPCA 2024*.
+  alignment using convergence of traceback pointers. *HPCA 2024*, 91-107.
   DOI: [10.1109/HPCA57654.2024.00044](https://doi.org/10.1109/HPCA57654.2024.00044).
   Uses traceback-pointer convergence to achieve tiled, bounded-memory
   alignment with the same results as untiled X-drop alignment; targets
@@ -1382,7 +1385,7 @@ the authors' own unless stated, measured on their hardware and baselines.)*
 - **BWA-MEM2 ERT seeding** — Subramaniyan, A., Wadden, J., Goliya, K.,
   Ozog, N., Wu, X., Narayanasamy, S., Blaauw, D., & Das, R. (2021).
   Accelerated seeding for genome sequence alignment with enumerated
-  radix trees. *ISCA 2021*.
+  radix trees. *ISCA 2021*, 388-401.
   DOI: [10.1109/ISCA52012.2021.00038](https://doi.org/10.1109/ISCA52012.2021.00038).
   Replaces FM-index SMEM search with a k-mer-indexed radix tree; roughly
   2x faster seeding for a larger index.
@@ -1416,7 +1419,9 @@ the authors' own unless stated, measured on their hardware and baselines.)*
 ### K.3 Complete short- and long-read mappers
 
 - **minibwa** — Li, H., & Homer, N. (2026). Fast genomic read alignment
-  with minibwa. [arXiv:2606.15357](https://arxiv.org/abs/2606.15357);
+  with minibwa. *Bioinformatics*, 42(12), btag856.
+  DOI: [10.1093/bioinformatics/btag856](https://doi.org/10.1093/bioinformatics/btag856);
+  preprint [arXiv:2606.15357](https://arxiv.org/abs/2606.15357);
   [github.com/lh3/minibwa](https://github.com/lh3/minibwa). Combines
   BWA-MEM's variable-length (SMEM) seeding with minimap2's chaining and
   base-level alignment, plus prefetching and heuristics that skip
@@ -1427,7 +1432,7 @@ the authors' own unless stated, measured on their hardware and baselines.)*
   no variant-calling impact. It also maps accurate long reads and bisulfite data. **This is
   the most important short-read omission from the original review.**
   It is the strongest CPU baseline any new short-read aligner must beat.
-  *Caveat:* preprint (June 2026); independent benchmarks pending.
+  *Caveat:* published November 2026; independent benchmarks pending.
 - **Strobealign with multi-context seeds (MCS)** — Tolstoganov, I.,
   Martin, M., Buchin, N., & Sahlin, K. (2026). Multi-context seeds
   enable fast and high-accuracy read mapping. *Genome Biology*, 27, 118.
@@ -1625,10 +1630,52 @@ Limits 3–6.)*
   A complete reference genome improves analysis of human genetic variation.
   *Science*, 376, eabl3533.
   DOI: [10.1126/science.abl3533](https://doi.org/10.1126/science.abl3533)
-  (203 collapsed loci / 8.04 Mbp; 12 false-duplication loci). GIAB truth:
-  Zook, J. M., et al. (2020). A robust benchmark for detection of germline
-  large deletions and insertions. *Nature Biotechnology*, 38, 1347-1355.
-  DOI: [10.1038/s41587-020-0538-8](https://doi.org/10.1038/s41587-020-0538-8).
+  (203 collapsed loci / 8.04 Mbp; 12 false-duplication loci). GIAB truth sets, by
+  variant type:
+  - *small variants (v4.2.1):* Wagner, J., et al. (2022). Benchmarking
+    challenging small variants with linked and long reads. *Cell Genomics*,
+    2(5), 100128.
+    DOI: [10.1016/j.xgen.2022.100128](https://doi.org/10.1016/j.xgen.2022.100128)
+  - *challenging medically relevant genes (CMRG):* Wagner, J., et al.
+    (2022). Curated variation benchmarks for challenging medically relevant
+    autosomal genes. *Nature Biotechnology*, 40(5), 672-680.
+    DOI: [10.1038/s41587-021-01158-1](https://doi.org/10.1038/s41587-021-01158-1)
+  - *complete diploid genome (HG002 Q100):* Hansen, N. F., et al. (2026). A
+    complete diploid human genome benchmark for personalized genomics.
+    *Cell*, 189(16), 4857-4875.e31.
+    DOI: [10.1016/j.cell.2026.06.016](https://doi.org/10.1016/j.cell.2026.06.016)
+  - *large deletions and insertions (structural variants):* Zook, J. M., et
+    al. (2020). A robust benchmark for detection of germline large deletions
+    and insertions. *Nature Biotechnology*, 38, 1347-1355.
+    DOI: [10.1038/s41587-020-0538-8](https://doi.org/10.1038/s41587-020-0538-8)
+
+### K.8 Published since the September 2026 review (citation only)
+
+Added in December 2026, checked against Crossref, not yet analysed.
+
+- **QuickEd** — Doblas, M., et al. (2025). QuickEd: high-performance exact
+  sequence alignment based on bound-and-align. *Bioinformatics*, 41(3),
+  btaf112. DOI: [10.1093/bioinformatics/btaf112](https://doi.org/10.1093/bioinformatics/btaf112)
+- **Singletrack** — López-Villellas, L., et al. (2026). Singletrack: an
+  algorithm for improving memory consumption and performance of gap-affine
+  sequence alignment. *Bioinformatics*, 42(5), btag183.
+  DOI: [10.1093/bioinformatics/btag183](https://doi.org/10.1093/bioinformatics/btag183)
+- **Columba** — Renders, L., Depuydt, L., Gagie, T., & Fostier, J. (2025).
+  Columba: fast approximate pattern matching with optimized search schemes.
+  *Bioinformatics*, 41(12), btaf652.
+  DOI: [10.1093/bioinformatics/btaf652](https://doi.org/10.1093/bioinformatics/btaf652)
+- **Movi 2** — Zakeri, M., Brown, N. K., Gagie, T., & Langmead, B. (2026).
+  Movi 2: fast and space-efficient queries on pangenomes. *Bioinformatics*,
+  42(7), btag362.
+  DOI: [10.1093/bioinformatics/btag362](https://doi.org/10.1093/bioinformatics/btag362)
+- **Paralogous genes** — Prodanov, T., Byun, S. Y., & Bansal, V. (2026).
+  Aggregate variant calling using short reads enables population and disease
+  studies for paralogous genes. *Human Genetics and Genomics Advances*, 7(4),
+  100653. DOI: [10.1016/j.xhgg.2026.100653](https://doi.org/10.1016/j.xhgg.2026.100653)
+- **Dark regions in CHM13** — Wadsworth, M. E., et al. (2026). Dark and
+  camouflaged genomic regions remain challenging in CHM13. *Scientific
+  Reports*, 16, 1557.
+  DOI: [10.1038/s41598-025-28283-0](https://doi.org/10.1038/s41598-025-28283-0)
 
 ---
 
@@ -1871,7 +1918,7 @@ https://doi.org/10.1186/s13059-016-0997-x
 
 Pham, M., Tu, Y., & Lv, X. (2023). Accelerating BWA-MEM read mapping on
 GPUs. In *Proceedings of the 37th ACM International Conference on
-Supercomputing (ICS '23)*. https://doi.org/10.1145/3577193.3593703
+Supercomputing (ICS '23)*, 155-166. https://doi.org/10.1145/3577193.3593703
 
 Rautiainen, M., & Marschall, T. (2020). GraphAligner: rapid and versatile
 sequence-to-graph alignment. *Genome Biology*, 21, 253.
@@ -1964,7 +2011,8 @@ colinear chaining with gap costs, minigraph, Minigraph-Cactus, Giraffe
 long-read, personalized pangenomes, DRAGEN, Sentieon, UNCALLED, RawHash2,
 Navarro 2000, Jain et al. 2020, Equi et al. 2019) are given in full, with
 DOIs, inline in that section. All DOIs in this document were checked
-against Crossref/doi.org in September 2026.*
+against Crossref/doi.org in September 2026 and again, with those added in
+K.7 and K.8, against Crossref and DataCite in December 2026.*
 
 Alser, M., Shahroodi, T., Gómez-Luna, J., Alkan, C., & Mutlu, O. (2020).
 SneakySnake: a fast and accurate universal genome pre-alignment filter

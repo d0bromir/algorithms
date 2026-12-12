@@ -143,7 +143,8 @@ optional update.
   btad487; mm2-fast s43588-022-00201-8; Sentieon 115717; Kianfar
   arXiv:1711.02035; Liao 2023; Zook 2020.
 - TALCO DOI `10.1109/HPCA57654.2024.00044`: paper/venue/authors confirmed
-  (IEEE doc 10476438) but the exact DOI string not directly resolved.
+  (IEEE doc 10476438). The exact DOI string was not directly resolved at
+  the time; it resolves in Crossref to this paper, pp. 91-107 (December 2026).
 - Author-reported speedups not independently re-measured: GenASM "22–12,501×"
   (116× confirmed); Parasail "136 GCUPS"; BWA-MEM2 "1.3–3.1×"; mm2-fast
   "1.6–1.8×"; Bowtie "~1.3 GB". MaxSSmap "no maintained public repository"
