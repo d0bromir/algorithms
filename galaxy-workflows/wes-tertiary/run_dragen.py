@@ -17,7 +17,7 @@ prepare  The samples (DIR/<id>/enrich_seq/<id>.bam and <id>.hard-filtered.vcf.gz
          for the run's shared files; the BAMs linked into a data library, not copied (README section 3).
 reads    The read-based tools that need no laboratory reference, on the DRAGEN BAMs as they are: mosdepth over the
          targets and the coding exons, wes_mito, wes_yhaplo, wes_hla then wes_kir, wes_identity, wes_manta and
-         wes_bloodgroup (with the hs38DH reference the BAMs were aligned to) and a first wes_mei pass.
+         wes_bloodgroup and wes_ancestry (with the hs38DH reference the BAMs were aligned to) and a first wes_mei pass.
 panels   The laboratory references: kit references of wes_cyp2d6, wes_smn, wes_hba, wes_paralog, wes_pms2, wes_strc,
          wes_ncf1, wes_sv, wes_mei and wes_repeats (the kit's noise at each repeat, from one ExpansionHunter run per
          exome), the CNV panel (per-target depths), the mosaic panel of normals (wes_mosaic --all scans, sites in >= 2
@@ -54,6 +54,7 @@ KIT_TOOLS = ("cyp2d6", "smn", "hba", "paralog", "pms2", "strc", "ncf1")
 # older names; a name ending in '*' matches any name with that prefix (hla.dat and kir.dat may carry their release)
 REF = {
     "fasta": ["GRCh38.ensembl115.primary_assembly.fa", "GRCh38.ensembl.primary_assembly.fa"],
+    "fasta_masked": ["GRCh38.ensembl115.primary_assembly.masked.fa"],  # run_fastq.py: the reads are aligned to it
     "cds": ["canonical_cds.GRCh38.115.bed"], "clinvar": ["clinvar.GRCh38.vcf.gz"],
     "gnomad": ["gnomad.v4.1.joint.targets.GRCh38.bcf", "gnomad.v4.1.joint.exome_union.GRCh38.bcf"],
     "gnomad_mt": ["gnomad.v3.1.chrM.vcf.gz"], "segdups": ["GRCh38_segdups.bed"], "giab_pon": ["mosaic_pon.vcf"],
@@ -408,6 +409,7 @@ def reads(R):
         R.tool(s, "wes_identity", "wes_identity", {"bam": b, "sample": s["name"]})
         R.tool(s, "wes_manta", "wes_manta", {"bam": b, "reference": D(s["hs38dh"])})
         R.tool(s, "wes_bloodgroup", "wes_bloodgroup", {"bam": b, "reference": D(s["hs38dh"])})
+        R.tool(s, "wes_ancestry", "wes_ancestry", {"bam": b, "reference": D(s["hs38dh"])})
         R.tool(s, "wes_mei_pass1", "wes_mei", {"bam": b, "reference": fa, "targets": D(sh["kit"]), "exons": cds})
     for sid in R.needed():
         s = st["samples"][sid]
@@ -690,6 +692,7 @@ def analyse(R):
             "Y haplogroup (wes_yhaplo summary)": D(o["wes_yhaplo"]["summary"]),
             "KIR genes (wes_kir summary)": D(o["wes_kir"]["summary"]),
             "Blood groups (wes_bloodgroup summary)": D(o["wes_bloodgroup"]["summary"]),
+            "Genetic ancestry (wes_ancestry summary)": D(o["wes_ancestry"]["summary"]),
             "CYP2D6 copy number (wes_cyp2d6 JSON)": D(o["wes_cyp2d6"]["summary"]),
             "Mosaic calls (wes_mosaic TSV)": D(o["wes_mosaic"]["calls"]), "Mosaic summary (wes_mosaic JSON)": D(o["wes_mosaic"]["summary"]),
             "Sample identity (wes_identity JSON)": D(o["wes_identity"]["summary"]),

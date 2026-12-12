@@ -423,6 +423,14 @@ inputs:
       deletion), RhCE, Kell, Duffy, Kidd and S/s predicted with the ISBT allele tables, for section 8 and the
       plain-language summary.
     position: {left: 0, top: 7940}
+  "Genetic ancestry (wes_ancestry summary)":
+    type: data
+    format: [json]
+    optional: true
+    doc: >-
+      The summary (JSON) of the genetic ancestry tool (wes_ancestry) on the sample's reads: the closest gnomAD v4.1
+      genetic ancestry group and the fitted shares of the eight groups, for section 1 and the plain-language summary.
+    position: {left: 0, top: 8020}
   "Repeat sizes (wes_repeats TSV)":
     type: data
     format: [tabular]
@@ -980,7 +988,7 @@ steps:
       Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report;
       install it on the Galaxy server, see README).
     tool_id: wes_clinical_report
-    tool_version: 0.39.1+galaxy0
+    tool_version: 0.40.0+galaxy0
     position: {left: 2380, top: 300}
     in:
       vcf: functional_annotation/snpeff_output
@@ -1030,6 +1038,7 @@ steps:
       yhaplo: "Y haplogroup (wes_yhaplo summary)"
       kir: "KIR genes (wes_kir summary)"
       bloodgroup: "Blood groups (wes_bloodgroup summary)"
+      ancestry: "Genetic ancestry (wes_ancestry summary)"
       cyp2d6: "CYP2D6 copy number (wes_cyp2d6 JSON)"
       smn: "SMN1/SMN2 copy number (wes_smn JSON)"
       hba: "Alpha-globin genes (wes_hba JSON)"

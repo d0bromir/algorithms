@@ -1,0 +1,14 @@
+{
+  "version": "0.1.0",
+  "sample": "test",
+  "sites": 9059,
+  "sites_with_reads": 8874,
+  "mean_reads": 92.4,
+  "group": "nfe",
+  "group_name": "non-Finnish European",
+  "proportions": {"afr": 0.002, "amr": 0.011, "asj": 0.034, "eas": 0.001, "fin": 0.041, "mid": 0.063, "nfe": 0.842, "sas": 0.006},
+  "standard_errors": {"afr": 0.002, "amr": 0.006, "asj": 0.012, "eas": 0.001, "fin": 0.011, "mid": 0.015, "nfe": 0.021, "sas": 0.004},
+  "log_likelihood": -4211.7,
+  "min_share": 0.75,
+  "seconds": 21.3
+}

@@ -66,7 +66,7 @@ DRAGEN_REF=0
 TOOL_DATA=""
 VENV="${VENV:-$HOME/wes-venv}"
 PREFIX="${PREFIX:-$HOME/wes-env}"
-LOCAL_TOOL_IDS=(wes_clinical_report spliceai_score pharmcat_pgx wes_cnv wes_mito wes_couple wes_hla wes_yhaplo wes_kir wes_mosaic wes_cyp2d6 wes_identity wes_repeats wes_smn wes_hba wes_paralog wes_pms2 wes_strc wes_ncf1 wes_manta wes_sv wes_mei wes_primers wes_bloodgroup)
+LOCAL_TOOL_IDS=(wes_clinical_report spliceai_score pharmcat_pgx wes_cnv wes_mito wes_couple wes_hla wes_yhaplo wes_kir wes_mosaic wes_cyp2d6 wes_identity wes_repeats wes_smn wes_hba wes_paralog wes_pms2 wes_strc wes_ncf1 wes_manta wes_sv wes_mei wes_primers wes_bloodgroup wes_ancestry)
 
 die() { echo "install.sh: $*" >&2; exit 1; }
 say() { printf '\n== %s\n' "$*"; }
@@ -277,6 +277,15 @@ stage_data() {
     fi
     [[ -s $FA.fai ]] || samtools faidx "$FA"
     manifest "$FA" fasta "$ENS/fasta/homo_sapiens/dna/ (Ensembl names, headers trimmed)"
+    # the FASTQ workflow aligns to this one: Y pseudoautosomal copies and GRC false duplications as N, coordinates unchanged
+    local FM="${FA%.fa}.masked.fa" GRC=GCA_000001405.15_GRCh38_GRC_exclusions.bed
+    local NCBI="https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids"
+    if [[ ! -s $FM ]]; then
+        fetch "$NCBI/$GRC" "$GRC"
+        python3 "$HERE/data/mask_reference.py" --fasta "$FA" --exclusions "$GRC" --out "$FM.tmp" && mv "$FM.tmp" "$FM"
+    fi
+    [[ -s $FM.fai ]] || samtools faidx "$FM"
+    manifest "$FM" fasta "$FA masked with $NCBI/$GRC and the Y pseudoautosomal regions (data/mask_reference.py)"
 
     local CDS="canonical_cds.GRCh38.$ENSEMBL.bed"
     if [[ ! -s $CDS ]]; then

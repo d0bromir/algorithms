@@ -21,7 +21,8 @@ earlier report of the sample, a section lists what is new, changed or no longer 
 Optional knowledge (0.11): MANE transcripts (RefSeq and genomic HGVS names), ClinGen/G2P/Orphanet disease context with
 genotype fit, ClinGen expert-panel rules and classifications, REVEL, MaveDB functional assays, Collins dosage and
 gnomAD exome CNV frequencies for CNVs, UniProt features, mitochondrial calls and mtDNA haplogroup (wes_mito),
-Y haplogroup (wes_yhaplo), HLA types (wes_hla), KIR genes (wes_kir), blood groups (wes_bloodgroup), and input
+Y haplogroup (wes_yhaplo), HLA types (wes_hla), KIR genes (wes_kir), blood groups (wes_bloodgroup), genetic ancestry
+group (wes_ancestry), and input
 provenance.
 
 Standard library only (Python >= 3.8).
@@ -43,7 +44,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.39.1"
+VERSION = "0.40.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3117,6 +3118,40 @@ def load_mito(tsv, js):
     return rows, summ
 
 
+ANCESTRY_NAMES = {"afr": "African / African American", "amr": "Admixed American", "asj": "Ashkenazi Jewish",
+                  "eas": "East Asian", "fin": "Finnish", "mid": "Middle Eastern", "nfe": "non-Finnish European",
+                  "sas": "South Asian"}
+
+
+def ancestry_item(anc):
+    """Section 1 line for the genetic ancestry group (wes_ancestry) -> (HTML <li> or "", findings rows)."""
+    if not anc:
+        return "", []
+    props = anc.get("proportions") or {}
+    se = anc.get("standard_errors") or {}
+    top = sorted(props.items(), key=lambda kv: -kv[1])
+    shares = ", ".join(f"{ANCESTRY_NAMES.get(g, g)} {100 * p:.0f}%"
+                       + (f" &plusmn; {100 * se[g]:.0f}" if se.get(g) is not None else "")
+                       for g, p in top if p >= 0.05)
+    g = anc.get("group", "")
+    if g == "not assessed":
+        return (f"<li>Genetic ancestry group: not assessed <span class='small'>({anc.get('sites_with_reads', 0):,} "
+                "ancestry sites with reads; too few)</span></li>"), []
+    call = "admixed (no gnomAD group reaches " + f"{100 * anc.get('min_share', 0.5):.0f}%)" if g == "admixed" \
+        else ANCESTRY_NAMES.get(g, g)
+    if anc.get("named_by") == "related groups":  # no single one of the four reaches the share: do not state one as fact
+        call = f"European, Finnish, Ashkenazi or Middle Eastern (closely related groups; closest: {call})"
+    li = (f"<li>Genetic ancestry group (closest gnomAD group): <b>{esc(call)}</b> <span class='small'>(wes_ancestry "
+          f"{esc(anc.get('version', ''))}; shares {shares}; {anc.get('sites_with_reads', 0):,} common coding SNVs, "
+          "gnomAD v4.1 group frequencies. Genetic similarity to reference groups, not ethnicity or nationality; used to "
+          "read variant frequencies against the closest group.)</span></li>")
+    text = call + "; " + ", ".join(f"{ANCESTRY_NAMES.get(k, k)} {100 * p:.0f}%" for k, p in top if p >= 0.05)
+    related = {"asj", "fin", "mid", "nfe"}
+    joint = sum(props.get(x, 0) for x in (related if g in related else {g}))
+    sure = joint >= 0.9 and anc.get("named_by") != "related groups"  # a person with two origins can still reach the share
+    return li, [("ancestry", None, ("gnomAD group", text, "group" if sure else "uncertain"))]
+
+
 def lineage_items(mito_sum, yh, sex):
     """Section 1 lines for the mtDNA and Y haplogroups (wes_mito --haplogroup, wes_yhaplo) and sex-consistency warnings
     -> (list of HTML <li>, list of warnings, findings rows)."""
@@ -4505,7 +4540,7 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "cnv_uncertain_significance", "cnv_likely_benign", "cnv_benign", "upd", "mosaic_candidate", "mito_pathogenic", "mito_candidate",
               "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
-              "kir_genotype", "blood_group", "haplogroup", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
+              "kir_genotype", "blood_group", "haplogroup", "ancestry", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
               "sample_relative", "repeat_expansion", "repeat_possible", "smn_absent", "smn_carrier",
               "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number", "paralog_affected",
               "paralog_carrier", "paralog_screen", "pms2_variant", "pms2_exon_loss", "pms2_screen",
@@ -5039,6 +5074,11 @@ def plain_sections(R, F):
                       or (BLOODGROUP_UNREAD in note[2] and f"{BLOODGROUP_UNREAD} RhD." not in note[2])
                       else "high for ABO and RhD in the validation, but a prediction from the DNA",
                       "a blood bank typing before a transfusion or in pregnancy", [i]))
+    for i, _v, note in by["ancestry"]:
+        s.append(Stmt(f"Genetic ancestry: the DNA is most similar to the gnomAD reference group(s) {note[1]}. This is "
+                      "genetic similarity to reference populations, not ethnicity or nationality; it tells which "
+                      "population frequencies best fit this person's variants.",
+                      "high in the validation" if note[2] == "group" else "moderate", "", [i]))
     for i, _v, note in by["haplogroup"]:
         line = "maternal (mitochondrial DNA)" if note[0] == "mtDNA" else "paternal (Y chromosome)"
         s.append(Stmt(f"The {line} line belongs to haplogroup {note[1]}. This traces one ancestral line only and "
@@ -5140,6 +5180,7 @@ def build(args):
     yhaplo = load_hla(args.yhaplo)  # any JSON summary
     kir = load_hla(args.kir)
     bloodgroup = load_hla(args.bloodgroup)
+    ancestry = load_hla(args.ancestry)
     load_runs(args.gnomad_coverage, variants, "coverage")
     PEXT_MAX.clear()
     load_runs(args.pext, variants, "pext")
@@ -5865,8 +5906,9 @@ def build(args):
         if qc.get(k) is not None:
             R.h(f"<li>{esc(label)}: <b>{f.format(qc[k])}</b></li>")
     lin_items, lin_warn, lin_rows = lineage_items(mito_sum, yhaplo, sex)
-    R.h(f"<li>Genetic sex: <b>{esc(sex)}</b></li>" + "".join(lin_items) + "</ul>")
-    R.rows.extend(lin_rows)
+    anc_li, anc_rows = ancestry_item(ancestry)
+    R.h(f"<li>Genetic sex: <b>{esc(sex)}</b></li>" + anc_li + "".join(lin_items) + "</ul>")
+    R.rows.extend(anc_rows + lin_rows)
     if trio and trio.qc:
         parts = []
         for w in ("mother", "father"):
@@ -6828,7 +6870,7 @@ def build(args):
         low_rel = sorted(g for g in rel if g in gene_cov and gene_cov[g][0] and gene_cov[g][1] / gene_cov[g][0] < 0.95)
     not_given = [what for given, what in (
         (args.cnv_calls, "copy-number changes"), (mito_rows or mito_sum, "mitochondrial DNA"), (hla, "HLA types"),
-        (kir, "KIR genes"), (bloodgroup, "blood groups"), (args.mosaic_tsv, "mosaic variants"), (args.roh, "runs of homozygosity"),
+        (kir, "KIR genes"), (bloodgroup, "blood groups"), (ancestry, "genetic ancestry group"), (args.mosaic_tsv, "mosaic variants"), (args.roh, "runs of homozygosity"),
         (trio, "parents' samples (inheritance and new variants)"), (args.pharmcat, "PharmCAT star alleles")) if not given]
     trio_txt = ""
     if trio:
@@ -7010,6 +7052,7 @@ def main(argv=None):
     ap.add_argument("--yhaplo", help="wes_yhaplo summary (JSON): Y-chromosome haplogroup")
     ap.add_argument("--kir", help="wes_kir summary (JSON): KIR gene content, genotype, B content, HLA ligands")
     ap.add_argument("--bloodgroup", help="wes_bloodgroup summary (JSON): ABO, RhD and the other blood groups")
+    ap.add_argument("--ancestry", help="wes_ancestry summary (JSON): closest gnomAD genetic ancestry group and shares")
     ap.add_argument("--literature-variants", help="PubTator3 variant table (data/build_pubtator.py): articles per "
                                                   "variant (rsID, gene:HGVS)")
     ap.add_argument("--literature-genes", help="PubTator3 gene table (data/build_pubtator.py): articles per gene and "

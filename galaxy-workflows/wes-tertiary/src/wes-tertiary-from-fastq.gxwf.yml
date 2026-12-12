@@ -44,7 +44,10 @@ inputs:
   "Reference genome (FASTA)":
     type: data
     format: [fasta]
-    doc: Reference genome (uncompressed FASTA), e.g. GRCh38/hg38 without ALT contigs (analysis set).
+    doc: >-
+      Reference genome (uncompressed FASTA), GRCh38 without ALT contigs and with the Y pseudoautosomal copies and the
+      false duplications masked (GRCh38...primary_assembly.masked.fa of install.sh data). On an unmasked file, genes
+      such as CBS, CRYAA, U2AF1, SHOX and CRLF2 are lost.
     position: {left: 0, top: 140}
   "Exome target regions (BED)":
     type: data
@@ -527,6 +530,8 @@ outputs:
     outputSource: blood_groups/summary
   bloodgroup_systems:
     outputSource: blood_groups/systems
+  ancestry_summary:
+    outputSource: genetic_ancestry/summary
   cyp2d6_summary:
     outputSource: cyp2d6_copies/summary
   identity_summary:
@@ -1062,6 +1067,19 @@ steps:
       summary: {rename: "Blood groups"}
       systems: {rename: "Blood group systems"}
 
+  genetic_ancestry:
+    doc: >-
+      Genetic similarity to the eight gnomAD v4.1 genetic ancestry groups from the reads at common coding SNVs
+      (supervised admixture with the group frequencies fixed; local tool tools/wes_ancestry, sites bundled with it).
+    tool_id: wes_ancestry
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1340, top: 2800}
+    in:
+      bam: mark_duplicates/outFile
+      reference: "Reference genome (FASTA)"
+    out:
+      summary: {rename: "Genetic ancestry"}
+
   paralog_alleles:
     doc: >-
       CYP21A2 and GBA1 disease alleles copied from their pseudogenes (gene conversions, fusions) from the
@@ -1246,6 +1264,7 @@ steps:
       "Y haplogroup (wes_yhaplo summary)": y_haplogroup/summary
       "KIR genes (wes_kir summary)": kir_typing/summary
       "Blood groups (wes_bloodgroup summary)": blood_groups/summary
+      "Genetic ancestry (wes_ancestry summary)": genetic_ancestry/summary
       "CYP2D6 copy number (wes_cyp2d6 JSON)": cyp2d6_copies/summary
       "SMN1/SMN2 copy number (wes_smn JSON)": smn_copies/summary
       "Alpha-globin genes (wes_hba JSON)": hba_copies/summary
