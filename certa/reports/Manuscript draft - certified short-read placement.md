@@ -1,6 +1,9 @@
 # Certified short-read placement: information-theoretic limits, a phantom-copy posterior, and aggregate recovery of missing paralogs
 
-**Draft manuscript — submission-ready structure.** Companion reference catalogue:
+**Draft manuscript — not ready for submission** (status corrected 2026-12-13). A check of the
+claims found that the missing-copy results (contribution ii, §5.2) rest on too few reads, and that
+the phantom posterior (contribution i, §5.1) was compared only with CERTA's own `--bio`. The notes
+marked **Correction** below say what the data support. Companion reference catalogue:
 [`Theoretical limits of certified read placement.md`](Theoretical%20limits%20of%20certified%20read%20placement.md)
 (per-limit prior-art verdicts and citation corrections). Proofs:
 [`../THEORY.md`](../THEORY.md); mechanised lemmas: [`../lean/`](../lean/).
@@ -17,11 +20,10 @@ ambiguous among near-identical paralogs. We formalise the limits that bound *any
 short-read placer and show which are reducible and which are information-theoretic. We
 contribute (i) a **locus-specific phantom-copy posterior** that adds an unseen-paralog
 hypothesis to the placement likelihood; fitted on HG002 and validated on held-out HG005 it
-reduces confident misplacements (MAPQ ≥ 40) by **51%** with byte-identical placements
-(certificate-safe). (ii) A systematic missing-copy programme establishing a **quantitative
-aggregate-vs-per-read separation**: per-read mapping to a complete reference carries **0×**
-no-linear-truth enrichment, whereas cross-read copy-level EM over a sequence-resolved catalog
-recovers **14.6–29.8×**. (iii) A **catalog-resolution-invariance** negative result: replacing
+reduces `--bio`'s confident misplacements (MAPQ ≥ 40) by **51%** with byte-identical placements
+(certificate-safe). (ii) A missing-copy programme in which cross-read copy-level EM over a
+sequence-resolved catalog enriches for reads without a linear truth; the size of the effect and
+its advantage over per-read mapping are **not yet established** (§5.2, Correction). (iii) A **catalog-resolution-invariance** negative result: replacing
 chain-lifted divergence profiles with exact copy bases leaves every per-read assignment
 unchanged, proving the per-read ceiling is governed by read length versus diagnostic-site
 spacing, not reference resolution. (iv) A **two-signals distinction**: the phantom posterior
@@ -32,8 +34,9 @@ Bayes-optimal guesses on ambiguous reads (real-data precision 0.97% → 1.40%) b
 the most-frequent-copy bound, leaving the ceiling intact. Finally, placing reads on the sample's
 own diploid assembly collapses confident misplacement to **~3 per million**, quantifying the
 reference-content headroom. Together these turn the SD-identifiability caution into a quantitative,
-actionable statement: **aggregation recovers the missing-copy class; per-read copy identity is
-bounded by read length, and no improvement in copy-sequence resolution can lift that bound.**
+actionable statement: **per-read copy identity is bounded by read length, and no improvement in
+copy-sequence resolution can lift that bound**; whether aggregation recovers the missing-copy class
+needs more reads to decide.
 
 ---
 
@@ -78,7 +81,7 @@ catalogue SDs absent from GRCh38; FixItFelix [Behera2023] masks ~1.2 Mbp of fals
 levioSAM2 [Chen2024] maps to CHM13 then lifts (11–52% fewer variant errors). SDrecall [Yang2026]
 warns that paralogous reads confound placement. These motivate the reference-content ceiling.
 
-**Paralog genotyping.** Locityper [Proksch2025] genotypes *known* haplotypes from a panel using
+**Paralog genotyping.** Locityper [Prodanov2025] genotypes *known* haplotypes from a panel using
 alignment + read-depth likelihood with **equal priors**; it cannot predict haplotypes absent from
 its database (33% lack a good leave-one-out representative). Parascopy [Prodanov2022] estimates
 aggregate paralog copy number with a total-copy constraint; Paraphase [PacBio2025] uses HiFi long
@@ -168,7 +171,7 @@ prior. This is the BWA-PSSM structure [Kerpedjiev2014] with a *paralog-shaped* (
 MAPQ by an amount governed by `δ, π_∅`. **Novelty: LIKELY NOVEL** — a locus-specific,
 paralog-divergence-parameterised unseen-copy term in a genome-wide placement posterior was not
 found; must be positioned against Qtip's *global* category-1 proposal [Langmead2017] and
-Locityper's null window [Proksch2025].
+Locityper's null window [Prodanov2025].
 
 ### 3.6 Short-read SD identifiability
 
@@ -243,6 +246,12 @@ HG002 transfers to held-out HG005 (39.97M mates):
 | HG005 misplaced MAPQ ≥ 60 | 441 | 234 | **−47%** |
 | HG002 misplaced MAPQ ≥ 40 | 909 | 356 | −61% |
 
+**Correction (2026-12-13).** The counts are of mates at a fixed MAPQ, and the two settings give that
+MAPQ to different numbers of mates, so part of the reduction is a smaller confident set. The
+baseline is also weak: at matched N, `--bio` misplaces 138 of its confident mates per million and
+minibwa 46 (`bench/VALIDATION_RESULTS.md`). A claim against other aligners needs the calibrated
+preset, minibwa and BWA-MEM2 at the same N.
+
 Placements byte-identical (MAPQ-only). Reduction is broad across strata (HG005 ≥ 20:
 lowmap_segdup 1462→1276, segdup 1258→1072, difficult 1552→1366).
 
@@ -264,8 +273,20 @@ No-linear-truth enrichment (missing-call precision ÷ reference-class precision)
 | **B5 copy-level EM + sequence-resolved catalog** | **14.6×** (0.73% vs 0.05%) |
 | B5 EM calibrated (offset −2.0 / −1.5) | **24.2× / 29.8×** |
 
-Per-read mapping to a *complete* reference carries no missing-copy signal; aggregation recovers the
-class — exactly as Lemma 2 / Prop. 3 predict.
+**Correction (2026-12-13).** This table does not support a separation between the two kinds of
+method:
+- The per-read "0×" is 0 events among 98 discordant reads. At the EM's own precision (0.73–0.97 %)
+  that outcome has a probability of 0.38–0.49, so it does not show an absent signal.
+- The EM ratios divide by 1 or 2 reads without a linear truth in the reference class. Exact 95 %
+  intervals: 14.6× (88 of 11,992 against 1 of 2,030) 2.6–595×; 24.2× (87 of 9,005 against 2 of
+  5,017) 6.5–203×; 29.8× (88 of 10,473 against 1 of 3,549) 5.2–1,191×.
+- 89 of the 14,022 reads given to the EM have no linear truth (0.63 %). Against that base rate the
+  calls are enriched 1.16×, 1.52× and 1.32×.
+- The offsets −2.0 and −1.5 were chosen on the same sample that gives 24.2× and 29.8×.
+- minimap2 `-x sr` mapped 111 of 2,908 reads, so the per-read route was hardly tested.
+
+To decide: repeat both routes on a deeper sample (30× instead of 0.4×) with a short-read mapper on
+CHM13, fix the offset on HG002 and report HG005 with intervals.
 
 ### 5.3 Catalog-resolution invariance (PR #84)
 
@@ -344,12 +365,12 @@ adaptive-determinism invariant; system-paper material, positioned against bwa `-
 
 Certified short-read placement is bounded by a reference-content ceiling and an information-theoretic
 SD-identifiability limit. A locus-specific phantom-copy posterior reduces held-out confident
-misplacement by 51% (certificate-safe); aggregate copy-level EM recovers the missing-copy class
-(14.6–29.8×) that per-read methods cannot (0×); and the per-read ceiling is invariant to copy-sequence
-resolution and robust to population priors. The deployable outputs are a broad paralog-ambiguity MAPQ
+misplacement by 51% against CERTA's own `--bio` (certificate-safe); aggregate copy-level EM enriches
+for the missing-copy class, by a factor still to be measured on more reads (§5.2); and the per-read
+ceiling is invariant to copy-sequence resolution and robust to population priors. The deployable outputs are a broad paralog-ambiguity MAPQ
 posterior and a truth-free missing-copy abstention annotation, wired into downstream callers. The
-headline statement: **aggregation recovers the missing-copy class; per-read copy identity is bounded
-by read length, and no improvement in copy-sequence resolution can lift that bound.**
+headline statement: **per-read copy identity is bounded by read length, and no improvement in
+copy-sequence resolution can lift that bound.**
 
 ---
 
@@ -388,7 +409,8 @@ by read length, and no improvement in copy-sequence resolution can lift that bou
 - [Prodanov2022] Prodanov T, Bansal V. Robust and accurate estimation of paralog-specific copy
   number for duplicated genes using whole-genome sequencing (Parascopy). *Nat. Commun.* 13:3221
   (2022). DOI 10.1038/s41467-022-30930-3.
-- [Proksch2025] Proksch M, et al. Locityper. *Nat. Genet.* (2025). DOI 10.1038/s41588-025-02362-4.
+- [Prodanov2025] Prodanov T, et al. Locityper. *Nat. Genet.* 57:2901–2908 (2025).
+  DOI 10.1038/s41588-025-02362-4.
 - [ProtCOVER2026] ProtCOVER. bioRxiv 10.64898/2026.11.13.766406 (2026).
 - [Rozowsky2011] Rozowsky J, et al. AlleleSeq. *Mol. Syst. Biol.* 7:522 (2011). DOI 10.1038/msb.2011.54.
 - [Vaddadi2026] Vaddadi S, et al. Imputed personalized reference. *Genome Res.* 36:740–753 (2026).
@@ -421,7 +443,7 @@ by read length, and no improvement in copy-sequence resolution can lift that bou
 | truth-score oracle decomposition | **LIKELY NOVEL** | MAQ/Qtip outcome taxonomy |
 | locus-specific phantom-copy posterior | **LIKELY NOVEL** (strongest theory) | Qtip global proposal; Locityper null |
 | production validation + two-signals scope | **LIKELY NOVEL** (empirical) | — |
-| aggregate-vs-per-read separation | **LIKELY NOVEL** (empirical) | Parascopy/Locityper/SDrecall |
+| aggregate-vs-per-read separation | **NOT ESTABLISHED** (too few reads, §5.2) | Parascopy/Locityper/SDrecall |
 | catalog-resolution invariance | **LIKELY NOVEL** (negative) | — |
 | truth-free missing-copy annotation | **LIKELY NOVEL** (application) | Parascopy/Paraphase/Locityper |
 | frequency-prior bound + application | **LIKELY NOVEL** | Locityper equal priors |
@@ -451,6 +473,6 @@ limit. The snippet caveat for these two is closed.
 **Final pre-submission re-sweep (2026-12-06, see
 [`Final novelty re-sweep 2026-12-06.md`](Final%20novelty%20re-sweep%202026-12-06.md)):** all
 LIKELY-NOVEL verdicts confirmed across three checks; no new overlap (the newest December preprint,
-10.64898/2026.12.02.770709, is a regulatory-genomics model benchmark, unrelated). **The manuscript
-is ready for submission.** Re-run a quick sweep at the actual submission date; optionally cite
+10.64898/2026.12.02.770709, is a regulatory-genomics model benchmark, unrelated). The manuscript is
+**not** ready for submission until the corrections in §5.1 and §5.2 are resolved. Re-run a quick sweep at the actual submission date; optionally cite
 UNMET (exonic mappability) as adjacent to abstention.

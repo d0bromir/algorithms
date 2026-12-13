@@ -118,9 +118,19 @@ Four consequences follow.
 Exact methods exist, but none covers a whole sequencing run. Lossless
 $k$-error filters \citep{weese2012razers3,marcosola2012gem,kucherov2016search,kianfar2017optimum}
 find every locus within a fixed edit distance, so a read beyond that
-distance, or one whose fixed seeds are repetitive, gets no answer. BWT-SW
-\citep{lam2008bwtsw} computes exact local alignments against a genome, but
-slowly. Exact pairwise aligners \citep{marcosola2021wfa,grootkoerkamp2024astarpa,grootkoerkamp2024astarpa2,sosic2017edlib}
+distance, or one whose fixed seeds are repetitive, gets no answer. The
+counting argument behind them is also used adaptively: GEM closes each
+filtering region of a read when its candidates fall below a budget
+\citep{marcosola2012gem}, Optimal Seed Solver picks the least frequent
+non-overlapping seeds \citep{xin2016oss}, and SNAP stops its search once
+enough disjoint seeds have been tested that no unseen location can be close
+enough \citep{zaharia2011snap}. These arguments bound Hamming or edit
+distance, not an affine local score. BWT-SW
+\citep{lam2008bwtsw} and ALAE \citep{yang2012alae} compute exact local
+alignments with affine gaps against a genome, but
+slowly. SeedEx \citep{fujiki2020seedex} proves that a narrow-band extension
+is optimal for the reference window it is given, and reruns it otherwise; it
+says nothing about loci that seeding missed. Exact pairwise aligners \citep{marcosola2021wfa,grootkoerkamp2024astarpa,grootkoerkamp2024astarpa2,sosic2017edlib}
 align one pair of sequences at a time. Rabema \citep{holtgrewe2011rabema}
 defines a gold standard by edit distance, but for benchmarking, not as an
 output. Theory also limits what can be expected: edit distance has no
