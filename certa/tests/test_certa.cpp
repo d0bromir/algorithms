@@ -606,6 +606,19 @@ void test_fastq_scan(std::mt19937_64& g) {
   std::fprintf(stderr, "FASTQ batches: %d files, %d batches identical on 1, 3 and 8 threads\n", files, batches);
 }
 
+// Mate names: /1 and /2 go only when the rest agrees.
+void test_mate_suffix() {
+  const char* const cases[][4] = {{"r7/1", "r7/2", "r7", "r7"},       {"r7", "r7", "r7", "r7"},
+                                  {"r7/1", "r8/2", "r7/1", "r8/2"},   {"r7/2", "r7/1", "r7/2", "r7/1"},
+                                  {"r7/1", "r7/1", "r7/1", "r7/1"},   {"/1", "/2", "/1", "/2"},
+                                  {"a/1/1", "a/1/2", "a/1", "a/1"},   {"r7/1", "r77/2", "r7/1", "r77/2"}};
+  for (const auto& c : cases) {
+    std::string a = c[0], b = c[1];
+    strip_mate_suffix(a, b);
+    CHECK(a == c[2] && b == c[3], "mate names %s %s became %s %s", c[0], c[1], a.c_str(), b.c_str());
+  }
+}
+
 // --iv-mapq (interval.h iv_mapq): point writes the point estimate, cons
 // writes XQ, and cert writes XQ for tiers R, IV and MR only.
 void test_iv_mapq() {
@@ -1535,6 +1548,7 @@ int main(int argc, char** argv) {
     std::mt19937_64 gq(seed ^ 0x5eedf00dULL);  // its own stream: the other tests' data stay as they were
     test_fastq_scan(gq);
   }
+  test_mate_suffix();
   test_iv_mapq();
   test_pr_mapq();
   test_cal_mapq();

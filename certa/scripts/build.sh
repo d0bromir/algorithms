@@ -42,7 +42,7 @@ else
   if "$cxx" -fopenmp -x c++ -E /dev/null >/dev/null 2>&1; then omp=(-fopenmp); flags+=(-fopenmp); fi
   objs=()
   cli=(main cmd_map map_config map_pipeline map_stats sam_output)  # the certa program's own sources
-  for f in index seqio mapper_cpu check "${cli[@]}"; do
+  for f in index seqio mapper_cpu check chain "${cli[@]}"; do
     "$cxx" "${flags[@]}" -c "$here/src/$f.cpp" -o "$build/$f.o" &
     objs+=("$build/$f.o")
   done
@@ -50,7 +50,7 @@ else
   "$cxx" "${flags[@]}" -c "$here/src/gpu_stub.cpp" -o "$build/gpu_stub.o" &
   "$cxx" "${flags[@]}" "$here/tests/verify_lemmas.cpp" -o "$build/verify_lemmas" &
   wait
-  core=("$build/index.o" "$build/seqio.o" "$build/mapper_cpu.o" "$build/check.o")
+  core=("$build/index.o" "$build/seqio.o" "$build/mapper_cpu.o" "$build/check.o" "$build/chain.o")
   cli_objs=()
   for f in "${cli[@]}"; do cli_objs+=("$build/$f.o"); done
   "$cxx" "${flags[@]}" -o "$build/lr_ceiling" "$here/tools/lr_ceiling.cpp" "$build/index.o" "$build/seqio.o" \

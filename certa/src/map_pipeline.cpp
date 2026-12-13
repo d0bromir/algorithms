@@ -175,9 +175,11 @@ void MapPipeline::load(int slot) {
       out.resize(2 * n1);
       parse_spans(spans_[0], out.data(), 2, c_.io_threads);
       parse_spans(spans_[1], out.data() + 1, 2, c_.io_threads);
-      for (size_t i = 0; i < n1; ++i)
-        if (out[2 * i].name != out[2 * i + 1].name)
-          throw std::runtime_error("mate names differ: " + out[2 * i].name + " / " + out[2 * i + 1].name);
+      for (size_t i = 0; i < n1; ++i) {
+        std::string &a = out[2 * i].name, &b = out[2 * i + 1].name;
+        strip_mate_suffix(a, b);
+        if (a != b) throw std::runtime_error("mate names differ: " + a + " / " + b);
+      }
     }
     encode_batch(S.recs, S.batch, c_.io_threads);
     time_.read_encode += secs(t);
