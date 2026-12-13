@@ -187,7 +187,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 
 | Workflow input | What to use | Notes |
 |---|---|---|
-| **Reference genome (FASTA)** | GRCh38 without ALT contigs, e.g. the *GRCh38 no-alt analysis set* (UCSC naming `chr1…`) | Upload as datatype `fasta` (uncompressed). For VCF input (v2) it must be the genome the variants were called on. |
+| **Reference genome (FASTA)** | GRCh38 without ALT contigs, e.g. the *GRCh38 no-alt analysis set* (UCSC naming `chr1…`) | Upload as datatype `fasta` (uncompressed). For VCF input (v2) it must be the genome the variants were called on. For FASTQ input (v1) use a genome with the Y pseudoautosomal copies and the false duplications masked: `GRCh38.ensembl115.primary_assembly.masked.fa` of `install.sh data`. On the plain Ensembl file, reads of CBS, CRYAA, U2AF1, SHOX, CSF2RA, CRLF2 and their neighbours map twice and the genes are lost (section 7). |
 | **Exome target regions (BED)** | The capture kit's target (or "covered") BED for the same build, from Twist, IDT, Agilent, etc. | No `track`/`browser` header lines. v1 uses it unpadded for coverage QC. The workflows pad it themselves for variant restriction. |
 | **Target padding (bp)** | Default `50` | Keeps canonical and extended splice-site variants just outside the targets. |
 | **SnpEff database** | Run the **SnpEff download** tool once, e.g. an Ensembl database such as `GRCh38.115` or a RefSeq/MANE one such as `GRCh38.mane.1.2.refseq` | The **SnpEff databases** tool lists the exact names available for SnpEff 5.4. MANE Select databases give clinically conventional NM_ HGVS. SnpEff itself tolerates `chr1` vs `1`. The default Java heap is 8 GB (`GALAXY_MEMORY_MB`). |
@@ -226,6 +226,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **Mosaic panel of normals (VCF)** (FASTQ workflow, optional) | Sites where low allele-fraction candidates recur in the laboratory's own exomes: `data/build_mosaic_pon.py --min-samples 2 pon.vcf scan1.tsv scan2.tsv …` on `wes_mosaic --all` scans of unrelated exomes of the same kit, merged with the GIAB panel (section 7, *Laboratory panel of normals*) | Mosaic calls at these sites are dropped (section 4g). Without it more artefacts remain: with the GIAB panel alone 20-150 calls per Twist exome of the laboratory, with the laboratory's panel 8-56. |
 | **Mosaic calls and summary (wes_mosaic)** (VCF workflow, optional) | The *Mosaic calls* (TSV) and *Mosaic summary* (JSON) of `wes_mosaic` (the FASTQ workflow connects them) | The report's mosaic section. |
 | **Blood groups (wes_bloodgroup summary)** (VCF workflow, optional) | The *Blood groups* summary of `wes_bloodgroup` on the sample's reads (the FASTQ workflow connects it) | ABO, RhD, Rh C/c and E/e, Kell, Duffy, Kidd and S/s with transfusion and pregnancy notes in the report (section 4x). |
+| **Genetic ancestry (wes_ancestry summary)** (VCF workflow, optional) | The *Genetic ancestry* summary of `wes_ancestry` on the sample's reads (the FASTQ workflow passes it by itself) | Section 4y. |
 | **KIR genes (wes_kir summary)** (VCF workflow, optional) | The *KIR summary* of `wes_kir` on the sample's reads (the FASTQ workflow connects it) | KIR genes, A/B genotype, B content and KIR-HLA ligand pairs in the report. |
 | **HLA types (wes_hla summary)**, **HLA outside calls (PharmCAT TSV)** (VCF workflow, optional) | The *HLA summary* and *HLA outside calls (PharmCAT)* of `wes_hla` on the sample's reads (the FASTQ workflow connects them) | HLA alleles and associations in the report; HLA-A/B drug recommendations in PharmCAT. |
 
@@ -473,6 +474,7 @@ DRAGEN's QUAL is not on FreeBayes' scale. Validation on run 261008: section 7, *
 | `identity_summary`, `identity_fingerprint` | ✔ | | **DNA contamination**, duplicates and relatives among the laboratory's samples; the fingerprint to keep (section 4l) |
 | `cyp2d6_summary`, `cyp2d6_sites` | ✔ | | **CYP2D6 copy number**: deletion (*5), duplications, *68 hybrid (section 4j) |
 | `bloodgroup_summary`, `bloodgroup_systems` | ✔ | | **Blood groups**: ABO, RhD (with the RHD gene deletion), Rh C/c (from read depth) and E/e, Kell, Duffy, Kidd, S/s and the other ISBT systems predicted from the reads, with transfusion and pregnancy notes (section 4x) |
+| `ancestry_summary` | ✔ | | **Genetic ancestry**: closest gnomAD v4.1 group and the shares of the eight groups (section 4y) |
 | `kir_genes`, `kir_summary` | ✔ | | **KIR genes**: presence, alleles (three digits), A/B genotype, centromeric/telomeric motifs, B-content group, KIR-HLA ligand pairs (section 4e) |
 | `yhaplo_summary`, `yhaplo_lineage` | ✔ | | **Y-chromosome haplogroup** (Yleaf: YFull and ISOGG names, markers, QC) and the derived nodes from the root (section 4d) |
 | `cnv_calls`, `cnv_targets`, `cnv_summary` | ✔ | | Copy-number calls (deletions, duplications with genes, confidence), per-target ratios (for plots and as a parent's input) and a JSON summary (noise, chromosome dosage, sex chromosomes) |
@@ -508,6 +510,7 @@ laboratory.
 | HLA (with the *HLA summary* of `wes_hla`), in the pharmacogenomics section | The two alleles of HLA-A, -B, -C, -DRB1, -DRB3/4/5, -DQA1, -DQB1, -DPA1, -DPB1 with confidence; the CPIC pharmacogenomic alleles HLA-B\*57:01 (abacavir), HLA-B\*15:02 (carbamazepine, oxcarbazepine, phenytoin), HLA-A\*31:01 (carbamazepine), HLA-B\*58:01 (allopurinol); disease associations HLA-B\*27, HLA-B\*51, HLA-DQB1\*06:02 and the celiac-disease heterodimers DQ2.5/DQ2.2/DQ8 (their absence makes celiac disease very unlikely). With the *HLA outside calls*, PharmCAT adds the CPIC/DPWG/FDA recommendations for these drugs |
 | Gene panels (with the *PanelApp snapshot*) | The applied panels (version, signed-off version, green/amber/red gene counts) and how many of their green genes reach 95 % of coding bases at 20× (the genes below listed); the findings in panel genes; every variant marked *panel: green / amber / red* or *not in panel*, and a `panel` column in the findings TSV; with *restrict*, diagnostic, candidate and de novo findings only in green or amber panel genes (the genes left out are named; secondary findings, carrier status and PGx are not restricted); with HPO terms, suggested panels (section 4f) |
 | Blood groups (with the *Blood groups* summary of `wes_bloodgroup`), in section 8 | ABO, RhD (RHD copies), Rh C/c and E/e, Kell, Duffy, Kidd and S/s with their alleles and notes, the clinical notes (RhD negative or variant, c negative, K positive, Duffy-null, Kidd-null), the other systems with a null or weak allele; one statement in the plain-language summary |
+| Genetic ancestry (with the summary of `wes_ancestry`), in section 1 | Closest gnomAD group, shares with standard errors; similarity to reference groups, not ethnicity |
 | KIR (with the *KIR summary* of `wes_kir`), in section 8 | The KIR genes present and absent, alleles at three digits, the A/B genotype, centromeric/telomeric motifs and the B-content group (Cooley et al. 2010: Best / Better / Neutral, for unrelated-donor selection in acute myeloid leukaemia), and the KIR-HLA ligand pairs (KIR2DL1-C2, KIR2DL2/3-C1, KIR3DL1-Bw4, KIR2DS1-C2, KIR3DS1-Bw4-80I) with the ligand groups that `wes_hla` 0.2 reads from each HLA-A/B/C allele's exon 2 |
 | Changes since the previous report | With the findings TSV of an earlier report of the same sample (*Previous report: findings (TSV)*): the results that are **new**, **changed** or **no longer reported**, matched by variant, by gene for gene-level results (pharmacogenomics, APOE) and by ≥ 50 % reciprocal overlap for CNVs and UPD. Each change shows what both reports said and the evidence that differs: category, ClinVar classification and review status, automated ACMG class, genotype, gnomAD frequency, QC flags, or a variant no longer called. Results and findings to review (diagnostic, secondary findings, de novo, UPD, pathogenic CNVs; candidates, carrier status, pharmacogenomics) come first, other listed variants after. The TSV records the report version and the HPO, GenCC, ClinGen and SnpEff releases (`report_meta` rows), shown beside the previous report's. A **same-person check**: if < 65 % of the previous report's listed variants have the same genotype in the current calls, the section warns that the previous report is probably of another sample |
 | Coverage | Per-gene coding coverage at 10/20×; clinically relevant genes below 95 % at 20× are listed, because a negative result there is not reliable |
@@ -1309,6 +1312,25 @@ typing. Validation in section 7.
 |---|---|
 | *Blood groups* (`bloodgroup_summary`) | JSON: the phenotype of each main system, the clinical notes, the RHD copies and their depth ratio, every system's alleles |
 | *Blood group systems* (`bloodgroup_systems`) | one row per system: alleles, phenotype, differences, sites typed and not covered, ambiguous, note |
+
+## 4y. Genetic ancestry
+
+Since release 0.45 the FASTQ workflow runs `wes_ancestry` on the aligned reads; the report shows the closest gnomAD
+genetic ancestry group and the shares in section 1 and in the plain-language summary (the VCF workflow takes the
+summary as an optional input; `run_dragen.py` runs it on the DRAGEN BAMs).
+
+- **Sites**: 65,921 common coding SNVs with the gnomAD v4.1 joint frequencies of eight groups (African, Admixed
+  American, Ashkenazi, East Asian, Finnish, Middle Eastern, non-Finnish European, South Asian), bundled with the tool
+  and built by `data/build_ancestry_sites.py`; one per 100 kb is used (9,059).
+- **Model**: genotype likelihoods from the reads (mapping and base quality 20), the genome as a mixture of the groups
+  with their frequencies fixed (supervised admixture, as in fastNGSadmix), bootstrap standard errors.
+- **Group**: the largest share from 50 %. The Ashkenazi, Finnish, Middle Eastern and non-Finnish European groups share
+  much of their ancestry and the model cannot separate them well, so when they together reach 90 % the largest is
+  named; below 50 % the report then says "closely related groups; closest: ...", with moderate confidence. Otherwise
+  "admixed". Fewer than 1,000 sites with reads: not assessed.
+
+This is genetic similarity to reference groups, not ethnicity or nationality. It is shown, not yet used: the frequency
+filter keeps the highest group frequency. Validation in section 7.
 
 ## 5. Filters and how to change them
 
@@ -3704,6 +3726,84 @@ suggestion could be right; the rates exclude them. About 8 ms per patient (31 s 
 patients' terms come from the same annotations the matching uses, so real patients will see lower rates: the figures
 are an upper bound and a comparison between methods. *max_sum* buys its accuracy with broader panels (median 547
 green genes against 18 for *max*).
+
+### The FASTQ workflow's reference: second copies masked (run_fastq.py, release 0.45)
+
+The first laboratory exome run from its FASTQ files (L10) showed a fault of the FASTQ workflow: the Ensembl primary
+assembly holds some sequence twice that a person has once. These are the pseudoautosomal regions (on X and on Y) and
+the false duplications of GRCh38 named by the Genome Reference Consortium, most of them on chromosome 21. Reads there
+align equally well to both copies, get mapping quality 0, and the genes are lost: CBS, CRYAA, U2AF1, SIK1, SHOX, CSF2RA,
+CRLF2 and others. `data/mask_reference.py` writes the second copies as N (4.1 Mb; coordinates unchanged; 27 s, 10 MB).
+Its chromosome Y is base for base that of the 1000 Genomes reference hs38DH.
+
+| Exome (median depth) | Reference | Targets read by DRAGEN and lost here, of 287,879 | on 21 | on X | False "partial loss of chromosome 21" | Time, whole workflow | Mapping | Lowest free disk |
+|---|---|---|---|---|---|---|---|---|
+| L10 (7x) | Ensembl, unmasked | 364 | 115 | 156 | yes | 1.29 h | 58 min | 30 GB |
+| L10 (7x) | masked | 52 | 0 | 1 | no | 1.29 h | 58 min | 24 GB |
+| L12 (50x) | masked | 54 | 0 | 0 | no | 2.4 h* | 74 min | 10 GB |
+
+Lost: under 0.1 of the median depth here and over 0.5 in the DRAGEN BAM of the same library. The targets still lost
+are in gene families with near-identical copies (NBPF, GOLGA, NPIP); 717 (L12) and 796 (L10) targets are the other way
+round, read here and lost by DRAGEN. Memory was not recorded by Galaxy; building the BWA index takes 5-6 GB.
+\* With a restart: a shared conversion of ClinVar had been deleted by hand while L12 ran, and one step was run again.
+
+**All earlier FASTQ validations in this section used the unmasked file**, so their figures do not cover these genes.
+The DRAGEN BAMs of L10 and L12 have normal depth in these genes, so the DRAGEN-based reports do not have this fault.
+
+**L12, findings against the DRAGEN-based report** (another aligner and variant caller on the same reads):
+
+| Findings | DRAGEN | FASTQ | same |
+|---|---|---|---|
+| HLA types, blood groups, haplogroups, KIR, PMS2, HBA | 17 | 17 | 17 |
+| Pharmacogenes (`pgx`) | 12 | 12 | 12 |
+| ClinVar associations | 112 | 119 | 112 |
+| ClinVar drug responses | 59 | 60 | 58 |
+| Candidates | 16 | 32 | 11 |
+| CNVs, high confidence | 14 | 10 | 4 |
+| CNVs, low confidence | 21 | **247** | 7 |
+
+Two things are not right yet. The CNV panel comes from the DRAGEN BAMs of the run, and the two aligners differ in
+repeated genes, so the FASTQ run reports many false low-confidence CNVs. And FreeBayes calls more one-base insertions in
+homopolymers than DRAGEN, which the laboratory's artefact list (from DRAGEN calls) does not know. Both need laboratory
+references built from FASTQ runs (ROADMAP item 30). Until then the DRAGEN-based report is the one to read for CNVs.
+
+### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
+
+**Truth**: the genetic ancestry group gnomAD gave each 1000 Genomes genome (v3.1.2; a random forest on the genomes'
+principal components). **Exomes**: simulated from the same people's 30x genotypes (NYGC, 3,173 people with a gnomAD
+entry), each with the per-site depths of one laboratory exome; halves by family. The plan was to read the real exomes
+remotely, but at about 4 h each that was not feasible; the change was made before any result. Six real GIAB exomes (IDT,
+NovaSeq 6000), not simulated, are a separate check.
+
+**Settings** (tuning half, 30 combinations of site spacing and share; rule fixed before: most groups right, ties to the
+larger spacing, then the higher share): 100 kb, 50 %.
+
+| Set | Right group | Admixed | Wrong group | Time, memory |
+|---|---|---|---|---|
+| Tuning half, 1,594 people, without the related-groups rule | 1,426 (89.5 %) | 167 | 1 | 0.06 s per fit, 0.93 GB for the whole half |
+| Held-out half, 1,573 people, without it | 1,394 (88.6 %) | 175 | 4 | same |
+| Tuning half, with it (90 %) | 1,499 (94.0 %) | 93 | 2 | same |
+| **Held-out half, with it** | **1,473 (93.6 %)** | 92 | 8 | same |
+| Held-out half, a quarter of the depth | 1,473 (93.6 %) | 92 | 8 | same |
+| Six real GIAB exomes (3 European, 2 Ashkenazi, 1 Han Chinese) | 6 | 0 | 0 | 40-44 s to count the reads at all 65,921 sites |
+
+Held-out half by group: African 440/440, East Asian 292/292, South Asian 293/293, Finnish 45/45, non-Finnish European
+257/264 (4 called Finnish, 3 Ashkenazi), Admixed American 146/239 (92 admixed, 1 African; in the tuning half
+these are mostly Puerto Rican and Colombian people, who are admixed). The exome's shares differ from the same person's whole-genome shares by a median of
+0.012 (95th percentile 0.090).
+
+**Changed after seeing held-out results**: the related-groups rule. Without it 83 of 264 held-out Europeans were
+"admixed". In the tuning half these were Tuscan and Iberian people whose shares spread over the European, Ashkenazi,
+Middle Eastern and Finnish groups. The rule's 90 % was chosen on the tuning half (seven cut-offs, same rule), then the
+held-out half was scored a second time, so its figure with the rule is not a first look.
+
+**Limits**: no Ashkenazi or Middle Eastern person is in the 1000 Genomes, so those two groups rest on two exomes and
+none. gnomAD's frequencies include the 1000 Genomes people themselves (a small part of each group). Someone with two
+origins can still reach 50 % for one of them: the shares are always shown, and the confidence is then moderate.
+
+**The 12 laboratory exomes** (DRAGEN BAMs, in Galaxy): all assessed, all in the four related groups (11 closest to the
+non-Finnish European, 1 to the Ashkenazi group at 33 % against 32 %, the reason for the cautious wording). The reports
+changed only in the ancestry line and the version and input lines. 24-319 s per exome in Galaxy (12 at once); peak 0.54 GB (measured on all 65,921 sites).
 
 ## 8. Scope and limitations
 

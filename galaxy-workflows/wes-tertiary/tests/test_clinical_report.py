@@ -1002,6 +1002,42 @@ def test_bloodgroup_section():
     assert "[confidence: moderate" in " ".join(open(txt).read().split()).split("Blood group, predicted")[1][:600]
 
 
+def test_ancestry_line():
+    rows, html = run_report(["--ancestry", os.path.join(DATA, "ancestry_summary.json")])
+    li = html.split("Genetic ancestry group (closest gnomAD group): ")[1].split("</li>")[0]
+    assert "<b>non-Finnish European</b>" in li and "non-Finnish European 84% &plusmn; 2" in li
+    assert "Middle Eastern 6%" in li and "East Asian" not in li, "shares under 5% are not listed"
+    assert "not ethnicity" in li and "8,874 common coding SNVs" in li
+    r = next(r for r in rows if r["category"] == "ancestry")
+    assert r["gene"] == "gnomAD group" and r["genotype"].startswith("non-Finnish European; non-Finnish European 84%")
+    assert "Genetic ancestry: the DNA is most similar to the gnomAD reference group(s) non-Finnish European" in html
+    _, html0 = run_report()
+    assert "genetic ancestry group" in html0.split("Not analysed in this run")[1][:2000]
+    anc = json.load(open(os.path.join(DATA, "ancestry_summary.json")))
+    anc.update(group="admixed", min_share=0.5, proportions={"nfe": 0.45, "afr": 0.40, "amr": 0.15})
+    p = os.path.join(tempfile.mkdtemp(), "anc.json")
+    json.dump(anc, open(p, "w"))
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    _, html = run_report(["--ancestry", p, "--summary-txt", txt])
+    assert "<b>admixed (no gnomAD group reaches 50%)</b>" in html
+    t = " ".join(open(txt).read().split())
+    assert "Genetic ancestry:" in t and "[confidence: moderate" in t.split("Genetic ancestry:")[1][:600]
+    for upd, conf in (({"group": "asj", "named_by": "related groups", "proportions": {"asj": .33, "nfe": .32, "mid": .2,
+                        "fin": .08, "sas": .05}}, "moderate"),
+                      ({"group": "nfe", "named_by": "share", "proportions": {"nfe": .55, "afr": .45}}, "moderate"),
+                      ({"group": "nfe", "named_by": "share", "proportions": {"nfe": .65, "fin": .2, "asj": .15}}, "high")):
+        anc.update(upd)
+        json.dump(anc, open(p, "w"))
+        _, html = run_report(["--ancestry", p, "--summary-txt", txt])
+        t = " ".join(open(txt).read().split())
+        assert f"[confidence: {conf}" in t.split("Genetic ancestry:")[1][:700], upd
+        assert ("closely related groups; closest: Ashkenazi Jewish" in html) == (upd["group"] == "asj")
+    anc.update(group="not assessed", sites_with_reads=120)
+    json.dump(anc, open(p, "w"))
+    rows, html = run_report(["--ancestry", p])
+    assert "Genetic ancestry group: not assessed" in html and not [r for r in rows if r["category"] == "ancestry"]
+
+
 def test_gene_panels():
     hpo = ["--hpo-genes", os.path.join(DATA, "p2g.txt"), "--hpo-terms", "HP:0001250,HP:0001263"]
     rows, html = run_report(["--panels", os.path.join(DATA, "panels.tsv"), "--panel-ids", "R59, au:3, ge:99"] + hpo)
@@ -1090,7 +1126,7 @@ def test_plain_summary():
     assert "CYP2C19 *2/*2: Poor metabolizer" in text and "a clinical HLA test before prescribing" in text
     assert "APOE genotype (Alzheimer disease risk) was determined but is not stated here" in text
     assert not re.search(r"e[234]/e[234]", sec + text), "APOE genotype withheld from the summary"
-    assert "Not analysed in this run (inputs not given): runs of homozygosity" in text
+    assert "Not analysed in this run (inputs not given): genetic ancestry group; runs of homozygosity" in text
     assert "haplogroup K1a1b1a" in text and "KIR immune-receptor genes: Bx" in text
     assert "Genes ranked most likely to explain the condition" in text and "1. GENEP (Gene P syndrome)" in text
     assert "CYP2C9 *1/*2 or *1/*35 (or 2 other possible diplotypes): Intermediate Metabolizer or Indeterminate" in text

@@ -1,0 +1,89 @@
+<tool id="wes_ancestry" name="Genetic ancestry" version="0.1.0+galaxy0" profile="23.0">
+    <description>similarity to the gnomAD genetic ancestry groups from exome reads</description>
+    <requirements>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="1.22">bcftools</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+        <requirement type="package" version="2.2.6">numpy</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_ancestry.py' --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$reference' reference.fa &&
+samtools faidx reference.fa &&
+ln -s '$bam' sample.bam &&
+ln -s '$bam.metadata.bam_index' sample.bam.bai &&
+#if $sites:
+ln -s '$sites' sites.tsv.gz &&
+#else:
+ln -s '$__tool_directory__/ancestry_sites.GRCh38.tsv.gz' sites.tsv.gz &&
+#end if
+python3 '$__tool_directory__/wes_ancestry.py'
+    --bam sample.bam
+    --reference reference.fa
+    --sites sites.tsv.gz
+    --sample '$bam.element_identifier'
+    --min-sites $advanced.min_sites
+    --threads \${GALAXY_SLOTS:-2}
+    --json '$summary'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)"
+               help="The sample's exome reads aligned to GRCh38 (chr1 or 1 naming)."/>
+        <param name="reference" type="data" format="fasta" label="Reference genome (FASTA)"
+               help="The reference the reads were aligned to."/>
+        <param name="sites" type="data" format="tabular,txt" optional="true" label="Ancestry sites (gnomAD v4.1 group frequencies)"
+               help="Leave empty for the sites bundled with the tool (ancestry_sites.GRCh38.tsv.gz: common coding SNVs with the gnomAD v4.1 frequencies of the eight groups, built by data/build_ancestry_sites.py)."/>
+        <section name="advanced" title="Advanced" expanded="false">
+            <param name="min_sites" type="integer" value="1000" min="10" label="Sites with reads needed"/>
+        </section>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="1">
+            <!-- 1000 Genomes HG00103 (GBR) exome reads at the chr22 sites; the reference is chr22 with only those
+                 stretches kept (the rest N). 134 sites show that the counting and the fit run (no African or East Asian
+                 share); they are far too few to tell the European groups from the admixed American one -->
+            <param name="bam" value="anc_hg00103_chr22.bam" ftype="bam"/>
+            <param name="reference" value="anc_chr22.fa.gz" ftype="fasta"/>
+            <param name="sites" value="anc_sites_chr22.tsv.gz" ftype="tabular"/>
+            <section name="advanced">
+                <param name="min_sites" value="10"/>
+            </section>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;sites_with_reads&quot;: 134,"/>
+                    <has_text_matching expression="&quot;afr&quot;: 0\.0"/>
+                    <has_text_matching expression="&quot;eas&quot;: 0\.0"/>
+                </assert_contents>
+            </output>
+        </test>
+        <test expect_num_outputs="1">
+            <!-- the bundled genome-wide sites and the default minimum: one chromosome is too little -->
+            <param name="bam" value="anc_hg00103_chr22.bam" ftype="bam"/>
+            <param name="reference" value="anc_chr22.fa.gz" ftype="fasta"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;group&quot;: &quot;not assessed&quot;"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Estimates the person's genetic similarity to the gnomAD v4.1 genetic ancestry groups (African / African American,
+Admixed American, Ashkenazi Jewish, East Asian, Finnish, Middle Eastern, non-Finnish European, South Asian) from the
+exome reads at common coding SNVs. The genome is modelled as a mixture of the groups and the proportions are fitted
+from genotype likelihoods with the group frequencies fixed (supervised admixture, as in fastNGSadmix). The group is
+the largest proportion when it reaches 50 %. The Ashkenazi, Finnish, Middle Eastern and non-Finnish European groups
+share much of their ancestry, so when they together reach 90 % the largest of them is named. Otherwise the person is
+reported as admixed.
+
+This is genetic similarity to reference groups, not ethnicity or nationality. It is used to choose the population
+frequencies a variant is compared with.
+
+**Output**: a JSON summary with the group, the proportions and their bootstrap standard errors, and the sites used.
+    ]]></help>
+</tool>
