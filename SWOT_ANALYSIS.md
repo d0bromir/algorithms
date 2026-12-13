@@ -1676,6 +1676,13 @@ Added in December 2026, checked against Crossref, not yet analysed.
   camouflaged genomic regions remain challenging in CHM13. *Scientific
   Reports*, 16, 1557.
   DOI: [10.1038/s41598-025-28283-0](https://doi.org/10.1038/s41598-025-28283-0)
+- **Minimizer review** — Ndiaye, M., et al. (2024). When less is more:
+  sketching with minimizers in genomics. *Genome Biology*, 25, 270.
+  DOI: [10.1186/s13059-024-03414-4](https://doi.org/10.1186/s13059-024-03414-4)
+- **Sequence-to-graph survey** — Cui, Y., Peng, C., Xia, Z., Yang, C., &
+  Guo, Y. (2025). A survey of sequence-to-graph mapping algorithms in the
+  pangenome era. *Genome Biology*, 26, 138.
+  DOI: [10.1186/s13059-025-03606-6](https://doi.org/10.1186/s13059-025-03606-6)
 
 ---
 
