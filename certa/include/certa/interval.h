@@ -537,22 +537,22 @@ inline void pair_votes(const IndexView& ix, const PairVoteParams& pv, int max_di
     }
   }
   // The joint loci with the most votes. Loci with the same votes are ordered
-  // by a hash of the pair's bases and the locus, not by position: among the
-  // copies of a repeat that fit a pair equally well, each pair then takes
-  // its own, instead of every pair the first copy of the reference. The
-  // order is fixed by the reads alone (no thread timing). Groups are in
-  // diagonal order and disjoint, so the reverse groups in reach of a forward
-  // group are a range that only moves forward.
+  // as tie_key does (pair.h): chromosomes before unplaced contigs, then by a
+  // hash of the pair's bases and the locus, not by position. Among the copies
+  // of a repeat that fit a pair equally well, each pair then takes its own,
+  // instead of every pair the first copy of the reference. The order is fixed
+  // by the reads alone (no thread timing). Groups are in diagonal order and
+  // disjoint, so the reverse groups in reach of a forward group are a range
+  // that only moves forward.
   typedef PairScratch::VJoint J;
-  uint64_t seed = 1469598103934665603ull;  // FNV-1a over both mates' bases
-  for (int m = 0; m < 2; ++m)
-    for (int i = 0; i < L[m]; ++i) seed = (seed ^ codes[m][i]) * 1099511628211ull;
-  auto key_of = [seed](int o, size_t f, size_t r) {
+  const uint64_t seed = bases_hash(codes[1], L[1], bases_hash(codes[0], L[0]));
+  auto key_of = [&](int o, size_t f, size_t r) {
     uint64_t h = seed ^ ((uint64_t)o << 62) ^ ((uint64_t)f << 31) ^ (uint64_t)r;
     h ^= h >> 33;
     h *= 0xff51afd7ed558ccdull;
     h ^= h >> 33;
-    return (uint32_t)h;
+    const bool unplaced = ix.unplaced && sc.vgrp[o][0][f].dmin >= (int64_t)ix.unplaced;
+    return (uint32_t)((h & 0x7fffffffu) | ((uint32_t)unplaced << 31));
   };
   auto before = [](const J& x, const J& y) {
     if (x.votes != y.votes) return x.votes > y.votes;

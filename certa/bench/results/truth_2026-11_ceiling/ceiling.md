@@ -62,8 +62,8 @@ tables are consistent (baseline 184.9/M at N=99.75%; min 31.6/M at N=95%).
    MAPQ's saturation: the baseline is flat at 108.1/M for N=98% and 95% (its
    MAPQ-60 tie group cannot be ranked within — Limit 2), whereas the gap-graded
    score falls 108 → 52 → 32/M as N drops 98 → 95%.
-2. **Calibrated abstention reaches ~11/M — near the ~3/M own-genome confidence
-   ceiling** (Limit 4): a **14× reduction** in confident misplacement
+2. **Calibrated abstention reaches ~11/M — near the ~3/M minibwa reaches on the
+   sample's own genome** (Limit 4): a **14× reduction** in confident misplacement
    (159.7 → 11.2/M). The headroom the guideline claims is real and measurable.
 3. **But gap-alone over-abstains.** The 14× gain costs **~22% sensitivity**
    (confident fraction 99.49% → 77.89%): the isotonic gap MAPQ caps at ~38–58,

@@ -225,8 +225,8 @@ Formal, publication-grade statements (with prior-art status) are in
 [`Theoretical limits of certified read placement.md`](Theoretical%20limits%20of%20certified%20read%20placement.md).
 Summary: the seed-completeness loss ceiling (Thm 1/A), the MAPQ posterior
 saturation proposition, the reference-content ceiling + missed/tie/reference
-oracle decomposition, the confidence ceiling on the sample's own genome
-(~3/M at 96.43%), the phantom-copy posterior bound, the short-read SD
+oracle decomposition, minibwa's confident error rate on the sample's own
+genome (~3/M at 96.43%; not a limit), the phantom-copy posterior bound, the short-read SD
 identifiability limit, the adaptive-determinism invariant, and the
 speed/certification break-even cost model. SETH-hardness (Backurs–Indyk 2015)
 is the published worst-case backdrop.

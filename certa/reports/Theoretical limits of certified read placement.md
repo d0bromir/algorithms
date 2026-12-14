@@ -175,19 +175,30 @@ direct prior art found). Monitor the unpublished `kira-ls-aligner` README
 
 ---
 
-## Limit 4 — Confidence ceiling on the sample's own genome
+## Limit 4 — Confidence on the sample's own genome
 
-**Statement (measured floor).** Placing the same reads on the sample's *own*
+**Correction (2026-12-14).** Earlier versions of this section called the
+~3 per million below the floor set by read length, and the short-read
+identifiability limit. It is neither. It is minibwa's error rate at its own
+MAPQ, so it bounds the limit only from above. With the sample's diploid
+genome and the error model known, the best possible decision misplaces fewer
+than 0.01 per million at that share of the mates, and 98.87 % of all mates
+with a GRCh38 truth can be placed right, against 98.61 % for minibwa on that
+genome and 97.84 % for CERTA on GRCh38
+([VALIDATION_RESULTS.md](../bench/VALIDATION_RESULTS.md#the-limit-itself)).
+The dated novelty checks in this folder keep the old name, "~3/M ceiling".
+
+**Statement (measured).** Placing the same reads on the sample's *own*
 diploid assembly `S` (which contains the true copies) rather than `G` collapses
 confident misplacement to **~3 per million at 96.43% of mates**
-(`FINDINGS.md`, "how far from the limit"). This is the floor imposed by read
-length and residual within-genome ambiguity once reference content is no
-longer the bottleneck.
+(minibwa; [VALIDATION_RESULTS.md](../bench/VALIDATION_RESULTS.md#how-far-from-the-limit)).
+This is what one aligner reaches once reference content is no longer the
+bottleneck.
 
 **Interpretation.** The gap between the GRCh38 confident-error rate
-(~95–122/M) and this ~3/M floor is attributable to reference content (Limit 3)
+(~95–122/M) and this ~3/M is attributable to reference content (Limit 3)
 — the headroom sinks/pangenome augmentation can recover. The ~3/M itself is
-the short-read identifiability limit (Limit 6).
+left by the aligner and its MAPQ, not by the reads: the limit is lower still.
 
 **Prior art — LIKELY NOVEL as an empirical measurement** (not a theorem). The
 *principle* (map to the sample's own genome to remove reference-content
@@ -198,8 +209,8 @@ WASP (van de Geijn et al., *Nat. Methods*, 2015), and most recently Vaddadi
 et al., *Genome Res.* 36:740–753 (2026), DOI 10.1101/gr.280989.125 (imputed
 personalized reference). VerityMap (2022) counts misplacements on complete
 assemblies (long reads); Q100/GQC `readbench` reports base-error rates, not
-placement. **No published equivalent of the high-MAPQ ~3/M confidence-ceiling
-measurement was found.** Publishable as the headline empirical result with the
+placement. **No published equivalent of the high-MAPQ ~3/M measurement was
+found.** Publishable as the headline empirical result with the
 Limit-6 benchmark; cite AlleleSeq/Vaddadi for the principle.
 
 ---
@@ -447,7 +458,7 @@ differs in presentation, not concept.
 | 2 MAPQ posterior saturation | formalisation of a known mechanism | PARTIALLY (formula = MAQ 2008; mechanism known) |
 | 3a reference-content ceiling | restatement | PARTIALLY (cite as lemma) |
 | 3b missed/tie/reference truth-score oracle | new diagnostic | **LIKELY NOVEL** |
-| 4 own-genome confidence ceiling (~3/M) | new measurement | **LIKELY NOVEL** (empirical) |
+| 4 own-genome confident error rate (~3/M, minibwa; not a limit) | new measurement | **LIKELY NOVEL** (empirical) |
 | 5 locus-specific phantom-copy posterior | new model term | **LIKELY NOVEL** (strongest theory; position vs Qtip/Locityper) |
 | 5a production validation (−51% HG005) + two-signals scope | new measurement | **LIKELY NOVEL** (empirical; PR #77/#88) |
 | 6 SD identifiability | formalisation | PARTIALLY |
@@ -469,7 +480,7 @@ CP keyed on mappability/SD strata, cf. Papangelou et al., *Front. Bioinform.*
 10.64898/2026.11.13.766406, shows marginal guarantees fail under group shift),
 the truth-score oracle decomposition (Limit 3b), and the real-read
 GRCh38-projected diploid-truth placement benchmark with a missing-copy
-abstention stratum + the ~3/M confidence ceiling (Limits 4/6-benchmark).
+abstention stratum + the ~3/M own-genome measurement (Limits 4/6-benchmark).
 **The Pillar B missing-copy programme (Limits 5a/6a–6c)** adds a coherent
 empirical arc publishable as a unit: the production phantom-posterior validation
 (−51% held-out confident errors, MAPQ-only) with the *two-signals scope* result;

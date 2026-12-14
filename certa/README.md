@@ -28,7 +28,9 @@ For a certified read CERTA reports:
 - `NM` (= d1): the **minimum edit distance over the whole reference, both
   strands**, together with an alignment that achieves it.
 - `XB`: how many distinct loci tie at d1 (ties are broken deterministically
-  from the read name, never by thread timing).
+  from the read name, never by thread timing; a pair that fits several loci
+  equally goes to a chromosome before an unplaced contig, then by a hash of
+  its bases, see [Ties between copies](bench/VALIDATION_RESULTS.md#ties-between-copies)).
 - `XD`: the exact second-best distance if it is ≤ R, otherwise −1, meaning no
   other locus within R.
 - `XR` = R and `XT:Z:S0` (exact match) or `S1` (1..R edits).
@@ -470,15 +472,17 @@ alignments.
   insertion. All errors together: HG002 3,446 against minibwa's 3,520 and
   BWA-MEM2's 3,609; HG005 606 against 606 and 626
   ([VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#tier-rs-wide-band)).
-- **How far from the limit:** on GRCh38 minibwa's placement is at the
+- **How far from the limit:** on GRCh38 minibwa's search is at its
   limit: what it misplaces, no aligner that maximizes the alignment score
   on GRCh38 can place right, apart from 0.05 % of simulated and 0.001 % of
   real mates its search misses. CERTA, with the joint seeds of a pair,
   now misses fewer than minibwa and places the most mates at their locus.
-  The real limit is far below: on the sample's own genome, 3 per million
-  of the 96 % most confident simulated mates are misplaced, against 1,702
-  for minibwa on GRCh38
-  ([VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#how-far-from-the-limit)).
+  The limit of the task is far from that. With the sample's genome known,
+  98.87 % of the simulated mates can be placed right, against 97.84 % for
+  CERTA, and fewer than 0.01 per million of the 96 % most confident ones
+  would be misplaced. minibwa misplaces 1,702 of them on GRCh38 and 3 on
+  the sample's own genome
+  ([VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#the-limit-itself)).
 - **MAPQ of the fallback:** minibwa misplaces 6–7 % of the fallback mates
   it gives MAPQ ≥ 40. Divided by 4 (`drop_certified_mates.awk -v div=4`),
   their MAPQ comes within 4× of their error rates

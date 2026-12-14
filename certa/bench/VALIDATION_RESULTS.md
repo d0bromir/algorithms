@@ -125,14 +125,18 @@ entry can be read from the reference instead. `certa index --from X.cidx
 14.9 GiB) GRCh38 index instead of 20.4 GiB, at 21 % (35 %) more CPU time.
 
 **How far from the limit** ([below](#how-far-from-the-limit), 2026-11-19):
-- **On GRCh38, minibwa's placement is at the limit.** An oracle that scores
+- **On GRCh38, minibwa's search is at its limit.** An oracle that scores
   each misplaced mate at its truth finds that minibwa's search misses
   0.05 % of simulated mates and 0.001 % of real ones. Everything else it
   misplaces scores better somewhere else in GRCh38 (or ties), so no
   aligner that maximizes the alignment score there can place it right.
-- **The limit itself is far away.** Mapped to the sample's own genome,
-  3 per million of the 96 % most confident simulated mates are misplaced,
-  against 1,702 for minibwa on GRCh38. That information is not in GRCh38.
+- **The limit of the task is far away.** On the sample's own genome minibwa
+  misplaces 3 per million of its 96 % most confident simulated mates,
+  against 1,702 on GRCh38. That information is not in GRCh38. *(Corrected
+  2026-12-14: this file called the 3 per million the limit. It is one
+  aligner's result; the limit there is below 0.01 per million, and 98.87 %
+  of the mates can be placed right, against 97.84 % for CERTA:
+  [the limit itself](#the-limit-itself).)*
 - **CERTA's search was short of the GRCh38 limit** (2.2× minibwa's misses
   on simulated reads), and its confident errors are a matter of MAPQ.
 
@@ -181,6 +185,15 @@ clipped alignment aligns such reads through the indel, for 0.3 % more CPU.
 - **With `--t2t`:** CERTA's total errors are below minibwa's on HG002 (3,446
   against 3,520) and equal on HG005 (606).
 - **Truth sets:** they barely change.
+
+**Ties between copies** ([below](#ties-between-copies), 2026-12-14): a pair
+or read that fits several copies of a repeat equally well went to the first
+copy in the reference. It now goes to a chromosome before an unplaced
+contig, and among the chromosomes' copies by a hash of its bases. Mates at
+their locus: +0.0049 points on HG005 (held out), +0.0025 on HG002's real
+reads, no significant change on simulated ones. In GRCh38's falsely
+duplicated genes 58–62 % are now right, against 23–24 %. Certificates and
+confident errors do not change.
 
 ## Pilot (2 M HG002 NovaSeq X pairs, trimmed)
 
@@ -1915,7 +1928,7 @@ more, projected to GRCh38 as the truth is:
 sample's own assembly.)
 
 What this says:
-- **On GRCh38, placement is at its limit.** minibwa misses 0.05 % of
+- **On GRCh38, the search is at its limit.** minibwa misses 0.05 % of
   simulated mates and 0.001 % of real ones. Everything else it misplaces,
   no aligner that maximizes this score on GRCh38 can place right. Among its
   confident mates the share is 99 %: 425.1 of its 429.1 misplaced per
@@ -1925,15 +1938,60 @@ What this says:
   The joint seeds of the [next section](#joint-seeds-of-a-pair) close that
   gap.
 - **What separates the aligners' confident errors is MAPQ**: which of the
-  reference-class mates each calls confident. There the limit is far away.
-  On the sample's own genome, 3 per million at 96 % of the mates, two
-  orders of magnitude below every GRCh38 aligner. CERTA's fitted MAPQ with
+  reference-class mates each calls confident. There the room is large: on
+  the sample's own genome minibwa misplaces 3 per million at 96 % of the
+  mates, two orders of magnitude below every GRCh38 aligner, and the limit
+  is lower still ([below](#the-limit-itself)). CERTA's fitted MAPQ with
   T2T-CHM13 recovers part of it (2–12× fewer than minibwa, held out on
   HG005: [A MAPQ from both mates](#a-mapq-from-both-mates)). The rest
   needs sequence that neither GRCh38 nor CHM13 holds: a pangenome, or the
   sample's own assembly.
 - Ties are 0.7 % of simulated mates and 0.03 % of real ones. Every aligner
   gives most of them MAPQ 0, which is the right answer.
+
+### The limit itself
+
+*(2026-12-14.)* The measurements above compare aligners: the 98.608 % and the
+3.0 per million on the sample's own genome are minibwa's results there, not
+what is possible. What is possible can be computed. When the sample's diploid
+genome S and the error model are known, no method is right more often than
+the one that takes the most probable locus given the read (Bayes' rule).
+That also bounds a method that uses any reference, other reads or population
+data, as long as these tell nothing about where this read came from beyond
+what S tells. For a sample of pairs, the fragments of HG002's two haplotypes
+that can have produced the pair were listed with their probabilities,
+projected to GRCh38 and summed per locus (150 bp, same strand):
+
+| mates with a GRCh38 truth placed at their locus | test A (simulated, 2 M pairs) | real reads (1.8 M pairs) |
+|---|---|---|
+| **the limit (S known)** | **98.870 %** | **98.860 %** |
+| CERTA (before the [new order of ties](#ties-between-copies)) | 97.841 % | 97.808 % |
+| BWA-MEM2 | 97.825 % | 97.807 % |
+| minibwa | 97.812 % | 97.790 % |
+| minimap2 | 97.779 % | 97.764 % |
+
+The real reads are those of test B, but not its 99.9 %: that truth set labels
+only mates with one possible origin (82 % of these). Here every mate counts
+with the probability that its origin is where the aligner put it.
+
+- **Confidence:** among the 96 % most confident mates, the limit is below
+  0.01 misplaced per million (none was counted among 3.6 M simulated mates).
+  On real reads CERTA with `--mapq pair --t2t` misplaces 392 (its model was
+  fitted on this genome, so this is optimistic), minibwa 1,372.
+- **CERTA's misplaced mates on test A:** 52 % are unavoidable for any method,
+  2 % are missed by its search, and the other 46 % are the price of GRCh38
+  not being the sample's genome.
+- **With GRCh38 alone little is left:** the mates were grouped by how
+  probable and how costly their best locus on GRCh38 is. Taking the second
+  best locus instead, in every group where it is right more often on these
+  very mates, adds 0.01 % of them.
+
+What this rests on: one genome (HG002); an error model without indels; 90 %
+of the sampled real pairs (the others have a shorter read or no gapless
+origin within the search threshold). On real reads, rates below 1 per million
+follow from the model and were not observed. The method was checked against
+full enumeration on three small genomes (720 pairs). Its programs are not in
+this repository yet.
 
 ## The fitted MAPQ on BWA's scale
 
@@ -2429,6 +2487,76 @@ lemma checks. Mutants WB1–WB4 (the band never aligned, not centred on the
 band of A*, lo raised without its band, the threshold never met) are all
 killed on seeds 1 and 2 ([tests/mutants.tsv](../tests/mutants.tsv)).
 
+## Ties between copies
+
+*(2026-12-14; [pair.h](../include/certa/pair.h) `tie_key`; reports in
+[results/truth_2026-12_ties/](results/truth_2026-12_ties/), made by
+[truth_ties.py](truth_ties.py).)*
+
+**Why.** When a pair or a read fits several copies of a repeat equally well,
+the bases cannot tell which one it came from. The README says such ties are
+broken by a hash, and the single-end tiers and the joint seeds do so. The
+pair certificate (tier PR) and tier R did not: they took the first copy in
+the reference. GRCh38 has false duplications on chr21 whose false copy lies
+before the true one, so nearly every tied mate there went to the false copy.
+
+**How.** Copies that tie are now taken in the order of `tie_key`:
+1. chromosomes before the unlocalized, unplaced and alternate contigs that
+   end the reference (recognized by name);
+2. within each, by a hash of the bases mapped and the locus.
+
+The same bases always give the same copy, for any number of threads. No
+proof uses the order of ties: with `--witness`, `certa check` accepts every
+one of 2,000,000 records of real HG005 mates from the new build, as it does
+from the old one.
+
+**Against the truth.** Default build (`--intervals --iv-pair all --iv-rescue
+local`), mates at their locus:
+
+| | reference order | a hash alone | chromosomes first, then the hash | change (95 %) | minibwa | BWA-MEM2 |
+|---|---|---|---|---|---|---|
+| HG005, real (held out) | 99.9060 % | 99.9063 % | **99.9109 %** | +0.0049 [+0.0040, +0.0057] | 99.9059 % | 99.9057 % |
+| HG002, real (test B) | 99.9126 % | 99.9094 % | **99.9151 %** | +0.0025 [+0.0017, +0.0033] | 99.9093 % | 99.9085 % |
+| HG002, simulated (test A) | 97.8460 % | 97.8283 % | **97.8492 %** | +0.0033 [−0.0006, +0.0073] | 97.8111 % | 97.8281 % |
+| falsely duplicated genes, HG005 | 22.5 % | 62.1 % | 62.1 % | | 55.5 % | 56.8 % |
+| falsely duplicated genes, test B | 24.2 % | 58.5 % | 58.5 % | | 61.7 % | 61.3 % |
+| falsely duplicated genes, test A | 22.7 % | 58.4 % | 58.4 % | | 60.0 % | 52.4 % |
+
+- **A hash alone is not better.** It repairs the false duplications but
+  places fewer mates right overall on both HG002 tests. The loss is on the
+  unplaced contigs: they repeat parts of the chromosomes, and a mate that
+  fits both rarely comes from them (on test B, 1,562 mates left their locus
+  for one, 32 reached it). Reference order had avoided them by accident,
+  because they come last. Hence the first rule.
+- **Held out:** the first rule was chosen after seeing tests A and B. HG005
+  was mapped afterwards, with the condition set beforehand that the new order
+  goes in only if it places no fewer mates there.
+- **Confidence does not change:** tied mates get MAPQ 0. With the default
+  MAPQ, HG005's misplaced mates go from 317.8 to 318.3 per million at
+  99.75 % and from 71.3 to 71.5 at 95.58 %; with `--mapq pair --t2t` from
+  95.1 to 95.3 and from 2.9 to 2.9.
+- **Cost:** 1.5–2 % more CPU in interval mode.
+- **What it says about the comparisons above:** with a hash alone CERTA and
+  BWA-MEM2 are level on test A (97.8283 % and 97.8281 %). So differences of
+  about 0.02 points between aligners also depend on how each breaks ties,
+  not only on what its search finds.
+
+Not changed: single-end ties (tiers S0, S1 and SR) still follow the hash of
+the read's name, unplaced contigs included. Among the unplaced contigs
+themselves the hash does worse than reference order did (on HG005, 315 mates
+left their locus and 64 reached it). The MHC loses 0.12 points on test A and
+nothing on the real sets. The variant calls and the tables above were not
+measured again; they are from reference order.
+
+**Tests.** `test_tie_order` maps pairs and reads that fit four copies on a
+chromosome (one reversed) and a fifth on an unplaced contig. They must spread
+evenly over the four, never take the fifth, and take the same copy again;
+pairs from one place that differ in one base must not all take the same one.
+The former order fails it. Mutants TK1–TK4 (tier PR in reference order, unplaced
+contigs not last, tier R keeping the first strand, the read left out of the
+hash) are all killed on seeds 1 and 2
+([tests/mutants.tsv](../tests/mutants.tsv)).
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -2495,10 +2623,10 @@ killed on seeds 1 and 2 ([tests/mutants.tsv](../tests/mutants.tsv)).
        way).
      - The cost of `--t2t` is the CHM13 mapping of the reads that are hard
        on GRCh38, and the second index's memory.
-   - On GRCh38 the placement limit is reached
+   - On GRCh38 the search limit is reached
      ([above](#how-far-from-the-limit)); what remains is the reference.
-     The sample's own genome shows two orders of magnitude of room in
-     confidence. CHM13 is the way there, then pangenome haplotypes: in one
+     The sample's own genome shows at least two orders of magnitude of room
+     in confidence ([the limit itself](#the-limit-itself)). CHM13 is the way there, then pangenome haplotypes: in one
      pass with `--t2t`; as sink contigs it carries only the reads from copies
      GRCh38 lacks (above).
    - With `--iv-rescue local` and the seed votes, the default MAPQ is 118

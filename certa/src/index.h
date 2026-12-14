@@ -35,6 +35,9 @@ struct Reference {
   static Reference load_fasta(const std::string& path);
   // Index of the contig containing concatenated position `pos`, or -1.
   int contig_of(int64_t pos) const;
+  // Start of the unlocalized, unplaced, alternate and decoy contigs that end
+  // the reference, as in the GRCh37 and GRCh38 files; 0 without any.
+  uint64_t unplaced_start() const;
 };
 
 struct Index {

@@ -41,6 +41,32 @@
 
 namespace certa {
 
+// Ties between loci in the host passes (tiers PR, R and IV, the pair stage).
+// Loci that fit a read or a pair equally well are taken in the order of
+// tie_key, not in reference order:
+//  - the chromosomes come before the unplaced contigs at the end of the
+//    reference (IndexView::unplaced), which repeat parts of them and are
+//    rarely where a read that fits both came from;
+//  - within each, the order is a hash of the bases mapped and the locus, so
+//    the reads of a repeat spread over its copies instead of all going to
+//    the first one. It matters where one copy is an error of the reference:
+//    the false duplications of GRCh38 on chr21 lie before the true copies.
+// The order depends on nothing but the bases, the locus and the reference,
+// so the output stays deterministic, and reads with the same bases (PCR
+// duplicates) stay together. No proof uses the order of ties.
+inline uint64_t bases_hash(const uint8_t* codes, int L, uint64_t h = 1469598103934665603ull) {  // FNV-1a
+  for (int i = 0; i < L; ++i) h = (h ^ codes[i]) * 1099511628211ull;
+  return h;
+}
+inline uint64_t tie_key(const IndexView& ix, uint64_t seed, int strand, int64_t pos) {
+  uint64_t h = seed ^ ((uint64_t)pos * 2 + (uint64_t)strand) * 0x9E3779B97F4A7C15ull;
+  h ^= h >> 33;
+  h *= 0xff51afd7ed558ccdull;
+  h ^= h >> 33;
+  const bool unplaced = ix.unplaced && pos >= (int64_t)ix.unplaced;
+  return (h >> 1) | ((uint64_t)unplaced << 63);
+}
+
 struct PairParams {
   Params se;           // enumeration (k, budget); min_support must be 1
   int max_dist = 850;  // proper pair: 0 <= start(reverse) - start(forward) <= max_dist
@@ -584,7 +610,8 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
     if (strand == 0) { *plo = a_lo; *phi = a_hi + D; }
     else { *plo = a_lo - D; *phi = a_hi; }
   };
-  struct Anchor { int bound, mate, chain, nbeg, nend; };
+  struct Anchor { int bound, mate, chain, nbeg, nend; uint64_t key; };
+  const uint64_t seed = bases_hash(c2, L2, bases_hash(c1, L1));
   std::vector<Anchor> anchors;
   std::vector<int> near;  // per anchor: chains of the other mate within reach
   // build_chains emits each strand's chains in diagonal order, each starting
@@ -609,7 +636,7 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
         near.push_back(c2);
       }
       const int b = X.ub[c] + ny;
-      if (b > floor) anchors.push_back({b, x, c, (int)nb, (int)near.size()});
+      if (b > floor) anchors.push_back({b, x, c, (int)nb, (int)near.size(), tie_key(ix, seed, st, X.slo[c])});
       else near.resize(nb);
     }
   }
@@ -628,6 +655,7 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
   std::sort(anchors.begin(), anchors.end(), [](const Anchor& a, const Anchor& b) {
     if (a.bound != b.bound) return a.bound > b.bound;
     if (a.mate != b.mate) return a.mate < b.mate;
+    if (a.key != b.key) return a.key < b.key;  // copies with the same bound: see tie_key
     return a.chain < b.chain;
   });
   int R1 = floor, upb = -BIG, S2 = floor, evaluated = 0;

@@ -1540,6 +1540,110 @@ uint64_t check_v4_ranges(const Reference& ref, const Index& ix, const V4Copies& 
 
 }  // namespace
 
+// Ties between identical copies (tie_key): four copies of a 2-kb element on a
+// chromosome, the third reverse-complemented, and one on an unplaced contig.
+// Pairs and reads from inside it fit every copy equally, so the pair
+// certificate and tier R must report a tie, give the same copy for the same
+// bases, never the unplaced one, and spread different reads evenly over the
+// others: in reference order nearly all would go to one or two of them.
+void test_tie_order(std::mt19937_64& g) {
+  const int L = 150, E = 2000, K = 4, N = 400;
+  auto rc = [](std::vector<uint8_t> v) {
+    std::reverse(v.begin(), v.end());
+    for (auto& c : v) c = static_cast<uint8_t>(3 - c);
+    return v;
+  };
+  const std::vector<uint8_t> el = random_seq(g, E), er = rc(el);
+  const int64_t at[K] = {10000, 30000, 50000, 70000};
+  std::vector<uint8_t> c1 = random_seq(g, 90000);
+  for (int k = 0; k < K; ++k) std::copy((k == 2 ? er : el).begin(), (k == 2 ? er : el).end(), c1.begin() + at[k]);
+  Reference ref;
+  ref.seq.owned.assign(kContigPad, 4);
+  ref.names.push_back("chr1");
+  ref.offsets.push_back(ref.seq.owned.size());
+  ref.lengths.push_back(c1.size());
+  ref.seq.owned.insert(ref.seq.owned.end(), c1.begin(), c1.end());
+  ref.seq.owned.insert(ref.seq.owned.end(), kContigPad, 4);
+  CHECK(ref.unplaced_start() == 0, "ties: unplaced contigs in a reference without any");
+  std::vector<uint8_t> c2 = random_seq(g, 5000);
+  std::copy(el.begin(), el.end(), c2.begin() + 1500);
+  ref.names.push_back("chrUn_KI270742v1");
+  ref.offsets.push_back(ref.seq.owned.size());
+  ref.lengths.push_back(c2.size());
+  ref.seq.owned.insert(ref.seq.owned.end(), c2.begin(), c2.end());
+  ref.seq.owned.insert(ref.seq.owned.end(), kContigPad, 4);
+  CHECK(ref.unplaced_start() == ref.offsets[1], "ties: the unplaced contig is not recognized");
+  Index ix = Index::build(ref, 14, 1, 4);
+  const IndexView view = ix.view(ref);
+  auto copy_of = [&](const Result& r) {  // -1: elsewhere, the unplaced contig included
+    for (int k = 0; k < K; ++k)
+      if (r.ref_pos >= static_cast<int64_t>(ref.offsets[0]) + at[k] &&
+          r.ref_pos < static_cast<int64_t>(ref.offsets[0]) + at[k] + E)
+        return k;
+    return -1;
+  };
+  PairParams pp;
+  pp.se = Params{5, 256};
+  RepeatParams rp;
+  rp.tau = 256;
+  rp.sub_margin = 20;
+  std::unique_ptr<Workspace> w1(new Workspace), w2(new Workspace);
+  PairScratch psc;
+  RepeatScratch rsc;
+  int np[K] = {}, nr[K] = {}, npairs = 0;
+  for (int n = 0; n < N; ++n) {
+    const int F = 300 + static_cast<int>(g() % 200), f = static_cast<int>(g() % static_cast<uint64_t>(E - F));
+    std::vector<uint8_t> a(el.begin() + f, el.begin() + f + L), b = rc({el.begin() + f + F - L, el.begin() + f + F});
+    for (int m = 0; m < n % 4; ++m) {  // the same mismatches against every copy
+      std::vector<uint8_t>& v = m % 2 ? b : a;
+      const int i = 10 + static_cast<int>(g() % (L - 20));
+      v[i] = static_cast<uint8_t>((v[i] + 1) % 4);
+    }
+    if (g() % 2) std::swap(a, b);
+    Result r[2], again[2];
+    const PairOut po = certify_pair(view, pp, a.data(), L, b.data(), L, *w1, *w2, psc, r[0], r[1]);
+    if (po.certified) {
+      const int k = copy_of(r[0]);
+      CHECK(k >= 0 && copy_of(r[1]) == k && po.sub == po.score && r[0].n_best == 2,
+            "ties: pair %d at copies %d and %d, score %d, other pairs <= %d", n, k, copy_of(r[1]), po.score, po.sub);
+      const PairOut p2 = certify_pair(view, pp, a.data(), L, b.data(), L, *w1, *w2, psc, again[0], again[1]);
+      CHECK(p2.certified && again[0].ref_pos == r[0].ref_pos && again[1].ref_pos == r[1].ref_pos,
+            "ties: pair %d takes another copy the second time", n);
+      if (k >= 0) ++np[k];
+      ++npairs;
+    }
+    const RepeatOut o = repeat_tier(view, rp, a.data(), L, *w1, rsc);
+    const RepeatOut o2 = repeat_tier(view, rp, a.data(), L, *w1, rsc);
+    const int k = o.has_aln ? copy_of(o.aln) : -1;
+    CHECK(k >= 0 && o.exact && o.copies == 2 && o.sub_lo == o.lo, "ties: read %d at copy %d, exact %d, copies %d", n, k,
+          o.exact, o.copies);
+    CHECK(o2.aln.ref_pos == o.aln.ref_pos && o2.lo == o.lo, "ties: read %d takes another copy the second time", n);
+    if (k >= 0) ++nr[k];
+  }
+  // A quarter each; 5 standard deviations (binomial) either way.
+  CHECK(npairs > N / 2, "ties: only %d of %d pairs certified", npairs, N);
+  for (int k = 0; k < K; ++k) {
+    const double dp = 5 * std::sqrt(npairs * 3 / 16.0), dr = 5 * std::sqrt(N * 3 / 16.0);
+    CHECK(std::fabs(np[k] - npairs / 4.0) < dp && std::fabs(nr[k] - N / 4.0) < dr,
+          "ties: copy %d takes %d of %d pairs and %d of %d reads", k, np[k], npairs, nr[k], N);
+  }
+  // The order follows the bases, not the locus alone: pairs that start and end
+  // at the same places but differ in one base do not all take the same copy.
+  int same[K] = {}, nsame = 0;
+  for (int i = 10; i < L - 10; i += 3) {
+    std::vector<uint8_t> a(el.begin() + 700, el.begin() + 700 + L), b = rc({el.begin() + 900, el.begin() + 900 + L});
+    a[i] = static_cast<uint8_t>((a[i] + 1) % 4);
+    Result r[2];
+    if (!certify_pair(view, pp, a.data(), L, b.data(), L, *w1, *w2, psc, r[0], r[1]).certified) continue;
+    const int k = copy_of(r[0]);
+    if (k >= 0) ++same[k], ++nsame;
+  }
+  CHECK(nsame > 20 && *std::max_element(same, same + K) < nsame, "ties: all %d pairs of one place take the same copy",
+        nsame);
+  std::fprintf(stderr, "ties: 4 copies take %d/%d/%d/%d pairs and %d/%d/%d/%d reads\n", np[0], np[1], np[2], np[3],
+               nr[0], nr[1], nr[2], nr[3]);
+}
+
 int main(int argc, char** argv) {
   const uint64_t seed = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 20260927;
   std::fprintf(stderr, "seed %llu\n", static_cast<unsigned long long>(seed));
@@ -1569,6 +1673,10 @@ int main(int argc, char** argv) {
   {
     std::mt19937_64 gj(seed ^ 0x6a6f696e74ULL);  // its own stream
     test_pair_votes(gj);
+  }
+  {
+    std::mt19937_64 gt(seed ^ 0x74696573ULL);  // its own stream
+    test_tie_order(gt);
   }
   Reference ref = make_reference(g);
   // Adversarial reads for tier SL, planted before the index is built:
