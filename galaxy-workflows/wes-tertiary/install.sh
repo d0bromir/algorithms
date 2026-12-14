@@ -465,9 +465,15 @@ stage_data() {
             [[ -s gnomad.v4.1.joint.targets.GRCh38.bcf.csi ]] || bcftools index -f gnomad.v4.1.joint.targets.GRCh38.bcf
             bcftools view -i 'INFO/CLNSIG~"athogenic" && INFO/CLNSIG!~"onflicting"' clinvar.GRCh38.vcf.gz -Oz -o clinvar_plp.vcf.gz
             tabix -f -p vcf clinvar_plp.vcf.gz
-            bcftools annotate -a gnomad.v4.1.joint.targets.GRCh38.bcf                 -c INFO/gnomAD_AF,INFO/gnomAD_grpmax_AF,INFO/gnomAD_grpmax,INFO/gnomAD_filter clinvar_plp.vcf.gz |
-              python3 "$HERE/data/build_carrier_genes.py" gene_disease.tsv actionability_pediatric.json carrier_genes.tsv
-            rm -f clinvar_plp.vcf.gz clinvar_plp.vcf.gz.tbi
+            bcftools annotate -a gnomad.v4.1.joint.targets.GRCh38.bcf -Oz -o clinvar_plp.ann.vcf.gz \
+              -c INFO/gnomAD_AF,INFO/gnomAD_grpmax_AF,INFO/gnomAD_grpmax,INFO/gnomAD_filter clinvar_plp.vcf.gz
+            echo "  carrier_group_freq.tsv.gz <- gnomAD v4.1 allele counts per ancestry group at those alleles (read remotely)"
+            bcftools query -i 'INFO/gnomAD_AF>0' -f '%CHROM\t%POS0\t%POS\n' clinvar_plp.ann.vcf.gz > carrier_sites.bed
+            rm -f carrier_group_freq.tsv.gz  # a new ClinVar has new alleles; the old copy may be shared with a former release
+            bash "$HERE/data/build_group_freq.sh" carrier_sites.bed carrier_group_freq.tsv.gz
+            zcat clinvar_plp.ann.vcf.gz |
+              python3 "$HERE/data/build_carrier_genes.py" gene_disease.tsv actionability_pediatric.json carrier_genes.tsv carrier_group_freq.tsv.gz
+            rm -f clinvar_plp.vcf.gz clinvar_plp.vcf.gz.tbi clinvar_plp.ann.vcf.gz carrier_sites.bed
         fi
         manifest carrier_genes.tsv tabular "ClinVar, gnomAD v4.1, ClinGen/G2P/Orphanet, ClinGen actionability via data/build_carrier_genes.py"
     else

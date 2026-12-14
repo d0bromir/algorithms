@@ -572,7 +572,7 @@ reports (report 0.13.0 or later, which records the genetic sex) for reproductive
 |---|---|
 | Both partners carriers | A pathogenic or likely pathogenic allele in the same autosomal recessive gene in each: 1 in 4 risk per pregnancy (1 in 2 when a partner already has two alleles) |
 | X-linked | The female partner carries one: 1 in 2 sons affected, 1 in 2 daughters carriers; a hemizygous male partner passes it to all daughters |
-| One partner a carrier | The other partner's residual chance of being an undetected carrier: the gene's carrier frequency (gnomAD v4.1, most affected ancestry group) × the share of carriers an exome misses (default 10 %), and the couple's risk (× 1/4); genes with a carrier frequency ≥ 1/200 (ACMG 2021 tier 3) are marked |
+| One partner a carrier | The other partner's residual chance of being an undetected carrier: the gene's carrier frequency (gnomAD v4.1, in that partner's own ancestry group when the report knows it, otherwise in the most affected group; section 4aa) × the share of carriers an exome misses (default 10 %), and the couple's risk (× 1/4); genes with a carrier frequency ≥ 1/200 (ACMG 2021 tier 3) are marked |
 | Treatable | The condition is on the US newborn screening panel (RUSP), or ClinGen's pediatric actionability curation scores the effectiveness of intervention 2 or 3 of 3 |
 
 Carrier alleles are ClinVar pathogenic/likely pathogenic (not conflicting, not labelled low penetrance or risk factor)
@@ -581,10 +581,10 @@ are kept and marked *confirm*: dropping them would hide carriers in paralogous g
 The genes come from the **carrier gene table**, built with [`data/build_carrier_genes.py`](data/build_carrier_genes.py)
 (`install.sh data` builds it): 3,025 recessive or X-linked genes (ClinGen, G2P and Orphanet, moderate or stronger),
 each with its carrier frequency computed from the ClinVar P/LP alleles (≥ 1 star) and their gnomAD v4.1 frequencies
-(overall, and an upper bound for the most affected ancestry group), RUSP and ClinGen pediatric actionability. Alleles
+(overall, in each gnomAD ancestry group and in the most affected one), RUSP and ClinGen pediatric actionability. Alleles
 at gnomAD-filtered sites, alleles labelled low penetrance or risk factor (HFE p.Cys282Tyr, SERPINA1 S and Z), and
 alleles above 2 % without an expert-panel or practice-guideline classification (CFTR poly-T 5T) are not counted; the
-CFTR estimate still includes other TG/T-tract alleles and is high (5.8 % overall). 414 genes reach 1/200 in some
+CFTR estimate still includes other TG/T-tract alleles and is high (5.8 % overall). 292 genes reach 1/200 in some
 group, 44 are newborn-screened and 56 have a pediatric actionability curation.
 
 **Spinal muscular atrophy and alpha-thalassaemia (wes_couple 0.2.0).** The couple screen also reads each report's
@@ -1375,6 +1375,38 @@ Either makes a higher age likelier; many older people have neither, so their abs
 **Not included**: height, weight, baldness outside the AR gene, abilities and character (thousands of variants, or no
 reliable link), and traits whose variant this exome does not cover (asparagus smell, cilantro taste, photic sneeze). The IrisPlex / HIrisPlex-S colour models
 are not used: their terms do not allow copying them into another tool, and several of their variants are not covered.
+Validation in section 7.
+
+## 4aa. Ancestry-aware carrier risks
+
+How common carriers are depends strongly on ancestry (Tay-Sachs in Ashkenazi Jewish people, cystic fibrosis in
+Europeans, thalassaemia around the Mediterranean and in Asia). Since release 0.47 the **carrier gene table** holds, for every
+recessive or X-linked gene, the carrier frequency in each of gnomAD v4.1's eight genetic ancestry groups (column
+`group_carrier_freq`, for example `asj:0.033;eas:<0.0012`). `install.sh data` reads gnomAD's allele counts for it once, at
+the ClinVar P/LP alleles only ([`data/build_group_freq.sh`](data/build_group_freq.sh)); nothing is looked up during a run.
+
+| Where | What it shows |
+|---|---|
+| Report, section 6 and the plain-language summary | For every recessive carrier finding, the chance that a partner carries a variant in the same gene: in this person's own closest group (section 4y), and at most in any group. The partner's own ancestry is what counts; the person's group is the best guess only when nothing is known |
+| Couple screen (0.3.0), section 3 | The partner in whom no variant was found gets the carrier frequency of their own group, read from their report (`report_meta` row `ancestry_groups`); the overall and the highest frequency stay beside it |
+
+Rules:
+
+- **Sure ancestry call:** that group's frequency. **Mixed or unsure call:** the highest frequency among the groups with a
+  share of 5 % or more. **Not assessed:** the most affected group, as before.
+- **Few carriers seen:** with fewer than five carrier alleles in a group the table gives the upper 95 % Poisson bound, marked
+  `<`. A small group in which none was seen is no proof that there are none.
+- **No figure rather than a false low one:** where a gene's usual carrier alleles are not in the data (deletions and gene
+  conversions in *SMN1*, *HBA1/2*, *CYP21A2*, *STRC* and others; alleles at sites gnomAD filters, or labelled risk factor, as
+  *GBA1* p.Asn409Ser), the table says so in `undercounted`, and the report and couple screen give no chance: test the partner.
+- **Only known alleles count** (ClinVar P/LP, at least one star, present in gnomAD). The true chance is somewhat higher.
+- **Pharmacogenomic notes do not depend on ancestry.** Which genes to test, and how to dose, rests on the person's alleles; an
+  ancestry-based note could wrongly reassure (G6PD, DPYD and HLA-B risk alleles occur in every group).
+
+**Not adopted: the own group in the rare-variant filter.** The filter keeps the overall frequency and gnomAD's highest-group
+FAF95, which already covers a person of any of the groups in it. Adding the own group changes something only for Ashkenazi and
+Finnish people, and would remove known disease-causing variants in the first (section 7).
+
 Validation in section 7.
 
 ## 5. Filters and how to change them
@@ -3849,6 +3881,56 @@ origins can still reach 50 % for one of them: the shares are always shown, and t
 **The 12 laboratory exomes** (DRAGEN BAMs, in Galaxy): all assessed, all in the four related groups (11 closest to the
 non-Finnish European, 1 to the Ashkenazi group at 33 % against 32 %, the reason for the cautious wording). The reports
 changed only in the ancestry line and the version and input lines. 24-319 s per exome in Galaxy (12 at once); peak 0.54 GB (measured on all 65,921 sites).
+
+### Ancestry-aware carrier risks (release 0.47)
+
+Rules were fixed before the results; script [`tests/ancestry_freq_eval.py`](tests/ancestry_freq_eval.py).
+
+**Frequency filter: tested, not adopted.** ClinVar benchmark (section *Automated ACMG/AMP classification*), variants that
+pass today's 1 % cut-off and would fail with the person's own group's FAF95 added. The rule: adopt if, on the tuning half,
+at least 0.5 % of the benign variants are removed and no pathogenic one is lost.
+
+| Person's group | Benign removed, tuning (of 6,597) | Benign removed, held-out (of 3,525) | Pathogenic lost, tuning / held-out |
+|---|---:|---:|---|
+| Ashkenazi Jewish | 37 (0.56 %) | 25 (0.71 %) | 1 / 1 (*ABCA4* 1:94030953 C>T, *WFS1* 4:6301467 C>T) |
+| Finnish | 49 (0.74 %) | 26 (0.74 %) | 0 / 0 |
+| the other six | 1 each (0.02 %) | 2 each (0.06 %) | 0 / 0 |
+
+**Carrier frequencies.** 2,485 unrelated 1000 Genomes people (NYGC 30x), the 1,953 ClinVar P/LP alleles of recessive genes
+compared, the same alleles on both sides; a gene counts once per person.
+
+| Group | People | Carriers seen, phased panel | Carriers seen, all PASS calls | Predicted: own group | Predicted: former maximum | Predicted: overall |
+|---|---:|---:|---:|---:|---:|---:|
+| African | 656 | 491 | 529 | 589 | 2,722 | 870 |
+| Admixed American | 345 | 269 | 306 | 288 | 1,432 | 458 |
+| East Asian | 502 | 422 | 473 | 525 | 2,083 | 666 |
+| Finnish | 98 | 74 | 96 | 124 | 407 | 130 |
+| non-Finnish European | 397 | 376 | 456 | 572 | 1,647 | 527 |
+| South Asian | 487 | 184 | 231 | 340 | 2,021 | 646 |
+| **all** | **2,485** | **1,816** | **2,091** | **2,437** | **10,312** | **3,296** |
+
+- The own group's rate is 17 % above what is seen; the former maximum was 4.9 times it, the overall rate 1.6 times.
+- *Changed after the first result:* the phased panel leaves out variants seen once, which many of these alleles are. The
+  comparison was repeated with the unfiltered call set (PASS); both columns are shown.
+- What is left is mostly small insertions and deletions (578 predicted, 345 seen; single-base variants 1,859 and 1,762), hard
+  to call in both data sets. South Asians are over-predicted by 47 %, for which we have no explanation. Not tuned.
+- 1000 Genomes is a small part of gnomAD, so the two are not fully independent. Ashkenazi and Middle Eastern people are not
+  in 1000 Genomes: those rates are unchecked here, apart from *HEXA* (1 in 29 Ashkenazi; about 1 in 30 is the textbook figure).
+
+**Found on the laboratory's reports, after the first version** (changed before release): the former maximum added up each
+allele's highest group, so it fitted no real group, and gnomAD's `grpmax` leaves out the Ashkenazi and Finnish groups (*HEXA*
+1 in 86 instead of 1 in 29). It is now the highest of the group rates; 292 genes instead of 414 reach 1/200. Earlier couple
+screens used the former maximum. Genes whose usual carrier alleles are not in the data got misleadingly low
+figures (*SMN1*, *GBA1*); 52 genes are now marked and get none.
+
+**Twelve laboratory exomes** (run 261008): all reports re-run in Galaxy; apart from the version and settings rows and the
+new `ancestry_groups` row, no finding changed. Eleven of the twelve have a mixed or unsure ancestry call, so the highest of several groups is used.
+
+| Step | Time | Memory |
+|---|---:|---:|
+| gnomAD group counts at 106,599 sites (once per data release, 96-110 remote readers) | 2 h 25 min | not measured |
+| Carrier gene table | 5 s | 230 MB |
+| Report | 30-38 s | not measured |
 
 ### Biological traits (wes_traits 0.1.0, release 0.46)
 

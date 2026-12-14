@@ -71,6 +71,7 @@ REF = {
     "gnomad_coverage": ["gnomad_exome_coverage.tsv"], "pext": ["gnomad_pext.tsv"], "panelapp": ["panelapp_panels.tsv"],
     "pubtator_variants": ["pubtator_variants.tsv.gz"], "pubtator_genes": ["pubtator_genes.tsv.gz"],
     "expression": ["gene_organ_expression.tsv.gz"], "hpo_organs": ["hpo_organs.tsv"],
+    "carrier_genes": ["carrier_genes.tsv"],
 }
 WF_REF = {  # workflow input label -> REF role
     "Reference genome (FASTA)": "fasta", "SnpEff database": "snpeff", "ClinVar (VCF)": "clinvar",
@@ -86,6 +87,7 @@ WF_REF = {  # workflow input label -> REF role
     "Exon expression, pext (runs)": "pext", "Gene panels (PanelApp snapshot)": "panelapp",
     "Literature: variants (PubTator3 TSV)": "pubtator_variants", "Literature: genes (PubTator3 TSV)": "pubtator_genes",
     "Tissue expression (GTEx organs TSV)": "expression", "HPO terms to organs (TSV)": "hpo_organs",
+    "Carrier gene table": "carrier_genes",
 }
 WF_PARAMS = {
     "Target padding (bp)": 50,

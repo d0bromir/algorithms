@@ -423,6 +423,14 @@ inputs:
       deletion), RhCE, Kell, Duffy, Kidd and S/s predicted with the ISBT allele tables, for section 8 and the
       plain-language summary.
     position: {left: 0, top: 7940}
+  "Carrier gene table":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Recessive and X-linked genes with their carrier frequencies overall and per gnomAD group (data/build_carrier_genes.py;
+      carrier_genes.tsv of install.sh): the chance that a partner carries, for each carrier finding.
+    position: {left: 0, top: 8180}
   "Biological traits (wes_traits summary)":
     type: data
     format: [json]
@@ -996,7 +1004,7 @@ steps:
       Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report;
       install it on the Galaxy server, see README).
     tool_id: wes_clinical_report
-    tool_version: 0.41.0+galaxy0
+    tool_version: 0.42.0+galaxy0
     position: {left: 2380, top: 300}
     in:
       vcf: functional_annotation/snpeff_output
@@ -1048,6 +1056,7 @@ steps:
       bloodgroup: "Blood groups (wes_bloodgroup summary)"
       ancestry: "Genetic ancestry (wes_ancestry summary)"
       traits: "Biological traits (wes_traits summary)"
+      carrier_genes: "Carrier gene table"
       cyp2d6: "CYP2D6 copy number (wes_cyp2d6 JSON)"
       smn: "SMN1/SMN2 copy number (wes_smn JSON)"
       hba: "Alpha-globin genes (wes_hba JSON)"

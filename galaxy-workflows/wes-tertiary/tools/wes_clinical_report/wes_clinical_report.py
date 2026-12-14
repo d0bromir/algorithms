@@ -44,7 +44,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.41.0"
+VERSION = "0.42.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3244,6 +3244,55 @@ BLOODGROUP_MAIN = (("ABO", "ABO"), ("RHD", "RhD"), ("RHCE", "Rh C/c, E/e"), ("KE
                    ("JK", "Kidd"), ("GYPB", "MNS (S/s)"), ("GYPA", "MNS (M/N)"))
 
 
+def ancestry_groups(anc):
+    """gnomAD groups whose frequencies fit this person: the one named when the call is sure, else every group with a
+    share of 5 % or more; [] when not assessed."""
+    _, rows = ancestry_item(anc)
+    if not rows:
+        return []
+    if rows[0][2][2] == "group":
+        return [anc["group"]]
+    return [g for g, p in sorted(anc["proportions"].items(), key=lambda kv: -kv[1]) if p >= 0.05]
+
+
+def load_carrier_genes(path):
+    """data/build_carrier_genes.py table -> {gene: row}"""
+    if not path:
+        return {}
+    with opener(path) as f:
+        return {r["gene"]: r for r in csv.DictReader(f, delimiter="\t")}
+
+
+def one_in(p):
+    return f"1 in {max(1, round(1 / p)):,}"
+
+
+def partner_chance(row, groups):
+    """How likely an untested partner carries a variant in the gene -> (short text, sentence) or ("", "").
+    Known disease-causing alleles only (ClinVar P/LP in gnomAD), so it is a lower bound of the true chance."""
+    if row and row.get("undercounted"):
+        return (f"not given: usual carrier alleles not in the frequency data ({row['undercounted']})",
+                "How likely a partner is to carry cannot be given for this gene, because its usual carrier alleles are not in the "
+                "frequency data; the partner can be tested directly")
+    cf, cfm = (fnum(row.get(k)) for k in ("carrier_freq", "carrier_freq_max_group")) if row else (None, None)
+    if not cf or not cfm:
+        return "", ""
+    top = f"{one_in(cfm)} in the most affected group ({ANCESTRY_NAMES.get(row.get('max_group'), row.get('max_group', ''))})"
+    t = dict(x.split(":", 1) for x in (row.get("group_carrier_freq") or "").split(";") if ":" in x)
+    own = [(float(t[g]), g) for g in groups if g in t and not t[g].startswith("<")]  # "<": too few carriers seen for a figure
+    if not own:
+        return f"{one_in(cf)} overall, {top}", (f"Of people overall about {one_in(cf)} carry a known disease-causing variant in this "
+                                               f"gene, {top}")
+    q, g = max(own)
+    if g == row.get("max_group"):
+        top = "the most affected group"
+    return (f"{one_in(q)} in the {ANCESTRY_NAMES[g]} group, {top}",
+            (f"In this person's closest reference group ({ANCESTRY_NAMES[g]}) " if len(groups) == 1 else
+             f"Among the reference groups this person's DNA resembles, the share is highest in the {ANCESTRY_NAMES[g]} one: ")
+            + f"about {one_in(q)} people carry a known disease-causing "
+            f"variant in this gene; {top}")
+
+
 def traits_section(R, tr):
     """Biological traits and age-related changes of the blood (wes_traits), in section 8."""
     R.h("<h3>Biological traits</h3>")
@@ -4962,7 +5011,8 @@ def plain_sections(R, F):
         cond = _plain_condition(v)
         s.append(Stmt(f"Carrier of {cond or 'a recessive condition'}: {_plain_variant(v, sex)}. Carriers are "
                       "usually healthy; a child is at risk (1 in 4) only if the partner carries a disease-causing "
-                      "variant in the same gene." + (f" ({note})" if note else ""), _plain_conf(v),
+                      "variant in the same gene." + (f" {pc}." if (pc := getattr(R, "partner", {}).get(v.key(), ("", ""))[1]) else "")
+                      + (f" ({note})" if note else ""), _plain_conf(v),
                       "before family-planning decisions", [i]))
     for i, _v, note in by["strc_carrier"]:
         s.append(Stmt(f"Carrier of STRC-related hearing loss (DFNB16): one intact copy of the STRC gene ({note[1]}; "
@@ -6270,9 +6320,18 @@ def build(args):
     R.h("<h2>6. Carrier status for recessive conditions</h2><p class='small'>One pathogenic/likely pathogenic "
         "allele in a gene associated with autosomal recessive disease. Carriers are usually unaffected; the result "
         "matters for reproductive risk if a partner carries a pathogenic variant in the same gene.</p>")
-    R.table(["Variant", "Genotype", "ClinVar", "gnomAD frequency", "Condition (GenCC)"],
+    cgenes, agroups = load_carrier_genes(args.carrier_genes), ancestry_groups(ancestry)
+    R.partner = {v.key(): partner_chance(cgenes.get(v.gene), agroups) for v in carrier}
+    if cgenes and carrier:
+        R.h("<p class='small'>Chance that a partner carries: share of people with a ClinVar pathogenic or likely pathogenic variant "
+            "in the gene (gnomAD v4.1), for a partner of " + ("this person's own closest ancestry group" if len(agroups) == 1 else
+            "the highest of the reference groups that this person's DNA resembles" if agroups else "any ancestry") + " and for the most affected group. "
+            "Use the partner's own ancestry. Unknown variants are not counted, so the true chance is somewhat higher; a child's risk is "
+            "that chance &times; 1/4.</p>")
+    R.table(["Variant", "Genotype", "ClinVar", "gnomAD frequency", "Condition (GenCC)"] + (["Chance that a partner carries"] if cgenes else []),
             [[var_cell(v), gt_cell(v) + (f"<br>{tag(carrier_note[v.key()], 't-blu')}" if v.key() in carrier_note else ""),
               auto_cell(v), freq_cell(v), disease_cell(v.gene, K, phenotype=False)]
+             + ([esc(R.partner[v.key()][0]) or "&mdash;"] if cgenes else [])
              for v in carrier])
     for v in carrier:
         R.rows.append(("carrier", v, with_origin(v, carrier_note.get(v.key(), ""))))
@@ -6833,6 +6892,8 @@ def build(args):
              for k, name, size, h in prov])
     R.meta = {"wes_clinical_report": VERSION, "date": today, "sample": sample, "fingerprint": fingerprint, "sex": sex}
     R.meta.update(knowledge_releases(args, args.vcf))
+    if ancestry_groups(ancestry):
+        R.meta["ancestry_groups"] = ",".join(ancestry_groups(ancestry))  # read by wes_couple
     if args.previous_tsv:
         prev_meta, prev_rows = load_previous(args.previous_tsv)
         changes, check = reanalysis(prev_meta, prev_rows, [dict(zip(TSV_COLS, rec)) for rec in tsv_records(R, sample)],
@@ -7117,6 +7178,8 @@ def main(argv=None):
     ap.add_argument("--yhaplo", help="wes_yhaplo summary (JSON): Y-chromosome haplogroup")
     ap.add_argument("--kir", help="wes_kir summary (JSON): KIR gene content, genotype, B content, HLA ligands")
     ap.add_argument("--bloodgroup", help="wes_bloodgroup summary (JSON): ABO, RhD and the other blood groups")
+    ap.add_argument("--carrier-genes", help="data/build_carrier_genes.py table: carrier frequency of each recessive gene, per "
+                    "gnomAD group; gives the chance that a partner carries")
     ap.add_argument("--traits", help="wes_traits summary (JSON): biological traits and age-related blood changes")
     ap.add_argument("--ancestry", help="wes_ancestry summary (JSON): closest gnomAD genetic ancestry group and shares")
     ap.add_argument("--literature-variants", help="PubTator3 variant table (data/build_pubtator.py): articles per "
