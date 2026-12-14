@@ -38,7 +38,7 @@ claim:
 | **DRAGEN** (Behera et al., *Nat. Biotechnol.* 2024) | De facto clinical standard for Illumina data (FPGA; ~30 min FASTQ→VCF for a 30x genome; multigenome graph reference). Any clinical speed claim has to address it. |
 | **minibwa** (Li & Homer, arXiv June 2026) | Reported >2x faster than BWA-MEM2 at comparable accuracy. It is now the strongest open CPU short-read baseline. |
 | **Strobealign with multi-context seeds** (Tolstoganov et al., *Genome Biol.* 2026) | Fixed strobealign's short-read accuracy gap; very fast. |
-| **mapquik** (Ekim et al., *Genome Res.* 2023) | Reported ~30x faster than minimap2 for accurate long reads, using minimizer-space seeds. |
+| **mapquik** (Ekim et al., *Genome Res.* 2023) | Reported 37x faster than minimap2 on human accurate long reads (authors' figure), using minimizer-space seeds. |
 | **A\*PA / A\*PA2** (Groot Koerkamp 2024) | Exact alignment competitive with *approximate* methods; the main exact competitor to WFA. |
 | **Block Aligner** (Liu & Steinegger 2023) | Adaptive-effort SIMD DP, directly relevant to an adaptive aligner. |
 | **Parabricks, Sentieon** | GPU and CPU clinical production baselines. |
@@ -88,7 +88,7 @@ wrong or incomplete, and were rewritten:
    and validated**, so a new method must show accuracy non-inferiority
    and not just speed.
 
-**Verification performed.** All 79 DOIs in `SWOT_ANALYSIS.md` were
+**Verification performed.** All DOIs in `SWOT_ANALYSIS.md` (79 then) were
 resolved against Crossref/doi.org (Sept. 2026), and title, first author
 and year were checked. The Python test suite passes. (It used to
 crash on Windows cp1252 consoles when printing ✓/✗; it now switches
@@ -638,7 +638,7 @@ Include:
   from pipeline fusion. Aim 1's measurement decides whether this is
   realistic. If the S2/S3 residue is large, Amdahl's law caps the gain.
 - **Long reads (ONT R10.4.1 Q20+ and HiFi):** this is the most promising
-  target. mapquik shows that seeding can be around 30x faster, and
+  target. mapquik reports 37x over minimap2 on human reads, and
   base-level DP dominates the remaining time. WFA gap filling between
   unique anchors attacks exactly that DP time.
 - **End-to-end CPU pipelines:** fusing sort, duplicate marking and CRAM

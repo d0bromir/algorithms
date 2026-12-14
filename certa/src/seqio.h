@@ -32,6 +32,18 @@ struct FastqRecord {
   std::string name, seq, qual;  // name without '@' and without comment
 };
 
+// Old FASTQ names end in /1 and /2 for the two mates, and both records of a
+// pair need one QNAME: removes the suffixes when that makes the names equal
+// (as BWA-MEM does), and leaves any other names as they are.
+inline void strip_mate_suffix(std::string& a, std::string& b) {
+  const size_t n = a.size();
+  if (n > 2 && b.size() == n && a.compare(n - 2, 2, "/1") == 0 && b.compare(n - 2, 2, "/2") == 0 &&
+      a.compare(0, n - 2, b, 0, n - 2) == 0) {
+    a.resize(n - 2);
+    b.resize(n - 2);
+  }
+}
+
 // The records of one batch as text: record i is base[starts[i], starts[i + 1]).
 struct FastqSpans {
   const char* base = nullptr;
