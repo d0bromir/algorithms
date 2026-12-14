@@ -1,4 +1,4 @@
-<tool id="wes_couple" name="Couple carrier screening" version="0.2.0+galaxy0" profile="23.0">
+<tool id="wes_couple" name="Couple carrier screening" version="0.3.0+galaxy0" profile="23.0">
     <description>reproductive risk from two partners' exome findings: recessive and X-linked conditions, SMA and alpha-thalassaemia, treatability</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -54,13 +54,15 @@ python3 '$__tool_directory__/wes_couple.py'
                 <assert_contents>
                     <has_text_matching expression="both_carriers\tCFTR\tA\+B\t.*\t1 in 4\t"/>
                     <has_text_matching expression="x_linked\tDMD\tA\t"/>
-                    <has_text_matching expression="one_carrier\tPAH\tB\t"/>
+                    <has_text_matching expression="one_carrier\tGJB2\tA\t.*\tnot given\t"/>
+                    <has_text_matching expression="one_carrier\tPAH\tB\t.*\t0.004\t0.0004\t"/>
                 </assert_contents>
             </output>
             <output name="report" ftype="html">
                 <assert_contents>
                     <has_text text="Autosomal recessive: both partners carriers"/>
-                    <has_text text="ANNA (female)"/>
+                    <has_text text="partnerA.tsv (female)"/>
+                    <has_text text="gnomAD group closest in genetic ancestry is used (East Asian)"/>
                 </assert_contents>
             </output>
         </test>

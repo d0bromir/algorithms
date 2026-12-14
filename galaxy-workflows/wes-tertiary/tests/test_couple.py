@@ -43,7 +43,9 @@ def test_sex_override_and_residual():
     rows, _ = run(["--a-sex", "male", "--miss", "0.2"])
     by = {(r["category"], r["gene"]): r for r in rows}
     assert by[("x_linked", "DMD")]["risk"] == "daughters carriers"
-    assert abs(float(by[("one_carrier", "GJB2")]["residual"]) - 0.04) < 1e-9, "0.2 carrier frequency x 0.2 missed"
+    assert abs(float(by[("one_carrier", "PAH")]["residual"]) - 0.0008) < 1e-9, "partner A is East Asian: 0.004 x 0.2 missed"
+    assert abs(float(by[("one_carrier", "BRCA2")]["residual"]) - 0.0012) < 1e-9, "partner B's group unknown: the highest, 0.006 x 0.2"
+    assert by[("one_carrier", "GJB2")]["residual"] == "not given", "a common allele is not in the table"
 
 
 def test_identical_rare_allele_flag(tmp_path=None):

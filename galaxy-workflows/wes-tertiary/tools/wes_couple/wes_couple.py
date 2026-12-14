@@ -25,7 +25,7 @@ import html
 import re
 import sys
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 PLP_ACMG = ("pathogenic", "likely pathogenic")
 SKIP_CATS = ("report_meta", "pgx", "pgx_pharmcat", "apoe", "low_penetrance", "clinvar_association",
              "clinvar_drug_response", "mito_candidate", "phenotype_match")
@@ -48,6 +48,22 @@ def load_genes(path):
         for r in csv.DictReader(f, delimiter="\t"):
             out[r["gene"]] = r
     return out
+
+
+GROUP_NAMES = {"afr": "African / African American", "amr": "Admixed American", "asj": "Ashkenazi Jewish", "eas": "East Asian",
+               "fin": "Finnish", "mid": "Middle Eastern", "nfe": "non-Finnish European", "sas": "South Asian"}
+
+
+def own_rate(gene_row, groups):
+    """(carrier frequency, upper bound only?, group) for a person whose gnomAD group is one of `groups` (the report's
+    ancestry_groups: one when confident, else the groups with a share of 5 % or more, of which the highest counts)."""
+    t = dict(x.split(":", 1) for x in (gene_row.get("group_carrier_freq") or "").split(";") if ":" in x)
+    r = [(float(t[g].lstrip("<")), t[g].startswith("<"), g) for g in groups if g in t]
+    seen = [x for x in r if not x[1]]
+    if seen or not r:
+        return max(seen) if seen else None
+    q, _, g = max(r)  # too few carriers seen in any of the groups: the bound, but not above the highest group's frequency
+    return min(q, fnum(gene_row.get("carrier_freq_max_group")) or q), True, g
 
 
 def is_plp(r):
@@ -268,6 +284,7 @@ def main(argv=None):
     for p in "AB":
         if sex[p] not in ("male", "female"):
             sex[p] = ""
+    grps = {p: [x for x in m.get("ancestry_groups", "").split(",") if x] for p, m in (("A", ma), ("B", mb))}
     P = {"A": A, "B": B}
     couple, xl, single = [], [], []
     for g in sorted(set(A) | set(B)):
@@ -295,9 +312,10 @@ def main(argv=None):
                 p = "A" if g in A else "B"
                 cf = fnum(gr["carrier_freq_max_group"])
                 cfo = fnum(gr["carrier_freq"])
-                resid = (cf or 0) * a.miss
-                single.append((g, p, cfo, cf, gr["max_group"], resid))
-    single.sort(key=lambda x: -x[5])
+                own = own_rate(gr, grps["B" if p == "A" else "A"])  # the other partner's group
+                resid = None if gr.get("undercounted") else (own[0] if own else cf or 0) * a.miss
+                single.append((g, p, cfo, cf, gr["max_group"], resid, own))
+    single.sort(key=lambda x: -x[5] if x[5] is not None else -1)
 
     # a couple risk resting on a low-confidence call or on the identical rare allele in both partners is shown
     # separately: confirm it before counselling
@@ -363,15 +381,22 @@ def main(argv=None):
     out.append("<table><tr><th>Gene, condition</th><th>Carrier</th><th>Allele</th><th>Risk</th><th>Treatable</th></tr>"
                + "".join(rows) + "</table>" if rows else "<p class='small'>None.</p>")
     out.append(f"<h2>3. One partner a carrier</h2><p class='small'>The other partner's chance of being an undetected carrier "
-               f"= the gene's carrier frequency in the most affected ancestry group (gnomAD v4.1 and ClinVar; an upper "
-               f"bound) &times; the share of carriers an exome misses ({a.miss:.0%}). The couple's risk is then that chance "
-               f"&times; 1/4. Genes with a carrier frequency &ge; 1/200 (ACMG 2021 tier 3) first.</p>")
+               f"= the gene's carrier frequency (gnomAD v4.1 and ClinVar) &times; the share of carriers an exome misses ({a.miss:.0%}). The couple's risk is then that chance "
+               f"&times; 1/4. Genes with a carrier frequency &ge; 1/200 (ACMG 2021 tier 3) first. "
+               + " ".join(f"For {esc(name[p])} the frequency of the " + (
+                   "gnomAD group closest in genetic ancestry is used (" + esc(GROUP_NAMES.get(grps[p][0], grps[p][0])) + ")."
+                   if len(grps[p]) == 1 else "highest of the reference groups that their DNA resembles is used (" + esc(", ".join(
+                       GROUP_NAMES.get(x, x) for x in grps[p])) + ").") if grps[p] else
+                   f"The genetic ancestry of {esc(name[p])} is not known: the most affected group is used, an upper bound."
+                   for p in "AB") + "</p>")
     rows = []
-    for g, p, cfo, cf, grp, resid in single:
+    for g, p, cfo, cf, grp, resid, own in single:
         gr = genes[g]
         rows.append(f"<tr><td><b>{esc(g)}</b>{' (tier 3)' if gr.get('tier3') else ''}<br><span class='small'>"
                     f"{esc(gr['conditions'])}</span></td><td>{esc(name[p])}</td><td>{alle(p, g)}</td>"
-                    f"<td>{fmt_p(cfo)} overall; up to {fmt_p(cf)} ({esc(grp.upper())})</td><td>{fmt_p(resid)}</td>"
+                    f"<td>{fmt_p(cfo)} overall; most affected group {fmt_p(cf)} ({esc(grp.upper())})"
+                    + (f"<br><b>partner's group ({esc(own[2].upper())}): {'less than ' if own[1] else ''}{fmt_p(own[0])}</b>" if own else "")
+                    + f"</td><td>{fmt_p(resid) if resid is not None else 'not given: usual carrier alleles not in the frequency data (' + esc(gr['undercounted']) + '); test the partner directly'}</td>"
                     f"<td>{fmt_p(resid / 4) if resid else '—'}</td><td>{esc(treatable(gr)) or '—'}</td></tr>")
     out.append("<table><tr><th>Gene, condition</th><th>Carrier</th><th>Allele</th><th>Carrier frequency</th><th>Other "
                "partner: residual carrier chance</th><th>Couple risk</th><th>Treatable</th></tr>" + "".join(rows)
@@ -432,9 +457,9 @@ def main(argv=None):
             f.write("\t".join(["x_linked", g, p, " | ".join(x["name"] for x in P[p][g]),
                                "1 in 2 sons" if sex[p] == "female" else "daughters carriers", "", "",
                                treatable(genes[g]), genes[g]["conditions"]]) + "\n")
-        for g, p, cfo, cf, grp, resid in single:
-            f.write("\t".join(["one_carrier", g, p, " | ".join(x["name"] for x in P[p][g]), "", f"{cf or 0:.3g}",
-                               f"{resid:.3g}", treatable(genes[g]), genes[g]["conditions"]]) + "\n")
+        for g, p, cfo, cf, grp, resid, own in single:
+            f.write("\t".join(["one_carrier", g, p, " | ".join(x["name"] for x in P[p][g]), "", f"{own[0] if own else cf or 0:.3g}",
+                               f"{resid:.3g}" if resid is not None else "not given", treatable(genes[g]), genes[g]["conditions"]]) + "\n")
         for cat, g, p, txt, risk, resid, tr, cond, detail in cnr:
             f.write("\t".join(x.replace("\t", " ") for x in (cat, g, p, txt, risk, "", resid, tr,
                                                              cond + ("; " + detail if detail else ""))) + "\n")

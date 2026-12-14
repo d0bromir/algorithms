@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.46 (2026-12-14). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.47 (2026-12-14). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.46 (2026-12-14). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.47 | 2026-12-14 | Ancestry-aware carrier risks: carrier frequency per gnomAD group for every recessive gene (`data/build_group_freq.sh`, column `group_carrier_freq`), read by the couple screen (0.3.0) for the untested partner and by the report (0.42.0) for the chance that a partner carries | Ancestry-aware carrier risks |
 | release 0.46 | 2026-12-14 | Biological traits that a few variants decide, and the changes blood gathers with age (local tool `wes_traits`), report 0.41.0 | Section 8 and the plain-language summary |
 | release 0.45 | 2026-12-12 | Genetic ancestry: closest gnomAD v4.1 group and shares from the reads (local tool `wes_ancestry`), report 0.40.0; masked reference for the FASTQ workflow (`data/mask_reference.py`, `install.sh data`): the second copies of the pseudoautosomal regions and of GRCh38's false duplications as N, which gives back CBS, CRYAA, U2AF1, SHOX, CRLF2 and their neighbours; one command for a run from its FASTQ files (`run_fastq.py`) | Genetic ancestry; the FASTQ workflow's reference |
 | release 0.44 | 2026-12-09 | Rh C/c from read depth: the RHD-like share of the exon 2 reads of RHD and RHCE with the RHD copies gives the C alleles (`wes_bloodgroup` 0.2.0; a c-negative note for pregnancy); report 0.39.1 | Rh C/c from read depth |
@@ -93,12 +94,12 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.39.1 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.42.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.3.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
 | `wes_mito` | 0.2.1 | python 3.12, samtools 1.22, haplogrep3 3.2.2 | HaploGrep3: MIT | 0.11 (haplogroup 0.15, DRAGEN BAMs 0.38) |
-| `wes_couple` | 0.2.0 | python 3.12 | this repository | 0.13 (0.2.0: 0.29) |
+| `wes_couple` | 0.3.0 | python 3.12 | this repository | 0.13 (0.2.0: 0.29, 0.3.0: 0.47) |
 | `wes_hla` | 0.2.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.14 (KIR ligands 0.16) |
 | `wes_yhaplo` | 0.1.0 | yleaf 4.1.7, samtools 1.22, python 3.12 | Yleaf: GPL-3.0 | 0.15 |
 | `wes_kir` | 0.1.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.16 |
@@ -183,7 +184,8 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `mosaic_pon.vcf` (laboratory's own) | `wes_mosaic --all` scans of the laboratory's unrelated exomes, `data/build_mosaic_pon.py --min-samples 2`, merged with the GIAB panel (for the Twist Exome 2.5 exomes of run 261008: 11 exomes, 50,025 sites; README section 7) | laboratory data | mosaic artefact sites | 0.19, 0.37 |
 | `gnomad.v3.1.chrM.vcf.gz` | gnomAD v3.1 chrM | CC0 | mtDNA frequencies | 0.11 |
 | `gnomad_exome_coverage.tsv`, `gnomad_pext.tsv` | gnomAD v4.0 coverage, GTEx v10 pext; `data/build_gnomad_sites.py` (needs `--regions`) | CC0 | PM2 gate, pext | 0.12 |
-| `carrier_genes.tsv` | ClinVar × gnomAD v4.1 × gene-disease table × ClinGen actionability; `data/build_carrier_genes.py` (needs `--regions`) | as its sources | couple screening | 0.13 |
+| `carrier_genes.tsv` | ClinVar × gnomAD v4.1 × gene-disease table × ClinGen actionability; `data/build_carrier_genes.py` (needs `--regions`) | as its sources | couple screening; report section 6 (0.47) | 0.13 |
+| `carrier_group_freq.tsv.gz` | gnomAD v4.1 joint allele counts per ancestry group at the ClinVar P/LP alleles gnomAD has; `data/build_group_freq.sh` (read remotely at build time, only the blocks at the sites) | CC0 | source of `group_carrier_freq` in `carrier_genes.tsv` | 0.47 |
 | `hla.dat` | IPD-IMGT/HLA (current release; the file states it, e.g. 3.66.0) | CC BY-ND 4.0 | HLA typing | 0.14 |
 | `kir.dat` | IPD-KIR (current release; the file states it, e.g. 2.15.0) | CC BY-ND 4.0 | KIR typing | 0.16 |
 | `cadd.v1.7.cds.bcf` | CADD GRCh38 v1.7 (SNVs, gnomAD v4.0 indels) for the canonical coding exons ± 50 bp, `data/build_cadd.sh` (remote tabix reads, nothing downloaded in full) | free for non-commercial use | variant ranking; missense PP3/BP4 fallback | 0.18 |

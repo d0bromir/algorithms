@@ -307,6 +307,14 @@ inputs:
       Articles per gene and the diseases the literature relates to it, from PubTator3 (data/build_pubtator.py);
       shown in the ranked candidate genes.
     position: {left: 0, top: 6120}
+  "Carrier gene table":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Recessive and X-linked genes with their carrier frequencies overall and per gnomAD group (data/build_carrier_genes.py;
+      carrier_genes.tsv of install.sh): the chance that a partner carries, for each carrier finding.
+    position: {left: 0, top: 6060}
   "Tissue expression (GTEx organs TSV)":
     type: data
     format: [tabular]
@@ -1269,6 +1277,7 @@ steps:
       "Functional assays (MaveDB TSV)": "Functional assays (MaveDB TSV)"
       "Literature: variants (PubTator3 TSV)": "Literature: variants (PubTator3 TSV)"
       "Literature: genes (PubTator3 TSV)": "Literature: genes (PubTator3 TSV)"
+      "Carrier gene table": "Carrier gene table"
       "Tissue expression (GTEx organs TSV)": "Tissue expression (GTEx organs TSV)"
       "HPO terms to organs (TSV)": "HPO terms to organs (TSV)"
       "Mitochondrial calls (wes_mito TSV)": mito_calling/calls
