@@ -142,6 +142,9 @@ struct IndexView {
   // keys arrays above hold everything.
   const uint8_t* keys8;
   int ref_key_bits;
+  // Where the unplaced contigs at the end of the reference begin (0: none).
+  // Only the order of ties reads it (tie_key in pair.h).
+  uint64_t unplaced;
 };
 
 struct Params {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The limit of any placement: the reads mapped to the sample's own genome
+"""What the sample's own genome adds: the reads mapped to it by one aligner
 (bench/VALIDATION_RESULTS.md, "How far from the limit").
 
   ALIGNER HAP.idx R1.fq R2.fq | truth_personal.py place blocks.npz N HAP.npz

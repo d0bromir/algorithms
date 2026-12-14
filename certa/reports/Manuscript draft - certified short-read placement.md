@@ -32,7 +32,7 @@ class is a separate, diffuse aggregate signal emitted as a **truth-free locus-ab
 annotation**. (v) A **population-frequency-prior bound**: a Dirichlet prior on copy weights makes
 Bayes-optimal guesses on ambiguous reads (real-data precision 0.97% → 1.40%) but cannot exceed
 the most-frequent-copy bound, leaving the ceiling intact. Finally, placing reads on the sample's
-own diploid assembly collapses confident misplacement to **~3 per million**, quantifying the
+own diploid assembly collapses minibwa's confident misplacement to **~3 per million**, quantifying the
 reference-content headroom. Together these turn the SD-identifiability caution into a quantitative,
 actionable statement: **per-read copy identity is bounded by read length, and no improvement in
 copy-sequence resolution can lift that bound**; whether aggregation recovers the missing-copy class
@@ -60,7 +60,7 @@ copies, and an aggregate missing-copy annotation for the unseen-copy class.
 locus-specific phantom-copy posterior and its held-out validation (§5.1). (3) The missing-copy
 empirical programme: aggregate-vs-per-read separation, catalog-resolution invariance, the
 two-signals distinction, and a deployable truth-free annotation (§5.2–5.5). (4) A
-population-frequency-prior gain bound (§5.6). (5) The own-genome ~3/M confidence-ceiling
+population-frequency-prior gain bound (§5.6). (5) The own-genome ~3/M confident-error
 measurement (§5.7). Novelty is claimed only where a skeptical literature check found no direct
 prior art (§2, Appendix A); known results are cited, not claimed.
 
@@ -320,11 +320,13 @@ copy-expansion frequencies): missing-copy precision **0.97% → 1.40%** but reca
 aggregate enrichment 24.2× → 6.1×. The frequency prior is a *precision-first* option; **uniform B5
 remains the deployable aggregate-enrichment choice**. The ceiling is intact.
 
-### 5.7 Own-genome confidence ceiling (Limit 4)
+### 5.7 Confidence on the sample's own genome (Limit 4)
 
-Placing the same reads on the sample's own diploid assembly collapses confident misplacement to
+Placing the same reads on the sample's own diploid assembly collapses minibwa's confident misplacement to
 **~3 per million at 96.43% of mates**. The gap from the GRCh38 rate (~95–122/M) is reference-content
-headroom (Prop. 2); the ~3/M floor is the short-read identifiability limit (Lemma 2). **Novelty:
+headroom (Prop. 2). The ~3/M is one aligner's result, not the short-read limit: with the sample's
+genome known, the best possible decision misplaces fewer than 0.01 per million there (corrected
+2026-12-14, `../bench/VALIDATION_RESULTS.md`, "The limit itself"). **Novelty:
 LIKELY NOVEL empirical measurement** (principle published: AlleleSeq [Rozowsky2011], Vaddadi
 [Vaddadi2026]).
 
@@ -335,7 +337,8 @@ LIKELY NOVEL empirical measurement** (principle published: AlleleSeq [Rozowsky20
 **What is reducible vs fundamental.** Search failures are avoidable (the oracle's *missed* class is
 small for CERTA: ~9 of 122/M). Reference-content errors are irreducible for reference-only aligners
 but recoverable by pangenome/own-genome mapping (the ~95–122/M → ~3/M headroom). Within-genome
-ambiguity (~3/M) is information-theoretic for short reads.
+ambiguity is information-theoretic for short reads: it leaves 1.13 % of the mates with a GRCh38 truth
+misplaced by any method, but almost none among the 96 % most confident.
 
 **Two complementary signals.** The phantom posterior (Limit 5) reduces *overconfidence at paralogous
 loci broadly* — it fixes confident misplacement to present copies. The missing-copy aggregate EM
@@ -349,7 +352,7 @@ realize Bayes-optimal guesses (§5.6). Higher per-read copy precision requires a
 **Limitations.** (i) The missing-copy per-read precision is low (~1%); the deployable quantity is
 aggregate enrichment / locus abstention, not a sharp per-read call. (ii) The HPRC frequency proxy
 counts main-chromosome segdup overlaps; copies on small unplaced contigs are missed (recall cost).
-(iii) The ~3/M ceiling and oracle decomposition are measured on HG002/HG005 at ~0.4×; deeper coverage
+(iii) The ~3/M own-genome figure and oracle decomposition are measured on HG002/HG005 at ~0.4×; deeper coverage
 and more samples would tighten them. (iv) Conformal MAPQ thresholding needs stratified/Mondrian CP
 keyed on mappability strata (exchangeability fails under group shift [Papangelou2025, ProtCOVER2026]).
 (v) Late-2026 preprints cannot be ruled out — re-run a bioRxiv/arXiv sweep before submission.
@@ -447,7 +450,7 @@ copy-sequence resolution can lift that bound.**
 | catalog-resolution invariance | **LIKELY NOVEL** (negative) | — |
 | truth-free missing-copy annotation | **LIKELY NOVEL** (application) | Parascopy/Paraphase/Locityper |
 | frequency-prior bound + application | **LIKELY NOVEL** | Locityper equal priors |
-| own-genome ~3/M ceiling | **LIKELY NOVEL** (empirical) | AlleleSeq/Vaddadi (principle) |
+| own-genome ~3/M measurement | **LIKELY NOVEL** (empirical) | AlleleSeq/Vaddadi (principle) |
 | adaptive-determinism invariant | PARTIALLY (systems) | bwa `-K`; Baykal |
 
 **Mandatory citation corrections** (see catalogue): posterior = MAQ not BWA-MEM; Kucherov unifying

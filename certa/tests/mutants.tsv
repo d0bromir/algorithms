@@ -228,8 +228,8 @@ F10	include/certa/interval.h	s/    const int subo = std::max<int>(r.sub_found, u
 F11	include/certa/interval.h	s/    const int subo = std::max<int>(r.sub_found, un);/    const int subo = std::max<int>(r.sub_score, un);/	killed	pr_mapq: the point estimate takes S2 (the bound) for the best other pair found
 F12	include/certa/interval.h	s/  const int b0 = se.certified == 1 ? std::max<int>(r.score, se.score) : r.score;/  const int b0 = std::max<int>(r.score, se.score);/	killed	pr_unpaired: an uncertified single-end score counts
 RV1	include/certa/repeat.h	s/  if (rp.vote_occ > 0 && rp.vote_top > 0 && (lo == kNoSub || lo < Ueff)) {/  if (false) {/	killed	tier R seed votes: never run
-RV2	include/certa/repeat.h	s/x.votes > y.votes : x.dmin/x.votes < y.votes : x.dmin/	killed	tier R seed votes: the groups with the fewest votes aligned
-RV3	include/certa/repeat.h	s/        if (v > lo) { lo = v; lo_st = st; lo_lo = blo; lo_B = B; }/        if (v > lo) { lo = v; lo_st = st; lo_B = B; }/	killed	tier R seed votes: lo raised without its band (A* aligned elsewhere)
+RV2	include/certa/repeat.h	s/        if (x.votes != y.votes) return x.votes > y.votes;/        if (x.votes != y.votes) return x.votes < y.votes;/	killed	tier R seed votes: the groups with the fewest votes aligned
+RV3	include/certa/repeat.h	s/        take(band_score(ix, ws.seq\[st\], L, blo, B), st, blo, B);/        { const int v = band_score(ix, ws.seq[st], L, blo, B); if (v > lo) lo = v; }/	killed	tier R seed votes: lo raised without its band (A* aligned elsewhere)
 RV4	include/certa/repeat.h	s/e < sc.vlo\[st\]\[i\] + n; ++e/e < sc.vlo[st][i] + 1; ++e/	killed	tier R seed votes: a q-mer votes for its first hit only
 RV5	include/certa/repeat.h	s/e.score <= lo - kRepAltDrop) continue;/e.score < lo) continue;/	killed	tier R alternatives: none below lo
 RA1	include/certa/interval.h	s/      alt\[x\]\[nalt\[x\]++\] = alignment_only(a, v.strand, kTierIV);/      (void)a;/	killed	place_pair: tier R's alternatives dropped
@@ -247,3 +247,7 @@ WB1	include/certa/repeat.h	s/  if (rp.wide && lo != kNoSub && lo < Ueff && lo <=
 WB2	include/certa/repeat.h	s/    const int64_t blo = lo_lo + lo_B \/ 2 - B \/ 2;/    const int64_t blo = lo_lo;/	killed	tier R wide band: not centred on the band of A*
 WB3	include/certa/repeat.h	s/    if (v > lo) { lo = v; lo_lo = blo; lo_B = B; }/    if (v > lo) { lo = v; lo_B = B; }/	killed	tier R wide band: lo raised without its band (A* aligned elsewhere)
 WB4	include/certa/repeat.h	s/constexpr int kWideLoss = 20;/constexpr int kWideLoss = 200;/	killed	tier R wide band: its threshold never met
+TK1	include/certa/pair.h	s/    if (a.key != b.key) return a.key < b.key;.*$//	killed	ties: the pair certificate takes copies in reference order
+TK2	include/certa/pair.h	s/  const bool unplaced = ix.unplaced \&\& pos >= (int64_t)ix.unplaced;/  const bool unplaced = false;/	killed	ties: an unplaced contig is taken as often as a chromosome
+TK3	include/certa/repeat.h	s/    if (v > lo || (v == lo \&\& key < lo_key)) {/    if (v > lo) {/	killed	ties: tier R keeps the first strand evaluated
+TK4	include/certa/pair.h	s/  uint64_t h = seed ^ ((uint64_t)pos \* 2 + (uint64_t)strand) \* 0x9E3779B97F4A7C15ull;/  uint64_t h = ((uint64_t)pos * 2 + (uint64_t)strand) * 0x9E3779B97F4A7C15ull;/	killed	ties: the order ignores the read, so every read takes the same copy

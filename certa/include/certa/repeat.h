@@ -38,6 +38,12 @@
 // strand), the same alignment exists there: two loci score lo. With lo ==
 // OPT that proves a tie; otherwise it proves SUB >= lo, so OPT - SUB <= hi - lo.
 //
+// Which of them is reported: copies that score alike are taken in the order
+// of tie_key (pair.h): chromosomes before unplaced contigs, then by a hash of
+// the read's bases and the copy's locus, so the reads of a repeat spread over
+// its copies. The order changes which optimal alignment is reported and which
+// copies are sampled, not a bound.
+//
 // SUB interval (Aim 3). SUB is the best score at a locus not overlapping
 // the reference interval [p, p + span) of A* on its strand. sub_lo is the
 // best score of an evaluated band lying entirely at another locus (or lo,
@@ -328,6 +334,7 @@ inline RepeatOut repeat_tier(const IndexView& ix, const RepeatParams& rp, const 
     const uint8_t c = codes[L - 1 - i];
     ws.seq[1][i] = c < 4 ? (uint8_t)(3 - c) : (uint8_t)4;
   }
+  const uint64_t seed = bases_hash(codes, L);  // ties between copies: tie_key
   int off[2][PMAX], end[2][PMAX], np[2] = {0, 0};
   int fb_i[2] = {-1, -1};  // rarest q-mer that occurs, per strand (fallback samples)
   uint64_t fb_n[2] = {0, 0}, fb_lo[2] = {0, 0};
@@ -381,8 +388,10 @@ inline RepeatOut repeat_tier(const IndexView& ix, const RepeatParams& rp, const 
           sc.elig.push_back({R, h});
         }
         std::sort(sc.elig.begin(), sc.elig.end(),
-                  [](const std::pair<int, int64_t>& a, const std::pair<int, int64_t>& b) {
-                    return a.first != b.first ? a.first > b.first : a.second < b.second;
+                  [&](const std::pair<int, int64_t>& a, const std::pair<int, int64_t>& b) {
+                    if (a.first != b.first) return a.first > b.first;
+                    const uint64_t ka = tie_key(ix, seed, st, a.second - c), kb = tie_key(ix, seed, st, b.second - c);
+                    return ka != kb ? ka < kb : a.second < b.second;
                   });
         if ((int)sc.elig.size() <= rp.tau) banc = c + q;
         else if (c + q + sc.elig[rp.tau].first < L) banc = c + q + sc.elig[rp.tau].first + 1;
@@ -428,43 +437,55 @@ inline RepeatOut repeat_tier(const IndexView& ix, const RepeatParams& rp, const 
 
   // Satellites: no anchor was affordable on either strand.
   if (rp.fallback_samples > 0 && sc.samp[0].empty() && sc.samp[1].empty())
-    for (int st = 0; st < 2; ++st)
-      for (uint64_t e = fb_lo[st]; fb_i[st] >= 0 && e < fb_lo[st] + fb_n[st] && e < fb_lo[st] + rp.fallback_samples; ++e)
-        sc.samp[st].push_back({q, (int64_t)ix.pos[e] - fb_i[st]});
+    for (int st = 0; st < 2; ++st)  // a run of its hits, from one the read's hash picks
+      for (uint64_t k = 0; fb_i[st] >= 0 && k < fb_n[st] && k < (uint64_t)rp.fallback_samples; ++k)
+        sc.samp[st].push_back({q, (int64_t)ix.pos[fb_lo[st] + (seed % fb_n[st] + k) % fb_n[st]] - fb_i[st]});
 
   // Lower bound from the sampled copies (longest exact matches first).
   int lo = kNoSub, lo_st = 0, lo_B = 0;
   int64_t lo_lo = 0;
+  uint64_t lo_key = 0;
   sc.evals.clear();
+  // An evaluated band: the best so far if it scores higher, or the same with
+  // a smaller tie_key (so neither strand nor position is preferred).
+  auto take = [&](int v, int st, int64_t blo, int B) {
+    if (v == kNoSub) return;
+    sc.evals.push_back({v, st, blo, B});
+    const uint64_t key = tie_key(ix, seed, st, blo);
+    if (v > lo || (v == lo && key < lo_key)) { lo = v; lo_st = st; lo_lo = blo; lo_B = B; lo_key = key; }
+  };
   const int nsamp = std::max(rp.samples, rp.fallback_samples);
   for (int st = 0; st < 2; ++st) {
     auto& v = sc.samp[st];
-    std::sort(v.begin(), v.end(), [](const RepeatScratch::Samp& a, const RepeatScratch::Samp& b) {
-      return a.len != b.len ? a.len > b.len : a.diag < b.diag;
+    std::sort(v.begin(), v.end(), [&](const RepeatScratch::Samp& a, const RepeatScratch::Samp& b) {
+      if (a.len != b.len) return a.len > b.len;
+      const uint64_t ka = tie_key(ix, seed, st, a.diag), kb = tie_key(ix, seed, st, b.diag);
+      return ka != kb ? ka < kb : a.diag < b.diag;  // equal diagonals stay adjacent
     });
     for (int k = 0; k < (int)v.size() && k < nsamp; ++k) {
       if (k > 0 && v[k].diag == v[k - 1].diag) continue;
       const int64_t blo = v[k].diag - rp.spad;
       const int B = 2 * rp.spad + 1;
-      const int sc_ = band_score(ix, ws.seq[st], L, blo, B);
-      if (sc_ != kNoSub) sc.evals.push_back({sc_, st, blo, B});
-      if (sc_ > lo) { lo = sc_; lo_st = st; lo_lo = blo; lo_B = B; }
+      take(band_score(ix, ws.seq[st], L, blo, B), st, blo, B);
     }
   }
 
   // Chains of rare-part occurrences, best bound first (branch and bound).
   for (int st = 0; st < 2; ++st) sort_i64(ws.cand[st], ws.ncand[st]);
   const int nch = build_chains(ws, pad);
-  std::vector<std::pair<int, int>> order;
+  struct Ord { int first, second; uint64_t key; };  // bound, chain
+  std::vector<Ord> order;
   order.reserve(nch);
   for (int x = 0; x < nch; ++x) {
     const Cluster& cl = ws.clusters[x];
     const int st = cl.strand;
     const uint32_t all = np[st] ? ((1u << np[st]) - 1) : 0;
-    order.push_back({span_bound(L, np[st], off[st], end[st], all & ~(uint32_t)cl.pmask), x});
+    order.push_back({span_bound(L, np[st], off[st], end[st], all & ~(uint32_t)cl.pmask), x,
+                     tie_key(ix, seed, st, diag_of(ws.cand[st][cl.beg]))});
   }
-  std::sort(order.begin(), order.end(), [](const std::pair<int, int>& a, const std::pair<int, int>& b) {
-    return a.first != b.first ? a.first > b.first : a.second < b.second;
+  std::sort(order.begin(), order.end(), [](const Ord& a, const Ord& b) {
+    if (a.first != b.first) return a.first > b.first;
+    return a.key != b.key ? a.key < b.key : a.second < b.second;
   });
   sc.cval.assign(nch, kUnset);
   for (const auto& o : order) {
@@ -474,8 +495,7 @@ inline RepeatOut repeat_tier(const IndexView& ix, const RepeatParams& rp, const 
     const Cluster& cl = ws.clusters[o.second];
     const int v = chain_best(ix, L, cl, pad, ws, &blo, &B);
     sc.cval[o.second] = v;
-    if (v != kNoSub) sc.evals.push_back({v, cl.strand, blo, B});
-    if (v > lo) { lo = v; lo_st = cl.strand; lo_lo = blo; lo_B = B; }
+    take(v, cl.strand, blo, B);
   }
   int extra = rp.lb_chains;
   for (const auto& o : order) {
@@ -489,8 +509,7 @@ inline RepeatOut repeat_tier(const IndexView& ix, const RepeatParams& rp, const 
     // an upper bound for the chain's alignments within pad.
     const int v = chain_best(ix, L, cl, std::max(pad, rp.spad), ws, &blo, &B);
     sc.cval[o.second] = v;
-    if (v != kNoSub) sc.evals.push_back({v, cl.strand, blo, B});
-    if (v > lo) { lo = v; lo_st = cl.strand; lo_lo = blo; lo_B = B; }
+    take(v, cl.strand, blo, B);
   }
   // Seed votes (RepeatParams::vote_occ), for a read not proven exact. Only
   // lo rises, with alignments computed; hi and the parts are unchanged.
@@ -518,17 +537,17 @@ inline RepeatOut repeat_tier(const IndexView& ix, const RepeatParams& rp, const 
         a = e;
       }
       const size_t top = std::min(sc.vgroups.size(), (size_t)rp.vote_top);
-      auto more = [](const RepeatScratch::VGroup& x, const RepeatScratch::VGroup& y) {
-        return x.votes != y.votes ? x.votes > y.votes : x.dmin < y.dmin;
+      auto more = [&](const RepeatScratch::VGroup& x, const RepeatScratch::VGroup& y) {
+        if (x.votes != y.votes) return x.votes > y.votes;
+        const uint64_t kx = tie_key(ix, seed, st, x.dmin), ky = tie_key(ix, seed, st, y.dmin);
+        return kx != ky ? kx < ky : x.dmin < y.dmin;
       };
       std::partial_sort(sc.vgroups.begin(), sc.vgroups.begin() + top, sc.vgroups.end(), more);
       for (size_t g = 0; g < top; ++g) {
         const int64_t blo = sc.vgroups[g].dmin - vpad;
         const int B = (int)(sc.vgroups[g].dmax - sc.vgroups[g].dmin) + 2 * vpad + 1;
         if (B > BMAX) continue;  // cannot happen (span_max); the DP rows hold BMAX diagonals
-        const int v = band_score(ix, ws.seq[st], L, blo, B);
-        if (v != kNoSub) sc.evals.push_back({v, st, blo, B});
-        if (v > lo) { lo = v; lo_st = st; lo_lo = blo; lo_B = B; }
+        take(band_score(ix, ws.seq[st], L, blo, B), st, blo, B);
       }
     }
   }
@@ -580,8 +599,10 @@ inline RepeatOut repeat_tier(const IndexView& ix, const RepeatParams& rp, const 
   for (const auto& e : sc.evals) {
     if (!away(e.strand, e.lo, e.B) || e.score < kRepAltMin || e.score <= lo - kRepAltDrop) continue;
     const RepeatOut::Alt c = {e.score, e.strand, e.lo, e.B};
-    auto before = [](const RepeatOut::Alt& x, const RepeatOut::Alt& y) {
-      return x.score != y.score ? x.score > y.score : x.strand != y.strand ? x.strand < y.strand : x.lo < y.lo;
+    auto before = [&](const RepeatOut::Alt& x, const RepeatOut::Alt& y) {
+      if (x.score != y.score) return x.score > y.score;
+      const uint64_t kx = tie_key(ix, seed, x.strand, x.lo), ky = tie_key(ix, seed, y.strand, y.lo);
+      return kx != ky ? kx < ky : x.strand != y.strand ? x.strand < y.strand : x.lo < y.lo;
     };
     int k = 0;
     while (k < out.n_alt && !(out.alt[k].strand == c.strand && std::llabs(out.alt[k].lo - c.lo) < L)) ++k;

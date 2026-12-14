@@ -152,6 +152,18 @@ Index Index::build(const Reference& ref, int q, int s, int threads) {
   return ix;
 }
 
+uint64_t Reference::unplaced_start() const {
+  auto unplaced = [](const std::string& n) {
+    auto has = [&](const char* s) { return n.find(s) != std::string::npos; };
+    auto starts = [&](const char* s) { return n.rfind(s, 0) == 0; };
+    return starts("chrUn") || has("_random") || has("_alt") || has("_fix") || has("decoy") || starts("GL0") ||
+           starts("KI270") || starts("HLA-") || n == "hs37d5" || n == "chrEBV" || n == "NC_007605";
+  };
+  size_t c = names.size();
+  while (c > 0 && unplaced(names[c - 1])) --c;
+  return c > 0 && c < names.size() ? offsets[c] : 0;
+}
+
 IndexView Index::view(const Reference& ref) const {
   IndexView v;
   v.ref = ref.seq.data();
@@ -167,6 +179,7 @@ IndexView Index::view(const Reference& ref) const {
   v.keys8 = keys8.size() ? keys8.data() : nullptr;
   v.ref_key_bits = ref_key_bits;
   if (ref_key_bits) v.keys = nullptr;
+  v.unplaced = ref.unplaced_start();
   return v;
 }
 
