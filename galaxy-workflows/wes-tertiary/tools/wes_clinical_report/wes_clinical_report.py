@@ -44,7 +44,7 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.40.0"
+VERSION = "0.41.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3244,6 +3244,52 @@ BLOODGROUP_MAIN = (("ABO", "ABO"), ("RHD", "RhD"), ("RHCE", "Rh C/c, E/e"), ("KE
                    ("JK", "Kidd"), ("GYPB", "MNS (S/s)"), ("GYPA", "MNS (M/N)"))
 
 
+def traits_section(R, tr):
+    """Biological traits and age-related changes of the blood (wes_traits), in section 8."""
+    R.h("<h3>Biological traits</h3>")
+    if not tr:
+        R.h("<p class='none'>Not analysed: no trait summary given (wes_traits on the aligned reads).</p>")
+        return
+    R.h(f"<p class='small'>wes_traits {esc(tr.get('version', ''))}: {tr['sites_read']} of {tr['sites']} variants read. Only "
+        "traits that one or a few variants largely decide; normal variation, not a medical finding. The evidence is for the step from "
+        "genotype to trait, mostly studied in people of European or East Asian origin.</p>"
+        "<table><thead><tr><th>Trait</th><th>Result</th><th>What it means</th><th>Evidence</th><th>Genotypes</th><th>Source</th></tr></thead><tbody>")
+    for t in tr["traits"]:
+        seen = [s for s in t["sites"] if s["genotype"]]
+        shown = [s for s in seen if len(t["sites"]) <= 3 or s["genotype"].split("/")[0] != s["genotype"].split("/")[1]
+                 or s["reads"][1] > s["reads"][0]]
+        gt = "; ".join(f"{s['gene']} {s['change']} ({s['rs']}) {s['genotype']}" for s in shown) or f"{len(seen)} sites without a variant"
+        if len(seen) < len(t["sites"]):
+            gt += f"; {len(t['sites']) - len(seen)} not read"
+        R.h("<tr>" + "".join(f"<td>{esc(x)}</td>" for x in (t["trait"], t["result"], t["meaning"], t["evidence"], gt, t["source"])) + "</tr>")
+        if t["evidence"] and t["result"] not in ("not readable", "not predicted"):
+            R.rows.append(("trait", None, (t["trait"], t["result"], f"{t['evidence']}: {t['meaning']}".rstrip(": "))))
+    R.h("</tbody></table>")
+    age = tr.get("age") or {}
+    R.h(f"<p><b>Age:</b> {esc(AGE_TEXT)}</p><ul>")
+    for f in age.get("findings", []):
+        R.h(f"<li>{esc(f)}</li>")
+        R.rows.append(("age_change", None, ("chromosome Y" if "chromosome Y" in f else "clonal haematopoiesis", f, "")))
+    R.h(f"<li>{esc(age_negative(age))}</li></ul>" if not age.get("findings") else "</ul>")
+
+
+AGE_TEXT = ("cannot be determined from an exome. The tests that estimate age in years read DNA methylation, which this test does not "
+            "measure. Two changes that blood gathers with age are checked instead.")
+
+
+def age_negative(age):
+    y, seen = age.get("y_loss"), age.get("assessed") or []
+    parts = []
+    if y is False:
+        parts.append(f"no loss of chromosome Y (depth {100 * age['y_ratio']:.0f}% of the laboratory's other men; a loss in 20% of the "
+                     "cells or more is seen)")
+    if "clonal haematopoiesis genes" in seen:
+        parts.append("no acquired single-base variant in the genes of age-related clonal haematopoiesis (small clones, insertions "
+                     "and deletions, and most of them at low read depth, are not seen)")
+    return ("Result: " + " and ".join(parts) + ". Many older people show no such change, so this does not mean a young age.") if parts else \
+        "Neither could be checked in this run."
+
+
 def bloodgroup_section(R, bg):
     """Red-cell blood groups predicted from the reads (wes_bloodgroup), in section 8. True when typed."""
     R.h("<h3>Blood groups</h3>")
@@ -4540,7 +4586,7 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "cnv_uncertain_significance", "cnv_likely_benign", "cnv_benign", "upd", "mosaic_candidate", "mito_pathogenic", "mito_candidate",
               "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
-              "kir_genotype", "blood_group", "haplogroup", "ancestry", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
+              "kir_genotype", "blood_group", "haplogroup", "ancestry", "trait", "age_change", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
               "sample_relative", "repeat_expansion", "repeat_possible", "smn_absent", "smn_carrier",
               "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number", "paralog_affected",
               "paralog_carrier", "paralog_screen", "pms2_variant", "pms2_exon_loss", "pms2_screen",
@@ -5086,6 +5132,22 @@ def plain_sections(R, F):
     if s:
         out.append(("Immune genes and ancestral lines", s))
 
+    # -------------------------------------------------------------- traits and age
+    if F.get("traits"):
+        s = []
+        for i, _v, note in by["trait"]:
+            ev, _, meaning = note[2].partition(": ")
+            s.append(Stmt(f"{note[0]}: {note[1]}" + (f". {meaning[0].upper()}{meaning[1:]}" if meaning else "") + ".", ev, "", [i]))
+        unread = [t["trait"] for t in F["traits"]["traits"] if t["result"] == "not readable"]
+        if unread:
+            s.append(Stmt("Not readable, too few reads: " + "; ".join(unread) + "."))
+        age = F["traits"].get("age") or {}
+        s.append(Stmt(f"Age: {AGE_TEXT}" + ("" if by["age_change"] else " " + age_negative(age))))
+        for i, _v, note in by["age_change"]:
+            s.append(Stmt(f"Age-related change in the blood: {note[1]}. This makes a higher age likelier but does not prove it.",
+                          "low", "a blood test for clonal haematopoiesis, if it matters" if "clonal" in note[0] else "", [i]))
+        out.append(("Biological traits and age", s))
+
     # -------------------------------------------------------------- what was not seen
     s = []
     if F.get("not_given"):
@@ -5181,6 +5243,7 @@ def build(args):
     kir = load_hla(args.kir)
     bloodgroup = load_hla(args.bloodgroup)
     ancestry = load_hla(args.ancestry)
+    traits = load_hla(args.traits)
     load_runs(args.gnomad_coverage, variants, "coverage")
     PEXT_MAX.clear()
     load_runs(args.pext, variants, "pext")
@@ -6320,6 +6383,7 @@ def build(args):
             R.rows.append(("clinvar_association", v, ""))
     kir_section(R, kir)
     bloodgroup_section(R, bloodgroup)
+    traits_section(R, traits)
 
     # ROH
     R.h("<h2>9. Runs of homozygosity and uniparental disomy</h2>")
@@ -6870,14 +6934,15 @@ def build(args):
         low_rel = sorted(g for g in rel if g in gene_cov and gene_cov[g][0] and gene_cov[g][1] / gene_cov[g][0] < 0.95)
     not_given = [what for given, what in (
         (args.cnv_calls, "copy-number changes"), (mito_rows or mito_sum, "mitochondrial DNA"), (hla, "HLA types"),
-        (kir, "KIR genes"), (bloodgroup, "blood groups"), (ancestry, "genetic ancestry group"), (args.mosaic_tsv, "mosaic variants"), (args.roh, "runs of homozygosity"),
+        (kir, "KIR genes"), (bloodgroup, "blood groups"), (ancestry, "genetic ancestry group"), (traits, "biological traits"),
+        (args.mosaic_tsv, "mosaic variants"), (args.roh, "runs of homozygosity"),
         (trio, "parents' samples (inheritance and new variants)"), (args.pharmcat, "PharmCAT star alleles")) if not given]
     trio_txt = ""
     if trio:
         trio_txt = (f"Parents' data given: {' and '.join(trio.present())}"
                     + ("; the parents' genotypes do NOT fit the child's (sample mix-up or non-parentage), so "
                        "inheritance statements are unreliable" if not trio.parentage_ok else "") + ".")
-    F = {"sample": sample, "sex": sex, "cnv_sex": cnv_sex if args.cnv_calls else "", "qc": qc, "warnings": warn,
+    F = {"sample": sample, "traits": traits, "sex": sex, "cnv_sex": cnv_sex if args.cnv_calls else "", "qc": qc, "warnings": warn,
          "hpo": [f"{t} {hpo_names.get(t, '')}".strip() for t in sorted(hpo_terms)], "trio": trio_txt,
          "aneuploidy": [a + (f" ({aneu_name(a)})" if aneu_name(a) else "") for a in cnv_aneu] if args.cnv_calls else [],
          "sf_genes": len(ACMG_SF), "sf_low": [g for g in low_rel if g in ACMG_SF],
@@ -7052,6 +7117,7 @@ def main(argv=None):
     ap.add_argument("--yhaplo", help="wes_yhaplo summary (JSON): Y-chromosome haplogroup")
     ap.add_argument("--kir", help="wes_kir summary (JSON): KIR gene content, genotype, B content, HLA ligands")
     ap.add_argument("--bloodgroup", help="wes_bloodgroup summary (JSON): ABO, RhD and the other blood groups")
+    ap.add_argument("--traits", help="wes_traits summary (JSON): biological traits and age-related blood changes")
     ap.add_argument("--ancestry", help="wes_ancestry summary (JSON): closest gnomAD genetic ancestry group and shares")
     ap.add_argument("--literature-variants", help="PubTator3 variant table (data/build_pubtator.py): articles per "
                                                   "variant (rsID, gene:HGVS)")

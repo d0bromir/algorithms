@@ -530,6 +530,8 @@ outputs:
     outputSource: blood_groups/summary
   bloodgroup_systems:
     outputSource: blood_groups/systems
+  traits_summary:
+    outputSource: biological_traits/summary
   ancestry_summary:
     outputSource: genetic_ancestry/summary
   cyp2d6_summary:
@@ -1067,6 +1069,22 @@ steps:
       summary: {rename: "Blood groups"}
       systems: {rename: "Blood group systems"}
 
+  biological_traits:
+    doc: >-
+      Biological traits that one or a few variants decide (eye and hair colour, lactose, alcohol, taste, smell ...), and
+      the changes blood gathers with age (loss of chromosome Y, clonal haematopoiesis); local tool tools/wes_traits.
+    tool_id: wes_traits
+    tool_version: 0.1.0+galaxy0
+    position: {left: 1600, top: 2800}
+    in:
+      bam: mark_duplicates/outFile
+      reference: "Reference genome (FASTA)"
+      cnv: cnv_calling/summary
+      mosaic: mosaic_scan/calls
+    out:
+      summary: {rename: "Biological traits"}
+      table: {rename: "Biological traits (table)"}
+
   genetic_ancestry:
     doc: >-
       Genetic similarity to the eight gnomAD v4.1 genetic ancestry groups from the reads at common coding SNVs
@@ -1265,6 +1283,7 @@ steps:
       "KIR genes (wes_kir summary)": kir_typing/summary
       "Blood groups (wes_bloodgroup summary)": blood_groups/summary
       "Genetic ancestry (wes_ancestry summary)": genetic_ancestry/summary
+      "Biological traits (wes_traits summary)": biological_traits/summary
       "CYP2D6 copy number (wes_cyp2d6 JSON)": cyp2d6_copies/summary
       "SMN1/SMN2 copy number (wes_smn JSON)": smn_copies/summary
       "Alpha-globin genes (wes_hba JSON)": hba_copies/summary

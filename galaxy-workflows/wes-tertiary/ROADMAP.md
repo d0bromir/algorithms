@@ -49,6 +49,7 @@ an analysis (and [`COMPONENTS.md`](COMPONENTS.md) with it). Agreed 2026-11-28.
 | 28 | Ancestry-aware interpretation | The person's own ancestry group's gnomAD frequency and carrier frequency in the frequency filter, the couple risk and the pharmacogenomic notes (e.g. CYP3A5, G6PD) where item 27 is confident, the overall and maximum-group values kept beside it | ClinVar benchmark (tuning and held-out halves) with and without it: pathogenic variants not lost, benign variants removed; the couple residual risks against the current upper bound | planned |
 | 29 | A sequencing run from its FASTQ files (`run_fastq.py`) and the masked reference | One report per person from the FASTQ files on the laboratory's disk (linked, not copied), one sample at a time within the free disk space; the genes the unmasked reference lost (CBS, CRYAA, U2AF1, SHOX, CRLF2 ...) | The same libraries' DRAGEN BAMs: depth per target, findings per category | done (0.45) for L10 and L12; the other 10 exomes of run 261008 wait for disk space |
 | 30 | Laboratory references from FASTQ runs | CNV panel, kit references, artefact list and mosaic panel of normals from the laboratory's exomes as this workflow aligns and calls them: with the DRAGEN-based ones L12 gets 247 low-confidence CNVs instead of 21 | Leave-one-out on the 12 exomes: findings against the DRAGEN-based reports | planned, needs the 10 exomes of item 29 |
+| 31 | Biological traits (`wes_traits`) | What an exome can say about the person beyond disease: eye and hair colour, sun sensitivity, lactose, alcohol, taste, smell, earwax, muscle fibre protein, secretor status, CCR5, each with its evidence; age: no number (that needs DNA methylation), only the changes blood gathers with age (loss of chromosome Y, clonal haematopoiesis) | Genotypes against GIAB and DRAGEN, direction of the rules in the 1000 Genomes populations, simulated Y loss; the 12 laboratory exomes; time and memory. The traits themselves need people whose traits are known | done (0.46): 88 of 88 and 290 of 290 genotypes equal; Y loss from 20 % of the cells; README sections 4z and 7 |
 
 Not planned: polygenic risk scores (an exome lacks the genome-wide variants they need), OMIM and HGMD (licences),
 MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration).
@@ -57,7 +58,8 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.45 | Genetic ancestry (`wes_ancestry`); masked reference and `run_fastq.py` for runs from FASTQ files | (this PR) |
+| 0.46 | Biological traits and age-related blood changes (`wes_traits`) | (this PR) |
+| 0.45 | Genetic ancestry (`wes_ancestry`); masked reference and `run_fastq.py` for runs from FASTQ files | #127 |
 | 0.44 | Rh C/c from read depth (`wes_bloodgroup` 0.2.0) | #126 |
 | 0.43 | Blood groups (`wes_bloodgroup`) | #125 |
 | 0.42 | Confirmation primers (`wes_primers`) | #124 |

@@ -227,6 +227,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **Mosaic calls and summary (wes_mosaic)** (VCF workflow, optional) | The *Mosaic calls* (TSV) and *Mosaic summary* (JSON) of `wes_mosaic` (the FASTQ workflow connects them) | The report's mosaic section. |
 | **Blood groups (wes_bloodgroup summary)** (VCF workflow, optional) | The *Blood groups* summary of `wes_bloodgroup` on the sample's reads (the FASTQ workflow connects it) | ABO, RhD, Rh C/c and E/e, Kell, Duffy, Kidd and S/s with transfusion and pregnancy notes in the report (section 4x). |
 | **Genetic ancestry (wes_ancestry summary)** (VCF workflow, optional) | The *Genetic ancestry* summary of `wes_ancestry` on the sample's reads (the FASTQ workflow passes it by itself) | Section 4y. |
+| **Biological traits (wes_traits summary)** (VCF workflow, optional) | The *Biological traits* summary of `wes_traits` on the sample's reads (the FASTQ workflow passes it by itself) | Section 4z. |
 | **KIR genes (wes_kir summary)** (VCF workflow, optional) | The *KIR summary* of `wes_kir` on the sample's reads (the FASTQ workflow connects it) | KIR genes, A/B genotype, B content and KIR-HLA ligand pairs in the report. |
 | **HLA types (wes_hla summary)**, **HLA outside calls (PharmCAT TSV)** (VCF workflow, optional) | The *HLA summary* and *HLA outside calls (PharmCAT)* of `wes_hla` on the sample's reads (the FASTQ workflow connects them) | HLA alleles and associations in the report; HLA-A/B drug recommendations in PharmCAT. |
 
@@ -475,6 +476,7 @@ DRAGEN's QUAL is not on FreeBayes' scale. Validation on run 261008: section 7, *
 | `cyp2d6_summary`, `cyp2d6_sites` | ✔ | | **CYP2D6 copy number**: deletion (*5), duplications, *68 hybrid (section 4j) |
 | `bloodgroup_summary`, `bloodgroup_systems` | ✔ | | **Blood groups**: ABO, RhD (with the RHD gene deletion), Rh C/c (from read depth) and E/e, Kell, Duffy, Kidd, S/s and the other ISBT systems predicted from the reads, with transfusion and pregnancy notes (section 4x) |
 | `ancestry_summary` | ✔ | | **Genetic ancestry**: closest gnomAD v4.1 group and the shares of the eight groups (section 4y) |
+| `traits_summary` | ✔ | | **Biological traits** and the changes blood gathers with age (section 4z) |
 | `kir_genes`, `kir_summary` | ✔ | | **KIR genes**: presence, alleles (three digits), A/B genotype, centromeric/telomeric motifs, B-content group, KIR-HLA ligand pairs (section 4e) |
 | `yhaplo_summary`, `yhaplo_lineage` | ✔ | | **Y-chromosome haplogroup** (Yleaf: YFull and ISOGG names, markers, QC) and the derived nodes from the root (section 4d) |
 | `cnv_calls`, `cnv_targets`, `cnv_summary` | ✔ | | Copy-number calls (deletions, duplications with genes, confidence), per-target ratios (for plots and as a parent's input) and a JSON summary (noise, chromosome dosage, sex chromosomes) |
@@ -511,6 +513,7 @@ laboratory.
 | Gene panels (with the *PanelApp snapshot*) | The applied panels (version, signed-off version, green/amber/red gene counts) and how many of their green genes reach 95 % of coding bases at 20× (the genes below listed); the findings in panel genes; every variant marked *panel: green / amber / red* or *not in panel*, and a `panel` column in the findings TSV; with *restrict*, diagnostic, candidate and de novo findings only in green or amber panel genes (the genes left out are named; secondary findings, carrier status and PGx are not restricted); with HPO terms, suggested panels (section 4f) |
 | Blood groups (with the *Blood groups* summary of `wes_bloodgroup`), in section 8 | ABO, RhD (RHD copies), Rh C/c and E/e, Kell, Duffy, Kidd and S/s with their alleles and notes, the clinical notes (RhD negative or variant, c negative, K positive, Duffy-null, Kidd-null), the other systems with a null or weak allele; one statement in the plain-language summary |
 | Genetic ancestry (with the summary of `wes_ancestry`), in section 1 | Closest gnomAD group, shares with standard errors; similarity to reference groups, not ethnicity |
+| Biological traits (with the summary of `wes_traits`), in section 8 | Thirteen traits with the result, its meaning, the evidence, genotypes and source; age: not determinable, with the age-related blood changes found or not |
 | KIR (with the *KIR summary* of `wes_kir`), in section 8 | The KIR genes present and absent, alleles at three digits, the A/B genotype, centromeric/telomeric motifs and the B-content group (Cooley et al. 2010: Best / Better / Neutral, for unrelated-donor selection in acute myeloid leukaemia), and the KIR-HLA ligand pairs (KIR2DL1-C2, KIR2DL2/3-C1, KIR3DL1-Bw4, KIR2DS1-C2, KIR3DS1-Bw4-80I) with the ligand groups that `wes_hla` 0.2 reads from each HLA-A/B/C allele's exon 2 |
 | Changes since the previous report | With the findings TSV of an earlier report of the same sample (*Previous report: findings (TSV)*): the results that are **new**, **changed** or **no longer reported**, matched by variant, by gene for gene-level results (pharmacogenomics, APOE) and by ≥ 50 % reciprocal overlap for CNVs and UPD. Each change shows what both reports said and the evidence that differs: category, ClinVar classification and review status, automated ACMG class, genotype, gnomAD frequency, QC flags, or a variant no longer called. Results and findings to review (diagnostic, secondary findings, de novo, UPD, pathogenic CNVs; candidates, carrier status, pharmacogenomics) come first, other listed variants after. The TSV records the report version and the HPO, GenCC, ClinGen and SnpEff releases (`report_meta` rows), shown beside the previous report's. A **same-person check**: if < 65 % of the previous report's listed variants have the same genotype in the current calls, the section warns that the previous report is probably of another sample |
 | Coverage | Per-gene coding coverage at 10/20×; clinically relevant genes below 95 % at 20× are listed, because a negative result there is not reliable |
@@ -1331,6 +1334,48 @@ summary as an optional input; `run_dragen.py` runs it on the DRAGEN BAMs).
 
 This is genetic similarity to reference groups, not ethnicity or nationality. It is shown, not yet used: the frequency
 filter keeps the highest group frequency. Validation in section 7.
+
+## 4z. Biological traits, and what an exome can say about age
+
+Since release 0.46 the FASTQ workflow runs `wes_traits` on the aligned reads; the report shows the result in section 8
+and in the plain-language summary (the VCF workflow takes the summary as an optional input; `run_dragen.py` runs it on
+the DRAGEN BAMs). It reads 26 variants by position from the reads and applies fixed published rules. Only traits that one
+or a few variants largely decide, and whose variant the exome covers, are included:
+
+| Trait | Gene (variant) | Evidence for genotype to trait | Source |
+|---|---|---|---|
+| Eye colour (brown / between / light) | HERC2-OCA2 (rs12913832) | high for light, moderate for brown, low for between | Sturm 2008; Eiberg 2008 |
+| Red hair, sun sensitivity | MC1R (8 strong variants) | high when none, moderate otherwise | Morgan 2018 |
+| Light skin (no other shade is predicted) | SLC24A5, SLC45A2 | moderate | Lamason 2005; Graf 2005 |
+| Thick, straight hair | EDAR p.Val370Ala | moderate | Fujimoto 2008 |
+| Earwax type, body odour | ABCC11 p.Gly180Arg | high | Yoshiura 2006 |
+| Lactose digestion | MCM6/LCT (3 variants) | high when present, moderate when absent | Enattah 2002; Tishkoff 2007 |
+| Alcohol flush, alcohol breakdown | ALDH2, ADH1B | high | Brooks 2009; Edenberg 2007 |
+| Bitter taste (PTC, PROP) | TAS2R38 p.Ala49Pro | moderate | Kim 2003 |
+| Smell of violets (beta-ionone) | OR5A1 p.Asp183Asn | high | Jaeger 2013 |
+| Smell of androstenone | OR7D4 (2 variants) | low | Keller 2007 |
+| Alpha-actinin-3 in fast muscle | ACTN3 p.Arg577Ter | high (no advice on sport) | North 1999 |
+| Secretor status, norovirus | FUT2 (2 variants) | high, moderate for the East Asian variant | Kelly 1995; Lindesmith 2003 |
+| HIV entry | CCR5-delta32 | high | Samson 1996; Liu 1996 |
+
+A site with fewer than 10 reads is *not readable*, and no result is guessed from the other sites. The CCR5 deletion is
+counted from the reads' sequence, because aligners clip most reads that carry it.
+
+**Age.** An exome cannot give an age in years: the tests that do (error of a few years) read DNA methylation, which exome
+sequencing does not measure. The report says so and shows two changes that blood gathers with age, when they are there:
+
+- **Loss of chromosome Y** in part of a man's blood cells, from the chromosome Y depth of `wes_cnv` (below 85 % of the
+  laboratory's other men). In the UK Biobank 2.5 % of men have it at 40 and 44 % at 70.
+- **Mosaic variants in the genes of clonal haematopoiesis** (DNMT3A, TET2, ASXL1, ... ; unflagged `wes_mosaic` calls, so
+  single-base changes only; small clones and those of a sample with few reads are missed).
+  Rare before 40, in about 10 % of people over 70 (Jaiswal 2014).
+
+Either makes a higher age likelier; many older people have neither, so their absence does not mean a young age.
+
+**Not included**: height, weight, baldness outside the AR gene, abilities and character (thousands of variants, or no
+reliable link), and traits whose variant this exome does not cover (asparagus smell, cilantro taste, photic sneeze). The IrisPlex / HIrisPlex-S colour models
+are not used: their terms do not allow copying them into another tool, and several of their variants are not covered.
+Validation in section 7.
 
 ## 5. Filters and how to change them
 
@@ -3804,6 +3849,31 @@ origins can still reach 50 % for one of them: the shares are always shown, and t
 **The 12 laboratory exomes** (DRAGEN BAMs, in Galaxy): all assessed, all in the four related groups (11 closest to the
 non-Finnish European, 1 to the Ashkenazi group at 33 % against 32 %, the reason for the cautious wording). The reports
 changed only in the ancestry line and the version and input lines. 24-319 s per exome in Galaxy (12 at once); peak 0.54 GB (measured on all 65,921 sites).
+
+### Biological traits (wes_traits 0.1.0, release 0.46)
+
+**What could be checked**: the genotypes, the direction of the rules and the detection of Y loss. **What could not**: the
+traits themselves. No eye colour, age or other trait of the sequenced people is known, so the share of people for whom
+each statement is true comes from the cited studies, not from our own measurement.
+
+| Check | Data | Result | Time, memory |
+|---|---|---|---|
+| Genotypes against the GIAB benchmark v4.2.1 | HG001, HG003, HG004, HG006 exomes (IDT) | 88 of 88 equal, 25 of them not homozygous reference; 16 not read (the eye-colour and lactase sites are outside that kit) | 1.2 s, 0.48 GB per exome |
+| Genotypes against DRAGEN's calls | the 12 laboratory exomes (Twist) | 290 of 290 equal, 76 of them not homozygous reference; 22 not read, all in L10 (very low depth) | 5.5-6.4 s each, 12 at once |
+| Direction of the rules | 1000 Genomes 30x genotypes, 18 populations | as published: light eyes 83 % in Finns and 0 % in East Asia and nearly all of Africa, dry earwax 94 % in Beijing and 0 % in Africa, lactase persistence 93 % in north-western Europeans and 17 % in Tuscany, ALDH2 flush 25-45 % in East Asia only, CCR5-delta32 only with European ancestry | < 1 min |
+| Loss of chromosome Y | the 6 laboratory men, Y reads thinned (20 times each) | no loss: ratio 0.94-1.03, 0 of 6 flagged; 10 % of cells: 19 of 120 flagged; 15 %: 41 of 120; 20 % or more: 120 of 120 | from the `wes_cnv` summary |
+
+**Changed after seeing these results**: (1) the CCR5 deletion is counted from the reads' sequence; the pileup had missed
+the one carrier (8 reads of 89 instead of 37 of 76). (2) Skin colour: people with neither European variant were first called
+"darker", which the population table showed to be wrong for East Asia (over 90 % of people); now "not predicted".
+(3) An unread deciding site can no longer give a result through its partner site (found by a unit test). The 85 % cut-off
+for Y loss was set from the same six men whose thinned reads test it, so the 0 of 6 is not an independent false-positive rate.
+
+**The 12 laboratory exomes** (DRAGEN BAMs, in Galaxy): 26 of 26 sites read in 11; 4 of 26 in L10. None of the six men shows
+loss of chromosome Y (ratio 0.94-1.03) and no unflagged mosaic call lies in a clonal haematopoiesis gene. No earlier
+finding changed: the new rows are the traits and the version and input lines. 1.2-4.8 s for the tool, 15-19 s per Galaxy
+job; 0.48 GB peak, measured on a GIAB exome. The new step of the FASTQ workflow was imported without
+upgrade messages but not yet run from FASTQ files in this release (disk space).
 
 ## 8. Scope and limitations
 
