@@ -3921,7 +3921,7 @@ compared, the same alleles on both sides; a gene counts once per person.
 allele's highest group, so it fitted no real group, and gnomAD's `grpmax` leaves out the Ashkenazi and Finnish groups (*HEXA*
 1 in 86 instead of 1 in 29). It is now the highest of the group rates; 292 genes instead of 414 reach 1/200. Earlier couple
 screens used the former maximum. Genes whose usual carrier alleles are not in the data got misleadingly low
-figures (*SMN1*, *GBA1*); 48 genes are now marked and get none.
+figures (*SMN1*, *GBA1*); 52 genes are now marked and get none.
 
 **Twelve laboratory exomes** (run 261008): all reports re-run in Galaxy; apart from the version and settings rows and the
 new `ancestry_groups` row, no finding changed. Eleven of the twelve have a mixed or unsure ancestry call, so the highest of several groups is used.
