@@ -60,7 +60,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 | Release | Item | Pull request |
 |---|---|---|
 | 0.47 | Ancestry-aware carrier risks (carrier frequency per gnomAD group; couple screen 0.3.0, report 0.42.0) | #131 |
-| 0.48 | Changes read together: same codon, frame-restoring indels (report 0.43.0) | (this PR) |
+| 0.48 | Changes read together: same codon, frame-restoring indels (report 0.43.0) | #132 |
 | 0.46 | Biological traits and age-related blood changes (`wes_traits`) | #129 |
 | 0.45 | Genetic ancestry (`wes_ancestry`); masked reference and `run_fastq.py` for runs from FASTQ files | #127 |
 | 0.44 | Rh C/c from read depth (`wes_bloodgroup` 0.2.0) | #126 |
