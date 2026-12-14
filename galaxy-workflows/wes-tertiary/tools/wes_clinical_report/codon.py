@@ -57,8 +57,9 @@ def find_groups(members):
     out = [("codon", sorted(g, key=lambda m: m.pos)) for g in cod.values() if len({m.pos for m in g}) > 1]
     for g in shifts.values():
         g.sort(key=lambda m: m.pos)
-        for a, b in zip(g, g[1:]):
-            if 0 < b.pos - a.pos <= MAX_INDEL_GAP and (len(a.alt) - len(a.ref) + len(b.alt) - len(b.ref)) % 3 == 0:
+        nxt = {p: q for p, q in zip(sorted({m.pos for m in g}), sorted({m.pos for m in g})[1:])}
+        for a, b in ((a, b) for a in g for b in g if b.pos == nxt.get(a.pos)):  # the next site may have two alleles
+            if b.pos - a.pos <= MAX_INDEL_GAP and (len(a.alt) - len(a.ref) + len(b.alt) - len(b.ref)) % 3 == 0:
                 out.append(("frame", [a, b]))
     return out
 
@@ -66,6 +67,10 @@ def find_groups(members):
 def cis_sets(members, hom, pair):
     """The variants of a group that lie on one chromosome copy -> [(members, 'hom'|'het')].
     hom(member) -> bool; pair(a, b) -> 'cis' | 'trans' | anything else (unknown). A homozygous variant is on both copies."""
+    phase = pair
+
+    def pair(a, b):
+        return "trans" if a.pos == b.pos else phase(a, b)  # two alleles of one site are on different copies
     if all(hom(m) for m in members):
         return [(list(members), "hom")]
     het = [m for m in members if not hom(m)]
@@ -117,7 +122,7 @@ def combine(kind, ms, fetch, strand=None):
         for m in ms:
             q = _apply(ref, lo, [m])
             p = _snpeff_aa(m.hgvs_p)
-            if q is None or p is None or (tr(ref), tr(q)) != (p[0], p[2]):
+            if q is None or p is None or _apply(ref, lo, ms) is None or (tr(ref), tr(q)) != (p[0], p[2]):
                 return None
             alone.append(tr(q))
         n, a, b = _snpeff_aa(ms[0].hgvs_p)[1], tr(ref), tr(_apply(ref, lo, ms))

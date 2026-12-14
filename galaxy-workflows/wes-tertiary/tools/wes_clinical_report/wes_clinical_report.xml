@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.42.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.43.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -592,6 +592,7 @@ Sections:
 Gene-disease cells also show GenCC disputed/refuted assertions, ClinGen dosage sensitivity, and (from the HPO
 disease annotations) age of onset, clinical course and inheritance. Two heterozygous variants in a recessive gene
 are phased from the reads when a BAM is given: variants in cis are one allele (carrier, not affected).
+Two changes of one codon, or two indels that restore the reading frame, on the same chromosome copy are read together.
 
 With the parents' calls (and optionally their BAMs) the report becomes a trio analysis: de novo variants (PS2/PM6
 by the ClinGen SVI points, withheld if the parentage check fails), the parental origin of every finding, compound

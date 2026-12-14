@@ -65,6 +65,8 @@ def test_cis_sets():
     assert C.cis_sets([a, b], hom(a), None) == [([a, b], "het")], "a homozygous variant is on both copies"
     assert C.cis_sets([a, b], hom(), lambda x, y: "trans") == []
     assert C.cis_sets([a, b], hom(), lambda x, y: "unclear") == []
+    d = mem(22, "A")
+    assert C.cis_sets([a, d, b], hom(), lambda x, y: "cis") == [([a, b], "het")], "two alleles of one site: never together"
     ph = lambda x, y: "cis" if {x, y} == {a, b} else "trans"
     assert C.cis_sets([a, b, c], hom(), ph) == [([a, b], "het")]
 
@@ -82,6 +84,8 @@ def test_frame_restored():
     r = C.combine(kind, grp, fetch(GEN))
     assert kind == "frame" and r["result"] == "frame restored", r
     assert C.find_groups([d, indel(21, "T", "TCC", "p.Leu8fs")]) == [], "net change of one base"
+    two = indel(21, "T", "TCGAT", "p.Leu8fs")
+    assert len(C.find_groups([d, i, two])) == 2, "both alleles of the next site are tried"
 
 
 def report_variants(*specs):
@@ -101,7 +105,7 @@ def report_variants(*specs):
     return R, out
 
 
-def run(R, vs, phase, monkeypatch):
+def run(R, vs, phase, monkeypatch, together=20):
     def samtools(args):
         o = ""
         for q in args[2:]:
@@ -110,6 +114,7 @@ def run(R, vs, phase, monkeypatch):
         return o
     monkeypatch.setattr(R, "run_samtools", samtools)
     monkeypatch.setattr(R, "phase_pair", lambda *a: (phase, 9, 0))
+    monkeypatch.setattr(R, "joint_reads", lambda *a: together)
     return R.read_together(vs, "ref.fa", "", "x.bam", "")
 
 
@@ -119,17 +124,32 @@ def test_report_uses_the_combined_change(monkeypatch):
     rows, n = run(R, vs, "cis", monkeypatch)
     assert n == {"stop avoided": 1} and not R.is_lof(vs[0]) and {v.hgvs_p for v in vs} == {"p.Gln3Tyr"}
     assert vs[0].am is None and "alone p.Gln3*" in vs[0].joint
+    assert R.combined(vs[0], vs[1]) and R.combined(vs[1], vs[0]) and not R.combined(vs[0], vs[0])
     R, vs = report_variants((22, "T", "het", 99), (23, "A", "het", 99))
     run(R, vs, "cis", monkeypatch)
     assert all(R.is_lof(v) and v.hgvs_p == "p.Leu8*" for v in vs), "a stop neither makes alone"
 
 
 def test_report_leaves_undecided_groups_alone(monkeypatch):
-    for phase, q, word in (("trans", 99, "on different copies"), ("unclear", 99, "phase unclear"), ("cis", 12, "stop avoided")):
-        R, vs = report_variants((7, "T", "het", q), (9, "T", "het", 99))
-        _rows, n = run(R, vs, phase, monkeypatch)
+    for phase, reads, word in (("trans", 0, "on different copies"), ("unclear", 2, "phase unclear"), ("cis", 3, "stop avoided")):
+        R, vs = report_variants((7, "T", "het", 99), (9, "T", "het", 99))
+        _rows, n = run(R, vs, phase, monkeypatch, reads)
         assert n == {word: 1} and R.is_lof(vs[0]) and vs[0].am == 0.9, phase
-    assert "not applied" in vs[0].joint, "low quality: noted only"
+        assert not R.combined(vs[0])
+    assert "not applied" in vs[0].joint, "too few reads show both: noted only"
+    R, vs = report_variants((7, "T", "het", 12), (9, "T", "het", 99))
+    run(R, vs, "cis", monkeypatch)
+    assert not R.is_lof(vs[0]) and vs[1].joint_rank >= 2, "the reads decide, not QUAL; the lost missense evidence is remembered"
     R, vs = report_variants((7, "T", "hom", 99), (9, "T", "het", 99))
     run(R, vs, "unclear", monkeypatch)
     assert R.is_lof(vs[0]) and vs[1].hgvs_p == "p.Gln3Tyr", "the stop stays on the other copy"
+
+
+def test_split_homozygote_is_one_variant():
+    import wes_clinical_report as R
+    R, (a, b, c) = report_variants((7, "T", "het", 99), (7, "T", "het", 99), (9, "T", "het", 99))
+    a.gt, b.gt, c.gt, a.ab, b.ab = "1/0", "0/1", "0/1", .5, .5
+    out = R.merge_split_homozygotes([a, b, c])
+    assert out == [a, c] and (a.zyg, a.gt, a.ab) == ("hom", "1/1", 1.0)
+    a.gt = b.gt = "0/1"
+    assert len(R.merge_split_homozygotes([a, b, c])) == 3, "the same record twice says nothing about the other copy"

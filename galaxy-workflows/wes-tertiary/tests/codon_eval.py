@@ -5,7 +5,8 @@
         the same-codon groups and frame-restoring indel pairs of an exome, their phase from the reads, the combined change
   score OUT.tsv TRUTH.csq.vcf [BENCHMARK.bed]
         TRUTH.csq.vcf: the truth's phased calls, split (bcftools norm -m-any), annotated with
-        bcftools csq -p a -f REF -g Ensembl.gff3 (reads the haplotypes; independent of this repository)
+        bcftools csq -p a -f REF -g Ensembl.gff3 (reads the haplotypes; independent of this repository). Remove calls with an
+        unknown allele or ALT '*' first: bcftools 1.22 crashes on them
 """
 import bisect
 import collections
@@ -146,9 +147,9 @@ def score(tsv, truth, bed=None):
             n[kind, "result " + result] += 1
             if kind == "codon":
                 m = re.match(r"p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2}|\*|=)", hp)
-                want = re.findall(r"(\d+)([A-Z*]+)", x[5])
+                want = re.match(r"(\d+)[A-Z*]+(?:>\d+([A-Z*]+))?$", x[5]) if ">" in x[5] else re.match(r"(\d+)([A-Z*]+)$", x[5])
                 mine = m.group(2), three[m.group(1)] if m.group(3) == "=" else "*" if m.group(3) == "*" else three[m.group(3)]
-                ok = (want[-1][0], want[-1][1][0]) == mine
+                ok = (want.group(1), want.group(2)[0]) == mine  # csq numbers the new residue on the haplotype; compare the old
             else:
                 ok = ("frameshift" in x[0] or "stop" in x[0]) == (result == "still truncated")
             n[kind, "same protein change" if ok else "OTHER PROTEIN CHANGE"] += 1
