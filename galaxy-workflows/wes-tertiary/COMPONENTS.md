@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.45 (2026-12-12). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.46 (2026-12-14). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.45 (2026-12-12). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.46 | 2026-12-14 | Biological traits that a few variants decide, and the changes blood gathers with age (local tool `wes_traits`), report 0.41.0 | Section 8 and the plain-language summary |
 | release 0.45 | 2026-12-12 | Genetic ancestry: closest gnomAD v4.1 group and shares from the reads (local tool `wes_ancestry`), report 0.40.0; masked reference for the FASTQ workflow (`data/mask_reference.py`, `install.sh data`): the second copies of the pseudoautosomal regions and of GRCh38's false duplications as N, which gives back CBS, CRYAA, U2AF1, SHOX, CRLF2 and their neighbours; one command for a run from its FASTQ files (`run_fastq.py`) | Genetic ancestry; the FASTQ workflow's reference |
 | release 0.44 | 2026-12-09 | Rh C/c from read depth: the RHD-like share of the exon 2 reads of RHD and RHCE with the RHD copies gives the C alleles (`wes_bloodgroup` 0.2.0; a c-negative note for pregnancy); report 0.39.1 | Rh C/c from read depth |
 | release 0.43 | 2026-12-09 | Blood groups: ABO, RhD (the RHD gene deletion from read depth), Rh E/e, Kell, Duffy, Kidd, S/s and the other ISBT systems with exonic alleles predicted from the reads, with transfusion and pregnancy notes in the report and the plain-language summary (local tool `wes_bloodgroup`, ISBT allele tables from bloodAGENT; Rh C/c, M/N and P1/P2 named as not assessable); report 0.39.0; `run_dragen.py` runs it and collects the table | Blood groups |
@@ -115,7 +116,8 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_sv` | 0.1.0 | python 3.12 | this repository; data from gnomAD-SV v4.1 (CC0) and GIAB stratifications v3.6 (public domain) | 0.34 |
 | `wes_mei` | 0.1.0 | samtools 1.22, python 3.12 | this repository; data from Dfam 4.0 curated families (CC0) and gnomAD-SV v4.1 (CC0) | 0.36 |
 | `wes_bloodgroup` | 0.2.0 | samtools 1.22, bcftools 1.22, python 3.12 | this repository; ISBT allele tables from bloodAGENT (BSD-2-Clause, Kiel University) | 0.43 (0.2.0: 0.44) |
-| `wes_ancestry` | 0.1.0 | samtools 1.22, bcftools 1.22, python 3.12, numpy 2.2.6 | this repository; site table (2.1 MB, bundled) from the gnomAD v4.1 joint frequencies (CC0) by `data/build_ancestry_sites.py` |
+| `wes_ancestry` | 0.1.0 | samtools 1.22, bcftools 1.22, python 3.12, numpy 2.2.6 | this repository; site table (2.1 MB, bundled) from the gnomAD v4.1 joint frequencies (CC0) by `data/build_ancestry_sites.py` | 0.45 |
+| `wes_traits` | 0.1.0 | samtools 1.22, bcftools 1.22, python 3.12 | this repository; 26 variants and rules from the cited publications (README section 4z) | 0.46 |
 | `wes_primers` | 0.1.0 | primer3 2.6.1, bwa 0.7.19, samtools 1.22, bcftools 1.22, python 3.12 | this repository; Primer3: GPL-2.0; BWA: GPL-3.0; uses the server's cached BWA index of the reference (`bwa_mem_indexes`) | 0.42 |
 
 Tested on aarch64 (Ubuntu, Galaxy 26.2); every requirement also has a bioconda/conda-forge build for x86-64.

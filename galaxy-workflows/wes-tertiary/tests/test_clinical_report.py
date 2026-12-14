@@ -1002,6 +1002,38 @@ def test_bloodgroup_section():
     assert "[confidence: moderate" in " ".join(open(txt).read().split()).split("Blood group, predicted")[1][:600]
 
 
+def test_traits():
+    p = os.path.join(DATA, "traits_summary.json")
+    txt = os.path.join(tempfile.mkdtemp(), "s.txt")
+    rows, html = run_report(["--traits", p, "--summary-txt", txt])
+    sec = html.split("<h3>Biological traits</h3>")[1].split("<h2>")[0]
+    assert "blue or other light" in sec and "MC1R p.Arg151Cys (rs1805007) C/T" in sec
+    assert "FUT2 p.Ile140Phe (rs1047781) A/A; 1 not read" in sec, "an unread site is named"
+    tr = {r["gene"]: r for r in rows if r["category"] == "trait"}
+    assert len(tr) == 12 and "Secretor status" not in tr, "a trait that cannot be read is no finding"
+    assert tr["CCR5 (HIV entry)"]["genotype"] == "one working copy"
+    t = " ".join(open(txt).read().split())
+    assert "BIOLOGICAL TRAITS AND AGE" in t and "Eye colour: blue or other light" in t
+    assert "Not readable, too few reads: Secretor status." in t and "no acquired single-base variant" in t
+    assert "Age: cannot be determined from an exome." in t and "depth 98% of the laboratory's other men" in t
+    assert not [r for r in rows if r["category"] == "age_change"]
+    d = json.load(open(p))
+    d["age"] = {"age_in_years": None, "y_ratio": 0.6, "y_loss": True, "assessed": ["chromosome Y"],
+                "findings": ["loss of chromosome Y in part of the blood cells (about 40 %)", "mosaic DNMT3A variant 2:1 C>T"]}
+    q = os.path.join(tempfile.mkdtemp(), "t.json")
+    json.dump(d, open(q, "w"))
+    rows, html = run_report(["--traits", q, "--summary-txt", txt])
+    t = " ".join(open(txt).read().split())
+    assert len([r for r in rows if r["category"] == "age_change"]) == 2
+    assert "Age-related change in the blood: loss of chromosome Y" in t and "no loss of chromosome Y" not in t
+    meta = {r["gene"]: r["note"] for r in rows if r["category"] == "report_meta"}
+    assert "not stated" not in meta["plain_summary"], meta["plain_summary"]
+    d["age"] = {"age_in_years": None, "y_loss": "not applicable", "findings": [], "assessed": []}
+    json.dump(d, open(q, "w"))
+    _, html = run_report(["--traits", q])
+    assert "Neither could be checked in this run" in html
+
+
 def test_ancestry_line():
     rows, html = run_report(["--ancestry", os.path.join(DATA, "ancestry_summary.json")])
     li = html.split("Genetic ancestry group (closest gnomAD group): ")[1].split("</li>")[0]
@@ -1126,7 +1158,7 @@ def test_plain_summary():
     assert "CYP2C19 *2/*2: Poor metabolizer" in text and "a clinical HLA test before prescribing" in text
     assert "APOE genotype (Alzheimer disease risk) was determined but is not stated here" in text
     assert not re.search(r"e[234]/e[234]", sec + text), "APOE genotype withheld from the summary"
-    assert "Not analysed in this run (inputs not given): genetic ancestry group; runs of homozygosity" in text
+    assert "Not analysed in this run (inputs not given): genetic ancestry group; biological traits; runs of homozygosity" in text
     assert "haplogroup K1a1b1a" in text and "KIR immune-receptor genes: Bx" in text
     assert "Genes ranked most likely to explain the condition" in text and "1. GENEP (Gene P syndrome)" in text
     assert "CYP2C9 *1/*2 or *1/*35 (or 2 other possible diplotypes): Intermediate Metabolizer or Indeterminate" in text

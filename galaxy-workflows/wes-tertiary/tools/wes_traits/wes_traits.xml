@@ -1,0 +1,89 @@
+<tool id="wes_traits" name="Biological traits" version="0.1.0+galaxy0" profile="23.0">
+    <description>eye colour, lactose, taste and other simple traits, and age-related blood changes, from exome reads</description>
+    <requirements>
+        <requirement type="package" version="1.22">samtools</requirement>
+        <requirement type="package" version="1.22">bcftools</requirement>
+        <requirement type="package" version="3.12">python</requirement>
+    </requirements>
+    <version_command>python3 '$__tool_directory__/wes_traits.py' --version</version_command>
+    <command detect_errors="exit_code"><![CDATA[
+ln -s '$reference' reference.fa &&
+samtools faidx reference.fa &&
+ln -s '$bam' sample.bam &&
+ln -s '$bam.metadata.bam_index' sample.bam.bai &&
+python3 '$__tool_directory__/wes_traits.py'
+    --bam sample.bam
+    --reference reference.fa
+    #if $cnv:
+        --cnv '$cnv'
+    #end if
+    #if $mosaic:
+        --mosaic '$mosaic'
+    #end if
+    --sample '$bam.element_identifier'
+    --min-depth $min_depth
+    --threads \${GALAXY_SLOTS:-2}
+    --json '$summary'
+    --tsv '$table'
+    ]]></command>
+    <inputs>
+        <param name="bam" type="data" format="bam" label="Aligned reads (BAM)"
+               help="The sample's exome reads aligned to GRCh38 (chr1 or 1 naming)."/>
+        <param name="reference" type="data" format="fasta" label="Reference genome (FASTA)"
+               help="The reference the reads were aligned to."/>
+        <param name="cnv" type="data" format="json" optional="true" label="Copy-number summary (wes_cnv JSON)"
+               help="The chromosome Y depth relative to the panel's men: shows loss of chromosome Y in the blood of older men."/>
+        <param name="mosaic" type="data" format="tabular" optional="true" label="Mosaic calls (wes_mosaic TSV)"
+               help="Mosaic variants in the genes of age-related clonal haematopoiesis."/>
+        <param name="min_depth" type="integer" value="10" min="4" label="Reads needed at a site"/>
+    </inputs>
+    <outputs>
+        <data name="summary" format="json" label="${tool.name} on ${on_string}: summary"/>
+        <data name="table" format="tabular" label="${tool.name} on ${on_string}: table"/>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="2">
+            <!-- HG001 (public GIAB exome) at the chr19 sites; the reference is chr19 with only those stretches kept.
+                 The age inputs are made up: a man with a low Y depth and two mosaic calls, one of them flagged -->
+            <param name="bam" value="traits_hg001_chr19.bam" ftype="bam"/>
+            <param name="reference" value="traits_chr19.fa.gz" ftype="fasta"/>
+            <param name="cnv" value="traits_cnv.json" ftype="json"/>
+            <param name="mosaic" value="traits_mosaic.tsv" ftype="tabular"/>
+            <output name="summary" ftype="json">
+                <assert_contents>
+                    <has_text text="&quot;sites_read&quot;: 4,"/>
+                    <has_text text="&quot;age_in_years&quot;: null,"/>
+                    <has_text text="loss of chromosome Y in part of the blood cells (about 40 %)"/>
+                    <has_text text="mosaic DNMT3A variant 2:25234373 C&gt;T in 18 % of the blood cells"/>
+                    <not_has_text text="mosaic TET2"/>
+                </assert_contents>
+            </output>
+            <output name="table" ftype="tabular">
+                <assert_contents>
+                    <has_n_lines n="14"/>
+                    <has_line_matching expression="Secretor status\tnon-secretor\t.*"/>
+                    <has_line_matching expression="Lactose\tnot readable\t.*"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Reads 26 well-studied variants from the exome reads and states the traits that one or a few of them largely decide: eye
+colour, red hair and sun sensitivity, light skin, hair thickness, earwax type and body odour, lactose digestion, alcohol
+flush, bitter taste, two smells, alpha-actinin-3 in fast muscle, secretor status and CCR5. Each trait has an evidence
+level for the step from genotype to trait, and its source. A trait whose site has too few reads is *not readable*.
+
+**Age** in years cannot be read from an exome (the tests that estimate it read DNA methylation). Two changes that blood
+gathers with age are reported when found: loss of chromosome Y in men (from the wes_cnv summary; a loss in about 20 % of
+the cells or more) and mosaic variants in the genes of clonal haematopoiesis (from the wes_mosaic calls). Neither gives
+an age, and their absence does not mean a young age.
+
+**Not included**: height, weight, intelligence, character and other traits that thousands of variants and the
+environment shape, and traits whose variant an exome does not cover (e.g. asparagus smell, cilantro taste, hair loss
+outside the AR gene, photic sneeze).
+
+**Outputs**: a JSON summary for the clinical report and a table.
+    ]]></help>
+</tool>

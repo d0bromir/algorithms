@@ -1,0 +1,397 @@
+{
+ "version": "0.1.0",
+ "sample": "made up",
+ "sites": 26,
+ "sites_read": 25,
+ "traits": [
+  {
+   "trait": "Eye colour",
+   "result": "blue or other light (grey, green)",
+   "meaning": "in Europeans only about 1-3 % of people with this genotype have brown eyes",
+   "evidence": "high",
+   "sites": [
+    {
+     "rs": "rs12913832",
+     "gene": "HERC2/OCA2",
+     "change": "intron",
+     "genotype": "G/G",
+     "reads": [
+      1,
+      70
+     ]
+    }
+   ],
+   "source": "Sturm 2008; Eiberg 2008"
+  },
+  {
+   "trait": "Red hair and sun sensitivity",
+   "result": "red hair unlikely; carrier",
+   "meaning": "one strong MC1R variant: fair skin, freckles and sunburn are commoner; sun protection matters; a child can have red hair if the other parent carries one too",
+   "evidence": "moderate",
+   "sites": [
+    {
+     "rs": "rs312262906",
+     "gene": "MC1R",
+     "change": "p.Asn29fs",
+     "genotype": "C/C",
+     "reads": [
+      60,
+      0
+     ]
+    },
+    {
+     "rs": "rs1805006",
+     "gene": "MC1R",
+     "change": "p.Asp84Glu",
+     "genotype": "C/C",
+     "reads": [
+      60,
+      0
+     ]
+    },
+    {
+     "rs": "rs11547464",
+     "gene": "MC1R",
+     "change": "p.Arg142His",
+     "genotype": "G/G",
+     "reads": [
+      60,
+      0
+     ]
+    },
+    {
+     "rs": "rs1805007",
+     "gene": "MC1R",
+     "change": "p.Arg151Cys",
+     "genotype": "C/T",
+     "reads": [
+      30,
+      28
+     ]
+    },
+    {
+     "rs": "rs201326893",
+     "gene": "MC1R",
+     "change": "p.Tyr152Ter",
+     "genotype": "C/C",
+     "reads": [
+      60,
+      0
+     ]
+    },
+    {
+     "rs": "rs1110400",
+     "gene": "MC1R",
+     "change": "p.Ile155Thr",
+     "genotype": "T/T",
+     "reads": [
+      60,
+      0
+     ]
+    },
+    {
+     "rs": "rs1805008",
+     "gene": "MC1R",
+     "change": "p.Arg160Trp",
+     "genotype": "C/C",
+     "reads": [
+      60,
+      0
+     ]
+    },
+    {
+     "rs": "rs1805009",
+     "gene": "MC1R",
+     "change": "p.Asp294His",
+     "genotype": "G/G",
+     "reads": [
+      60,
+      0
+     ]
+    }
+   ],
+   "source": "Morgan 2018 (UK Biobank)"
+  },
+  {
+   "trait": "Skin colour",
+   "result": "light",
+   "meaning": "two copies of both main European light-skin variants; the shade within this range is not predicted",
+   "evidence": "moderate",
+   "sites": [
+    {
+     "rs": "rs1426654",
+     "gene": "SLC24A5",
+     "change": "p.Thr111Ala",
+     "genotype": "A/A",
+     "reads": [
+      60,
+      0
+     ]
+    },
+    {
+     "rs": "rs16891982",
+     "gene": "SLC45A2",
+     "change": "p.Leu374Phe",
+     "genotype": "G/G",
+     "reads": [
+      0,
+      44
+     ]
+    }
+   ],
+   "source": "Lamason 2005; Graf 2005"
+  },
+  {
+   "trait": "Hair thickness",
+   "result": "no thick-hair variant",
+   "meaning": "the usual version in Europe and Africa",
+   "evidence": "low",
+   "sites": [
+    {
+     "rs": "rs3827760",
+     "gene": "EDAR",
+     "change": "p.Val370Ala",
+     "genotype": "A/A",
+     "reads": [
+      60,
+      0
+     ]
+    }
+   ],
+   "source": "Fujimoto 2008"
+  },
+  {
+   "trait": "Earwax and body odour",
+   "result": "wet earwax, usual underarm odour",
+   "meaning": "",
+   "evidence": "high",
+   "sites": [
+    {
+     "rs": "rs17822931",
+     "gene": "ABCC11",
+     "change": "p.Gly180Arg",
+     "genotype": "C/C",
+     "reads": [
+      60,
+      0
+     ]
+    }
+   ],
+   "source": "Yoshiura 2006"
+  },
+  {
+   "trait": "Lactose",
+   "result": "can digest milk sugar as an adult",
+   "meaning": "carries a lactase-persistence variant",
+   "evidence": "high",
+   "sites": [
+    {
+     "rs": "rs4988235",
+     "gene": "MCM6/LCT",
+     "change": "-13910C>T",
+     "genotype": "G/A",
+     "reads": [
+      21,
+      20
+     ]
+    },
+    {
+     "rs": "rs145946881",
+     "gene": "MCM6/LCT",
+     "change": "-14010G>C",
+     "genotype": "C/C",
+     "reads": [
+      60,
+      0
+     ]
+    },
+    {
+     "rs": "rs41380347",
+     "gene": "MCM6/LCT",
+     "change": "-13915T>G",
+     "genotype": "A/A",
+     "reads": [
+      60,
+      0
+     ]
+    }
+   ],
+   "source": "Enattah 2002; Tishkoff 2007"
+  },
+  {
+   "trait": "Alcohol",
+   "result": "no ALDH2 flushing",
+   "meaning": "the usual versions of both enzymes",
+   "evidence": "high",
+   "sites": [
+    {
+     "rs": "rs671",
+     "gene": "ALDH2",
+     "change": "p.Glu504Lys",
+     "genotype": "G/G",
+     "reads": [
+      50,
+      0
+     ]
+    },
+    {
+     "rs": "rs1229984",
+     "gene": "ADH1B",
+     "change": "p.His48Arg",
+     "genotype": "C/C",
+     "reads": [
+      0,
+      50
+     ]
+    }
+   ],
+   "source": "Brooks 2009; Edenberg 2007"
+  },
+  {
+   "trait": "Bitter taste (PTC, PROP; cabbage family)",
+   "result": "tastes it weakly or not at all",
+   "meaning": "two non-taster versions",
+   "evidence": "moderate",
+   "sites": [
+    {
+     "rs": "rs713598",
+     "gene": "TAS2R38",
+     "change": "p.Ala49Pro",
+     "genotype": "C/C",
+     "reads": [
+      60,
+      0
+     ]
+    }
+   ],
+   "source": "Kim 2003"
+  },
+  {
+   "trait": "Smell of violets (beta-ionone)",
+   "result": "smells it well",
+   "meaning": "",
+   "evidence": "high",
+   "sites": [
+    {
+     "rs": "rs6591536",
+     "gene": "OR5A1",
+     "change": "p.Asp183Asn",
+     "genotype": "G/G",
+     "reads": [
+      60,
+      0
+     ]
+    }
+   ],
+   "source": "Jaeger 2013"
+  },
+  {
+   "trait": "Smell of androstenone (boar taint in pork)",
+   "result": "strong, often unpleasant",
+   "meaning": "two sensitive OR7D4 versions",
+   "evidence": "low",
+   "sites": [
+    {
+     "rs": "rs61729907",
+     "gene": "OR7D4",
+     "change": "p.Arg88Trp",
+     "genotype": "G/G",
+     "reads": [
+      60,
+      0
+     ]
+    },
+    {
+     "rs": "rs5020278",
+     "gene": "OR7D4",
+     "change": "p.Thr133Met",
+     "genotype": "G/G",
+     "reads": [
+      60,
+      0
+     ]
+    }
+   ],
+   "source": "Keller 2007"
+  },
+  {
+   "trait": "Muscle protein alpha-actinin-3",
+   "result": "present",
+   "meaning": "the effect on sport is too small to advise anyone",
+   "evidence": "high",
+   "sites": [
+    {
+     "rs": "rs1815739",
+     "gene": "ACTN3",
+     "change": "p.Arg577Ter",
+     "genotype": "C/C",
+     "reads": [
+      60,
+      0
+     ]
+    }
+   ],
+   "source": "North 1999"
+  },
+  {
+   "trait": "Secretor status",
+   "result": "not readable",
+   "meaning": "too few reads at the deciding site(s)",
+   "evidence": "",
+   "sites": [
+    {
+     "rs": "rs601338",
+     "gene": "FUT2",
+     "change": "p.Trp154Ter",
+     "genotype": null,
+     "reads": [
+      3,
+      2
+     ]
+    },
+    {
+     "rs": "rs1047781",
+     "gene": "FUT2",
+     "change": "p.Ile140Phe",
+     "genotype": "A/A",
+     "reads": [
+      60,
+      0
+     ]
+    }
+   ],
+   "source": "Kelly 1995; Lindesmith 2003"
+  },
+  {
+   "trait": "CCR5 (HIV entry)",
+   "result": "one working copy",
+   "meaning": "can be infected with HIV; a slower course on average",
+   "evidence": "high",
+   "sites": [
+    {
+     "rs": "rs333",
+     "gene": "CCR5",
+     "change": "32-bp deletion",
+     "genotype": "ref/del",
+     "reads": [
+      40,
+      37
+     ]
+    }
+   ],
+   "source": "Samson 1996; Liu 1996"
+  }
+ ],
+ "age": {
+  "age_in_years": null,
+  "why": "an exome does not measure DNA methylation, which the age clocks read",
+  "findings": [],
+  "y_ratio": 0.98,
+  "y_loss": false,
+  "ch_candidates": [],
+  "assessed": [
+   "chromosome Y",
+   "clonal haematopoiesis genes"
+  ]
+ }
+}

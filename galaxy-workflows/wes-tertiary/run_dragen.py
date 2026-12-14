@@ -25,7 +25,7 @@ panels   The laboratory references: kit references of wes_cyp2d6, wes_smn, wes_h
          read from there (built from earlier runs with --save-panel); otherwise each sample gets panels built from
          the run's other exomes, leaving out --exclude samples (leave-one-out, as validated in README section 7).
 analyse  The tools that need those references (the seven kit tools, wes_sv, wes_cnv, wes_mosaic, wes_mei,
-         wes_repeats), then the
+         wes_repeats) and wes_traits (which reads the wes_cnv and wes_mosaic results), then the
          VCF workflow with every result, the reference data found by name in the --reference-history histories
          (newest history first), and --phenotypes (sample, HPO terms, panels) if given.
 collect  Waits for the workflows and downloads each report (HTML), findings (TSV) and plain-language summary (text)
@@ -665,6 +665,9 @@ def analyse(R):
         R.tool(s, "wes_mosaic", "wes_mosaic", {"bam": b, "reference": fa, "regions": cds, "germline": D(s["vcf"]),
                                                 "gnomad": D(R.ref("gnomad")), "segdups": D(R.ref("segdups")),
                                                 "pon": D(up["mosaic_pon"])})
+        mos, cnv = (R.outputs(s["jobs"][t]) for t in ("wes_mosaic", "wes_cnv"))
+        R.tool(s, "wes_traits", "wes_traits", {"bam": b, "reference": D(s["hs38dh"]), "cnv": D(cnv["summary"]),
+                                                "mosaic": D(mos["calls"])})
         R.tool(s, "wes_mei", "wes_mei", {"bam": b, "reference": fa, "targets": D(sh["kit"]), "exons": cds,
                                           "kit": D(up["mei"])})
         R.tool(s, "wes_repeats", "wes_repeats", dict({"bam": b, "reference": fa},
@@ -693,6 +696,7 @@ def analyse(R):
             "KIR genes (wes_kir summary)": D(o["wes_kir"]["summary"]),
             "Blood groups (wes_bloodgroup summary)": D(o["wes_bloodgroup"]["summary"]),
             "Genetic ancestry (wes_ancestry summary)": D(o["wes_ancestry"]["summary"]),
+            "Biological traits (wes_traits summary)": D(o["wes_traits"]["summary"]),
             "CYP2D6 copy number (wes_cyp2d6 JSON)": D(o["wes_cyp2d6"]["summary"]),
             "Mosaic calls (wes_mosaic TSV)": D(o["wes_mosaic"]["calls"]), "Mosaic summary (wes_mosaic JSON)": D(o["wes_mosaic"]["summary"]),
             "Sample identity (wes_identity JSON)": D(o["wes_identity"]["summary"]),
