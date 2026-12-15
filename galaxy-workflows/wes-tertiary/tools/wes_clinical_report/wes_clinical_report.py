@@ -44,7 +44,10 @@ import textwrap
 import subprocess
 import sys
 
-VERSION = "0.42.0"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import codon  # noqa: E402  (variants read together: same codon, frame-restoring indels)
+
+VERSION = "0.43.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -235,7 +238,7 @@ class Variant:
                  "zyg", "gene", "effect", "impact", "hgvs_c", "hgvs_p", "feature", "af", "clnsig", "revstat",
                  "clndn", "stars", "rs", "ab", "flags",
                  "an", "nhomalt", "grpmax", "grpmax_af", "faf", "faf_grp", "gfilter", "gdisc", "artefact",
-                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext")
+                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank")
 
     def __init__(self):
         self.repeat = None  # repeat context of an in-frame change (repeat_flag), set when the reference is given
@@ -243,6 +246,8 @@ class Variant:
         self.revel = None
         self.cadd = None
         self.cov, self.pext = None, {}
+        self.joint = ""  # what the variant means together with a neighbour on the same chromosome copy (read_together)
+        self.joint_rank = 0  # the missense evidence rank it had alone, before the combined change replaced it
 
     def key(self):
         return f"{self.chrom}:{self.pos}:{self.ref}>{self.alt}"
@@ -349,7 +354,25 @@ def parse_vcf(path, sample_index=0):
                 v.rs = f"rs{rs}" if rs not in (None, True, ".") and not str(rs).startswith("rs") else rs
                 v.flags = []
                 variants.append(v)
-    return sample, contigs, variants, prefix or ""
+    return sample, contigs, merge_split_homozygotes(variants), prefix or ""
+
+
+def merge_split_homozygotes(variants):
+    """One allele listed twice, once per chromosome copy (1/0 and 0/1), is homozygous: a site called with two longer alleles
+    that both contain the change is split this way by the normalisation."""
+    by, out = {}, []
+    for v in variants:
+        k = v.key()
+        w = by.get(k)
+        sides = [re.split(r"[/|]", x.gt) for x in (w, v)] if w is not None else []
+        if sides and all(len(x) == 2 for x in sides) and {tuple(a == "1" for a in x) for x in sides} == {(True, False), (False, True)}:
+            w.zyg, w.gt = "hom", "1/1"
+            if w.ab is not None and v.ab is not None:
+                w.ab = min(1.0, w.ab + v.ab)
+            continue
+        by.setdefault(k, v)
+        out.append(v)
+    return out
 
 
 def spliceai_max(field, alt):
@@ -1712,30 +1735,41 @@ def read_alleles(start, cigar, seq, variants):
     return out
 
 
-def phase_pair(bam, prefix, v1, v2, max_distance=1000):
-    """Read-backed phase of two heterozygous variants: ('trans'|'cis'|'unclear'|'too far apart', reads cis, reads trans).
-    A read or read pair that covers both positions supports cis (alt-alt or ref-ref) or trans (alt-ref or ref-alt)."""
-    if v1.chrom != v2.chrom or abs(v1.pos - v2.pos) > max_distance:
-        return "too far apart", 0, 0
-    lo, hi = sorted((v1.pos, v2.pos))
-    try:
-        sam = run_samtools(["view", "-F", "3852", "-q", "20", bam, f"{prefix}{v1.chrom}:{lo}-{hi + 1}"])
-    except (Exception, SystemExit):
-        return "unclear", 0, 0
+def fragment_alleles(bam, prefix, vs):
+    """[{variant key: 'alt' | 'ref' | 'conflict'}] of the read pairs (MAPQ >= 20, no duplicates) over the variants."""
+    lo, hi = min(v.pos for v in vs), max(v.pos for v in vs)
+    sam = run_samtools(["view", "-F", "3852", "-q", "20", bam, f"{prefix}{vs[0].chrom}:{lo}-{hi + 1}"])
     per = collections.defaultdict(dict)
     for line in sam.splitlines():
         t = line.split("\t")
         if len(t) < 10 or t[5] == "*":
             continue
-        for k, s in read_alleles(int(t[3]), t[5], t[9], (v1, v2)).items():
+        for k, s in read_alleles(int(t[3]), t[5], t[9], vs).items():
             if s is None:
                 continue
-            if per[t[0]].get(k, s) != s:
-                per[t[0]][k] = "conflict"
-            else:
-                per[t[0]][k] = s
+            per[t[0]][k] = "conflict" if per[t[0]].get(k, s) != s else s
+    return list(per.values())
+
+
+def joint_reads(bam, prefix, vs):
+    """Read pairs that carry all the variants."""
+    try:
+        return sum(all(d.get(v.key()) == "alt" for v in vs) for d in fragment_alleles(bam, prefix, vs))
+    except (Exception, SystemExit):
+        return 0
+
+
+def phase_pair(bam, prefix, v1, v2, max_distance=1000):
+    """Read-backed phase of two heterozygous variants: ('trans'|'cis'|'unclear'|'too far apart', reads cis, reads trans).
+    A read or read pair that covers both positions supports cis (alt-alt or ref-ref) or trans (alt-ref or ref-alt)."""
+    if v1.chrom != v2.chrom or abs(v1.pos - v2.pos) > max_distance:
+        return "too far apart", 0, 0
+    try:
+        per = fragment_alleles(bam, prefix, (v1, v2))
+    except (Exception, SystemExit):
+        return "unclear", 0, 0
     cis = trans = 0
-    for d in per.values():
+    for d in per:
         a, b = d.get(v1.key()), d.get(v2.key())
         if a in ("alt", "ref") and b in ("alt", "ref"):
             if a == b:
@@ -1747,6 +1781,114 @@ def phase_pair(bam, prefix, v1, v2, max_distance=1000):
     if cis + trans >= 4 and cis >= 0.9 * (cis + trans):
         return "cis", cis, trans
     return "unclear", cis, trans
+
+
+def combined(v, x=None):
+    """The combined change of read_together was applied to v (with x: and x is part of it); False when it was only noted."""
+    return v.joint.startswith("read ") and (x is None or f"{x.chrom}:{x.pos} {x.ref}>{x.alt}" in v.joint)
+
+
+JOINT_READS = 4  # read pairs that must carry all the changes; the call's QUAL does not matter then
+JOINT_EFFECT = {"stop gained": ("stop_gained", "HIGH"), "stop avoided": ("missense_variant", "MODERATE"),
+                "changed": ("missense_variant", "MODERATE"), "unchanged protein": ("synonymous_variant", "LOW"),
+                "frame restored": ("protein_altering_variant", "MODERATE")}
+IMPACT_RANK = {"HIGH": 0, "MODERATE": 1, "LOW": 2}
+
+
+def read_together(variants, fasta, prefix, bam, bprefix):
+    """Variants that must be read together (codon.py): two changes of one codon, or two indels that restore the frame, on
+    the same chromosome copy (homozygous, or shown by the reads). Each gets the combined protein change in its
+    annotations, so that every later rule (loss of function, ClinVar protein evidence, candidates) sees the real one;
+    its single-variant scores (AlphaMissense, REVEL, CADD) no longer apply and are removed. Not changed, only noted: a
+    group that fewer than JOINT_READS read pairs show together (without aligned reads: one with a low-quality call), and a
+    homozygous variant whose partner is on one copy only (unless each copy has its own partner).
+    Returns (rows [(variants, result, gene, hgvs_p, amino acids alone, changed?)], counts)."""
+    members = [m for v in variants for a in v.anns
+               for m in [codon.member(v, v.chrom, v.pos, v.ref, v.alt, a)] if m]
+    groups = codon.find_groups(members)
+    counts = collections.Counter()
+    if not fasta or not groups:
+        return [], counts
+    want = sorted({(g[0].chrom, max(1, g[0].pos - 20), g[-1].pos + len(g[-1].ref) + 20) for _k, g in groups})
+    seqs = {}
+    for i in range(0, len(want), 200):
+        cur = None
+        for line in run_samtools(["faidx", fasta] + [f"{prefix}{c}:{a}-{b}" for c, a, b in want[i:i + 200]]).splitlines():
+            if line.startswith(">"):
+                cur = line[1:].split()[0][len(prefix):]
+                seqs[cur] = []
+            else:
+                seqs[cur].append(line.strip())
+    seqs = {k: "".join(x) for k, x in seqs.items()}
+    phases = {}
+
+    def pair(a, b):
+        k = tuple(sorted((a.v.key(), b.v.key())))
+        if k not in phases:
+            phases[k] = phase_pair(bam, bprefix, a.v, b.v)[0] if bam else "unclear"
+        return phases[k]
+    rows, seen, support, half = [], {}, {}, collections.defaultdict(dict)
+
+    def shown(vs):
+        k = tuple(v.key() for v in vs)
+        if k not in support:
+            support[k] = (joint_reads(bam, bprefix, vs) >= JOINT_READS if bam else
+                          all((v.qual is None or v.qual >= 30) and (v.dp is None or v.dp >= 10) for v in vs))
+        return support[k]
+    for kind, g in groups:
+        name = f"{g[0].chrom}:{max(1, g[0].pos - 20)}-{g[-1].pos + len(g[-1].ref) + 20}"
+        base = int(name.split(":")[1].split("-")[0])
+
+        def fetch(_c, a, b, seq=seqs.get(name, ""), base=base):
+            return seq[a - base:b - base + 1]
+        sets = codon.cis_sets(g, lambda m: m.v.zyg == "hom", pair)
+        if not sets:
+            het = [m for m in g if m.v.zyg != "hom"]
+            unclear = any(pair(a, b) not in ("cis", "trans") for i, a in enumerate(het) for b in het[i + 1:])
+            k = tuple(m.v.key() for m in g)
+            if k not in seen:
+                seen[k] = None
+                counts["phase unclear" if unclear else "on different copies"] += 1
+            continue
+        for ms, zyg in sets:
+            c = codon.combine(kind, ms, fetch)
+            k = tuple(m.v.key() for m in ms)
+            res = c["result"] if c else "not rebuilt"
+            main = any(m.tx == m.v.feature for m in ms)
+            if k not in seen or (main and not seen[k]):
+                seen[k] = main
+                counts[res] += 1
+            if not c or res in ("same", "still truncated"):
+                continue
+            low = not shown([m.v for m in ms])
+            effect, impact = JOINT_EFFECT[res]
+            for m in ms:
+                if low:
+                    continue
+                if m.v.zyg == "hom" and zyg == "het":
+                    # the other copy carries it alone, unless a different allele of the partner's site is there
+                    x = half[m.v.key(), m.tx]
+                    x.update({(y.pos, y.v.key()): res for y in ms if y.v.zyg != "hom"})
+                    if not (len(x) > len({pos for pos, _k in x}) and set(x.values()) <= {"frame restored"}):
+                        continue
+                if is_missense(m.v, m.gene):
+                    m.v.joint_rank = max(m.v.joint_rank, CODE_RANK.get(missense_code(m.v, gene=m.gene), 0))
+                for a in m.v.anns:
+                    if a[6] == m.tx and a[0] == m.v.alt:
+                        a[1], a[2], a[10] = effect, impact, c["hgvs_p"]
+                m.v.am = m.v.revel = m.v.cadd = None
+            if main or not any(x[0] == [m.v for m in ms] for x in rows):
+                rows = [x for x in rows if x[0] != [m.v for m in ms]]
+                rows.append(([m.v for m in ms], res, ms[0].gene, c["hgvs_p"], [m.hgvs_p for m in ms], not low))
+    for vs, res, _g, p, alone, changed in rows:
+        for v in vs:
+            other = ", ".join(f"{x.chrom}:{x.pos} {x.ref}>{x.alt}" for x in vs if x is not v)
+            v.joint = (f"{'read' if changed else 'possibly to be read'} together with {other} on the same chromosome copy: "
+                       + ("the reading frame is restored" if res == "frame restored" else f"{p}, {res}")
+                       + f" (alone {alone[vs.index(v)]})" + ("" if changed else "; too few reads show both, so not applied"))
+            v.anns.sort(key=lambda a: IMPACT_RANK.get(a[2], 3))
+            apply_main_annotation(v)
+    return rows, counts
 
 
 def phase_text(ph):
@@ -3293,6 +3435,38 @@ def partner_chance(row, groups):
             f"variant in this gene; {top}")
 
 
+JOINT_TEXT = {"stop gained": "a stop codon that neither change makes alone",
+              "stop avoided": "no stop codon, although one change alone would make one",
+              "changed": "another amino acid than either change alone", "unchanged protein": "the protein is not changed",
+              "frame restored": "the second indel restores the reading frame"}
+
+
+def joint_section(R, rows, counts, ref, bam, max_af, moi_of):
+    """Variants read together (read_together), after the candidates."""
+    R.h("<h3>Changes read together</h3>")
+    if not ref:
+        R.h("<p class='none'>Not checked: no reference sequence given.</p>")
+        return
+    total = sum(counts.values())
+    R.h(f"<p class='small'>Annotation looks at one variant at a time. Two changes of the same codon, or two small indels of which the "
+        f"second restores the reading frame, change the protein differently when they are on the same chromosome copy. Here: {total} such "
+        "pairs or groups; " + esc(", ".join(f"{k}: {n}" for k, n in counts.most_common())) + ". The combined change is used "
+        "throughout this report" + ("" if bam else " (no aligned reads given: only homozygous pairs could be decided)")
+        + ". The table lists those with a rare variant or a ClinVar pathogenic one in a gene with a known disease.</p>")
+    shown = [x for x in rows if moi_of(x[2]) and any(is_plp(v) or freq(v) is None or freq(v) < max_af for v in x[0])]
+    order = {"stop gained": 0, "stop avoided": 1, "frame restored": 2, "changed": 3, "unchanged protein": 4}
+    shown.sort(key=lambda x: (order[x[1]], x[2]))
+    body = []
+    for vs, res, g, p, alone, changed in shown:
+        body.append([f"<b>{esc(g)}</b>", "<br>".join(f"{esc(v.key())} ({v.zyg}): {esc(a)}" for v, a in zip(vs, alone)),
+                     f"<code>{esc(p)}</code><br>" * bool(p) + esc(JOINT_TEXT[res]) + ("" if changed else "<br>" + tag("too few reads show both: not applied", "t-amb")),
+                     "<br>".join(fmt_af(freq(v)) for v in vs), "<br>".join(clinvar_cell(v) for v in vs)])
+        if res in ("stop gained", "stop avoided", "frame restored"):
+            R.rows.append(("read_together", vs[0], f"{g}: {' + '.join(v.key() for v in vs)} on the same chromosome copy: "
+                           + (f"{p}, " if p else "") + JOINT_TEXT[res] + ("" if changed else "; too few reads show both, not applied")))
+    R.table(["Gene", "Changes and their effect alone", "Together", "gnomAD frequency", "ClinVar"], body)
+
+
 def traits_section(R, tr):
     """Biological traits and age-related changes of the blood (wes_traits), in section 8."""
     R.h("<h3>Biological traits</h3>")
@@ -4640,7 +4814,7 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", 
               "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number", "paralog_affected",
               "paralog_carrier", "paralog_screen", "pms2_variant", "pms2_exon_loss", "pms2_screen",
               "strc_absent", "strc_carrier", "strc_copy_number", "ncf1_affected", "ncf1_carrier", "ncf1_screen",
-              "sv_of_interest", "sv_review", "sv_retrocopy", "mei_of_interest", "mei_review")
+              "sv_of_interest", "sv_review", "sv_retrocopy", "mei_of_interest", "mei_review", "read_together")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -4876,6 +5050,14 @@ def plain_sections(R, F):
                       "(common, recurrent in the laboratory's exomes or of low confidence): "
                       + "; ".join(f"{n[1]} ({n[0] or 'no named gene'})" for _i, _v, n in rv[:PLAIN_TOP]) + ".",
                       "low", "review", [i for i, _v, _n in rv]))
+    rt = by["read_together"]
+    for i, _v, note in rt[:PLAIN_TOP]:
+        s.append(Stmt(f"Two neighbouring changes that must be read together: {note}. Each alone would be described wrongly.",
+                      "low" if "too few reads" in note else "moderate",
+                      "yes, by Sanger sequencing, if the gene fits the condition" if "a stop codon that" in note else "", [i]))
+    if len(rt) > PLAIN_TOP:
+        s.append(Stmt(f"{len(rt) - PLAIN_TOP} more such pairs of neighbouring changes are in section 3 of the report.", "moderate", "",
+                      [i for i, _v, _n in rt[PLAIN_TOP:]]))
     rc = by["sv_retrocopy"]
     if rc:
         s.append(Stmt("Retrocopies (an extra, processed copy of a gene's message inserted elsewhere in the genome; a "
@@ -5303,13 +5485,14 @@ def build(args):
     CURATED.update(gd)
     for v in variants:
         apply_main_annotation(v)
+    joint_rows, joint_counts = read_together(variants, args.reference, prefix, args.bam, bprefix)
     vr, vcep_src = load_vcep_rules(args.vcep_rules)
     VCEP.clear()
     VCEP.update(vr)
     VCEP_NOTES.clear()
     EREPO.clear()
     EREPO.update(load_erepo(args.erepo))
-    load_mave(args.mave, [v for v in variants if v.impact in ("HIGH", "MODERATE", "LOW") or v.clnsig])
+    load_mave(args.mave, [v for v in variants if (v.impact in ("HIGH", "MODERATE", "LOW") or v.clnsig) and not combined(v)])
     roh = load_roh(args.roh)
     target_cov = load_thresholds(args.target_coverage)
     gene_cov_rows = load_thresholds(args.gene_coverage)
@@ -5373,7 +5556,7 @@ def build(args):
     artefacts = load_artefacts(args.artefacts)
     n_artefact = n_noisy = 0
     for v in variants:
-        v.flags = variant_flags(v)
+        v.flags = variant_flags(v) + ([v.joint] if v.joint else [])
         if MANE:
             o = other_transcript_lof(v)
             if o:
@@ -5577,8 +5760,10 @@ def build(args):
     cands = []
     rare_by_gene = collections.defaultdict(list)
     for v in variants:
-        if v.clnsig and not any(t in v.clnsig.lower() for t in ("uncertain", "not_provided", "conflicting")):
-            continue  # classified in ClinVar (handled elsewhere)
+        if v.clnsig and not any(t in v.clnsig.lower() for t in ("uncertain", "not_provided", "conflicting")) and (
+                not combined(v) or is_plp(v)):
+            continue  # classified in ClinVar (handled elsewhere); a benign class says nothing about the variant together
+            # with its neighbour
         if freq(v) is not None and freq(v) >= args.max_af:
             continue
         for g in genes_of(v)[:3]:
@@ -5587,6 +5772,7 @@ def build(args):
             if g in gencc or g in ACMG_SF or g in CURATED or any(d in hpoa for d in pheno.gene_all.get(g, ())):
                 if (is_lof(v, g) or (is_missense(v, g) and hpo_match.get(g))
                         or (is_missense(v, g) and CODE_RANK.get(missense_code(v, gene=g), 0) >= 2)
+                        or (v.joint_rank >= 2 and is_missense(v, g))  # no score exists for the combined change
                         or splice_candidate(v, g, bool(hpo_match.get(g)))
                         or {"PS1", "PM5"} & set(protein_evidence(v, g, cvp)[0])):
                     rare_by_gene[g].append(v)
@@ -5598,7 +5784,7 @@ def build(args):
             lof = is_lof(v, g)
             reasons, consistent = [], False
             if "AR" in moi:  # recessive model: two alleles needed
-                others = [x for x in vs + by_gene_plp.get(g, []) if x is not v]
+                others = [x for x in vs + by_gene_plp.get(g, []) if x is not v and not combined(v, x)]  # one change together
                 ok, ph_note = second_allele(v, others)
                 ok = v.zyg == "hom" or ok
                 hom_pop = v.zyg == "hom" and (v.nhomalt or 0) >= 2
@@ -6198,6 +6384,8 @@ def build(args):
                                "; ".join([ORIGIN_TEXT[o], txt, ",".join(ev)] + pn)))
             R.table(["Variant", "Genotype", "Consequence", "gnomAD frequency", "Gene-disease (GenCC)", "Parents",
                      "ACMG class (automated) and evidence"], rows)
+
+    joint_section(R, joint_rows, joint_counts, bool(args.reference), bool(args.bam), args.max_af, moi_of)
 
     # copy-number variants and chromosome dosage
     mosaic_section(R, args.mosaic_tsv, args.mosaic_json, K.gencc)

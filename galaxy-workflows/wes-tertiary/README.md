@@ -1409,6 +1409,26 @@ Finnish people, and would remove known disease-causing variants in the first (se
 
 Validation in section 7.
 
+## 4bb. Changes read together
+
+Annotation programs such as SnpEff read one variant at a time. Two neighbouring changes on the same chromosome copy can mean
+something else: two changes of one codon give another amino acid than either alone (a stop codon nobody reports, or a
+"stop" that does not exist), and a second small indel can restore the reading frame the first one shifted. An exome has
+about 170 such codons and 26 such indel pairs. Since release 0.48 (report 0.43.0) the report reads them together:
+
+| Step | Rule |
+|---|---|
+| Find | Two or more single-base changes of one codon; two indels at neighbouring indel sites, at most 100 bp apart, that together keep the frame; per transcript |
+| Same copy? | Both homozygous, or shown by the read pairs (at least 4, 90 % agreeing). Two alleles of one site are on different copies |
+| Combine | The codon is rebuilt from the reference, and used only if it gives SnpEff's own amino acids for each change alone |
+| Use | When at least 4 read pairs carry all the changes, the combined protein change replaces the single ones everywhere: loss of function, ACMG codes, candidates. AlphaMissense, REVEL and CADD are removed, as they describe the single change. Otherwise it is only noted at the variant |
+| Show | Section 3, *Changes read together* (rare or ClinVar pathogenic members in a disease gene), findings category `read_together`, and the plain-language summary for a gained or avoided stop and a restored frame |
+
+Limits: the population frequency shown is that of each change, not of the pair; codons split by an intron are left out; after a
+restored frame the amino acids between the two indels still differ; in repeats the reads often cannot show both indels.
+Without a BAM only homozygous pairs are read together. The same release counts an allele listed twice, once per copy (`1/0` and `0/1`, from a
+site called with two longer alleles), as homozygous.
+
 ## 5. Filters and how to change them
 
 Both filters are workflow parameters, so you can change them on the run form without editing the workflow.
@@ -3931,6 +3951,44 @@ new `ancestry_groups` row, no finding changed. Eleven of the twelve have a mixed
 | gnomAD group counts at 106,599 sites (once per data release, 96-110 remote readers) | 2 h 25 min | not measured |
 | Carrier gene table | 5 s | 230 MB |
 | Report | 30-38 s | not measured |
+
+### Changes read together (report 0.43.0, release 0.48)
+
+Rules were fixed before the results: adopt if at least 99 % of the combined effects agree with the truth in HG002. Script
+[`tests/codon_eval.py`](tests/codon_eval.py). The truth haplotypes (HG002 v5.0q; HG005 v4.2.1; HG001 v4.2.1 phased with the
+1000 Genomes panel) were annotated with `bcftools csq`, an independent haplotype-aware program. The 12 laboratory exomes have no
+truth; there the caller's own genotypes were given to `bcftools csq`, which tests the combined protein change, not the phase.
+
+| Sample | Use | Same-codon groups | Phase right (from reads) | Protein change agrees, codons | Protein change agrees, indel pairs | Time | Memory |
+|---|---|---:|---:|---:|---:|---:|---:|
+| HG002 | tuning | 216 | 56 of 56 | 100 of 100 | 1 of 1 | 13 s | 1.2 GB |
+| HG001 | held out | 226 | 59 of 59 | 92 of 92 | none in the benchmark regions | 14 s | 1.2 GB |
+| HG005 | held out | 204 | 44 of 45 | 98 of 98 | none comparable | 13 s | 1.2 GB |
+| 12 laboratory exomes | no truth | 2,105 | - | 1,792 of 1,796 | 184 of 184 | 3-16 s each | 0.6 GB |
+
+- Groups outside the benchmark regions (85-97 per GIAB sample), with a member missing from the truth, or that the reads
+  leave open (0-5) are not scored. For indel pairs GIAB says almost nothing, so their evidence is the laboratory comparison.
+- The one wrong phase in HG005 is probably an error of the truth: 101 of 101 read pairs show both changes together.
+- The four laboratory differences: in three the script had picked the other allele of an HLA gene with two different alleles at the site
+  (both answers are right by the genetic code); one is real, a codon with three changes whose phase the reads leave partly open.
+- `bcftools csq` crashes on some inputs, so six of the 276 sample-chromosomes could not be compared; 119 groups have no joint entry there.
+
+**Changed after seeing results.** (1) The first held-out run agreed on all protein changes (HG001 81 of 81, HG005 85 of 85), but the
+phase was wrong in 6 of 45 HG005 groups. Five came from alleles listed twice (`1/0` and `0/1`); these now count as
+homozygous, so the table above is no longer strictly held out. In the truth, 131 of the 151 such alleles found in HG002 are
+homozygous and 12 heterozygous (8 unclear); in HG005 104 of 107 and 3. (2) On the laboratory exomes a group with a
+call below QUAL 30 was first only noted. That kept a stop codon that does not exist as a *likely pathogenic* candidate although 73
+read pairs showed both changes. The number of reads with all changes decides now. (3) Both alleles of the neighbouring indel site are tried.
+
+**Twelve laboratory exomes** (2,038 codon groups and 313 indel pairs decided): 884 codons with another amino acid, 101 stops avoided, 3 stops gained, 256
+frames restored. Nearly all are common variants. Reports re-run in Galaxy: one false *likely pathogenic* candidate is
+gone; one pair of missense changes formerly shown as two rare alleles is one change; six reports have new `read_together`
+rows. Nothing else changed apart from ranks and notes.
+
+| Report, one laboratory exome | Time | Memory |
+|---|---:|---:|
+| 0.42.0 | 20.6 s | 1.24 GB |
+| 0.43.0 | 31.7 s | 1.24 GB |
 
 ### Biological traits (wes_traits 0.1.0, release 0.46)
 

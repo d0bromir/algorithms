@@ -815,7 +815,7 @@
         "__class__": "ConnectedValue"
       },
       "carrier_genes": {
-        "__class__": "RuntimeValue"
+        "__class__": "ConnectedValue"
       },
       "clingen_dosage": {
         "__class__": "ConnectedValue"
@@ -1003,7 +1003,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.42.0+galaxy0"
+    "tool_version": "0.43.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/tertiary/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
@@ -1857,7 +1857,7 @@
         "__class__": "ConnectedValue"
       },
       "carrier_genes": {
-        "__class__": "RuntimeValue"
+        "__class__": "ConnectedValue"
       },
       "clingen_dosage": {
         "__class__": "ConnectedValue"
@@ -2045,7 +2045,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.42.0+galaxy0"
+    "tool_version": "0.43.0+galaxy0"
   },
   "WES tertiary analysis from VCF (v2)/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
