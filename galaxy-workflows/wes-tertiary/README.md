@@ -218,6 +218,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **Protein features (UniProt TSV)** (optional) | Built with [`data/build_uniprot_features.py`](data/build_uniprot_features.py) from the reviewed human UniProt entries (REST API; 15 MB in, 2.2 MB out, CC BY 4.0) | The domain, region, motif or site at each variant's residue, on the MANE transcripts that encode UniProt's canonical isoform (12,926 of 19,438). Shown for review (PM1 needs a gene-specific definition), not scored. |
 | **gnomAD exome coverage (runs)** (optional) | Built with [`data/build_gnomad_sites.py`](data/build_gnomad_sites.py) `coverage` from the gnomAD v4.0 exome coverage summary (4 GB streamed, 75 MB out, CC0; `install.sh data` with `--regions`) | An allele absent from gnomAD gets PM2 only where ≥ 50 % of gnomAD exomes reached 20× (`COVERAGE_MIN_OVER20`); the depth is shown next to absent alleles. |
 | **Exon expression, pext (runs)** (optional) | Built with `data/build_gnomad_sites.py pext` from gnomAD's GTEx v10 base-level pext (198 MB streamed, 33 MB out, CC0) | The share of the gene's expression that includes the base (mean over tissues and the highest tissue) next to loss-of-function variants. Not scored (`PEXT_LOW = None`; see section 7). |
+| **MANE transcript exons (TSV)** (optional) | Built with `data/build_utr_models.py` from Ensembl 115's GFF3 (84 MB) and MANE v1.5 (1.8 MB out) | 5′UTR variants that create or remove an upstream ATG reading into the protein's start are marked (section 4cc) |
 | **Mitochondrial frequencies (gnomAD chrM VCF)** (FASTQ workflow, optional) | `gnomad.genomes.v3.1.sites.chrM.vcf.bgz` (5 MB, CC0) with `chrM` renamed to the reference's name (`install.sh data` does it) | mtDNA frequencies, haplogroup-defining flags and tRNA predictions for `wes_mito`. |
 | **HLA alleles (IPD-IMGT/HLA hla.dat)** (FASTQ workflow, optional) | [`hla.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/imgt/hla/) of the current IPD-IMGT/HLA release (350 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | HLA typing of the reads with T1K (`wes_hla`, section 4c). Without it the HLA genes are not typed. |
 | **KIR alleles (IPD-KIR kir.dat)** (FASTQ workflow, optional) | [`kir.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/kir/) of the current IPD-KIR release (37 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | KIR gene content of the reads with T1K (`wes_kir`, section 4e). Without it the KIR genes are not typed. |
@@ -1428,6 +1429,30 @@ Limits: the population frequency shown is that of each change, not of the pair; 
 restored frame the amino acids between the two indels still differ; in repeats the reads often cannot show both indels.
 Without a BAM only homozygous pairs are read together. The same release counts an allele listed twice, once per copy (`1/0` and `0/1`, from a
 site called with two longer alleles), as homozygous.
+
+## 4cc. Start signals before the protein
+
+SnpEff calls every change in the part of the message before the protein (the 5′UTR) a `5_prime_UTR_variant`. Some of them
+matter: a new ATG upstream that reads out of frame past the protein's start (or the loss of the stop of such an upstream
+reading frame) takes ribosomes away from the real start, and less protein is made. Known examples are *HAMP* c.-25G>A (iron
+overload), *IRF6* (Van der Woude syndrome) and *HBB* (β-thalassaemia). Since release 0.49 (report 0.44.0) the report checks
+every 5′UTR variant of a MANE Select transcript ([`utr.py`](tools/wes_clinical_report/utr.py), classes of UTRannotator):
+
+| Upstream ATG after the change | Marked? |
+|---|---|
+| New, or no longer stopped, and reading **out of frame past the protein's start** (or out of frame with no stop at all) | yes |
+| Such an ATG removed | yes |
+| In frame with the protein, no stop before it (a longer protein) | no, described only |
+| Stopped before the protein's start (a short upstream reading frame) | no, described only |
+
+A rare marked variant in a gene where loss of function causes disease (the report's usual rule: recessive or X-linked, ClinGen
+haploinsufficiency, or LOEUF < 0.6) becomes a **candidate**, with the change in words at the variant (for example "creates an
+upstream ATG 25 nt before the protein's start that runs out of frame to the end (strong Kozak)"). It gets no ACMG code: none is
+defined for this. Section 3 counts the variants checked and marked. Input: **MANE transcript exons (TSV)**, built by
+`install.sh data` from Ensembl's GFF3 (`data/build_utr_models.py`).
+
+Limits: only the MANE Select transcript; 136 of the 19,363 MANE Select transcripts are missing from Ensembl 115's GFF3; how strongly an upstream ATG
+is used (its Kozak context, the length of the upstream frame) is described but not scored; exome kits cover only part of the 5′UTRs.
 
 ## 5. Filters and how to change them
 
@@ -3951,6 +3976,36 @@ new `ancestry_groups` row, no finding changed. Eleven of the twelve have a mixed
 | gnomAD group counts at 106,599 sites (once per data release, 96-110 remote readers) | 2 h 25 min | not measured |
 | Carrier gene table | 5 s | 230 MB |
 | Report | 30-38 s | not measured |
+
+### Start signals before the protein (report 0.44.0, release 0.49)
+
+Rules were fixed before the results (ROADMAP item 33); script [`tests/utr_eval.py`](tests/utr_eval.py). ClinVar variants with at
+least one star in the 5′UTR exons of MANE Select transcripts, pathogenic or likely pathogenic against benign or likely benign;
+odd chromosomes for tuning, even ones held out and looked at once. Adopt if the likelihood ratio of a mark (share of P/LP marked
+divided by share of B/LB marked) is at least 2.08 (the odds of PP3 supporting) in tuning and its lower 95 % bound stays above 1
+held out.
+
+| Half | P/LP marked | B/LB marked | Likelihood ratio (95 %) | SNVs | Indels | Time | Memory |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| tuning (odd chromosomes) | 23 of 183 | 54 of 4,242 | 9.9 (6.2-15.7) | 12.3 | 3.7 | 38 s | 84 MB |
+| held out (even chromosomes) | 12 of 69 | 50 of 3,197 | 11.1 (6.2-19.9) | 7.4 | 13.8 | 36 s | 84 MB |
+
+- Adopted. The marked pathogenic variants are the known cases (*HAMP*, *IRF6*, *HBB*, *PRKAR1A*, *NF1*, *PAX6*, *LDLR*,
+  *SLC2A1*, *ENG*, *POMC*, *GCH1*, ...). Most pathogenic 5′UTR variants (87 %) are not marked: they act otherwise (promoter, splicing,
+  repeat expansions), so an unmarked variant is not cleared.
+- Not in the rule, seen in tuning: a new stop inside an upstream frame was more common among the pathogenic variants (32 of
+  183 against 20 of 4,242). Not used: it was not fixed beforehand.
+- Nothing was changed after seeing the results.
+
+**Twelve laboratory exomes** (run 261008): 73-296 5′UTR variants checked per exome (fewer in L10, the low-depth sample), 6-28
+change an upstream ATG, 1-8 are marked; none is rare in a gene where loss of function causes disease, so no new candidate. No
+finding changed; section 3 has the new counts.
+
+| Step | Time | Memory |
+|---|---:|---:|
+| Transcript table (`data/build_utr_models.py`, once per release) | 23 s | 81 MB |
+| Report 0.43.0, one laboratory exome | 31.7 s | 1.24 GB |
+| Report 0.44.0, same exome | 32.2 s | 1.24 GB |
 
 ### Changes read together (report 0.43.0, release 0.48)
 

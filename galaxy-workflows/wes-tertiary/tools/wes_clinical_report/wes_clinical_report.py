@@ -46,8 +46,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import codon  # noqa: E402  (variants read together: same codon, frame-restoring indels)
+import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 
-VERSION = "0.43.0"
+VERSION = "0.44.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -238,7 +239,7 @@ class Variant:
                  "zyg", "gene", "effect", "impact", "hgvs_c", "hgvs_p", "feature", "af", "clnsig", "revstat",
                  "clndn", "stars", "rs", "ab", "flags",
                  "an", "nhomalt", "grpmax", "grpmax_af", "faf", "faf_grp", "gfilter", "gdisc", "artefact",
-                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank")
+                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr")
 
     def __init__(self):
         self.repeat = None  # repeat context of an in-frame change (repeat_flag), set when the reference is given
@@ -247,6 +248,7 @@ class Variant:
         self.cadd = None
         self.cov, self.pext = None, {}
         self.joint = ""  # what the variant means together with a neighbour on the same chromosome copy (read_together)
+        self.utr = None  # (transcript, utr.annotate result) for a 5'UTR variant of a MANE transcript (upstream_atgs)
         self.joint_rank = 0  # the missense evidence rank it had alone, before the combined change replaced it
 
     def key(self):
@@ -1889,6 +1891,57 @@ def read_together(variants, fasta, prefix, bam, bprefix):
             v.anns.sort(key=lambda a: IMPACT_RANK.get(a[2], 3))
             apply_main_annotation(v)
     return rows, counts
+
+
+UTR_LR = "likelihood ratio 9.9 in ClinVar tuning, 11.1 held out (README 7)"
+
+
+def upstream_atgs(variants, models_path, fasta, prefix):
+    """5'UTR variants of MANE Select transcripts: what they do to upstream ATGs (utr.py). Sets v.utr and, when marked
+    (an ATG reading out of frame into the protein's start gained, or lost), a flag in build(). Returns counts."""
+    counts = collections.Counter()
+    if not models_path or not fasta:
+        return counts
+    models = utr.load_models(models_path)
+    todo = []
+    for v in variants:
+        for a in v.anns:
+            if "5_prime_UTR" in a[1] and a[0] == v.alt and a[6].split(".")[0] in models:
+                todo.append((v, models[a[6].split(".")[0]]))
+                break
+    regions = sorted({(tx.chrom, a, b) for _v, tx in todo for a, b in tx.exons})
+    seqs = {}
+    for i in range(0, len(regions), 300):
+        cur = None
+        for line in run_samtools(["faidx", fasta] + [f"{prefix}{c}:{a}-{b}" for c, a, b in regions[i:i + 300]]).splitlines():
+            if line.startswith(">"):
+                cur = line[1:].split()[0][len(prefix):]
+                seqs[cur] = []
+            else:
+                seqs[cur].append(line.strip().upper())
+    seqs = {k: "".join(x) for k, x in seqs.items()}
+
+    def fetch(c, a, b):
+        return seqs.get(f"{c}:{a}-{b}", "")
+    for v, tx in todo:
+        try:
+            res = utr.annotate(tx, fetch, v.pos, v.ref, v.alt)
+        except (IndexError, KeyError):
+            res = None
+        if res is None:
+            counts["outside the 5′UTR exons"] += 1
+            continue
+        v.utr = (tx.id, res)
+        counts["checked"] += 1
+        if res["changes"]:
+            counts["upstream ATG changed"] += 1
+        if res["marked"]:
+            counts["marked"] += 1
+    return counts
+
+
+def utr_candidate(v):
+    return bool(v.utr and v.utr[1]["marked"])
 
 
 def phase_text(ph):
@@ -5486,6 +5539,7 @@ def build(args):
     for v in variants:
         apply_main_annotation(v)
     joint_rows, joint_counts = read_together(variants, args.reference, prefix, args.bam, bprefix)
+    utr_counts = upstream_atgs(variants, args.utr_models, args.reference, prefix)
     vr, vcep_src = load_vcep_rules(args.vcep_rules)
     VCEP.clear()
     VCEP.update(vr)
@@ -5556,7 +5610,8 @@ def build(args):
     artefacts = load_artefacts(args.artefacts)
     n_artefact = n_noisy = 0
     for v in variants:
-        v.flags = variant_flags(v) + ([v.joint] if v.joint else [])
+        v.flags = (variant_flags(v) + ([v.joint] if v.joint else [])
+                   + ([f"upstream start: {utr.describe(v.utr[1])} ({UTR_LR})"] if utr_candidate(v) else []))
         if MANE:
             o = other_transcript_lof(v)
             if o:
@@ -5774,6 +5829,7 @@ def build(args):
                         or (is_missense(v, g) and CODE_RANK.get(missense_code(v, gene=g), 0) >= 2)
                         or (v.joint_rank >= 2 and is_missense(v, g))  # no score exists for the combined change
                         or splice_candidate(v, g, bool(hpo_match.get(g)))
+                        or (utr_candidate(v) and lof_mechanism(g, moi_of(g), constraint, dosage))  # less protein
                         or {"PS1", "PM5"} & set(protein_evidence(v, g, cvp)[0])):
                     rare_by_gene[g].append(v)
                 break
@@ -6386,6 +6442,12 @@ def build(args):
                      "ACMG class (automated) and evidence"], rows)
 
     joint_section(R, joint_rows, joint_counts, bool(args.reference), bool(args.bam), args.max_af, moi_of)
+    if args.utr_models:
+        R.h("<p class='small'><b>Start signals before the protein.</b> 5′UTR variants of MANE Select transcripts checked for "
+            "upstream ATGs: " + esc(", ".join(f"{k}: {utr_counts[k]}" for k in ("checked", "upstream ATG changed", "marked",
+                                                                     "outside the 5′UTR exons") if k in utr_counts) or "none") + ". A variant that "
+            "creates an upstream ATG reading out of frame into the protein's start (or removes such a stop or ATG) is marked; "
+            "a rare one in a gene where loss of function causes disease is a candidate (no ACMG code; " + UTR_LR + ").</p>")
 
     # copy-number variants and chromosome dosage
     mosaic_section(R, args.mosaic_tsv, args.mosaic_json, K.gencc)
@@ -7350,6 +7412,8 @@ def main(argv=None):
                     "Repository), shown next to ClinVar")
     ap.add_argument("--gnomad-coverage", help="gnomAD exome coverage runs (data/build_gnomad_sites.py coverage): no "
                     "PM2 for an allele absent from gnomAD where gnomAD exomes were poorly covered")
+    ap.add_argument("--utr-models", help="exons and protein start of the MANE Select transcripts (data/build_utr_models.py): "
+                    "5'UTR variants that create or remove an upstream ATG reading into the protein's start")
     ap.add_argument("--pext", help="gnomAD pext runs (data/build_gnomad_sites.py pext, GTEx v10): no PVS1 for a "
                     "loss of function in a little-expressed part of a gene")
     ap.add_argument("--uniprot-features", help="protein features by Ensembl transcript (data/build_uniprot_features.py): "

@@ -459,6 +459,13 @@ stage_data() {
               python3 "$HERE/data/build_gnomad_sites.py" pext regions.bed gnomad_pext.tsv
         fi
         manifest gnomad_pext.tsv tabular "gnomAD GTEx v10 pext (CC0) via data/build_gnomad_sites.py"
+        if [[ ! -s utr_models.tsv.gz ]]; then
+            echo "  utr_models.tsv.gz <- Ensembl 115 GFF3 (84 MB) and MANE: exons of the MANE Select transcripts"
+            fetch "https://ftp.ensembl.org/pub/release-115/gff3/homo_sapiens/Homo_sapiens.GRCh38.115.gff3.gz" ensembl115.gff3.gz
+            python3 "$HERE/data/build_utr_models.py" ensembl115.gff3.gz "MANE.GRCh38.v${MANE_V:-1.5}.summary.txt.gz" utr_models.tsv.gz
+            rm -f ensembl115.gff3.gz
+        fi
+        manifest utr_models.tsv.gz tabular "Ensembl 115 GFF3 and MANE v1.5 via data/build_utr_models.py"
         if [[ ! -s carrier_genes.tsv ]]; then
             echo "  carrier_genes.tsv <- ClinVar P/LP x gnomAD v4.1 extract, curated genes, ClinGen pediatric actionability"
             fetch "https://actionability.clinicalgenome.org/ac/Pediatric/api/summ?flavor=flat" actionability_pediatric.json

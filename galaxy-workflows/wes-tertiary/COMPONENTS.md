@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.48 (2026-12-14). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.49 (2026-12-15). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.48 (2026-12-14). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.49 | 2026-12-15 | Start signals before the protein: 5′UTR variants that create or remove an upstream ATG reading into the protein's start (`utr.py` of `wes_clinical_report`, 0.44.0; new input `utr_models.tsv.gz`) | Start signals before the protein |
 | release 0.48 | 2026-12-14 | Changes read together: two changes of one codon, or two indels that restore the frame, on the same chromosome copy (`codon.py` of `wes_clinical_report`, 0.43.0) | Changes read together |
 | release 0.47 | 2026-12-14 | Ancestry-aware carrier risks: carrier frequency per gnomAD group for every recessive gene (`data/build_group_freq.sh`, column `group_carrier_freq`), read by the couple screen (0.3.0) for the untested partner and by the report (0.42.0) for the chance that a partner carries | Ancestry-aware carrier risks |
 | release 0.46 | 2026-12-14 | Biological traits that a few variants decide, and the changes blood gathers with age (local tool `wes_traits`), report 0.41.0 | Section 8 and the plain-language summary |
@@ -95,7 +96,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.43.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.44.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.3.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
@@ -185,6 +186,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `mosaic_pon.vcf` (laboratory's own) | `wes_mosaic --all` scans of the laboratory's unrelated exomes, `data/build_mosaic_pon.py --min-samples 2`, merged with the GIAB panel (for the Twist Exome 2.5 exomes of run 261008: 11 exomes, 50,025 sites; README section 7) | laboratory data | mosaic artefact sites | 0.19, 0.37 |
 | `gnomad.v3.1.chrM.vcf.gz` | gnomAD v3.1 chrM | CC0 | mtDNA frequencies | 0.11 |
 | `gnomad_exome_coverage.tsv`, `gnomad_pext.tsv` | gnomAD v4.0 coverage, GTEx v10 pext; `data/build_gnomad_sites.py` (needs `--regions`) | CC0 | PM2 gate, pext | 0.12 |
+| `utr_models.tsv.gz` | Ensembl 115 GFF3 × MANE v1.5 Select: exons and protein start of each transcript; `data/build_utr_models.py` | Ensembl: no restrictions; MANE: public domain | upstream ATGs in 5′UTRs (0.49) | 0.49 |
 | `carrier_genes.tsv` | ClinVar × gnomAD v4.1 × gene-disease table × ClinGen actionability; `data/build_carrier_genes.py` (needs `--regions`) | as its sources | couple screening; report section 6 (0.47) | 0.13 |
 | `carrier_group_freq.tsv.gz` | gnomAD v4.1 joint allele counts per ancestry group at the ClinVar P/LP alleles gnomAD has; `data/build_group_freq.sh` (read remotely at build time, only the blocks at the sites) | CC0 | source of `group_carrier_freq` in `carrier_genes.tsv` | 0.47 |
 | `hla.dat` | IPD-IMGT/HLA (current release; the file states it, e.g. 3.66.0) | CC BY-ND 4.0 | HLA typing | 0.14 |
