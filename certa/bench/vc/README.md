@@ -98,3 +98,21 @@ third machine relays the records as CRAM.
        [t2t_feat.sh](t2t_feat.sh)); [t2t_tiers.py](t2t_tiers.py): T2T's
        disagreements over all records, by tier and region
        ([lean_t2t.md](../results/truth_2026-11_lean/lean_t2t.md)).
+     - [indel_sites.py](indel_sites.py) `RUN.vcf.gz OTHER.vcf.gz`: RUN's
+       indel error sites from hap.py's VCFs, each marked if OTHER has one
+       within 10 bp; [indel_reads.py](indel_reads.py): at the sites one run
+       does not share, the reads the other aligns with an indel there and
+       what the first did with each (the indel too, clipped there, aligned
+       over it without it, or away)
+       ([gap2.md](../results/truth_2026-12_indels/gap2.md)).
+   - Long indels ([gap2.md](../results/truth_2026-12_indels/gap2.md)):
+     - [gap2_emulate.sh](gap2_emulate.sh) `[--find | --clean] GENOME
+       NAME...` (a2): the records of a run realigned under two-piece gap
+       costs by [tools/gap2_realign.cpp](../../tools/gap2_realign.cpp),
+       before the mapper did it, called as `NAME_g2` (every replacement) or,
+       with `LONG=1`, `NAME_g2L` (those with a gap of 12+).
+     - [long_gaps_vc.sh](long_gaps_vc.sh) `BUILD_DIR GENOME...` (a2): the
+       subsets mapped by a build with `--long-gaps 0` and `1` (`S_lg0`,
+       `S_lg1`), called, then mapped again back to back for the cost.
+       `SCRATCH` (default `/dev/shm/certa_gap2`) takes the CRAMs, the
+       examples and hap.py's temporary files; call.sh takes `SCRATCH` too.

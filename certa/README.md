@@ -303,6 +303,42 @@ the misplaced mates among the confident ones
 
 Results: [EXACT_ALIGNMENT_PROPOSAL.md §6.3](../EXACT_ALIGNMENT_PROPOSAL.md).
 
+### Long indels (`--long-gaps`)
+
+`--long-gaps 1` is on by default; `0` turns it off, and the records are then
+those of the build before it. The certificate picks the locus, and the record
+shows the alignment with the best BWA-MEM score there. In that score a gap of
+k bases costs 6 + k, so a read with a long insertion or deletion often
+scores as well clipped as aligned through it, and DeepVariant sees no indel
+in it.
+
+With `--long-gaps`, a record with a soft clip of 10 or more bases is aligned
+again at its locus under minibwa's two-piece gap costs: match 2, mismatch 8,
+a gap of k costs min(12 + 2k, 23 + k), and each clipped end 10. The
+alignment covers 100 bases beyond the read and 100 diagonals either side
+of its alignment ([long_gaps.h](include/certa/long_gaps.h),
+[gap2.h](include/certa/gap2.h)). The record shows the new alignment if all
+of these hold:
+- it scores more under those costs;
+- it has a gap of 12 or more bases;
+- it overlaps the certified alignment.
+
+What such a record holds:
+- POS, CIGAR and NM are the new alignment's, and AS is its BWA-MEM score.
+  `OP` (1-based position) and `OC` (CIGAR) keep the certified alignment.
+- MAPQ, the flags and every interval tag stay those of the certified
+  alignment. The mate's PNEXT and TLEN follow the alignments shown.
+- `certa check` checks every claim against OP and OC, and checks that the
+  alignment shown overlaps them.
+
+On the variant-calling subsets (`--intervals --iv-pair all --iv-rescue local
+--mapq pair`), DeepVariant's indel errors fall by 32 on HG002 v5.0q (1,797 →
+1,765, minibwa 1,775), by 6 on CMRG (276 → 270, minibwa 278) and by 5 on
+HG005 (74 → 69, minibwa 63), and SNV errors by 1–8. No indel error is added.
+The truth sets' placements and MAPQ do not change. The cost is 4.3 % more
+CPU and 0.03 GiB more memory
+([VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#long-indels-two-piece-gap-costs-at-the-certified-locus)).
+
 ### Checking the output independently (`certa check`)
 
 ```bash
@@ -330,6 +366,10 @@ build-*/certa check grch38.cidx all.sam --sample 100000  # or an audit sample
     rule, with XS proven from both records of the pair: every chain of
     each mate's part occurrences is paired, by exhaustive DP, with every
     partner placement within D.
+  - a record with OP and OC (a realignment shown by `--long-gaps`): AS
+    against the CIGAR shown, every other claim against the certified
+    alignment in OP and OC, which the one shown must overlap (verdict
+    `moved` otherwise).
 - **It exits** with status 2 if any record fails; `--failures f.txt` lists
   them. The two records of a pair must be adjacent (as `certa map` writes
   them); `--sample` samples pairs whole.

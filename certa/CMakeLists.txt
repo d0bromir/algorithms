@@ -88,6 +88,8 @@ target_link_libraries(bio_score PRIVATE certa_core)
 # Why --bio certifies a read or falls back, and what it costs (per read).
 add_executable(bio_probe tools/bio_probe.cpp)
 target_link_libraries(bio_probe PRIVATE certa_core)
+# A SAM file's records realigned under two-piece gap costs (bench/vc/gap2_emulate.sh, the emulation of --long-gaps).
+add_executable(gap2_realign tools/gap2_realign.cpp)
 # The best local score of a read at given loci (bench/truth_oracle.py; shares no code with the mapper).
 add_executable(truth_oracle tools/truth_oracle.cpp)
 target_link_libraries(truth_oracle PRIVATE Threads::Threads)

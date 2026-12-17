@@ -195,6 +195,12 @@ MapConfig MapConfig::from_args(const Args& a) {
   if (c.out.t2t_commit && !c.t2t()) throw std::runtime_error("--t2t-commit needs --t2t");
   if (c.out.t2t_commit_mapq < 0 || c.out.t2t_commit_mapq > 60)
     throw std::runtime_error("--t2t-commit-mapq in [0, 60]");
+  // --long-gaps 1: a record with a long soft clip shows its realignment
+  // through an indel of 12+ bases, with the certified alignment in OP and OC
+  // (certa/long_gaps.h; 0: off).
+  const int long_gaps = a.geti("--long-gaps", 1);
+  if (long_gaps != 0 && long_gaps != 1) throw std::runtime_error("--long-gaps 0|1");
+  c.out.long_gaps = long_gaps == 1;
 
   // --index2: a second index of the same reference (e.g. q = 15: more, shorter
   // parts) on which the reads still uncertified after every pass get every
@@ -352,6 +358,7 @@ std::string MapConfig::command_line() const {
       std::snprintf(pu, sizeof pu, " --bio-phantom-pi-unique %g", bp.phantom_pi_unique);
       s += pu;
     }
+    if (!out.long_gaps) s += " --long-gaps 0";
     return s;
   }
   // The certification passes beyond the defaults, when on (the default
@@ -364,6 +371,7 @@ std::string MapConfig::command_line() const {
   if (index2()) extra += " --index2 " + index2_path;
   if (t2t()) extra += " --t2t " + t2t_path + " --t2t-chain " + t2t_chain_path;
   if (out.t2t_commit) extra += " --t2t-commit --t2t-commit-mapq " + std::to_string(out.t2t_commit_mapq);
+  if (!out.long_gaps) extra += " --long-gaps 0";
   return "certa map -k " + std::to_string(p2.k) + " --k1 " + std::to_string(p1.k) + " --budget " +
          std::to_string(p1.budget) + " --budget2 " + std::to_string(p2.budget) + " --s2 " +
          std::to_string(p2.s2_limit) + (gpu ? " --gpu" : "") + extra;

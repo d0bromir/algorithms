@@ -4,22 +4,25 @@
 # runs (64 make_examples shards, call_variants, postprocess_variants), then
 # hap.py 0.3.15 (vcfeval engine) against the GIAB truth: HG002 against v5.0q
 # and CMRG v1.00, HG005 against v4.2.1; stratified (segdups, low mappability,
-# all difficult, CMRG genes, chr20), PASS calls.
+# all difficult, CMRG genes, chr20), PASS calls. SCRATCH (default: the output
+# folder) takes DeepVariant's examples and hap.py's temporary files, e.g.
+# /dev/shm/... when the disk is short of space.
 set -euo pipefail
 G=$1; shift
-V=~/vc; O=$V/$G; T=$V/truth
+V=~/vc; O=$V/$G; T=$V/truth; SC=${SCRATCH:-$O}
 REF=~/certa-bench/idx/ref.fa; TG=$V/targets.bed; M=$V/dv/rootfs/opt/models/wgs; D=$V/scripts/dvrun.sh
 TV="/usr/bin/time -f %e\t%U\t%S\t%M"
 happy() {  # happy TRUTH BED OUT [extra]
   local truth=$1 bed=$2 out=$3; shift 3
-  PATH=$V/mamba/envs/happy/bin:$PATH HGREF=$REF $V/mamba/envs/happy/bin/python $V/mamba/envs/happy/bin/hap.py \
+  PATH=$V/mamba/envs/happy/bin:$PATH HGREF=$REF TMPDIR=${SCRATCH:-${TMPDIR:-/tmp}} \
+    $V/mamba/envs/happy/bin/python $V/mamba/envs/happy/bin/hap.py \
     $truth $O/$n.vcf.gz -f $bed -r $REF -o $out --engine vcfeval --engine-vcfeval-template $V/ref.sdf \
     --stratification $T/strat.tsv --threads 32 "$@" > $out.log 2>&1
 }
 for n in "$@"; do
   echo "== $(date +%T) $G $n"
   if [ ! -s $O/$n.vcf.gz ]; then
-    X=$O/$n.dv; rm -rf $X; mkdir -p $X
+    X=$SC/$n.dv; rm -rf $X; mkdir -p $X
     IN=$O/$n.cram; [ -s $IN ] || IN=$O/$n.bam
     seq 0 63 | $TV -o $O/$n.dv_me.time xargs -P 64 -I{} $D make_examples --mode calling --ref $REF --reads $IN \
       --examples $X/me.tfrecord@64.gz --checkpoint $M --nocall_small_model_examples --regions $TG --sample_name $G \
