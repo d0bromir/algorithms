@@ -369,6 +369,14 @@ inputs:
       gnomAD GTEx v10 base-level pext reduced to the exome regions by data/build_gnomad_sites.py pext (CC0): shown next
       to loss-of-function variants.
     position: {left: 0, top: 5380}
+  "MANE transcript exons (TSV)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Exons and protein start of every MANE Select transcript, from Ensembl's GFF3 by data/build_utr_models.py: 5'UTR
+      variants that create or remove an upstream ATG reading into the protein's start.
+    position: {left: 0, top: 8080}
   "HLA alleles (IPD-IMGT/HLA hla.dat)":
     type: data
     format: [txt]
@@ -1286,6 +1294,7 @@ steps:
       "Protein features (UniProt TSV)": "Protein features (UniProt TSV)"
       "gnomAD exome coverage (runs)": "gnomAD exome coverage (runs)"
       "Exon expression, pext (runs)": "Exon expression, pext (runs)"
+      "MANE transcript exons (TSV)": "MANE transcript exons (TSV)"
       "HLA types (wes_hla summary)": hla_typing/summary
       "HLA outside calls (PharmCAT TSV)": hla_typing/outside_calls
       "Y haplogroup (wes_yhaplo summary)": y_haplogroup/summary
