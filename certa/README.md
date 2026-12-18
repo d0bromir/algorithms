@@ -144,7 +144,7 @@ Each record carries:
 | tag | meaning |
 |---|---|
 | `XL`, `XU` | the best local score over the whole reference (BWA-MEM scoring, both strands) lies in [XL, XU]; XL = XU means the alignment is proven optimal |
-| `XQ` | a certified lower bound of BWA-MEM's MAPQ formula, from a proven upper bound on the best score at any non-overlapping locus |
+| `XQ` | a certified lower bound of BWA-MEM's MAPQ formula, from a proven upper bound on the best score at any non-overlapping locus; never above MAPQ |
 | `XT` | the tier: `S0`/`S1`/`SR`/`SL`/`PR` certified; `R` exact by tier R; `IV` an interval; `MR` placed in the mate's window; `UN` unmapped |
 
 **MAPQ.** By default MAPQ is a point estimate: BWA-MEM's formula, using the
@@ -223,6 +223,9 @@ for tiers R, IV and MR, the reads the default certificate left.
   ([VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#variant-calling)).
 - `--mapq cal` and `--mapq pair` were fitted on the records of `--iv-mapq
   cert`, which they now imply (another `--iv-mapq` is refused).
+- Where `--mapq cal` or `--mapq pair` writes a MAPQ below XQ, XQ is lowered
+  to it. It is then a weaker lower bound of BWA-MEM's formula, but still a
+  valid one, so `certa check` accepts these records.
 - `--t2t T2T.cidx --t2t-chain T2TToRef.over.chain.gz`: every pair is also
   mapped, the same way, on an index of T2T-CHM13 in the same pass, and each
   mate's T2T placement is lifted to the reference through the chain (UCSC
@@ -231,8 +234,8 @@ for tiers R, IV and MR, the reads the default certificate left.
   locus, elsewhere or not at all, and its gap and MAPQ there. A mate from a
   copy GRCh38 lacks tends to align elsewhere on T2T-CHM13. The records,
   their placements and certificates are the reference's; only MAPQ
-  changes. It needs both indexes in memory (46 GiB for GRCh38 and hs1) and
-  about doubles the mapping time.
+  changes (and XQ, where MAPQ falls below it). It needs both indexes in
+  memory (46 GiB for GRCh38 and hs1) and about doubles the mapping time.
 - `--feature-tags` adds `XO` (the best other candidate's distance) and `XN`
   (clusters verified), the fits' inputs not in other tags, and `XM`, the
   margin of a pair placed from the alignments found over the best other
@@ -362,10 +365,11 @@ build-*/certa check grch38.cidx all.sam --sample 100000  # or an audit sample
   - XL, by a shown alignment;
   - XU and XH, by recomputing the bound and enumerating every probe
     occurrence itself;
-  - XQ, against BWA-MEM's formula. For PR mates it uses BWA-MEM's pairing
-    rule, with XS proven from both records of the pair: every chain of
-    each mate's part occurrences is paired, by exhaustive DP, with every
-    partner placement within D.
+  - XQ: no higher than MAPQ, and no higher than BWA-MEM's formula at the
+    proven bounds. For PR mates it uses BWA-MEM's pairing rule, with XS
+    proven from both records of the pair: every chain of each mate's part
+    occurrences is paired, by exhaustive DP, with every partner placement
+    within D.
   - a record with OP and OC (a realignment shown by `--long-gaps`): AS
     against the CIGAR shown, every other claim against the certified
     alignment in OP and OC, which the one shown must overlap (verdict

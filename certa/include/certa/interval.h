@@ -195,6 +195,14 @@ inline int iv_mapq(const Placement& p, IvMapq m) {
   return m == IvMapq::kCons || (m == IvMapq::kCert && uncertified) ? p.xq : p.mapq;
 }
 
+// XQ never exceeds the MAPQ written: certa check accepts a record only if
+// XQ <= MAPQ (THEORY.md, Theorem V). XQ is computed as the smaller of the
+// point MAPQ and the certified bound, and --iv-mapq writes one of the two,
+// but --mapq cal and --mapq pair replace MAPQ afterwards and can write less.
+// XQ then drops to the MAPQ written: a weaker bound of BWA-MEM's formula
+// that still holds.
+inline void cap_xq(Placement& p) { p.xq = std::min(p.xq, p.mapq); }
+
 // --mapq cal (paired interval mode): MAPQ as the Phred of the share of such
 // records placed away from their origin on HG002, fitted at the locus
 // (certa/mapq_table.h, bench/truth_mapq_fit.py). The formula saturates where
@@ -203,7 +211,8 @@ inline int iv_mapq(const Placement& p, IvMapq m) {
 // reference marks reads whose own copy may be missing from it. A record with
 // MAPQ m >= 40 in tier S0, S1 or PR is looked up by its edits, that gap
 // (within --mapq-limit) and the clusters verified; any other by tier and m.
-// The placement and XQ (a bound of BWA-MEM's formula) are unchanged.
+// The placement is unchanged; set_cal_mapq lowers XQ (a bound of BWA-MEM's
+// formula) to the MAPQ written where that is less.
 inline int cal_mapq(const Result& r, int m) {
   const int ti = r.tier == kTierS0 ? 0 : r.tier == kTierS1 ? 1 : r.tier == kTierPR ? 2 : -1;
   if (m >= 40 && ti >= 0) {
@@ -215,6 +224,12 @@ inline int cal_mapq(const Result& r, int m) {
   }
   if (r.tier > kTierMR) return m;
   return kCalLow[r.tier][m < 39 ? m : 39];
+}
+
+// --mapq cal on a placement: its MAPQ from the table, and XQ no higher.
+inline void set_cal_mapq(Placement& p) {
+  p.mapq = cal_mapq(p.r, p.mapq);
+  cap_xq(p);
 }
 
 // Single-end bounds of a certified result (tiers S0, S1, SR, SL).

@@ -261,3 +261,6 @@ LG4	include/certa/long_gaps.h	s/constexpr int kLongGapBand = 100; /constexpr int
 GP1	include/certa/gap2.h	s/O1 = s.q1 + s.e1, E1/O1 = s.q1, E1/	killed	gap2: a gap opened one extension short (brute force)
 GP2	include/certa/gap2.h	s/    const int clip_end = i < L ? CL : 0;/    const int clip_end = i < L - 1 ? CL : 0;/	killed	gap2: an alignment ending one base early not charged its clip (brute force)
 GP3	include/certa/gap2.h	s/    const int jlo = std::max(1, i + dlo), jhi/    const int jlo = std::max(1, i + dlo + 1), jhi/	killed	gap2: the band's lowest diagonal dropped (brute force)
+XQ1	include/certa/pair_model.h	s/    cap_xq(pl\[x\]);/    (void)0;/	killed	--mapq pair: XQ left above the MAPQ the model writes
+XQ2	include/certa/interval.h	s/  cap_xq(p);/  (void)0;/	killed	--mapq cal: XQ left above the MAPQ the table writes
+XQ3	include/certa/pair_model.h	s/    pl\[x\].xq = as\[x\].xq;/    (void)0;/	killed	--mapq pair, two certified mates: the capped XQ not written back

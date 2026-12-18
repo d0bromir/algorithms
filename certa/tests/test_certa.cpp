@@ -1399,7 +1399,8 @@ void test_pair_model() {
   pair_model_mapq(q2, true, 350, tv);
   CHECK(q1[0].mapq == q2[0].mapq && q1[1].mapq == q2[1].mapq && q1[0].mapq <= 60 && q1[1].mapq <= 60,
         "pair_model_mapq with T2T views");
-  CHECK(same_alignment(q1[0].r, a.r) && q1[0].xq == a.xq, "pair_model_mapq changed more than MAPQ");
+  CHECK(same_alignment(q1[0].r, a.r) && q1[0].xq == std::min(a.xq, q1[0].mapq),
+        "pair_model_mapq changed more than MAPQ and the XQ cap");
   // --mapq-scale bwa: the same model value, kept in phred, written through
   // kBwaScale; the scale is monotone, 0 at 0 and 60 from its last entry.
   CHECK(q1[0].phred == q1[0].mapq && q1[1].phred == q1[1].mapq, "pair_model_mapq: phred %d / %d, MAPQ %d / %d",
@@ -1426,6 +1427,94 @@ void test_pair_model() {
   pair_model_mapq(w2, false, 0, nullptr, true);
   CHECK(w2[1].mapq == 7 && w2[1].phred == -1, "--mapq-scale bwa: an unmapped mate keeps its MAPQ and has no phred");
   std::fprintf(stderr, "--mapq pair: inputs, T2T classes, tree walk, MAPQ thresholds and the BWA scale checked\n");
+}
+
+// --mapq cal and --mapq pair replace MAPQ after XQ was computed (cap_xq):
+// on random placements, with XQ up to the point MAPQ as the writer leaves
+// it, MAPQ is what the table or the model gives from the inputs before the
+// cap, and XQ is the smaller of its old value and that MAPQ. Two certified
+// mates go through pair_model_mapq_certified, as the writer sends them: the
+// model reads both as mapped, and MAPQ, the Phred and XQ come back.
+void test_xq_cap(std::mt19937_64& g) {
+  auto rnd = [&](int lo, int hi) { return lo + static_cast<int>(g() % static_cast<uint64_t>(hi - lo + 1)); };
+  auto placement = [&]() {
+    const int tier = rnd(kTierS0, kTierMR);
+    const int mapq = rnd(0, 60);
+    const int xq = rnd(0, 2) ? mapq : rnd(0, mapq);  // XQ <= the point MAPQ, often equal
+    const int d1 = rnd(-1, 7);
+    const int d2 = rnd(0, 2) ? -1 : d1 + rnd(0, 10);
+    const int d2x = rnd(0, 1) ? -1 : d1 + rnd(0, 12);
+    const int score = rnd(60, 150);
+    const int sub = tier == kTierPR && rnd(0, 3) ? 2 * score - rnd(0, 50) : kNoSub;
+    return model_placement(tier, mapq, d1, d2, d2x, rnd(0, 300), rnd(1, 3), xq, rnd(0, 20), rnd(0, 40), score, sub);
+  };
+  int cal_capped = 0, pair_capped = 0, cert_capped = 0, mates = 0;
+  for (int it = 0; it < 4000; ++it) {
+    Placement p = placement();  // --mapq cal
+    const Placement p0 = p;
+    set_cal_mapq(p);
+    const int want = cal_mapq(p0.r, p0.mapq);
+    CHECK(p.mapq == want && p.xq == std::min(p0.xq, want), "--mapq cal: MAPQ %d XQ %d from MAPQ %d XQ %d (table %d)",
+          p.mapq, p.xq, p0.mapq, p0.xq, want);
+    cal_capped += p0.xq > want;
+    // --mapq pair, with or without T2T views and BWA-MEM's scale.
+    const bool proper = rnd(0, 1), bwa = rnd(0, 1), t2t = rnd(0, 1);
+    const int64_t tl = rnd(0, 1200);
+    T2tView tv[2];
+    for (T2tView& v : tv) {
+      v.cls = rnd(0, 3), v.tier = rnd(-1, kTierMR), v.mapq = rnd(0, 60);
+      v.xe = rnd(-1, 10), v.xd = rnd(-1, 12), v.xo = rnd(-1, 12);
+    }
+    // The model's MAPQ (Phred) for mate x of the pair ab, from both mates'
+    // inputs as they were before the cap.
+    auto model = [&](const Placement* ab, int x) {
+      int f[kT2tFeatures];
+      pair_model_features(ab[x], ab[1 - x], proper, tl, f);
+      if (!t2t) return score_mapq(tree_score(f, kModelBase, kModelFeat, kModelThr, kModelLeaf), kModelQ);
+      t2t_model_features(ab[x], tv[x], tv[1 - x], f + kPairFeatures);
+      return score_mapq(tree_score(f, kT2tModelBase, kT2tModelFeat, kT2tModelThr, kT2tModelLeaf), kT2tModelQ);
+    };
+    // pair_model_mapq, the other mate unmapped one time in ten: it keeps its
+    // MAPQ and XQ.
+    Placement pl[2] = {placement(), rnd(0, 9) ? placement() : Placement()};
+    const Placement o[2] = {pl[0], pl[1]};
+    pair_model_mapq(pl, proper, tl, t2t ? tv : nullptr, bwa);
+    for (int x = 0; x < 2; ++x) {
+      if (!o[x].mapped) {
+        CHECK(pl[x].mapq == o[x].mapq && pl[x].xq == o[x].xq, "--mapq pair: an unmapped mate changed");
+        continue;
+      }
+      const int q = model(o, x), m = bwa ? bwa_scale(q) : q;
+      CHECK(pl[x].mapq == m && pl[x].phred == q && pl[x].xq == std::min(o[x].xq, m),
+            "--mapq pair, mate %d: MAPQ %d XQ %d, not %d and %d (XQ before %d)", x, pl[x].mapq, pl[x].xq, m,
+            std::min(o[x].xq, m), o[x].xq);
+      pair_capped += o[x].xq > m;
+      ++mates;
+    }
+    // pair_model_mapq_certified: a mate off its contig one time in ten
+    // (keep_within_contigs: unmapped, MAPQ and XQ 0) is still read as mapped.
+    Placement c[2] = {placement(), placement()};
+    for (Placement& pc : c)
+      if (rnd(0, 9) == 0) pc.mapped = false, pc.mapq = pc.xq = 0;
+    const Placement co[2] = {c[0], c[1]};
+    Placement as[2] = {c[0], c[1]};
+    as[0].mapped = as[1].mapped = true;
+    pair_model_mapq_certified(c, proper, tl, t2t ? tv : nullptr, bwa);
+    for (int x = 0; x < 2; ++x) {
+      const int q = model(as, x), m = bwa ? bwa_scale(q) : q;
+      CHECK(c[x].mapped == co[x].mapped && c[x].mapq == m && c[x].phred == q && c[x].xq == std::min(co[x].xq, m),
+            "two certified mates, mate %d: MAPQ %d XQ %d, not %d and %d (XQ before %d)", x, c[x].mapq, c[x].xq, m,
+            std::min(co[x].xq, m), co[x].xq);
+      cert_capped += co[x].xq > m;
+    }
+  }
+  CHECK(cal_capped >= 100 && pair_capped >= 100 && cert_capped >= 100,
+        "XQ cap: only %d (--mapq cal), %d (--mapq pair) and %d (two certified mates) records capped", cal_capped,
+        pair_capped, cert_capped);
+  std::fprintf(stderr,
+               "XQ cap: %d of 4000 --mapq cal, %d of %d --mapq pair and %d of 8000 certified mates' records capped, "
+               "XQ <= MAPQ in all\n",
+               cal_capped, pair_capped, mates, cert_capped);
 }
 
 // The chain lift (src/chain.cpp, bench/lift_sam.py's rule) on a small chain
@@ -1900,6 +1989,10 @@ int main(int argc, char** argv) {
   test_pr_mapq();
   test_cal_mapq();
   test_pair_model();
+  {
+    std::mt19937_64 gx(seed ^ 0x78716361ULL);  // its own stream
+    test_xq_cap(gx);
+  }
   test_chain();
   {
     std::mt19937_64 gv(seed ^ 0x766f746573ULL);  // its own stream: the other tests' data stay as they were

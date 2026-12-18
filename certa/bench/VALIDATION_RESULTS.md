@@ -2685,6 +2685,62 @@ seeds 1 and 2 ([tests/mutants.tsv](../tests/mutants.tsv)):
 - C20–C22: the overlap not checked; AS checked against OC; XQ's formula at
   the AS shown.
 
+## `certa check` on the fitted MAPQs
+
+*(2026-12-18; `cap_xq` in [interval.h](../include/certa/interval.h), applied
+by `set_cal_mapq` and by `pair_model_mapq` in
+[pair_model.h](../include/certa/pair_model.h); the runs in
+[check_fitted_mapq.md](results/truth_2026-12_xq/check_fitted_mapq.md).)*
+
+**The fault.** `certa check` accepts a record only if XQ ≤ MAPQ
+([THEORY.md](../THEORY.md), Theorem V).
+- XQ is written as the smaller of the point MAPQ and the certified bound,
+  and `--iv-mapq` writes one of the two as MAPQ, so that held.
+- `--mapq cal` and `--mapq pair` replace MAPQ after that, and wrote less
+  than XQ for 0.5–5.8 % of the records.
+- Every record `certa check` rejected was one of those (`wrong_xq`), or the
+  PR mate of one (`xs_unproven`). A PR mate's XQ can rest on the pair,
+  which the checker proves only from two accepted records.
+
+**The fix.** XQ is lowered to the MAPQ written.
+- It is then a weaker lower bound of BWA-MEM's formula, but still a valid
+  one.
+- The pair model reads XQ as an input, so the cap comes after both mates'
+  inputs are read. MAPQ, the placements and every other tag are unchanged.
+- Where XQ falls to 0, XH is no longer written, as for any record with XQ 0
+  (12 records here).
+
+On 200,000 HG002 pairs (a2, 16 threads; before: the committed build 279df86):
+
+| run | `certa check` accepts, before → after | records with XQ lowered (other differences: none) | map wall / CPU, before → after | check wall / CPU, after | peak memory, map / check |
+|---|---|---|---|---|---|
+| default (no `--intervals`) | not checked | 0 of 361,820 | 2.0 / 14.1 s → 2.1 / 14.2 s | — | 20.90 GiB / — |
+| `--intervals --iv-pair all --iv-rescue local --witness` (`point`) | 100 % → 100 % | 0 of 400,000 | 4.6 / 54.5 s → 4.6 / 53.1 s | 3.7 / 128 s | 20.92 / 20.52 GiB |
+| the same with `--mapq pair` | 99.34 % → 100 % | 1,996 | 4.6 / 53.5 s → 4.7 / 54.4 s | 3.7 / 127 s | 20.92 / 20.53 GiB |
+| the same with `--mapq pair --mapq-scale phred` | 94.27 % → 100 % | 22,453 | 4.7 / 54.6 s → 4.7 / 53.8 s | 3.7 / 129 s | 20.92 / 20.53 GiB |
+| the same with `--mapq cal` | 93.98 % → 100 % | 23,359 | 4.5 / 52.8 s → 4.6 / 53.4 s | 3.6 / 129 s | 20.92 / 20.53 GiB |
+
+- **With `--t2t`** (`--mapq pair`; galaxy, 32 threads): 100 % accepted.
+  The map takes 7.1 s wall and 119 s CPU, with 42.33 GiB peak memory.
+- **A first version** capped XQ inside `pair_model_mapq` only. The writer
+  passes two certified mates to the model as copies, and copied back only
+  MAPQ and the Phred, so that version still rejected 0.54 %.
+  `pair_model_mapq_certified` now writes back XQ as well.
+- **The check** took 0.5 s less before on `cal` and `phred` because it
+  stopped early at rejected records.
+
+**Tests.** [test_certa.cpp](../tests/test_certa.cpp) `test_xq_cap` runs
+4,000 random cases per seed, with and without T2T views and BWA-MEM's
+scale, through the table, the model, and the model on two certified mates
+(one off its contig in ten).
+- It checks that MAPQ is what the table or the model gives from the inputs
+  before the cap, and that XQ is the smaller of its old value and that
+  MAPQ.
+- It passes on seeds 20260927, 1 and 2.
+- These mutants are all killed on seeds 1 and 2: XQ1–XQ3, the cap dropped
+  after the model or after the table, or not written back for two
+  certified mates.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -2701,6 +2757,10 @@ seeds 1 and 2 ([tests/mutants.tsv](../tests/mutants.tsv)):
      Next: make `--mapq pair` the default MAPQ of paired interval mode,
      together with `--iv-pair all --iv-rescue local`, the records it was
      fitted on.
+   - *Done (2026-12-18):* `certa check` accepts every record of `--mapq
+     pair` and `--mapq cal`, where it used to reject 0.66 % and 6.0 %. The
+     fitted MAPQ could fall below XQ
+     ([above](#certa-check-on-the-fitted-mapqs)).
    - **Indels** (HG005, the refit `--mapq pair` run;
      [hg005_indel_sites.md](results/truth_2026-11_refit/hg005_indel_sites.md)).
      CERTA makes 18 indel errors that minibwa does not; minibwa makes 7 that

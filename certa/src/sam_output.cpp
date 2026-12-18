@@ -520,7 +520,7 @@ bool RecordWriter::certified_pair(const Result* r, const Result* se, const Fastq
       pl = certified_placement(a, b, se[x], L, mapq[x], opt_.s2_limit);
       keep_within_contigs(pl, ref_);
       pl.mapq = iv_mapq(pl, opt_.iv_mapq);
-      if (opt_.mapq_cal) pl.mapq = cal_mapq(pl.r, pl.mapq);
+      if (opt_.mapq_cal) set_cal_mapq(pl);
     }
   }
   if (!placed) {
@@ -529,19 +529,13 @@ bool RecordWriter::certified_pair(const Result* r, const Result* se, const Fastq
     return proper;
   }
   // Both records are written, mapped, whatever keep_within_contigs says: the
-  // pair model reads them so.
+  // pair model reads them so (pair_model_mapq_certified).
   T2tView tv[2];
   if (t2t)
     for (int x = 0; x < 2; ++x) tv[x] = t2t_view(t2t[x], placed[x], ref_);
-  if (opt_.mapq_pair) {
-    Placement as[2] = {placed[0], placed[1]};
-    as[0].mapped = as[1].mapped = true;
-    pair_model_mapq(as, proper, c0 == c1 ? std::llabs(tlen(r[0], r[1], 0)) : 0, t2t ? tv : nullptr, opt_.mapq_bwa);
-    for (int x = 0; x < 2; ++x) {
-      placed[x].mapq = as[x].mapq;
-      placed[x].phred = as[x].phred;
-    }
-  }
+  if (opt_.mapq_pair)
+    pair_model_mapq_certified(placed, proper, c0 == c1 ? std::llabs(tlen(r[0], r[1], 0)) : 0, t2t ? tv : nullptr,
+                              opt_.mapq_bwa);
   for (int x = 0; x < 2; ++x)
     sam_line(s[x], rec[x], ref_, placed[x].mapq, mi[x], out.sam,
              (interval_tags(placed[x], ref_, opt_, t2t ? &tv[x] : nullptr) + ot[x]).c_str());
@@ -724,7 +718,7 @@ bool RecordWriter::pair_interval(const Result* r0, const Result* se_res, const R
   }
   for (int x = 0; x < 2; ++x) {
     placed[x].mapq = iv_mapq(placed[x], opt_.iv_mapq);
-    if (opt_.mapq_cal && placed[x].mapped) placed[x].mapq = cal_mapq(placed[x].r, placed[x].mapq);
+    if (opt_.mapq_cal && placed[x].mapped) set_cal_mapq(placed[x]);
   }
   const int c0 = placed[0].mapped ? ref_.contig_of(placed[0].r.ref_pos) : -1;
   const int c1 = placed[1].mapped ? ref_.contig_of(placed[1].r.ref_pos) : -1;

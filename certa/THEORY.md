@@ -1051,6 +1051,15 @@ by recomputation. ∎
   derived from the same probes by the same lemmas. Every U_t the checker
   computes is ≤ the mapper's bound (Lemma E ≥ Lemma L for S0/S1;
   sub_hi ≥ U_eff ≥ U for tier R; s2 ≥ floor for SL).
+- *XQ ≤ MAPQ (why honest records pass it):* XQ is written as the smaller
+  of the point MAPQ and the certified bound, and `--iv-mapq` writes one of
+  the two as MAPQ. `--mapq cal` and `--mapq pair` replace MAPQ after that,
+  and can write less. XQ is then lowered to the MAPQ written (`cap_xq`,
+  `include/certa/interval.h`), so it is still at most the formula, and the
+  other checks hold as before. Without the cap, 0.66 % of the records of
+  `--mapq pair` and 6.0 % of those of `--mapq cal` failed on 200,000 HG002
+  pairs: XQ above MAPQ, and the PR mates of such records, whose pair term
+  then went unproven. Tests: `test_xq_cap`; mutants XQ1–XQ3.
 - *Tests and mutants:* §6.4 of the proposal, and C1–C9.
 
 **Theorem V, PR mates (closes the Aim 4 gap).** A PR mate's XQ follows
@@ -1279,7 +1288,7 @@ positions, more than a mate covers.
 | Prop. P2 (S2) | pair.h | other-pair oracle, family F | P11, P12; P13 equivalent (§9a) | — |
 | Thm G, Lemma R, R-int, Thm R | repeat.h | local + SUB oracles, planted reads d and j | R1–R6, A6–A9, A11, A12 | G |
 | Prop. Q (XQ) | interval.h `mapq_se` | — | C7 | XQ |
-| Thm V (incl. PR mates) | check.cpp | falsified claims rejected (single records and pairs), real-data fault injection | C1–C22, mapper mutants K1–K6 | — |
+| Thm V (incl. PR mates) | check.cpp; interval.h `cap_xq` | falsified claims rejected (single records and pairs), real-data fault injection; XQ ≤ MAPQ under `--mapq cal` and `--mapq pair` | C1–C22, mapper mutants K1–K6, XQ1–XQ3 | — |
 | OP/OC (§8: a realignment shown) | long_gaps.h, gap2.h; check.cpp | gap2 against a brute-force two-piece DP, planted long indels, realigned claims | LG1–LG4, GP1–GP3; C20–C22 | — |
 | Lemma H, Prop. A | not built | — | — | H, A |
 
