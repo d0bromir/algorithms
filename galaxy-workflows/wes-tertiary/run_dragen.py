@@ -416,8 +416,10 @@ def adopt(R):
     The reads are aligned to the masked reference, which is therefore the reference of every later step."""
     from run_fastq import step_jobs
     a, gi, st, W = R.a, R.gi, R.st, R.work
+    linked = None
     for wd in a.from_fastq:
         fs = json.load(open(os.path.join(os.path.expanduser(wd), "state.json")))
+        linked = fs.get("shared", {}).get("fasta") or linked  # run_fastq.py --fasta: linked into its shared history
         for sid, f in fs["samples"].items():
             if "invocation" not in f or f.get("failed_steps") != [] or not f.get("report_job"):
                 log(f["name"], "in", wd, "is not complete: not used")
@@ -435,6 +437,9 @@ def adopt(R):
         raise SystemExit(f"no complete FASTQ runs in {a.from_fastq}")
     log("samples:", " ".join(st["samples"][x]["name"] for x in R.samples()),
         "excluded from panels:", " ".join(a.exclude) or "none")
+    if linked and "fasta" not in R.a.ref_given:
+        R.ref("cds")  # reads the reference histories first, so that the next line is kept
+        R._resolved["fasta"] = linked
     shared_inputs(R)
     fa = R.ref("fasta")
     os.makedirs(os.path.join(W, "vcf"), exist_ok=True)
@@ -917,6 +922,7 @@ def main(argv=None):
     a.exclude = [x for x in a.exclude.split(",") if x]
     a.samples = [x for x in a.samples.split(",") if x]
     a.ref = {k: [v] for k, v in (x.split("=", 1) for x in a.ref)}
+    a.ref_given = set(a.ref)
     if set(a.ref) - set(REF):
         ap.error(f"unknown reference role(s) {sorted(set(a.ref) - set(REF))}")
     if FROM_FASTQ:  # the reads were aligned to the masked reference: every step uses it

@@ -108,7 +108,7 @@ def test_adopt():
         R = object.__new__(rd.Run)
         R.work, R.st, cmds = d, {"samples": {}}, []
         R.a = type("A", (), {"from_fastq": [os.path.join(d, "fq1"), os.path.join(d, "fq2")], "exclude": [],
-                             "samples": [], "name": "run", "kit_name": "K"})()
+                             "samples": [], "name": "run", "kit_name": "K", "ref_given": {"fasta"}})()
         R.save = lambda: None
         R.ref = lambda role: "masked_fa"
         R.file_of = lambda x: "/galaxy/" + x
