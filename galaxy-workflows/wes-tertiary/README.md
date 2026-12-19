@@ -338,6 +338,16 @@ allele recurs and the allele list above misses them (MSH2's poly(A) at 2:4741441
 261008). The report marks a rare call inside a noisy site as a recurrent artefact and moves an ACMG secondary finding
 there to *review*, to be confirmed (e.g. by Sanger) before it is reported.
 
+**The QUAL bound is on DRAGEN's scale.** FreeBayes gives the same unstable-homopolymer calls QUAL 34-227 (MSH2's
+poly(A) in run 261008), so a list built from FreeBayes calls, such as the FASTQ workflow's, misses such sites. Build
+the noisy sites from DRAGEN (or another caller with DRAGEN-like QUAL) where you can. Two caller-independent rules can be
+chosen with `NOISY_RULE`, but neither passed its test (section 7, *Noisy sites for any caller*):
+- `repeat`: no QUAL bound; the site must overlap a reference homopolymer of >= 8 bp (`NOISY_HOMOPOLYMER`) or a tandem
+  repeat spanning >= 12 bp (`NOISY_TANDEM`).
+- `percentile`: the 10th percentile of the input calls' QUAL (`NOISY_PERCENTILE`).
+
+The default stays `qual`.
+
 ## 3. Running
 
 **v1 (FASTQ).** Upload the FASTQ files (`fastqsanger.gz`) and build a *List of Dataset Pairs*. Name each pair
@@ -524,7 +534,7 @@ for CNVs read the DRAGEN-based report.
 | `traits_summary` | ✔ | | **Biological traits** and the changes blood gathers with age (section 4z) |
 | `kir_genes`, `kir_summary` | ✔ | | **KIR genes**: presence, alleles (three digits), A/B genotype, centromeric/telomeric motifs, B-content group, KIR-HLA ligand pairs (section 4e) |
 | `yhaplo_summary`, `yhaplo_lineage` | ✔ | | **Y-chromosome haplogroup** (Yleaf: YFull and ISOGG names, markers, QC) and the derived nodes from the root (section 4d) |
-| `cnv_calls`, `cnv_targets`, `cnv_summary` | ✔ | | Copy-number calls (deletions, duplications with genes, confidence), per-target ratios (for plots and as a parent's input) and a JSON summary (noise, chromosome dosage, sex chromosomes) |
+| `cnv_calls`, `cnv_targets`, `cnv_summary` | ✔ | | Copy-number calls (deletions, duplications with genes, confidence), per-target ratios (for plots and as a parent's input) and a JSON summary (noise, chromosome and arm dosage, sex chromosomes) |
 
 ## 4a. The clinical report
 
@@ -549,7 +559,7 @@ laboratory.
 | ACMG SF v3.3 | 84 genes (v3.2 plus ABCD1, CYP27A1, PLN; Genet Med 2025;27:101454); biallelic only for MUTYH, ATP7B, BTD, GAA, RPE65, CYP27A1; ABCD1 hemizygous, homozygous or two heterozygous variants (not a single heterozygous variant in a female); HFE p.Cys282Tyr homozygotes only; TTN truncating only. Rare loss-of-function variants not in ClinVar are listed as *review* |
 | Carrier status | One P/LP allele in a recessive gene; two P/LP variants shown by the parents or the reads to be in cis count as one allele. A ClinVar P/LP allele with a second allele in the same recessive gene that only the automated rules rate P/LP (not in ClinVar), not shown to be in cis, is not listed as a carrier but for review as **possibly two disease-causing alleles** (report 0.35.0) |
 | Trio (with the parents' calls) | Parental origin of every finding (inherited from the mother or father, both parents, de novo, possibly de novo, only one parent for a homozygote); compound heterozygotes phased by origin first, then from the reads; a dominant candidate inherited from a parent marked unaffected does not fit the inheritance; a **de novo table**: rare (gnomAD < 0.01 %) protein-altering or splice-altering variants of good quality absent from both parents' calls, confirmed in both parents' reads (≥ 15 reads, ≤ 1 alt read) or marked *possibly de novo*; three or more parent-absent changes within 10 bp (reads of a paralogous copy) and heterozygous calls without reference reads (repeat or complex loci the parents' calls write differently) stay *possibly de novo* without de novo points; a confirmed de novo variant with an alt fraction well below 0.5 (binomial p < 0.001) is noted as possibly post-zygotic (mosaic); PS2_Moderate (confirmed) / PM6_Supporting (assumed) in phenotype-matched genes after the ClinGen SVI de novo points; a **parentage check** on common SNVs (each parent must carry the proband's homozygous alleles), which withholds PS2/PM6 and puts a warning over the de novo table when it fails |
-| Copy-number variants (with the CNV calls) | Deletions and duplications from target read depth (`wes_cnv`), **high confidence** with ≥ 3 targets, mostly outside segmental duplications, not seen in the panel and log10 Bayes factor ≥ 5. Each CNV gets its genes (coding exons covered / of the gene), ClinGen dosage and GenCC diseases, and the ACMG/ClinGen CNV points read depth can support (Riggs et al. 2020): **2A** all coding exons of a ClinGen haploinsufficient (loss) or triplosensitive (gain) gene, or ≥ 80 % of a ClinGen HI/TS-3 region (+1.0); **2E** part of a haploinsufficient gene (+0.45); **2I** intragenic duplication in a haploinsufficient gene (+0.45); **2H** LOEUF < 0.35 (+0.15); **2F** inside a ClinGen population region with dosage sensitivity unlikely (−1.0); **3B/3C** 25/35 genes for losses, 35/50 for gains (+0.45/+0.9); **5A** de novo (+0.15, +0.45 with a phenotype match); **5B** inherited from an unaffected parent (−0.3); ≥ 0.99 pathogenic, 0.90–0.98 likely pathogenic. Inheritance fit: heterozygous loss of a dominant gene where loss of function causes disease; homozygous loss in a recessive gene, hemizygous on a male X; a heterozygous deletion in a recessive gene plus a P/LP or candidate small variant (compound heterozygote; the small variant is hemizygous, so in trans, when it lies inside the deletion and looks homozygous); a carrier otherwise; duplication of a triplosensitive dominant gene. The parents' read depth decides inherited (2 consecutive targets shifted by ≥ 0.2, or the mean by ≥ 0.25) vs de novo (both parents normal, and a strong call: log10 BF ≥ 10, ≥ 5 targets). Immunoglobulin and T-cell receptor loci are marked low confidence (somatic V(D)J deletions in blood and cell lines). **Chromosome dosage**: median ratio per chromosome (≥ 1.35 trisomy, 1.10–1.35 mosaic gain or large duplication, and the losses likewise) and the sex-chromosome complement (XX, XY, XXY, 45,X, XXX, XYY), named (Down, Edwards, Patau, Klinefelter, Turner syndromes) |
+| Copy-number variants (with the CNV calls) | Deletions and duplications from target read depth (`wes_cnv`), **high confidence** with ≥ 3 targets, mostly outside segmental duplications, not seen in the panel and log10 Bayes factor ≥ 5. Each CNV gets its genes (coding exons covered / of the gene), ClinGen dosage and GenCC diseases, and the ACMG/ClinGen CNV points read depth can support (Riggs et al. 2020): **2A** all coding exons of a ClinGen haploinsufficient (loss) or triplosensitive (gain) gene, or ≥ 80 % of a ClinGen HI/TS-3 region (+1.0); **2E** part of a haploinsufficient gene (+0.45); **2I** intragenic duplication in a haploinsufficient gene (+0.45); **2H** LOEUF < 0.35 (+0.15); **2F** inside a ClinGen population region with dosage sensitivity unlikely (−1.0); **3B/3C** 25/35 genes for losses, 35/50 for gains (+0.45/+0.9); **5A** de novo (+0.15, +0.45 with a phenotype match); **5B** inherited from an unaffected parent (−0.3); ≥ 0.99 pathogenic, 0.90–0.98 likely pathogenic. Inheritance fit: heterozygous loss of a dominant gene where loss of function causes disease; homozygous loss in a recessive gene, hemizygous on a male X; a heterozygous deletion in a recessive gene plus a P/LP or candidate small variant (compound heterozygote; the small variant is hemizygous, so in trans, when it lies inside the deletion and looks homozygous); a carrier otherwise; duplication of a triplosensitive dominant gene. The parents' read depth decides inherited (2 consecutive targets shifted by ≥ 0.2, or the mean by ≥ 0.25) vs de novo (both parents normal, and a strong call: log10 BF ≥ 10, ≥ 5 targets). Immunoglobulin and T-cell receptor loci are marked low confidence (somatic V(D)J deletions in blood and cell lines). **Chromosome dosage**: median ratio per chromosome and per chromosome arm (a whole chromosome deviating by ≥ 0.024, an arm by ≥ 0.0273, or by 4 × the exome's own spread of medians where larger; ≥ 1.35 trisomy, below it a mosaic gain in the share of cells it implies or a large duplication, and the losses likewise; since 0.45.0 arm changes and the share of cells, section 7) and the sex-chromosome complement (XX, XY, XXY, 45,X, XXX, XYY), named (Down, Edwards, Patau, Klinefelter, Turner syndromes) |
 | Pharmacogenomics | CYP2C19, CYP2C9, VKORC1, CYP4F2, SLCO1B1, DPYD, TPMT, NUDT15, CYP3A5, CYP2B6, UGT1A1 at fixed GRCh38 positions (checked against ClinVar and the reference). A missing variant counts as the reference allele only with ≥ 15 reads at the position (BAM in v1); otherwise the gene is *indeterminate*. CPIC phenotypes, ClinVar drug-response variants (≥ 1 star). Next to it, the PharmCAT 3.4.0 diplotypes and phenotypes (all defining positions of each star allele, with the positions missing from the VCF listed); PharmCAT's own HTML report carries the CPIC, DPWG and FDA recommendations |
 | Risk alleles | Factor V Leiden, prothrombin G20210A, HFE p.Cys282Tyr/p.His63Asp, APOE (flagged: disclose only with counselling and consent), ClinVar risk/association variants (≥ 1 star) |
 | Runs of homozygosity and uniparental disomy | Total length of runs ≥ 1 Mb (consanguinity), runs concentrated on one chromosome, homozygous findings inside runs. With both parents: **uniparental disomy** (whole chromosome or segment, maternal or paternal, isodisomy or heterodisomy) from common SNVs where the proband lacks one parent's alleles, with the imprinting disorder (chromosomes 6, 7, 11, 14, 15, 16, 20), a CNV deletion that would explain it, and homozygous findings that only one parent carries. The **parent of origin** of a chromosome gain and of the X chromosomes in a sex-chromosome aneuploidy appears beside the chromosome dosage (section 4) |
@@ -4001,6 +4011,114 @@ beside the FASTQ list), and a CNV panel that does not drop common polymorphic CN
 these results, so they need another run's exomes to test them. Until then a FASTQ report uses the DRAGEN-based
 references, and the DRAGEN-based report is the one to read for CNVs.
 
+### Noisy sites for any caller (artefact list; tested, not adopted)
+
+ROADMAP item 34. Item 30 showed that the noisy-site rule (median QUAL < 30) needs DRAGEN's QUAL scale. Two rules that
+do not depend on the caller were tried in `data/build_artefact_list.sh`:
+- (a) `repeat`: no QUAL bound; the site must overlap a reference homopolymer of >= 8 bp or a tandem repeat (period
+  2-6) spanning >= 12 bp.
+- (b) `percentile`: the median QUAL below the 10th percentile of all input calls' QUAL.
+
+The rules were fixed beforehand. Tuning used leave-one-out lists of the 12 exomes of run 261008, from their FreeBayes
+calls (the FASTQ runs of item 30) and from their DRAGEN calls. A candidate qualifies if (1) every FreeBayes list holds
+MSH2's poly(A) site and (2) the DRAGEN lists keep >= 90 % of the current noisy sites. Of those that qualify, the one
+that marks fewer rare calls is chosen. Held out, to be looked at once after the choice: GIAB HG001, HG002 and HG005
+FreeBayes calls, with no real variant marked. Scored by `tests/noisy_rule_tune.py`.
+
+| Rule | FreeBayes lists with MSH2 | FreeBayes noisy sites (12 lists) | DRAGEN noisy sites (12 lists) | DRAGEN sites of the current rule kept | Rare calls marked, FreeBayes / DRAGEN (12 exomes) | Time, 12 lists | Peak memory |
+|---|---|---|---|---|---|---|---|
+| current (`qual`, QUAL < 30) | 0 of 12 | 40,924 | 4,291 | 100 % | 7,587 / 2,067 | 32 min / 11 min | 0.33 / 0.05 GB |
+| (a) `repeat` | 12 of 12 | 147,535 | 2,357 | **28.2 %** | 44,120 / 396 | 32 min / 11 min | 0.33 / 0.05 GB |
+| (b) `percentile` | **0 of 12** | 31,342 | 2,661 | **62.2 %** | 5,698 / 1,545 | 33 min / 11 min | 0.48 / 0.05 GB |
+
+Times are for 12 leave-one-out lists with the evaluation of each exome (FreeBayes / DRAGEN calls). The peak memory is
+the evaluation script's with its builds.
+
+- **No candidate qualifies, so nothing is adopted** and the held-out GIAB check was not run.
+- (a) finds MSH2, but most of DRAGEN's noisy sites are not in reference repeats. On FreeBayes calls it marks about
+  3,700 rare calls per exome, far too many.
+- (b) still misses MSH2: FreeBayes' QUAL there is above the 10th percentile of its calls.
+- The default stays `qual`. A FASTQ run keeps the DRAGEN-based artefact list (with its noisy sites), and a laboratory
+  without DRAGEN calls should know that its list may miss such sites (section 2).
+
+Found on the way and fixed:
+- **Atomised `*` alleles.** `bcftools norm --atomize` leaves a `*` allele beside the real one in FreeBayes'
+  multi-allelic records (`C>G,*`), so the builder counted `C>G,*` and `C>G` as different alleles. It now splits them
+  again and drops the `*`, as the report already did. A FreeBayes list of 11 exomes went from 101,888 to 101,556
+  records; a DRAGEN list is byte for byte the same.
+- **The evaluation's gnomAD frequencies.** `tests/noisy_sites_eval.py` read the gnomAD frequency that the FASTQ
+  workflow had already written into its VCFs, and failed on `*` alleles. It now removes the old field before
+  annotating and takes the first allele.
+
+### Chromosome arms and the mosaic fraction (wes_cnv 0.4.0, report 0.45.0, release 0.51)
+
+ROADMAP item 35. Since release 0.7, `wes_cnv` has named whole-chromosome gains and losses from the median ratio per
+chromosome, with fixed bounds: 1.10/0.90 'partial', 1.35/0.65 'whole copy'. Version 0.4.0 adds:
+- the median ratio of each arm (p and q, split at the GRCh38 centromeres of UCSC's cytoband table; the acrocentric
+  chromosomes have only q);
+- calls of an arm change when its chromosome as a whole is not called;
+- the share of cells a change implies (2 |ratio - 1|, to 5 %);
+- bounds set against the noise of real exomes.
+
+The report names arm changes as such, and the plain-language summary says "Chromosome arm".
+
+**Validation** (`tests/aneuploidy_eval.py`):
+- **Simulated changes in real exomes.** Per-target read counts were thinned (binomial) or raised (Poisson) on
+  chromosomes 8, 13, 18 and 21 and on arms 1q, 5p, 12p and 18q, gains and losses, by the factor of a mosaic fraction
+  f (1 ± f/2). The fractions were 10, 20, 30, 50 and 100 %, with the unchanged exome alongside.
+- **Exomes.**
+  - Tuning: L1-L6 of run 261008, each with its leave-one-out DRAGEN CNV panel.
+  - Held out: L7-L9, L11 and L12, and the 9 GIAB IDT exomes, each with the other 8 as its panel.
+- **Rule fixed beforehand.** Each bound is the smallest deviation from 1 that gives no call on any unchanged tuning
+  exome (autosomes, where calls are made), plus 0.01. That gives **0.024** for whole chromosomes and **0.0273** for
+  arms (before: 0.10).
+  - *Disclosed:* the first scoring also counted chromosome X, where no call is made. It gave 0.037 and 0.0383, and
+    was corrected to the rule as written after the held-out results had been seen.
+- **Raised in a noisy exome (added after the results, disclosed).** The rerun of run 261008 gave L10 (7x, failed QC,
+  never part of the panels or the validation) ten false calls at median ratios 0.92-1.08. So each bound is now raised
+  to 4 times the exome's own spread (MAD) of its autosomes' (arms') medians, where that is larger. One changed
+  chromosome hardly moves that spread.
+  - L10's spread is 0.033, against at most 0.0126 in the 20 validated exomes, so its bounds become 0.134 and it gets
+    no call.
+  - The factor 4 is about the largest of some 40 values of normal noise, not tuned. The figures below include the
+    raise; it lifted the bounds of L3, L7, HG002, HG005, HG007 and NA12891.
+
+| Change | Mosaic fraction | Found, held-out exomes (14 × 4 places) | Estimated fraction (median) | Its error (median) |
+|---|---|---|---|---|
+| Whole chromosome, gain | 10 % | 42 of 56 | 9.0 % | 1.6 points |
+| | 20 % / 30 % / 50 % | 56 / 56 / 56 of 56 | 18.6 / 28.2 / 47.6 % | 1.6 / 2.0 / 2.5 |
+| | 100 % (trisomy) | 56 of 56 | 96.6 % | 3.4 |
+| Whole chromosome, loss | 10 % | 51 of 56 | 10.2 % | 1.2 |
+| | 20 % / 30 % / 50 % | 56 / 56 / 56 of 56 | 20.0 / 30.0 / 50.2 % | 1.3 / 1.3 / 1.3 |
+| | 100 % (monosomy) | 56 of 56 | 100 % | 0 |
+| Arm, gain | 10 % | 41 of 56 | 8.9 % | 1.8 |
+| | 20 % / 30 % / 50 % | 56 / 56 / 56 of 56 | 18.3 / 28.0 / 47.6 % | 2.0 / 2.2 / 2.6 |
+| | 100 % | 56 of 56 | 96.5 % | 3.5 |
+| Arm, loss | 10 % | 50 of 56 | 10.4 % | 1.5 |
+| | 20 % / 30 % / 50 % | 56 / 56 / 56 of 56 | 20.3 / 30.2 / 50.4 % | 1.8 / 1.6 / 1.3 |
+| | 100 % | 56 of 56 | 100 % | 0 |
+
+Without the raise, the 10 % rows were 44, 56, 44 and 54 of 56.
+
+- **False calls:** none in any of the 20 unchanged exomes. The largest autosomal deviations of the held-out exomes are
+  NA12891's 0.020 for a chromosome and HG007's 0.025 for an arm.
+- **Gains read slightly low:** a full trisomy gives a median ratio of 1.47-1.48, not 1.5. The normalisation (median
+  autosomal depth, the panel's first principal component) takes part of a large gain away.
+- **What a call can be:** a change of a whole arm looks the same as a large CNV covering the arm, and a mosaic looks
+  the same as a large CNV covering part of the chromosome. Both need a karyotype or chromosomal microarray.
+- **Time and memory:** `wes_cnv` takes 16 s and 1.0 GB per exome, as before. The 1,620 simulation runs took 23.5 min
+  with 16 at a time.
+- **Not tested:** the X chromosome (its sex-complement call is unchanged) and arms other than the four simulated.
+
+**End to end** (Galaxy, run 261008: `wes_cnv` 0.4.0 rerun on each exome with its leave-one-out panel, then the report
+0.45.0 with its outputs, against the reports of release 0.49):
+- **No chromosome or arm change in any of the 12 exomes.** The findings and plain-language summaries are identical
+  but for the version, date and fingerprint rows.
+- **L10** (7x) gets raised bounds (0.133) and a sentence saying that only larger changes are seen there.
+- **Time:** the `wes_cnv` jobs took 29-34 s in Galaxy, the reports 33-46 s.
+- **Panel input:** the panels' per-target depth files of release 0.39 had been purged in a disk cleanup, so they were
+  uploaded again from `panels/without_<sample>/cnv` (the same files).
+
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
 **Truth**: the genetic ancestry group gnomAD gave each 1000 Genomes genome (v3.1.2; a random forest on the genomes'
@@ -4192,7 +4310,7 @@ low-coverage exomes (median 11-14× in one GIAB batch), and NUMT reads can mimic
 flags it). MITOMAP refuses automated downloads, so mtDNA classifications come from ClinVar and gnomAD only. dbNSFP
 (BayesDel, CADD, MetaRNN and others) needs a registration with an institutional address and is not used; REVEL,
 AlphaMissense and CADD (fallback for missense SNVs without the others) are the missense predictors. VCEP frequency cut-offs are read from the panels' free text and the
-panels' gene-specific rules that need case or functional data are not applied. CNV calls need ≥ 3 other samples of the same kit; with a small or mixed-batch panel they miss small
+panels' gene-specific rules that need case or functional data are not applied. Gains and losses of whole chromosomes and arms are found from about 20 % of the cells (simulations, section 7); a whole-arm change looks like a large CNV, balanced rearrangements and triploidy are not seen, and every call needs a karyotype or chromosomal microarray. CNV calls need ≥ 3 other samples of the same kit; with a small or mixed-batch panel they miss small
 events, and relatives in the same run share their inherited CNVs. The automated ACMG/AMP class uses only the evidence a VCF supports (no functional, segregation, case-count or
 literature evidence) and is a draft for review, and the HPO ranking depends on the terms given. Trio analysis needs the parents' calls on the same reference and
 works on the variants the proband's caller found; de novo status at repeats, segmental duplications and other

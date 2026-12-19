@@ -43,13 +43,15 @@ def calls(fasta, gnomad, vcf, quality):
     with tempfile.TemporaryDirectory() as d:   # bcftools annotate needs an indexed file, not a stream
         cmd = (f"bcftools norm --no-version -m -any --atomize -c x -f '{fasta}' -Ou '{vcf}' 2>/dev/null"
                f" | bcftools view -i '{quality}' -Ob -o {d}/c.bcf --write-index"
-               f" && bcftools annotate --no-version -a '{gnomad}' -c INFO/gnomAD_AF -Ou {d}/c.bcf"
+               f" && bcftools annotate --no-version -x INFO/gnomAD_AF -Ob -o {d}/x.bcf --write-index {d}/c.bcf"
+               f" && bcftools annotate --no-version -a '{gnomad}' -c INFO/gnomAD_AF -Ou {d}/x.bcf"
                " | bcftools query -f '%CHROM\\t%POS\\t%REF\\t%ALT\\t%INFO/gnomAD_AF[\\t%GT]\\n'")
         lines = subprocess.run(cmd, shell=True, capture_output=True, text=True, check=True).stdout.splitlines()
     out = []
     for line in lines:
         c, p, r, a, af, gt = line.split("\t")[:6]
         if any(x not in "0./|" for x in gt):
+            a, af = a.split(",")[0], af.split(",")[0]   # atomised records keep a '*' allele after the real one
             out.append((c, int(p), r, a, None if af == "." else float(af)))
     return out
 

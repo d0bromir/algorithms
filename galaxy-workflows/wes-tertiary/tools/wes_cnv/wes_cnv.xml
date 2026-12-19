@@ -1,4 +1,4 @@
-<tool id="wes_cnv" name="Exome CNV calls" version="0.3.0+galaxy0" profile="23.0">
+<tool id="wes_cnv" name="Exome CNV calls" version="0.4.0+galaxy0" profile="23.0">
     <description>deletions, duplications and chromosome dosage from target read depth against a same-kit panel</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -133,8 +133,12 @@ signal than the broad segmental-duplication track.
 *Per-target ratios*: for plots, and as the parents' input of the clinical report (their read depth at the
 proband's CNVs).
 
-*Summary* (JSON): panel, noise, chromosome dosage per chromosome (trisomy, monosomy, mosaic gain/loss) and the
-sex-chromosome complement (XX, XY, XXY, X, XXX, XYY; chrY from the 75th percentile of its targets' depth).
+*Summary* (JSON): panel, noise, the median ratio per chromosome and per chromosome arm, the aneuploidy calls and the
+sex-chromosome complement (XX, XY, XXY, X, XXX, XYY; chrY from the 75th percentile of its targets' depth). A whole
+autosome is called when its median ratio deviates from 1 by 0.024 or more, an arm by 0.0273 or more (0.4.0, set on
+simulations in the laboratory's exomes), or by 4 times the exome's own spread of chromosome (arm) medians where that
+is larger (a noisy or shallow exome), with the share of cells the deviation implies: on held-out exomes every change
+in 20 % of the cells or more was found and none was called in 20 unchanged exomes.
 
 **Performance** (GIAB exomes, IDT, NovaSeq 6000, 50x median target depth, 6-sample panel): heterozygous deletions
 of 5 targets were found in 83 % of simulations, 10 targets in all, 3 targets in 28 %, single targets almost
