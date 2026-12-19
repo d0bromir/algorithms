@@ -338,6 +338,16 @@ allele recurs and the allele list above misses them (MSH2's poly(A) at 2:4741441
 261008). The report marks a rare call inside a noisy site as a recurrent artefact and moves an ACMG secondary finding
 there to *review*, to be confirmed (e.g. by Sanger) before it is reported.
 
+**The QUAL bound is on DRAGEN's scale.** FreeBayes gives the same unstable-homopolymer calls QUAL 34-227 (MSH2's
+poly(A) in run 261008), so a list built from FreeBayes calls, such as the FASTQ workflow's, misses such sites. Build
+the noisy sites from DRAGEN (or another caller with DRAGEN-like QUAL) where you can. Two caller-independent rules can be
+chosen with `NOISY_RULE`, but neither passed its test (section 7, *Noisy sites for any caller*):
+- `repeat`: no QUAL bound; the site must overlap a reference homopolymer of >= 8 bp (`NOISY_HOMOPOLYMER`) or a tandem
+  repeat spanning >= 12 bp (`NOISY_TANDEM`).
+- `percentile`: the 10th percentile of the input calls' QUAL (`NOISY_PERCENTILE`).
+
+The default stays `qual`.
+
 ## 3. Running
 
 **v1 (FASTQ).** Upload the FASTQ files (`fastqsanger.gz`) and build a *List of Dataset Pairs*. Name each pair
@@ -4000,6 +4010,45 @@ What it would take: a noisy-site rule that does not depend on the caller's QUAL 
 beside the FASTQ list), and a CNV panel that does not drop common polymorphic CNVs. Both are changes made after seeing
 these results, so they need another run's exomes to test them. Until then a FASTQ report uses the DRAGEN-based
 references, and the DRAGEN-based report is the one to read for CNVs.
+
+### Noisy sites for any caller (artefact list; tested, not adopted)
+
+ROADMAP item 34. Item 30 showed that the noisy-site rule (median QUAL < 30) needs DRAGEN's QUAL scale. Two rules that
+do not depend on the caller were tried in `data/build_artefact_list.sh`:
+- (a) `repeat`: no QUAL bound; the site must overlap a reference homopolymer of >= 8 bp or a tandem repeat (period
+  2-6) spanning >= 12 bp.
+- (b) `percentile`: the median QUAL below the 10th percentile of all input calls' QUAL.
+
+The rules were fixed beforehand. Tuning used leave-one-out lists of the 12 exomes of run 261008, from their FreeBayes
+calls (the FASTQ runs of item 30) and from their DRAGEN calls. A candidate qualifies if (1) every FreeBayes list holds
+MSH2's poly(A) site and (2) the DRAGEN lists keep >= 90 % of the current noisy sites. Of those that qualify, the one
+that marks fewer rare calls is chosen. Held out, to be looked at once after the choice: GIAB HG001, HG002 and HG005
+FreeBayes calls, with no real variant marked. Scored by `tests/noisy_rule_tune.py`.
+
+| Rule | FreeBayes lists with MSH2 | FreeBayes noisy sites (12 lists) | DRAGEN noisy sites (12 lists) | DRAGEN sites of the current rule kept | Rare calls marked, FreeBayes / DRAGEN (12 exomes) | Time, 12 lists | Peak memory |
+|---|---|---|---|---|---|---|---|
+| current (`qual`, QUAL < 30) | 0 of 12 | 40,924 | 4,291 | 100 % | 7,587 / 2,067 | 32 min / 11 min | 0.33 / 0.05 GB |
+| (a) `repeat` | 12 of 12 | 147,535 | 2,357 | **28.2 %** | 44,120 / 396 | 32 min / 11 min | 0.33 / 0.05 GB |
+| (b) `percentile` | **0 of 12** | 31,342 | 2,661 | **62.2 %** | 5,698 / 1,545 | 33 min / 11 min | 0.48 / 0.05 GB |
+
+Times are for 12 leave-one-out lists with the evaluation of each exome (FreeBayes / DRAGEN calls). The peak memory is
+the evaluation script's with its builds.
+
+- **No candidate qualifies, so nothing is adopted** and the held-out GIAB check was not run.
+- (a) finds MSH2, but most of DRAGEN's noisy sites are not in reference repeats. On FreeBayes calls it marks about
+  3,700 rare calls per exome, far too many.
+- (b) still misses MSH2: FreeBayes' QUAL there is above the 10th percentile of its calls.
+- The default stays `qual`. A FASTQ run keeps the DRAGEN-based artefact list (with its noisy sites), and a laboratory
+  without DRAGEN calls should know that its list may miss such sites (section 2).
+
+Found on the way and fixed:
+- **Atomised `*` alleles.** `bcftools norm --atomize` leaves a `*` allele beside the real one in FreeBayes'
+  multi-allelic records (`C>G,*`), so the builder counted `C>G,*` and `C>G` as different alleles. It now splits them
+  again and drops the `*`, as the report already did. A FreeBayes list of 11 exomes went from 101,888 to 101,556
+  records; a DRAGEN list is byte for byte the same.
+- **The evaluation's gnomAD frequencies.** `tests/noisy_sites_eval.py` read the gnomAD frequency that the FASTQ
+  workflow had already written into its VCFs, and failed on `*` alleles. It now removes the old field before
+  annotating and takes the first allele.
 
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
