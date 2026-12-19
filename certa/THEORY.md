@@ -1051,6 +1051,15 @@ by recomputation. ∎
   derived from the same probes by the same lemmas. Every U_t the checker
   computes is ≤ the mapper's bound (Lemma E ≥ Lemma L for S0/S1;
   sub_hi ≥ U_eff ≥ U for tier R; s2 ≥ floor for SL).
+- *XQ ≤ MAPQ (why honest records pass it):* XQ is written as the smaller
+  of the point MAPQ and the certified bound, and `--iv-mapq` writes one of
+  the two as MAPQ. `--mapq cal` and `--mapq pair` replace MAPQ after that,
+  and can write less. XQ is then lowered to the MAPQ written (`cap_xq`,
+  `include/certa/interval.h`), so it is still at most the formula, and the
+  other checks hold as before. Without the cap, 0.66 % of the records of
+  `--mapq pair` and 6.0 % of those of `--mapq cal` failed on 200,000 HG002
+  pairs: XQ above MAPQ, and the PR mates of such records, whose pair term
+  then went unproven. Tests: `test_xq_cap`; mutants XQ1–XQ3.
 - *Tests and mutants:* §6.4 of the proposal, and C1–C9.
 
 **Theorem V, PR mates (closes the Aim 4 gap).** A PR mate's XQ follows
@@ -1136,6 +1145,30 @@ at (σ(A), SUB(A)), and q_pe at the shown pair's true margin over S2.
   - The skip bounds are tight only at ties. Ties have XQ 0 honestly, so the
     tests also claim XS = R1 − 1 there, with XQ raised to what that margin
     gives.
+
+**A realignment shown (OP, OC; `certa map --long-gaps`).** The record shows
+an alignment S at POS and CIGAR, and keeps the certified alignment A in OP
+(on the same contig and strand) and OC. It is accepted only if:
+- AS rescores S's CIGAR, and A rescores too (to σ(A), computed here);
+- S overlaps A on the reference (the verdict `moved` otherwise);
+- everything above holds with A as the record's alignment and σ(A) as its
+  score: XL is attained by S, A or XV; σ(S) ≤ XU and σ(A) ≤ XU; XH counts
+  only alignments wholly left or right of A; XQ ≤ mapq_se(σ(A), XH, L); a PR
+  mate's proper-pair condition and q_pe use the certified alignments and
+  scores of both mates.
+
+Every accepted claim is then true. The claims are about OPT, SUB(A) and S2,
+which do not depend on which alignment a record shows, and every check of
+them reads A, σ(A) and the witness as without OP and OC. S itself is an
+alignment of the read that rescores, so it can only attain XL or refute XU.
+- *What OP and OC add:* the alignment shown is checked to lie at the
+  certified locus (it overlaps A), not proven better or worse under any
+  objective; `--long-gaps` shows it because it scores more under two-piece
+  gap costs (`include/certa/long_gaps.h`).
+- *Tests:* each certified record of the claim tests is also checked with
+  half of its last run of aligned bases clipped as S: accepted; AS one off,
+  and S moved off A (its AS honest there), rejected.
+- *Mutants:* C20–C22.
 
 ## 9. Bounds proposed but not built
 
@@ -1255,7 +1288,8 @@ positions, more than a mate covers.
 | Prop. P2 (S2) | pair.h | other-pair oracle, family F | P11, P12; P13 equivalent (§9a) | — |
 | Thm G, Lemma R, R-int, Thm R | repeat.h | local + SUB oracles, planted reads d and j | R1–R6, A6–A9, A11, A12 | G |
 | Prop. Q (XQ) | interval.h `mapq_se` | — | C7 | XQ |
-| Thm V (incl. PR mates) | check.cpp | falsified claims rejected (single records and pairs), real-data fault injection | C1–C19, mapper mutants K1–K6 | — |
+| Thm V (incl. PR mates) | check.cpp; interval.h `cap_xq` | falsified claims rejected (single records and pairs), real-data fault injection; XQ ≤ MAPQ under `--mapq cal` and `--mapq pair` | C1–C22, mapper mutants K1–K6, XQ1–XQ3 | — |
+| OP/OC (§8: a realignment shown) | long_gaps.h, gap2.h; check.cpp | gap2 against a brute-force two-piece DP, planted long indels, realigned claims | LG1–LG4, GP1–GP3; C20–C22 | — |
 | Lemma H, Prop. A | not built | — | — | H, A |
 
 ## 11. For a reviewer

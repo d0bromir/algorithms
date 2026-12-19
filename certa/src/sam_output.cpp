@@ -6,6 +6,8 @@
 #include <cstring>
 #include <vector>
 
+#include "certa/long_gaps.h"
+
 namespace certa {
 
 namespace {
@@ -443,6 +445,34 @@ void check_contig(Result& r, const Reference& ref) {
   }
 }
 
+Result RecordWriter::shown(const Result& r, const FastqRecord& rec, std::string* tags) const {
+  if (!opt_.long_gaps || r.n_cigar == 0) return r;
+  const uint32_t first = r.cigar[0], last = r.cigar[r.n_cigar - 1];
+  if (!((first & 0xF) == kOpS && static_cast<int>(first >> 4) >= kLongGapClip) &&
+      !((last & 0xF) == kOpS && static_cast<int>(last >> 4) >= kLongGapClip))
+    return r;
+  const int c = ref_.contig_of(r.ref_pos);
+  const int L = static_cast<int>(rec.seq.size());
+  if (c < 0 || L == 0) return r;
+  thread_local std::vector<uint8_t> rd;
+  thread_local Gap2Work w;
+  rd.resize(static_cast<size_t>(L));
+  for (int i = 0; i < L; ++i) {  // the read as it aligns
+    const uint8_t b = encode_base(rec.seq[static_cast<size_t>(r.strand ? L - 1 - i : i)]);
+    rd[static_cast<size_t>(i)] = r.strand ? (b < 4 ? static_cast<uint8_t>(3 - b) : uint8_t{4}) : b;
+  }
+  const int64_t lo = static_cast<int64_t>(ref_.offsets[c]), hi = lo + static_cast<int64_t>(ref_.lengths[c]);
+  Result s;
+  if (!long_gap_alignment(ref_.seq.data(), lo, hi, rd.data(), L, r, w, &s)) return r;
+  char buf[32 + MAX_CIGAR * 12];
+  char* p = put_str(buf, "\tOP:i:", 6);
+  p = put_int(p, r.ref_pos - lo + 1);
+  p = put_str(p, "\tOC:Z:", 6);
+  p = put_cigar(p, r);
+  tags->append(buf, static_cast<size_t>(p - buf));
+  return s;
+}
+
 int RecordWriter::single(const Result& r0, const FastqRecord& rec, Records& out) const {
   Result r = r0;
   check_contig(r, ref_);
@@ -457,7 +487,10 @@ int RecordWriter::single(const Result& r0, const FastqRecord& rec, Records& out)
     }
     return r.reason;
   }
-  sam_line(r, rec, ref_, mapq_of(r, static_cast<int>(rec.seq.size()), opt_.s2_limit), MateInfo(), out.sam);
+  std::string ot;
+  const Result s = shown(r, rec, &ot);
+  sam_line(s, rec, ref_, mapq_of(r, static_cast<int>(rec.seq.size()), opt_.s2_limit), MateInfo(), out.sam,
+           ot.empty() ? nullptr : ot.c_str());
   return kOk;
 }
 
@@ -468,6 +501,8 @@ bool RecordWriter::certified_pair(const Result* r, const Result* se, const Fastq
                                   Placement* placed, const T2tLift* t2t) const {
   const bool proper = is_proper(r[0], r[1], ref_, opt_.max_dist);
   const int c0 = ref_.contig_of(r[0].ref_pos), c1 = ref_.contig_of(r[1].ref_pos);
+  std::string ot[2];  // OP and OC of a realigned record
+  const Result s[2] = {shown(r[0], rec[0], &ot[0]), shown(r[1], rec[1], &ot[1])};
   MateInfo mi[2];
   int mapq[2];
   for (int x = 0; x < 2; ++x) {
@@ -476,8 +511,8 @@ bool RecordWriter::certified_pair(const Result* r, const Result* se, const Fastq
     mi[x].flag = 1 | (proper ? 2 : 0) | (b.strand ? 32 : 0) | (x == 0 ? 64 : 128);
     const int cb = x == 0 ? c1 : c0;
     mi[x].rnext = c0 == c1 ? "=" : ref_.names[cb];
-    mi[x].pnext = b.ref_pos - static_cast<int64_t>(ref_.offsets[cb]) + 1;
-    if (c0 == c1) mi[x].tlen = tlen(a, b, x);
+    mi[x].pnext = s[1 - x].ref_pos - static_cast<int64_t>(ref_.offsets[cb]) + 1;
+    if (c0 == c1) mi[x].tlen = tlen(s[x], s[1 - x], x);
     const int L = static_cast<int>(rec[x].seq.size());
     mapq[x] = mapq_pair(a, b, se[x], se[1 - x], L, opt_.s2_limit, opt_.pr_mapq_bound);
     if (placed) {
@@ -485,30 +520,25 @@ bool RecordWriter::certified_pair(const Result* r, const Result* se, const Fastq
       pl = certified_placement(a, b, se[x], L, mapq[x], opt_.s2_limit);
       keep_within_contigs(pl, ref_);
       pl.mapq = iv_mapq(pl, opt_.iv_mapq);
-      if (opt_.mapq_cal) pl.mapq = cal_mapq(pl.r, pl.mapq);
+      if (opt_.mapq_cal) set_cal_mapq(pl);
     }
   }
   if (!placed) {
-    for (int x = 0; x < 2; ++x) sam_line(r[x], rec[x], ref_, mapq[x], mi[x], out.sam);
+    for (int x = 0; x < 2; ++x)
+      sam_line(s[x], rec[x], ref_, mapq[x], mi[x], out.sam, ot[x].empty() ? nullptr : ot[x].c_str());
     return proper;
   }
   // Both records are written, mapped, whatever keep_within_contigs says: the
-  // pair model reads them so.
+  // pair model reads them so (pair_model_mapq_certified).
   T2tView tv[2];
   if (t2t)
     for (int x = 0; x < 2; ++x) tv[x] = t2t_view(t2t[x], placed[x], ref_);
-  if (opt_.mapq_pair) {
-    Placement as[2] = {placed[0], placed[1]};
-    as[0].mapped = as[1].mapped = true;
-    pair_model_mapq(as, proper, c0 == c1 ? std::llabs(mi[0].tlen) : 0, t2t ? tv : nullptr, opt_.mapq_bwa);
-    for (int x = 0; x < 2; ++x) {
-      placed[x].mapq = as[x].mapq;
-      placed[x].phred = as[x].phred;
-    }
-  }
+  if (opt_.mapq_pair)
+    pair_model_mapq_certified(placed, proper, c0 == c1 ? std::llabs(tlen(r[0], r[1], 0)) : 0, t2t ? tv : nullptr,
+                              opt_.mapq_bwa);
   for (int x = 0; x < 2; ++x)
-    sam_line(r[x], rec[x], ref_, placed[x].mapq, mi[x], out.sam,
-             interval_tags(placed[x], ref_, opt_, t2t ? &tv[x] : nullptr).c_str());
+    sam_line(s[x], rec[x], ref_, placed[x].mapq, mi[x], out.sam,
+             (interval_tags(placed[x], ref_, opt_, t2t ? &tv[x] : nullptr) + ot[x]).c_str());
   return proper;
 }
 
@@ -519,8 +549,9 @@ int RecordWriter::bio_single(const Result& r0, const BioOut& o, const FastqRecor
     fastq_record(rec, out.fq);
     return r.reason;
   }
-  const std::string t = r.tier == kTierBM ? bio_tags(o) : std::string();
-  sam_line(r, rec, ref_, bio_mapq(r, o), MateInfo(), out.sam, t.empty() ? nullptr : t.c_str());
+  std::string t = r.tier == kTierBM ? bio_tags(o) : std::string();
+  const Result s = shown(r, rec, &t);
+  sam_line(s, rec, ref_, bio_mapq(r, o), MateInfo(), out.sam, t.empty() ? nullptr : t.c_str());
   return kOk;
 }
 
@@ -539,8 +570,12 @@ bool RecordWriter::bio_pair(const Result* r0, const BioOut* o, const FastqRecord
     return false;
   }
   std::string t[2];
-  for (int x = 0; x < 2; ++x)
-    if (rep[x] && r[x].tier == kTierBM) t[x] = bio_tags(o[x]);
+  Result s[2] = {r[0], r[1]};  // the alignments shown (--long-gaps), with OP and OC in t
+  for (int x = 0; x < 2; ++x) {
+    if (!rep[x]) continue;
+    if (r[x].tier == kTierBM) t[x] = bio_tags(o[x]);
+    s[x] = shown(r[x], rec[x], &t[x]);
+  }
   auto extra = [&](int x) { return t[x].empty() ? nullptr : t[x].c_str(); };
   if (rep[0] && rep[1]) {
     const bool proper = is_proper(r[0], r[1], ref_, opt_.max_dist);
@@ -552,9 +587,9 @@ bool RecordWriter::bio_pair(const Result* r0, const BioOut* o, const FastqRecord
       mi.flag = 1 | (proper ? 2 : 0) | (b.strand ? 32 : 0) | (x == 0 ? 64 : 128);
       const int cb = x == 0 ? c1 : c0;
       mi.rnext = c0 == c1 ? "=" : ref_.names[cb];
-      mi.pnext = b.ref_pos - static_cast<int64_t>(ref_.offsets[cb]) + 1;
-      if (c0 == c1) mi.tlen = tlen(a, b, x);
-      sam_line(a, rec[x], ref_, bio_mapq(a, o[x]), mi, out.sam, extra(x));
+      mi.pnext = s[1 - x].ref_pos - static_cast<int64_t>(ref_.offsets[cb]) + 1;
+      if (c0 == c1) mi.tlen = tlen(s[x], s[1 - x], x);
+      sam_line(s[x], rec[x], ref_, bio_mapq(a, o[x]), mi, out.sam, extra(x));
     }
     return proper;
   }
@@ -563,11 +598,11 @@ bool RecordWriter::bio_pair(const Result* r0, const BioOut* o, const FastqRecord
   const int mapq = bio_mapq(r[k], o[k]);
   MateInfo mi;
   if (opt_.single_mates) {
-    sam_line(r[k], rec[k], ref_, mapq, mi, out.sam, extra(k));
+    sam_line(s[k], rec[k], ref_, mapq, mi, out.sam, extra(k));
     fastq_record(rec[1 - k], out.single);
   } else {
     mi.flag = 1 | (k == 0 ? 64 : 128);
-    sam_line(r[k], rec[k], ref_, mapq, mi, out.sam, extra(k));
+    sam_line(s[k], rec[k], ref_, mapq, mi, out.sam, extra(k));
     FastqRecord m0 = rec[0], m1 = rec[1];
     m0.name += k == 0 ? "~1" : "~2";
     m1.name = m0.name;
@@ -593,11 +628,14 @@ bool RecordWriter::pair(const Result* r0, const Result* se, const FastqRecord* r
   const int k = r[0].certified ? 0 : 1;
   reason[k] = kOk;
   const int mapq = mapq_of(r[k], static_cast<int>(rec[k].seq.size()), opt_.s2_limit);
+  std::string ot;
+  const Result s = shown(r[k], rec[k], &ot);
+  const char* extra = ot.empty() ? nullptr : ot.c_str();
   MateInfo mi;
   if (opt_.single_mates) {
     // The other mate is mapped single-end by the fallback, so both records
     // are written unpaired.
-    sam_line(r[k], rec[k], ref_, mapq, mi, out.sam);
+    sam_line(s, rec[k], ref_, mapq, mi, out.sam, extra);
     fastq_record(rec[1 - k], out.single);
   } else {
     // Both mates still go to the fallback (so it can pair them), named
@@ -605,7 +643,7 @@ bool RecordWriter::pair(const Result* r0, const Result* se, const FastqRecord* r
     // dropped downstream (bench/drop_certified_mates.awk). Mate fields are
     // unknown here.
     mi.flag = 1 | (k == 0 ? 64 : 128);
-    sam_line(r[k], rec[k], ref_, mapq, mi, out.sam);
+    sam_line(s, rec[k], ref_, mapq, mi, out.sam, extra);
     FastqRecord m0 = rec[0], m1 = rec[1];
     m0.name += k == 0 ? "~1" : "~2";
     m1.name = m0.name;
@@ -623,9 +661,13 @@ int RecordWriter::single_interval(const Result& r0, const RepeatOut* iv, const F
   Placement p = place_single(r, r.certified == 1 ? mapq_of(r, L, opt_.s2_limit) : 0, iv, L);
   keep_within_contigs(p, ref_);
   p.mapq = iv_mapq(p, opt_.iv_mapq);
-  const std::string t = interval_tags(p, ref_, opt_);
-  if (p.mapped) sam_line(p.r, rec, ref_, p.mapq, MateInfo(), out.sam, t.c_str());
-  else sam_unmapped(rec, ref_, MateInfo(), 0, -1, t.c_str(), out.sam);
+  std::string t = interval_tags(p, ref_, opt_);
+  if (p.mapped) {
+    const Result s = shown(p.r, rec, &t);
+    sam_line(s, rec, ref_, p.mapq, MateInfo(), out.sam, t.c_str());
+  } else {
+    sam_unmapped(rec, ref_, MateInfo(), 0, -1, t.c_str(), out.sam);
+  }
   *placed = p;
   return interval_reason(r);
 }
@@ -676,7 +718,7 @@ bool RecordWriter::pair_interval(const Result* r0, const Result* se_res, const R
   }
   for (int x = 0; x < 2; ++x) {
     placed[x].mapq = iv_mapq(placed[x], opt_.iv_mapq);
-    if (opt_.mapq_cal && placed[x].mapped) placed[x].mapq = cal_mapq(placed[x].r, placed[x].mapq);
+    if (opt_.mapq_cal && placed[x].mapped) set_cal_mapq(placed[x]);
   }
   const int c0 = placed[0].mapped ? ref_.contig_of(placed[0].r.ref_pos) : -1;
   const int c1 = placed[1].mapped ? ref_.contig_of(placed[1].r.ref_pos) : -1;
@@ -688,6 +730,10 @@ bool RecordWriter::pair_interval(const Result* r0, const Result* se_res, const R
     pair_model_mapq(placed, proper, both ? std::llabs(tlen(placed[0].r, placed[1].r, 0)) : 0, t2t ? tv : nullptr,
                     opt_.mapq_bwa);
   }
+  std::string ot[2];  // OP and OC of a realigned record
+  Result s[2] = {placed[0].r, placed[1].r};  // the alignments shown
+  for (int x = 0; x < 2; ++x)
+    if (placed[x].mapped) s[x] = shown(placed[x].r, rec[x], &ot[x]);
   for (int x = 0; x < 2; ++x) {
     const Placement& a = placed[x];
     const Placement& b = placed[1 - x];
@@ -696,16 +742,16 @@ bool RecordWriter::pair_interval(const Result* r0, const Result* se_res, const R
     mi.flag = 1 | (proper ? 2 : 0) | (x == 0 ? 64 : 128) | (b.mapped ? (b.r.strand ? 32 : 0) : 8);
     if (b.mapped) {
       mi.rnext = a.mapped && ca == cb ? "=" : ref_.names[cb];
-      mi.pnext = b.r.ref_pos - static_cast<int64_t>(ref_.offsets[cb]) + 1;
+      mi.pnext = s[1 - x].ref_pos - static_cast<int64_t>(ref_.offsets[cb]) + 1;
       if (!a.mapped) mi.rnext = "=";
     } else if (a.mapped) {
       mi.rnext = "=";
-      mi.pnext = a.r.ref_pos - static_cast<int64_t>(ref_.offsets[ca]) + 1;
+      mi.pnext = s[x].ref_pos - static_cast<int64_t>(ref_.offsets[ca]) + 1;
     }
-    if (a.mapped && b.mapped && ca == cb) mi.tlen = tlen(a.r, b.r, x);
-    const std::string t = interval_tags(a, ref_, opt_, t2t ? &tv[x] : nullptr);
-    if (a.mapped) sam_line(a.r, rec[x], ref_, a.mapq, mi, out.sam, t.c_str());
-    else sam_unmapped(rec[x], ref_, mi, b.mapped ? b.r.ref_pos : 0, b.mapped ? cb : -1, t.c_str(), out.sam);
+    if (a.mapped && b.mapped && ca == cb) mi.tlen = tlen(s[x], s[1 - x], x);
+    const std::string t = interval_tags(a, ref_, opt_, t2t ? &tv[x] : nullptr) + ot[x];
+    if (a.mapped) sam_line(s[x], rec[x], ref_, a.mapq, mi, out.sam, t.c_str());
+    else sam_unmapped(rec[x], ref_, mi, b.mapped ? s[1 - x].ref_pos : 0, b.mapped ? cb : -1, t.c_str(), out.sam);
   }
   return proper;
 }

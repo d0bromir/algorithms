@@ -30,6 +30,11 @@
 //    only alignments that do not overlap the record's: on its strand the DP
 //    runs left of its reference interval and right of it, separately;
 //  - XQ: XQ <= MAPQ and XQ <= BWA-MEM's MAPQ formula at (AS, XH).
+// A record with OP and OC (certa map --long-gaps) shows a realignment of its
+// certified alignment, which OP and OC keep: AS must score the CIGAR shown,
+// the alignment shown must overlap the certified one on the reference
+// (otherwise kMoved), and every claim above is checked against the certified
+// alignment, its score rescored here (XL may be attained by either).
 // PR mates (XT:Z:PR) follow BWA-MEM's pairing rule instead:
 //   XQ <= max(q_se, min(q_pe, q_se + 40)), which rises with both terms, so
 //   proven lower bounds of them suffice:
@@ -100,6 +105,10 @@ struct Claim {
   std::vector<Probe> probes[2];
   int pd = -1, pt = 0;   // XY: proper-pair distance D and support (pt = 0: no pair witness)
   std::vector<Probe> pprobes[2];
+  // OP and OC: the record shows `shown` (POS, CIGAR; AS scores it), a
+  // realignment of aln, which is then OP and OC's certified alignment.
+  bool realigned = false;
+  Aln shown;
 };
 
 enum Verdict : int {
@@ -111,6 +120,7 @@ enum Verdict : int {
   kXHUnproven,  // the witness does not prove SUB <= XH (or XH missing)
   kWrongXQ,     // XQ above MAPQ or above the formula at (AS, XH)
   kXSUnproven,  // a PR mate's XQ needs XS, which its pair does not prove
+  kMoved,       // OP/OC: the alignment shown does not overlap the certified one
   kNumVerdicts
 };
 extern const char* const kVerdictNames[kNumVerdicts];
@@ -123,6 +133,7 @@ struct Work {
   bool needs_pair = false;  // its XQ exceeds q_se: it rests on XS
   bool xs_checked = false;  // XS proven from the pair witness
   int q_se = 0;
+  int as = kNone;           // the certified alignment's score (AS; with OP/OC, its rescore)
 };
 
 class Checker {

@@ -13,8 +13,9 @@
 // holds on real reads. On T2T-CHM13, a mate from a copy GRCh38 lacks tends
 // to align better elsewhere or not lift.
 //
-// The placement, XQ and every certificate are unchanged: only MAPQ is
-// replaced. The model is a fixed set of trees, so MAPQ is deterministic.
+// The placement and every certificate are unchanged: only MAPQ is replaced,
+// and XQ drops to it where the model writes less (cap_xq). The model is a
+// fixed set of trees, so MAPQ is deterministic.
 #pragma once
 #include <cstdint>
 
@@ -173,7 +174,8 @@ inline int bwa_scale(int m) { return kBwaScale[clampi(m, 0, kBwaScaleMax)]; }
 // --mapq pair: both mates' MAPQ (pl: their placements after --iv-mapq; t2t:
 // their T2T views, or null without --t2t). Unmapped mates keep theirs. The
 // model's MAPQ goes to Placement::phred; with `bwa` the MAPQ written is that
-// value on BWA-MEM's scale.
+// value on BWA-MEM's scale. XQ is then capped at the MAPQ written, after both
+// mates' inputs (which include XQ) were read.
 inline void pair_model_mapq(Placement* pl, bool proper, int64_t tlen, const T2tView* t2t, bool bwa = false) {
   int q[2] = {-1, -1};
   for (int x = 0; x < 2; ++x) {
@@ -191,6 +193,22 @@ inline void pair_model_mapq(Placement* pl, bool proper, int64_t tlen, const T2tV
     if (q[x] < 0) continue;
     pl[x].phred = q[x];
     pl[x].mapq = bwa ? bwa_scale(q[x]) : q[x];
+    cap_xq(pl[x]);
+  }
+}
+
+// --mapq pair on two certified mates. Both records are written mapped,
+// whatever keep_within_contigs says (an alignment off its contig unmaps the
+// placement), and the model reads them so: it runs on copies marked mapped,
+// and MAPQ, the Phred and the capped XQ come back to the placements.
+inline void pair_model_mapq_certified(Placement* pl, bool proper, int64_t tlen, const T2tView* t2t, bool bwa) {
+  Placement as[2] = {pl[0], pl[1]};
+  as[0].mapped = as[1].mapped = true;
+  pair_model_mapq(as, proper, tlen, t2t, bwa);
+  for (int x = 0; x < 2; ++x) {
+    pl[x].mapq = as[x].mapq;
+    pl[x].phred = as[x].phred;
+    pl[x].xq = as[x].xq;
   }
 }
 

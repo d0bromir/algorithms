@@ -47,6 +47,7 @@
 #include "certa/pair.h"
 #include "certa/repeat.h"
 #include "certa/bio.h"
+#include "certa/long_gaps.h"
 #include "mapper.h"
 #include "sam_output.h"
 
@@ -1398,7 +1399,8 @@ void test_pair_model() {
   pair_model_mapq(q2, true, 350, tv);
   CHECK(q1[0].mapq == q2[0].mapq && q1[1].mapq == q2[1].mapq && q1[0].mapq <= 60 && q1[1].mapq <= 60,
         "pair_model_mapq with T2T views");
-  CHECK(same_alignment(q1[0].r, a.r) && q1[0].xq == a.xq, "pair_model_mapq changed more than MAPQ");
+  CHECK(same_alignment(q1[0].r, a.r) && q1[0].xq == std::min(a.xq, q1[0].mapq),
+        "pair_model_mapq changed more than MAPQ and the XQ cap");
   // --mapq-scale bwa: the same model value, kept in phred, written through
   // kBwaScale; the scale is monotone, 0 at 0 and 60 from its last entry.
   CHECK(q1[0].phred == q1[0].mapq && q1[1].phred == q1[1].mapq, "pair_model_mapq: phred %d / %d, MAPQ %d / %d",
@@ -1425,6 +1427,94 @@ void test_pair_model() {
   pair_model_mapq(w2, false, 0, nullptr, true);
   CHECK(w2[1].mapq == 7 && w2[1].phred == -1, "--mapq-scale bwa: an unmapped mate keeps its MAPQ and has no phred");
   std::fprintf(stderr, "--mapq pair: inputs, T2T classes, tree walk, MAPQ thresholds and the BWA scale checked\n");
+}
+
+// --mapq cal and --mapq pair replace MAPQ after XQ was computed (cap_xq):
+// on random placements, with XQ up to the point MAPQ as the writer leaves
+// it, MAPQ is what the table or the model gives from the inputs before the
+// cap, and XQ is the smaller of its old value and that MAPQ. Two certified
+// mates go through pair_model_mapq_certified, as the writer sends them: the
+// model reads both as mapped, and MAPQ, the Phred and XQ come back.
+void test_xq_cap(std::mt19937_64& g) {
+  auto rnd = [&](int lo, int hi) { return lo + static_cast<int>(g() % static_cast<uint64_t>(hi - lo + 1)); };
+  auto placement = [&]() {
+    const int tier = rnd(kTierS0, kTierMR);
+    const int mapq = rnd(0, 60);
+    const int xq = rnd(0, 2) ? mapq : rnd(0, mapq);  // XQ <= the point MAPQ, often equal
+    const int d1 = rnd(-1, 7);
+    const int d2 = rnd(0, 2) ? -1 : d1 + rnd(0, 10);
+    const int d2x = rnd(0, 1) ? -1 : d1 + rnd(0, 12);
+    const int score = rnd(60, 150);
+    const int sub = tier == kTierPR && rnd(0, 3) ? 2 * score - rnd(0, 50) : kNoSub;
+    return model_placement(tier, mapq, d1, d2, d2x, rnd(0, 300), rnd(1, 3), xq, rnd(0, 20), rnd(0, 40), score, sub);
+  };
+  int cal_capped = 0, pair_capped = 0, cert_capped = 0, mates = 0;
+  for (int it = 0; it < 4000; ++it) {
+    Placement p = placement();  // --mapq cal
+    const Placement p0 = p;
+    set_cal_mapq(p);
+    const int want = cal_mapq(p0.r, p0.mapq);
+    CHECK(p.mapq == want && p.xq == std::min(p0.xq, want), "--mapq cal: MAPQ %d XQ %d from MAPQ %d XQ %d (table %d)",
+          p.mapq, p.xq, p0.mapq, p0.xq, want);
+    cal_capped += p0.xq > want;
+    // --mapq pair, with or without T2T views and BWA-MEM's scale.
+    const bool proper = rnd(0, 1), bwa = rnd(0, 1), t2t = rnd(0, 1);
+    const int64_t tl = rnd(0, 1200);
+    T2tView tv[2];
+    for (T2tView& v : tv) {
+      v.cls = rnd(0, 3), v.tier = rnd(-1, kTierMR), v.mapq = rnd(0, 60);
+      v.xe = rnd(-1, 10), v.xd = rnd(-1, 12), v.xo = rnd(-1, 12);
+    }
+    // The model's MAPQ (Phred) for mate x of the pair ab, from both mates'
+    // inputs as they were before the cap.
+    auto model = [&](const Placement* ab, int x) {
+      int f[kT2tFeatures];
+      pair_model_features(ab[x], ab[1 - x], proper, tl, f);
+      if (!t2t) return score_mapq(tree_score(f, kModelBase, kModelFeat, kModelThr, kModelLeaf), kModelQ);
+      t2t_model_features(ab[x], tv[x], tv[1 - x], f + kPairFeatures);
+      return score_mapq(tree_score(f, kT2tModelBase, kT2tModelFeat, kT2tModelThr, kT2tModelLeaf), kT2tModelQ);
+    };
+    // pair_model_mapq, the other mate unmapped one time in ten: it keeps its
+    // MAPQ and XQ.
+    Placement pl[2] = {placement(), rnd(0, 9) ? placement() : Placement()};
+    const Placement o[2] = {pl[0], pl[1]};
+    pair_model_mapq(pl, proper, tl, t2t ? tv : nullptr, bwa);
+    for (int x = 0; x < 2; ++x) {
+      if (!o[x].mapped) {
+        CHECK(pl[x].mapq == o[x].mapq && pl[x].xq == o[x].xq, "--mapq pair: an unmapped mate changed");
+        continue;
+      }
+      const int q = model(o, x), m = bwa ? bwa_scale(q) : q;
+      CHECK(pl[x].mapq == m && pl[x].phred == q && pl[x].xq == std::min(o[x].xq, m),
+            "--mapq pair, mate %d: MAPQ %d XQ %d, not %d and %d (XQ before %d)", x, pl[x].mapq, pl[x].xq, m,
+            std::min(o[x].xq, m), o[x].xq);
+      pair_capped += o[x].xq > m;
+      ++mates;
+    }
+    // pair_model_mapq_certified: a mate off its contig one time in ten
+    // (keep_within_contigs: unmapped, MAPQ and XQ 0) is still read as mapped.
+    Placement c[2] = {placement(), placement()};
+    for (Placement& pc : c)
+      if (rnd(0, 9) == 0) pc.mapped = false, pc.mapq = pc.xq = 0;
+    const Placement co[2] = {c[0], c[1]};
+    Placement as[2] = {c[0], c[1]};
+    as[0].mapped = as[1].mapped = true;
+    pair_model_mapq_certified(c, proper, tl, t2t ? tv : nullptr, bwa);
+    for (int x = 0; x < 2; ++x) {
+      const int q = model(as, x), m = bwa ? bwa_scale(q) : q;
+      CHECK(c[x].mapped == co[x].mapped && c[x].mapq == m && c[x].phred == q && c[x].xq == std::min(co[x].xq, m),
+            "two certified mates, mate %d: MAPQ %d XQ %d, not %d and %d (XQ before %d)", x, c[x].mapq, c[x].xq, m,
+            std::min(co[x].xq, m), co[x].xq);
+      cert_capped += co[x].xq > m;
+    }
+  }
+  CHECK(cal_capped >= 100 && pair_capped >= 100 && cert_capped >= 100,
+        "XQ cap: only %d (--mapq cal), %d (--mapq pair) and %d (two certified mates) records capped", cal_capped,
+        pair_capped, cert_capped);
+  std::fprintf(stderr,
+               "XQ cap: %d of 4000 --mapq cal, %d of %d --mapq pair and %d of 8000 certified mates' records capped, "
+               "XQ <= MAPQ in all\n",
+               cal_capped, pair_capped, mates, cert_capped);
 }
 
 // The chain lift (src/chain.cpp, bench/lift_sam.py's rule) on a small chain
@@ -1644,6 +1734,248 @@ void test_tie_order(std::mt19937_64& g) {
                nr[0], nr[1], nr[2], nr[3]);
 }
 
+// ---- --long-gaps. The two-piece realignment (certa/gap2.h) against a
+// brute-force DP that tries every gap length, on reads with planted long
+// indels, banded and not; then long_gap_alignment (certa/long_gaps.h) on
+// planted indels at a locus.
+
+// The best score under s of read rd within window t on diagonals [dlo, dhi]
+// (cells (i, j), 1-based, with j - i in it): read ends clipped at s.clip,
+// window ends free, no gap at either end; gap2_detail::kNeg if none.
+int gap2_oracle(const std::vector<uint8_t>& rd, const std::vector<uint8_t>& t, const Gap2& s, int dlo, int dhi) {
+  const int L = static_cast<int>(rd.size()), W = static_cast<int>(t.size());
+  const int NEG = gap2_detail::kNeg;
+  // G[i][j]: the best alignment of rd[0, i) whose last cell is (i, j), a
+  // match, mismatch or gap of any length ending there, its lead clip charged.
+  std::vector<std::vector<int>> G(static_cast<size_t>(L + 1), std::vector<int>(static_cast<size_t>(W + 1), NEG));
+  int best = NEG;
+  for (int i = 1; i <= L; ++i)
+    for (int j = 1; j <= W; ++j) {
+      if (j - i < dlo || j - i > dhi) continue;
+      const int sub = (rd[i - 1] == t[j - 1] && rd[i - 1] < 4) ? s.a : -s.b;
+      const int m = std::max(i == 1 ? 0 : -s.clip, G[i - 1][j - 1]) + sub;
+      int h = m;
+      for (int k = 1; k < i; ++k)
+        if (G[i - k][j] > NEG) h = std::max(h, G[i - k][j] - s.gap(k));
+      for (int k = 1; k < j; ++k)
+        if (G[i][j - k] > NEG) h = std::max(h, G[i][j - k] - s.gap(k));
+      G[i][j] = h;
+      best = std::max(best, m - (i < L ? s.clip : 0));
+    }
+  return best;
+}
+
+void test_gap2(std::mt19937_64& g) {
+  const Gap2 s;
+  Gap2Work w;
+  int cases = 0, aligned = 0, with_long = 0, in_band = 0;
+  for (int it = 0; it < 600; ++it) {
+    // Half the cases: short windows and reads of any shape. The others: an
+    // indel of 12-29 bases between two runs of 16-35 matching bases, which
+    // the optimum mostly takes as one long gap (unless a band cuts it).
+    const bool long_indel = it % 2 == 1;
+    const int W = long_indel ? 90 + static_cast<int>(g() % 40) : 1 + static_cast<int>(g() % 70);
+    std::vector<uint8_t> t(static_cast<size_t>(W));
+    for (auto& b : t) b = g() % 50 == 0 ? 4 : static_cast<uint8_t>(g() % 4);
+    // The read: random flanks around a piece of the window that carries an
+    // insertion or a deletion and a few substitutions.
+    std::vector<uint8_t> rd;
+    auto rnd = [&](int n) {
+      for (int k = 0; k < n; ++k) rd.push_back(g() % 40 == 0 ? 4 : static_cast<uint8_t>(g() % 4));
+    };
+    rnd(static_cast<int>(g() % 4));
+    int j = static_cast<int>(g() % static_cast<uint64_t>(long_indel ? 8 : W));
+    const int x = long_indel ? 16 + static_cast<int>(g() % 20) : static_cast<int>(g() % 20);
+    const int k = long_indel ? 12 + static_cast<int>(g() % 18) : static_cast<int>(g() % 25);
+    const int y = long_indel ? 16 + static_cast<int>(g() % 20) : static_cast<int>(g() % 20);
+    for (int n = 0; n < x && j < W; ++n) rd.push_back(t[static_cast<size_t>(j++)]);
+    if (g() % 2) rnd(k);
+    else j += k;
+    for (int n = 0; n < y && j < W; ++n) rd.push_back(t[static_cast<size_t>(j++)]);
+    rnd(static_cast<int>(g() % 4));
+    if (rd.empty()) rd.push_back(static_cast<uint8_t>(g() % 4));
+    if (rd.size() > 110) rd.resize(110);
+    if (!long_indel)
+      for (int n = static_cast<int>(g() % 3); n > 0; --n) rd[g() % rd.size()] = static_cast<uint8_t>(g() % 4);
+    const int L = static_cast<int>(rd.size());
+    int dlo = INT_MIN / 2, dhi = INT_MAX / 2;
+    if (g() % (long_indel ? 3 : 2) == 0) {
+      dlo = -L - 5 + static_cast<int>(g() % static_cast<uint64_t>(L + W + 5));
+      dhi = dlo + static_cast<int>(g() % 30);
+      ++in_band;
+    }
+    ++cases;
+    const int want = gap2_oracle(rd, t, s, dlo, dhi);
+    const int got = gap2_best(rd.data(), L, t.data(), W, s, w, dlo, dhi);
+    CHECK(got == want, "gap2 case %d (L %d W %d band [%d, %d]): best %d, brute force %d", it, L, W, dlo, dhi, got,
+          want);
+    Gap2Aln a;
+    const bool ok = gap2_align(rd.data(), L, t.data(), W, s, w, a, dlo, dhi);
+    CHECK(ok == (want > gap2_detail::kNeg), "gap2 case %d: aligned %d, brute force %d", it, ok, want);
+    if (!ok) continue;
+    ++aligned;
+    CHECK(a.score == want, "gap2 case %d: alignment scores %d, brute force %d", it, a.score, want);
+    const int n = static_cast<int>(a.cigar.size());
+    CHECK(gap2_score(rd.data(), L, t.data() + a.tstart, a.cigar.data(), n, s) == a.score,
+          "gap2 case %d: the CIGAR rescores to %d, not %d", it, gap2_score(rd.data(), L, t.data() + a.tstart,
+                                                                           a.cigar.data(), n, s), a.score);
+    // It covers the read, starts and ends with an aligned base, keeps every
+    // cell in the window and the band, and has a.nm edits.
+    int i = 0, jj = a.tstart, nm = 0;
+    bool inside = a.tstart >= 0, ends_ok = n > 0;
+    bool has_long = false;
+    for (int q = 0; q < n; ++q) {
+      const int len = static_cast<int>(a.cigar[q] >> 4), op = static_cast<int>(a.cigar[q] & 0xF);
+      const bool edge = q == 0 || q == n - 1;
+      if (op == 4) {
+        ends_ok = ends_ok && edge;
+        i += len;
+        continue;
+      }
+      if (op == 0) {
+        for (int z = 0; z < len; ++z, ++i, ++jj) {
+          inside = inside && jj - i >= dlo && jj - i <= dhi;
+          nm += !(rd[static_cast<size_t>(i)] == t[static_cast<size_t>(jj)] && rd[static_cast<size_t>(i)] < 4);
+        }
+      } else {
+        ends_ok = ends_ok && !edge && (a.cigar[q - 1] & 0xF) != 4 && (a.cigar[q + 1] & 0xF) != 4;
+        has_long = has_long || len >= 12;
+        for (int z = 0; z < len; ++z) {
+          const int d = op == 1 ? jj - i - 1 : jj + 1 - i;  // cell (i + 1, jj) or (i, jj + 1)
+          inside = inside && d >= dlo && d <= dhi;
+          if (op == 1) ++i;
+          else ++jj;
+        }
+        nm += len;
+      }
+    }
+    with_long += has_long;
+    CHECK(i == L && jj <= W && inside && ends_ok && nm == a.nm,
+          "gap2 case %d: bad alignment (covers %d of %d, ends at %d of %d, in band %d, ends %d, NM %d vs %d)", it, i, L,
+          jj, W, inside, ends_ok, nm, a.nm);
+  }
+  std::fprintf(stderr, "gap2: %d cases against the brute force (%d banded), %d aligned, %d with a gap of 12+\n", cases,
+               in_band, aligned, with_long);
+  CHECK(with_long >= 40, "gap2: only %d alignments with a long gap", with_long);
+
+  // long_gap_alignment at a locus: planted indels in a contig [lo, hi) of
+  // random sequence. Each read's certified alignment (as CERTA reports it)
+  // clips the far side of the indel; the realignment is known exactly
+  // because the bases next to each gap differ from those that would let it
+  // slide.
+  std::vector<uint8_t> ref(4000);
+  for (auto& b : ref) b = static_cast<uint8_t>(g() % 4);
+  const int64_t lo = 500, hi = 3500;
+  auto seg = [&](int64_t a, int64_t b) { return std::vector<uint8_t>(ref.begin() + a, ref.begin() + b); };
+  auto other = [&](uint8_t b) { return static_cast<uint8_t>((b + 1 + g() % 3) % 4); };
+  auto cigar_str = [](const uint32_t* c, int n) {
+    std::string out;
+    for (int q = 0; q < n; ++q) out += std::to_string(c[q] >> 4) + "MIDNS"[c[q] & 0xF];
+    return out;
+  };
+  struct Case {
+    const char* what;
+    std::vector<uint8_t> read;
+    int64_t pos;               // the certified alignment
+    std::vector<uint32_t> cig;
+    bool realign;              // expected
+    int64_t new_pos;
+    const char* new_cig;
+    int new_as;                // BWA-MEM's score of the realignment
+  };
+  auto M = [](int n) { return static_cast<uint32_t>(n) << 4; };
+  auto S = [](int n) { return (static_cast<uint32_t>(n) << 4) | 4; };
+  std::vector<Case> cs;
+  {  // a 30-base insertion 25 bases before the read's end: 95M55S -> 95M30I25M
+    std::vector<uint8_t> r = seg(1000, 1095), x(30);
+    for (auto& b : x) b = static_cast<uint8_t>(g() % 4);
+    x.front() = other(ref[1095]);
+    x.back() = other(ref[1094]);
+    r.insert(r.end(), x.begin(), x.end());
+    const auto b = seg(1095, 1120);
+    r.insert(r.end(), b.begin(), b.end());
+    cs.push_back({"insertion of 30", r, 1000, {M(95), S(55)}, true, 1000, "95M30I25M", 120 - 36});
+  }
+  {  // the same on the read's left: 55S95M -> 25M30I95M
+    std::vector<uint8_t> r = seg(1500, 1525), x(30);
+    for (auto& b : x) b = static_cast<uint8_t>(g() % 4);
+    x.front() = other(ref[1525]);
+    x.back() = other(ref[1524]);
+    r.insert(r.end(), x.begin(), x.end());
+    const auto b = seg(1525, 1620);
+    r.insert(r.end(), b.begin(), b.end());
+    cs.push_back({"insertion of 30, left", r, 1525, {S(55), M(95)}, true, 1500, "25M30I95M", 120 - 36});
+  }
+  {  // a 40-base deletion 40 bases before the end: 110M40S -> 110M40D40M
+    ref[2150] = other(ref[2110]);
+    ref[2149] = other(ref[2109]);
+    std::vector<uint8_t> r = seg(2000, 2110);
+    const auto b = seg(2150, 2190);
+    r.insert(r.end(), b.begin(), b.end());
+    cs.push_back({"deletion of 40", r, 2000, {M(110), S(40)}, true, 2000, "110M40D40M", 150 - 46});
+  }
+  {  // a 12-base insertion, 13 bases after it: BWA-MEM ties, the two-piece cost does not
+    std::vector<uint8_t> r = seg(2500, 2625), x(12);
+    for (auto& b : x) b = static_cast<uint8_t>(g() % 4);
+    x.front() = other(ref[2625]);
+    x.back() = other(ref[2624]);
+    r.insert(r.end(), x.begin(), x.end());
+    const auto b = seg(2625, 2638);
+    r.insert(r.end(), b.begin(), b.end());
+    cs.push_back({"insertion of 12", r, 2500, {M(125), S(25)}, true, 2500, "125M12I13M", 138 - 18});
+  }
+  {  // a 5-base insertion: the realignment beats this clip but has no long gap, so it is not shown
+    std::vector<uint8_t> r = seg(1200, 1295), x(5);
+    for (auto& b : x) b = static_cast<uint8_t>(g() % 4);
+    r.insert(r.end(), x.begin(), x.end());
+    const auto b = seg(1295, 1345);
+    r.insert(r.end(), b.begin(), b.end());
+    cs.push_back({"insertion of 5", r, 1200, {M(95), S(55)}, false, 0, "", 0});
+  }
+  {  // a clip of random bases: nothing to realign
+    std::vector<uint8_t> r = seg(1800, 1930);
+    for (int n = 0; n < 20; ++n) r.push_back(static_cast<uint8_t>(g() % 4));
+    cs.push_back({"random clip", r, 1800, {M(130), S(20)}, false, 0, "", 0});
+  }
+  {  // a deletion of 40 at the contig's end: the window stops at hi
+    ref[hi - 50] = other(ref[hi - 90]);
+    ref[hi - 51] = other(ref[hi - 91]);
+    std::vector<uint8_t> r = seg(hi - 200, hi - 90);
+    const auto b = seg(hi - 50, hi - 10);
+    r.insert(r.end(), b.begin(), b.end());
+    cs.push_back({"deletion of 40 at the contig end", r, hi - 200, {M(110), S(40)}, true, hi - 200, "110M40D40M",
+                  150 - 46});
+  }
+  {  // the clipped end continues past the contig's end, where no alignment may go
+    std::vector<uint8_t> r = seg(hi - 150, hi - 40);
+    const auto b = seg(hi + 10, hi + 50);
+    r.insert(r.end(), b.begin(), b.end());
+    cs.push_back({"deletion into the next contig", r, hi - 150, {M(110), S(40)}, false, 0, "", 0});
+  }
+  int realigned = 0;
+  for (const Case& c : cs) {
+    Result r{};
+    r.ref_pos = c.pos;
+    r.n_cigar = static_cast<uint8_t>(c.cig.size());
+    std::copy(c.cig.begin(), c.cig.end(), r.cigar);
+    const int L = static_cast<int>(c.read.size());
+    r.score = static_cast<int16_t>(bwa_score_of(c.read.data(), ref.data() + c.pos, r.cigar, r.n_cigar));
+    Result out{};
+    const bool got = long_gap_alignment(ref.data(), lo, hi, c.read.data(), L, r, w, &out);
+    CHECK(got == c.realign, "long gaps, %s: realigned %d, expected %d", c.what, got, c.realign);
+    if (!got || !c.realign) continue;
+    ++realigned;
+    const std::string cig = cigar_str(out.cigar, out.n_cigar);
+    CHECK(out.ref_pos == c.new_pos && cig == c.new_cig, "long gaps, %s: %lld %s, expected %lld %s", c.what,
+          static_cast<long long>(out.ref_pos), cig.c_str(), static_cast<long long>(c.new_pos), c.new_cig);
+    CHECK(out.score == c.new_as && out.score == bwa_score_of(c.read.data(), ref.data() + out.ref_pos, out.cigar,
+                                                             out.n_cigar),
+          "long gaps, %s: AS %d, expected %d", c.what, out.score, c.new_as);
+    CHECK(out.score <= r.score, "long gaps, %s: the realignment scores above the certified one under BWA-MEM", c.what);
+  }
+  std::fprintf(stderr, "long gaps: %zu planted loci, %d realigned as expected\n", cs.size(), realigned);
+}
+
 int main(int argc, char** argv) {
   const uint64_t seed = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 20260927;
   std::fprintf(stderr, "seed %llu\n", static_cast<unsigned long long>(seed));
@@ -1657,6 +1989,10 @@ int main(int argc, char** argv) {
   test_pr_mapq();
   test_cal_mapq();
   test_pair_model();
+  {
+    std::mt19937_64 gx(seed ^ 0x78716361ULL);  // its own stream
+    test_xq_cap(gx);
+  }
   test_chain();
   {
     std::mt19937_64 gv(seed ^ 0x766f746573ULL);  // its own stream: the other tests' data stay as they were
@@ -1677,6 +2013,10 @@ int main(int argc, char** argv) {
   {
     std::mt19937_64 gt(seed ^ 0x74696573ULL);  // its own stream
     test_tie_order(gt);
+  }
+  {
+    std::mt19937_64 ga(seed ^ 0x67617032ULL);  // its own stream
+    test_gap2(ga);
   }
   Reference ref = make_reference(g);
   // Adversarial reads for tier SL, planted before the index is built:
@@ -2107,7 +2447,7 @@ int main(int argc, char** argv) {
   };
   // Checker on the certified results (index q = 14, s = 4).
   const check::Checker checker4(ref, ix);
-  int claims_accepted = 0, claims_tampered = 0, tamper_caught = 0;
+  int claims_accepted = 0, claims_tampered = 0, tamper_caught = 0, realigned_accepted = 0;
   int caught_by[check::kNumVerdicts] = {};  // rejections of falsified claims, by verdict
   auto check_claims = [&](size_t i, const Result& r, const Params& p) {
     if (r.tier != kTierS0 && r.tier != kTierS1 && r.tier != kTierSL) return;
@@ -2152,6 +2492,40 @@ int main(int argc, char** argv) {
         t.xq = 1;
         t.mapq = 60;
         expect_reject(t, "XH = SUB - 1");
+      }
+    }
+    // A realignment shown (OP, OC: certa map --long-gaps): every claim stays
+    // about the certified alignment, AS scores the one shown. Shown here:
+    // the certified alignment with half its last run of aligned bases
+    // clipped, which scores far less.
+    if (v == check::kAccepted) {
+      check::Claim t = c;
+      t.realigned = true;
+      t.shown = c.aln;
+      std::vector<uint32_t>& cg = t.shown.cigar;
+      const int n = static_cast<int>(cg.size());
+      const int m = (cg[n - 1] & 0xF) == 4 ? n - 2 : n - 1;
+      if (m >= 0 && (cg[m] & 0xF) == 0 && (cg[m] >> 4) > 1) {
+        const uint32_t cut = (cg[m] >> 4) / 2;
+        cg[m] -= cut << 4;
+        if (m == n - 1) cg.push_back((cut << 4) | 4);
+        else cg[n - 1] += cut << 4;
+        t.as = checker4.rescore(t.read, t.shown);
+        check::Work w3;
+        const check::Verdict v3 = checker4.check(t, &w3);
+        realigned_accepted += v3 == check::kAccepted;
+        CHECK(v3 == check::kAccepted, "read %zu tier %d: realigned record rejected (%s; AS %d, certified %d)", i,
+              r.tier, check::kVerdictNames[v3], t.as, c.as);
+        { check::Claim u = t; u.as = t.as + 1; expect_reject(u, "realigned: AS + 1"); }
+        {  // shown elsewhere, its AS honest there
+          check::Claim u = t;
+          int64_t span = 0;
+          for (uint32_t x : c.aln.cigar)
+            if ((x & 0xF) == 0 || (x & 0xF) == 2) span += x >> 4;
+          u.shown.pos = c.aln.pos >= span + 50 ? c.aln.pos - span - 50 : c.aln.pos + span + 50;
+          u.as = checker4.rescore(u.read, u.shown);
+          if (u.as != check::kNone) expect_reject(u, "realigned: shown elsewhere");
+        }
       }
     }
   };
@@ -2291,6 +2665,8 @@ int main(int argc, char** argv) {
   for (int v = 1; v < check::kNumVerdicts; ++v)
     std::fprintf(stderr, "%s%s %d", v > 1 ? ", " : "", check::kVerdictNames[v], caught_by[v]);
   std::fprintf(stderr, ")\n");
+  std::fprintf(stderr, "checker: %d realigned records (OP, OC) accepted\n", realigned_accepted);
+  CHECK(realigned_accepted > 100, "only %d realigned records checked", realigned_accepted);
 
   // ---- band_del16 (vectorized where the compiler allows) must equal its
   // scalar reference on random rows, sentinels included.

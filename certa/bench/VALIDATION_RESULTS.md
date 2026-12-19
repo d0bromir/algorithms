@@ -2545,8 +2545,20 @@ Not changed: single-end ties (tiers S0, S1 and SR) still follow the hash of
 the read's name, unplaced contigs included. Among the unplaced contigs
 themselves the hash does worse than reference order did (on HG005, 315 mates
 left their locus and 64 reached it). The MHC loses 0.12 points on test A and
-nothing on the real sets. The variant calls and the tables above were not
-measured again; they are from reference order.
+nothing on the real sets. The tables above were not measured again; they
+are from reference order.
+
+*Variant calls, measured since (2026-12-17).* These come from main's build
+(f601dc6, `--mapq pair`), compared with the 2026-11-20 build. The other
+changes to main since then are options that are off by default. DeepVariant
+errors:
+- SNV: HG002 v5.0q 1,822 → 1,754, CMRG 838 → 768, HG005 597 → 576;
+- indel: 1,818 → 1,797, 292 → 276, 72 → 74.
+
+Most of the SNV gain is in segmental duplications: 61 of HG002's 68, and
+all of CMRG's. There CERTA now makes fewer errors of both kinds than
+minibwa: 714 against 784 on v5.0q, 542 against 622 on CMRG
+([below](#long-indels-two-piece-gap-costs-at-the-certified-locus)).
 
 **Tests.** `test_tie_order` maps pairs and reads that fit four copies on a
 chromosome (one reversed) and a fifth on an unplaced contig. They must spread
@@ -2556,6 +2568,178 @@ The former order fails it. Mutants TK1–TK4 (tier PR in reference order, unplac
 contigs not last, tier R keeping the first strand, the read left out of the
 hash) are all killed on seeds 1 and 2
 ([tests/mutants.tsv](../tests/mutants.tsv)).
+
+## Long indels: two-piece gap costs at the certified locus
+
+*(2026-12-17; `--long-gaps 1`, on by default;
+[long_gaps.h](../include/certa/long_gaps.h), [gap2.h](../include/certa/gap2.h);
+the emulation, the rule and the sites in
+[gap2.md](results/truth_2026-12_indels/gap2.md).)*
+
+**Why.** In November, CERTA made 18 indel errors on HG005 that minibwa did
+not, and 11 of them were BWA-MEM2's too ([Next](#next)).
+- CERTA's alignment at the locus maximizes BWA-MEM's score, in which a gap of
+  k bases costs 6 + k. A read with a long insertion or deletion then scores
+  as well clipped as aligned through it, and DeepVariant sees no indel in
+  it.
+- minibwa scores a gap with two pieces, min(12 + 2k, 23 + k) against a match
+  of 2. That is twice BWA-MEM's cost up to k = 11, and cheaper beyond.
+
+**How.** At the locus the certificate picks, a record with a soft clip of
+10 or more bases is aligned again under minibwa's scores: match 2,
+mismatch 8, and 10 for each clipped end.
+- **Where:** the window runs from 100 bases before the read's first base,
+  clips included, to 100 bases after its last. The band covers 100
+  diagonals either side of the alignment. A score-only pass decides whether
+  the traceback runs.
+- **When it is shown:** only if it scores more, has a gap of 12 or more
+  bases, and overlaps the certified alignment.
+- **The record:** POS, CIGAR, NM and AS are the new alignment's (AS is its
+  BWA-MEM score). `OP` and `OC` keep the certified alignment.
+- **What stays certified:** MAPQ, the flags and every interval tag are the
+  certified alignment's. PNEXT and TLEN follow the alignments shown.
+- **The checker:** `certa check` verifies every claim against OP and OC,
+  and AS against the alignment shown. It also checks that the two overlap
+  ([THEORY.md §8](../THEORY.md)).
+- **Off:** with `--long-gaps 0`, the records are byte-identical to the
+  build before it.
+
+The certificates do not change: they still pick the locus under CERTA's
+own objective. The two-piece alignment is the exact optimum within its
+window and band, and nothing beyond that is certified.
+
+**First, an emulation.** The rule was fixed before any realigned read was
+called:
+- the indel errors must fall on all three truth sets;
+- the SNV errors may rise by at most 0.5 %;
+- the change goes on by default only if it costs at most 10 % more CPU and
+  0.5 GiB more memory.
+
+The November build's records, realigned outside the mapper, passed it
+([gap2.md](results/truth_2026-12_indels/gap2.md)).
+
+**In the mapper.** DeepVariant 1.10.0, hap.py PASS calls, errors = FN + FP,
+with `--intervals --iv-pair all --iv-rescue local --mapq pair`
+([vc_errors_long_gaps.md](results/truth_2026-12_indels/vc_errors_long_gaps.md)):
+
+| run | HG002 SNV | HG002 indel | CMRG SNV | CMRG indel | HG005 SNV | HG005 indel | CPU (HG002) | memory |
+|---|---|---|---|---|---|---|---|---|
+| CERTA, 2026-11-20 build | 1,822 | 1,818 | 838 | 292 | 597 | 72 | 3,311 s (galaxy) | 21.6 GiB |
+| CERTA, `--long-gaps 0` (main) | 1,754 | 1,797 | 768 | 276 | 576 | 74 | **3,151 s** | 21.6 GiB |
+| CERTA, `--long-gaps 1` | 1,746 | **1,765** | **766** | **270** | 575 | 69 | 3,288 s | 21.6 GiB |
+| minibwa | **1,745** | 1,775 | 800 | 278 | **543** | **63** | 75,512 s (30×) | **9.5 GiB** |
+| BWA-MEM2 | 1,761 | 1,848 | 805 | 291 | 553 | 73 | 333,333 s (30×) | 34.6 GiB |
+
+CERTA's CPU and memory are those of mapping the HG002 subset on a2's 64
+threads, two runs each back to back, with the SAM to /dev/null. The
+2026-11-20 build's were measured on galaxy's 64 cores. minibwa's and
+BWA-MEM2's come from their 30× runs.
+- **It passes.**
+  - Indel errors fall by 32, 6 and 5, and SNV errors by 8, 2 and 1.
+  - CPU rises 4.3 % (HG005: 4.7 %, 2,971 → 3,109 s), and memory by
+    0.04 GiB.
+  - So it is on by default.
+- **Fewer indel errors than minibwa on HG002,** on both v5.0q and CMRG.
+  HG002's total errors on v5.0q are 3,511, against minibwa's 3,520 and
+  BWA-MEM2's 3,609, without `--t2t`.
+- **HG005 stays behind:** 644 total errors against minibwa's 606. Most of
+  the gap is false SNV calls, 125 against 71 (see the SNV bullet of
+  [Next](#next)).
+- **No indel error is added.** It fixes 30 sites on v5.0q (28 with an
+  indel of 12 or more bases), 8 on CMRG and 5 on HG005.
+- **Records realigned:** 8,317 of the 19.3 million HG002 records in the
+  targets (0.04 %), and 6,883 on HG005.
+- **Placements do not change**
+  ([truth_long_gaps.md](results/truth_2026-12_indels/truth_long_gaps.md)).
+  On tests A, B and H:
+  - the share of mates at their locus is identical;
+  - so are the misplaced mates among the N most confident;
+  - of the 4,781–7,561 mates shown differently, none crosses the 150-bp
+    locus boundary.
+
+**Tests.** [test_certa.cpp](../tests/test_certa.cpp) `test_gap2`:
+- **The fill** is checked on 600 random cases against a brute-force DP that
+  tries every gap length.
+  - Half the cases carry an indel of 12–29 bases; about 40 % are banded.
+  - Checked: the same best score; an alignment if and only if one exists;
+    its score, rescored; its cells inside the window and band; clips only
+    at the ends; NM.
+- **Long gaps at a locus** are checked on 8 planted indels in a contig.
+  - Shown realigned as expected: insertions of 30 (at either end) and 12, a
+    deletion of 40, and one at the contig's end.
+  - Not shown: an insertion of 5, a random clip, and a deletion into the
+    next contig.
+- **The checker:** every certified record of the claim tests is checked
+  again as realigned, with half of its last run of matches clipped.
+  - That record is accepted.
+  - Rejected: AS one off, or the alignment shown moved off the certified
+    one.
+
+All checks pass on seeds 20260927, 1 and 2. These mutants are all killed on
+seeds 1 and 2 ([tests/mutants.tsv](../tests/mutants.tsv)):
+- LG1–LG4: a realignment without a long gap shown; a gap of 12 not counted
+  as long; the window across the contig's end; a band one short.
+- GP1–GP3: a gap opened one extension short; an alignment that ends one
+  base before the read's end not charged its clip; the band's lowest
+  diagonal dropped.
+- C20–C22: the overlap not checked; AS checked against OC; XQ's formula at
+  the AS shown.
+
+## `certa check` on the fitted MAPQs
+
+*(2026-12-18; `cap_xq` in [interval.h](../include/certa/interval.h), applied
+by `set_cal_mapq` and by `pair_model_mapq` in
+[pair_model.h](../include/certa/pair_model.h); the runs in
+[check_fitted_mapq.md](results/truth_2026-12_xq/check_fitted_mapq.md).)*
+
+**The fault.** `certa check` accepts a record only if XQ ≤ MAPQ
+([THEORY.md](../THEORY.md), Theorem V).
+- XQ is written as the smaller of the point MAPQ and the certified bound,
+  and `--iv-mapq` writes one of the two as MAPQ, so that held.
+- `--mapq cal` and `--mapq pair` replace MAPQ after that, and wrote less
+  than XQ for 0.5–5.8 % of the records.
+- Every record `certa check` rejected was one of those (`wrong_xq`), or the
+  PR mate of one (`xs_unproven`). A PR mate's XQ can rest on the pair,
+  which the checker proves only from two accepted records.
+
+**The fix.** XQ is lowered to the MAPQ written.
+- It is then a weaker lower bound of BWA-MEM's formula, but still a valid
+  one.
+- The pair model reads XQ as an input, so the cap comes after both mates'
+  inputs are read. MAPQ, the placements and every other tag are unchanged.
+- Where XQ falls to 0, XH is no longer written, as for any record with XQ 0
+  (12 records here).
+
+On 200,000 HG002 pairs (a2, 16 threads; before: the committed build 279df86):
+
+| run | `certa check` accepts, before → after | records with XQ lowered (other differences: none) | map wall / CPU, before → after | check wall / CPU, after | peak memory, map / check |
+|---|---|---|---|---|---|
+| default (no `--intervals`) | not checked | 0 of 361,820 | 2.0 / 14.1 s → 2.1 / 14.2 s | — | 20.90 GiB / — |
+| `--intervals --iv-pair all --iv-rescue local --witness` (`point`) | 100 % → 100 % | 0 of 400,000 | 4.6 / 54.5 s → 4.6 / 53.1 s | 3.7 / 128 s | 20.92 / 20.52 GiB |
+| the same with `--mapq pair` | 99.34 % → 100 % | 1,996 | 4.6 / 53.5 s → 4.7 / 54.4 s | 3.7 / 127 s | 20.92 / 20.53 GiB |
+| the same with `--mapq pair --mapq-scale phred` | 94.27 % → 100 % | 22,453 | 4.7 / 54.6 s → 4.7 / 53.8 s | 3.7 / 129 s | 20.92 / 20.53 GiB |
+| the same with `--mapq cal` | 93.98 % → 100 % | 23,359 | 4.5 / 52.8 s → 4.6 / 53.4 s | 3.6 / 129 s | 20.92 / 20.53 GiB |
+
+- **With `--t2t`** (`--mapq pair`; galaxy, 32 threads): 100 % accepted.
+  The map takes 7.1 s wall and 119 s CPU, with 42.33 GiB peak memory.
+- **A first version** capped XQ inside `pair_model_mapq` only. The writer
+  passes two certified mates to the model as copies, and copied back only
+  MAPQ and the Phred, so that version still rejected 0.54 %.
+  `pair_model_mapq_certified` now writes back XQ as well.
+- **The check** took 0.5 s less before on `cal` and `phred` because it
+  stopped early at rejected records.
+
+**Tests.** [test_certa.cpp](../tests/test_certa.cpp) `test_xq_cap` runs
+4,000 random cases per seed, with and without T2T views and BWA-MEM's
+scale, through the table, the model, and the model on two certified mates
+(one off its contig in ten).
+- It checks that MAPQ is what the table or the model gives from the inputs
+  before the cap, and that XQ is the smaller of its old value and that
+  MAPQ.
+- It passes on seeds 20260927, 1 and 2.
+- These mutants are all killed on seeds 1 and 2: XQ1–XQ3, the cap dropped
+  after the model or after the table, or not written back for two
+  certified mates.
 
 ## Next
 
@@ -2573,6 +2757,10 @@ hash) are all killed on seeds 1 and 2
      Next: make `--mapq pair` the default MAPQ of paired interval mode,
      together with `--iv-pair all --iv-rescue local`, the records it was
      fitted on.
+   - *Done (2026-12-18):* `certa check` accepts every record of `--mapq
+     pair` and `--mapq cal`, where it used to reject 0.66 % and 6.0 %. The
+     fitted MAPQ could fall below XQ
+     ([above](#certa-check-on-the-fitted-mapqs)).
    - **Indels** (HG005, the refit `--mapq pair` run;
      [hg005_indel_sites.md](results/truth_2026-11_refit/hg005_indel_sites.md)).
      CERTA makes 18 indel errors that minibwa does not; minibwa makes 7 that
@@ -2588,9 +2776,16 @@ hash) are all killed on seeds 1 and 2
        a 24-bp insertion were clipped (68M83S, AS 63) where the alignment
        through it scores 97 (63M24I64M). *Done (2026-11-20):* tier R's wide
        band ([above](#tier-rs-wide-band)) removes three of the four.
-     - Next for indels: minimap2-style two-piece gap costs, as an option with
-       their own certificates, where clipping a long insertion now scores
-       more than aligning through it.
+     - *Done (2026-12-17):* `--long-gaps`, on by default
+       ([above](#long-indels-two-piece-gap-costs-at-the-certified-locus)).
+       Records with a long clip are aligned again under minimap2-style
+       two-piece gap costs at the certified locus. The certificates stay on
+       CERTA's objective, and OP/OC keep the certified alignment for the
+       checker. HG005's indel errors fall from 74 to 69 (minibwa 63), and
+       HG002's go below minibwa's (1,765 against 1,775). Of HG005's
+       remaining CERTA-only indel sites, two are long insertions that no
+       realignment by score reaches; the rest are indels of 1–6 bases and
+       one of 12.
    - **False SNV calls without `--t2t`** (2026-11-21;
      [snv_fp_diagnosis.md](results/truth_2026-11_fp/snv_fp_diagnosis.md)).
      With `--mapq pair` CERTA makes 364 against minibwa's 309 on HG002, and
@@ -2607,6 +2802,12 @@ hash) are all killed on seeds 1 and 2
        moved (HG002 364 → 369 and 358; HG005 113 → 110 and 114).
      - The calls differ in which reads each aligner trusts around paralogs.
        With `--t2t`, CERTA's errors equal or beat minibwa's.
+     - *Since (2026-12-17):* with the tie order and `--long-gaps`, CERTA
+       makes 373 false SNV calls on HG002 and 125 on HG005.
+       Its missed SNVs fell further, 1,458 → 1,373 and 484 → 450, below
+       minibwa's 1,436 and 472. On HG005 the false calls are now most of the
+       gap to minibwa (644 errors against 606;
+       [above](#long-indels-two-piece-gap-costs-at-the-certified-locus)).
    - **A cheaper `--t2t`: sinks and skips, neither adopted** (2026-11-21;
      [lean_t2t.md](results/truth_2026-11_lean/lean_t2t.md)).
      - Sinks: at the false SNV calls only CERTA makes, CHM13 puts 12–13 % of

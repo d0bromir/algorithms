@@ -14,7 +14,8 @@ namespace certa {
 namespace check {
 
 const char* const kVerdictNames[kNumVerdicts] = {"accepted",    "malformed",   "wrong_score", "wrong_xl",
-                                                 "xu_unproven", "xh_unproven", "wrong_xq",    "xs_unproven"};
+                                                 "xu_unproven", "xh_unproven", "wrong_xq",    "xs_unproven",
+                                                 "moved"};
 
 namespace {
 
@@ -373,14 +374,25 @@ Verdict Checker::check(const Claim& c, Work* w) const {
   const int L = static_cast<int>(c.read.size());
   if (L == 0) return kMalformed;
   const std::vector<uint8_t> rd[2] = {c.read, revcomp(c.read)};
+  // as: the certified alignment's score, which the claims below are about
+  // (AS, or with OP and OC its rescore here; AS then scores the realignment).
+  int as = c.as;
   if (c.mapped) {
-    const int s = rescore(c.read, c.aln);
+    const int s = rescore(c.read, c.realigned ? c.shown : c.aln);
     if (s == kNone) return kMalformed;
     if (s != c.as) return kWrongScore;
+    if (c.realigned) {
+      as = rescore(c.read, c.aln);
+      if (as == kNone) return kMalformed;
+      const int64_t a0 = c.aln.pos, a1 = a0 + span_of(c.aln.cigar);
+      const int64_t s0 = c.shown.pos, s1 = s0 + span_of(c.shown.cigar);
+      if (c.shown.strand != c.aln.strand || s0 >= a1 || a0 >= s1) return kMoved;
+    }
   }
+  w->as = as;
   if (c.xl != kNone) {
     if (c.xu != kNone && c.xl > c.xu) return kWrongXL;
-    bool shown = c.mapped && c.xl <= c.as;  // the record's own alignment proves OPT >= AS
+    bool shown = c.mapped && (c.xl <= as || c.xl <= c.as);  // the record's alignments prove OPT >= their scores
     if (!shown && c.has_alt) {
       const int s = rescore(c.read, c.alt);
       if (s == kNone) return kMalformed;
@@ -389,7 +401,7 @@ Verdict Checker::check(const Claim& c, Work* w) const {
     if (!shown) return kWrongXL;
   }
   if (c.xu != kNone) {
-    if (c.mapped && c.as > c.xu) return kXUUnproven;  // its own alignment refutes it
+    if (c.mapped && std::max(as, c.as) > c.xu) return kXUUnproven;  // its own alignments refute it
     w->xu_checked = c.xu < L * kM;
     if (!proven(c, rd, c.xu, nullptr, w)) return kXUUnproven;
   }
@@ -400,7 +412,7 @@ Verdict Checker::check(const Claim& c, Work* w) const {
       w->q_se = 0;
       if (c.xh != kNone) {
         const Aln& a = c.has_alt ? c.alt : c.aln;  // the single-end alignment
-        const int s = c.has_alt ? rescore(c.read, c.alt) : (c.mapped ? c.as : kNone);
+        const int s = c.has_alt ? rescore(c.read, c.alt) : (c.mapped ? as : kNone);
         if (s == kNone) return kXHUnproven;
         w->xh_checked = true;
         if (!proven(c, rd, c.xh, &a, w)) return kXHUnproven;
@@ -414,7 +426,7 @@ Verdict Checker::check(const Claim& c, Work* w) const {
       if (!c.mapped || c.xh == kNone) return kXHUnproven;
       w->xh_checked = true;
       if (!proven(c, rd, c.xh, &c.aln, w)) return kXHUnproven;
-      if (c.xq > mapq_formula(c.as, c.xh, L)) return kWrongXQ;
+      if (c.xq > mapq_formula(as, c.xh, L)) return kWrongXQ;
     }
   }
   return kAccepted;
@@ -612,7 +624,7 @@ void Checker::check_pair(const Claim& a, const Claim& b, Work* wa, Work* wb, Ver
       ok = done_ok;
     }
     w[x]->xs_checked = ok;
-    const int q_pe = ok ? margin_mapq(a.as + b.as - bound) : 0;
+    const int q_pe = ok ? margin_mapq(wa->as + wb->as - bound) : 0;  // the certified alignments' scores
     const int q = std::max(w[x]->q_se, std::min(q_pe, w[x]->q_se + 40));
     *v[x] = c[x]->xq <= q ? kAccepted : (ok ? kWrongXQ : kXSUnproven);
   }
@@ -629,15 +641,19 @@ bool Checker::parse_sam(const std::string& line, Claim* c) const {
   c->mapped = !(flag & 4);
   c->mapq = std::atoi(f[4].c_str());
   for (char ch : f[9]) c->read.push_back(code_of(ch));
+  int64_t contig_start = 0;  // of RNAME, in the concatenated reference
   if (c->mapped) {
     auto it = contig_.find(f[2]);
     if (it == contig_.end()) return false;
-    c->aln.pos = static_cast<int64_t>(names_.offsets[it->second]) + std::atoll(f[3].c_str()) - 1;
+    contig_start = static_cast<int64_t>(names_.offsets[it->second]);
+    c->aln.pos = contig_start + std::atoll(f[3].c_str()) - 1;
     c->aln.strand = (flag & 16) ? 1 : 0;
     if (!parse_cigar(f[5], c->aln.cigar)) return false;
     if (c->aln.strand) c->read = revcomp(c->read);  // SEQ is reverse-complemented
   }
   std::vector<std::string> parts, iv;
+  int64_t op = 0;  // OP and OC: the certified alignment, when a realignment is shown
+  std::string oc;
   // "o-e,o-e,..." -> probes
   auto probe_list = [&](const std::string& s, std::vector<Probe>& out) {
     if (s.empty()) return true;
@@ -681,9 +697,20 @@ bool Checker::parse_sam(const std::string& line, Claim* c) const {
       c->alt.pos = static_cast<int64_t>(names_.offsets[it->second]) + std::atoll(parts[1].c_str()) - 1;
       c->alt.strand = parts[2] == "-" ? 1 : 0;
       c->has_alt = true;
+    } else if (tag == "OP:i:") {
+      op = std::atoll(v.c_str());
+    } else if (tag == "OC:Z:") {
+      oc = v;
     }
   }
   if (c->mapped && c->as == kNone) return false;
+  if (op != 0 || !oc.empty()) {  // a realignment of the certified alignment OP, OC (on RNAME, same strand)
+    if (!c->mapped || op <= 0 || oc.empty()) return false;
+    c->shown = c->aln;
+    c->aln.pos = contig_start + op - 1;
+    if (!parse_cigar(oc, c->aln.cigar)) return false;
+    c->realigned = true;
+  }
   return true;
 }
 

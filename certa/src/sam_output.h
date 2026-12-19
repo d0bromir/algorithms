@@ -39,6 +39,10 @@ struct OutputOptions {
   bool t2t_commit = false;
   int t2t_commit_mapq = 40;  // --t2t-commit-mapq: the lift's minimum MAPQ to commit
   PairVoteParams pair_votes;  // --iv-pair-votes: joint seeds of both mates in place_pair (occ 0: off)
+  // --long-gaps 1 (the default; 0: off): a record with a long soft clip shows
+  // its realignment under a two-piece gap cost when that has a gap of 12+
+  // bases (certa/long_gaps.h); OP and OC keep the certified alignment.
+  bool long_gaps = true;
 };
 
 // The records of some reads, one string per output.
@@ -96,6 +100,11 @@ class RecordWriter {
  private:
   bool certified_pair(const Result* r, const Result* se, const FastqRecord* rec, Records& out, Placement* placed,
                       const T2tLift* t2t = nullptr) const;
+  // The alignment a mapped record shows (--long-gaps): r, or its realignment
+  // at the locus (certa/long_gaps.h), in which case *tags gets OP and OC.
+  // Everything else about the record (MAPQ, flags, interval tags) is
+  // computed from r.
+  Result shown(const Result& r, const FastqRecord& rec, std::string* tags) const;
 
   const Reference& ref_;
   const IndexView& view_;
