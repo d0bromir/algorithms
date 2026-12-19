@@ -304,6 +304,34 @@ DeepVariant misses fewer variants with it, but on HG002 it nearly doubles
 the misplaced mates among the confident ones
 ([VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#the-mapq-of-mates-placed-by-the-pair)).
 
+**How deep the pair certificate proves XS** (`--pair-prove 10
+--pair-giveup 10 --pair-anchors 16`, any paired mode). By default the
+certificate stops refining XS, its bound on every other proper pair, about
+10 below the pair score, where the pair MAPQ saturates. Truth labelling
+needs deeper margins:
+- `--pair-prove N` proves XS down to N below the pair score;
+- `--pair-giveup N` keeps going until XS is within N of it;
+- `--pair-anchors` raises the number of anchors evaluated in full.
+
+The pair and its alignments do not change, but a higher anchor cap certifies
+some pairs that the default gives up on. At `40 / 0 / 64` on 200,000 HG002
+pairs mapped to a haplotype, CPU time rose from 17.3 s to 20.2 s, with the
+same wall time and memory ([THEORY.md](THEORY.md#5-pairs-theorem-p-and-s2);
+[VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#labels-from-the-pair-certificate)).
+
+**XS of PR mates no longer counts shifted copies of the pair's own mates**
+(2026-12-19). A mate's copy one base to the left with a 1-bp deletion had
+counted as another pair.
+- *Before:* S − XS never exceeded 12. It was 7 whenever a mate started
+  after a repeated base.
+- *Unchanged:* the placements, the time and the memory.
+- *Default MAPQ:* 0.08–0.11 % of the mates with a truth become confident,
+  nearly all at their locus.
+- *`--mapq pair`:* 0–7 % more errors at the usual operating points. Its
+  trees were fitted on the old margins and are due a refit.
+- *Truth labels:* the fix is what lets the truth label mates by their pair
+  ([VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#labels-from-the-pair-certificate)).
+
 Results: [EXACT_ALIGNMENT_PROPOSAL.md §6.3](../EXACT_ALIGNMENT_PROPOSAL.md).
 
 ### Long indels (`--long-gaps`)
