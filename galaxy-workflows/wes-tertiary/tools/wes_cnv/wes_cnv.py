@@ -30,9 +30,22 @@ import sys
 
 import numpy as np
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 PAR = {"X": [(10000, 2781479), (155701382, 156030895)], "Y": [(10000, 2781479), (56887902, 57217415)]}
 AUTOSOMES = [str(i) for i in range(1, 23)]
+# bounds of the chromosome and arm dosage calls, chosen on simulations in the laboratory's exomes (ROADMAP item 35)
+CHROM_BOUND = 0.024
+ARM_BOUND = 0.0273
+# ... raised, in a noisier exome, to SPREAD_K times the exome's own spread (MAD) of its autosomes' (arms') medians
+SPREAD_K = 4.0
+# GRCh38 centromeres: first and last base of the acen bands of UCSC's cytoBand table (hg38), 0-based start
+CENTROMERES = {
+    "1": (121700000, 125100000), "2": (91800000, 96000000), "3": (87800000, 94000000), "4": (48200000, 51800000),
+    "5": (46100000, 51400000), "6": (58500000, 62600000), "7": (58100000, 62100000), "8": (43200000, 47200000),
+    "9": (42200000, 45500000), "10": (38000000, 41600000), "11": (51000000, 55800000), "12": (33200000, 37800000),
+    "13": (16500000, 18900000), "14": (16100000, 18200000), "15": (17500000, 20500000), "16": (35300000, 38400000),
+    "17": (22700000, 27400000), "18": (15400000, 21500000), "19": (24200000, 28100000), "20": (25700000, 30400000),
+    "21": (10900000, 13000000), "22": (13700000, 17400000), "X": (58100000, 63800000), "Y": (10300000, 10600000)}
 
 
 def norm_chrom(c):
@@ -163,6 +176,56 @@ def fixed_width_correction(ratio, covariate, width=0.01, min_n=60):
     return corr
 
 
+def cells(dev):
+    """share of cells (per cent, to 5) with one copy more or less that a median ratio 1 + dev implies"""
+    return int(round(min(1.0, 2 * abs(dev)) * 20)) * 5
+
+
+def dosage_spread(dosage):
+    """robust spread (MAD) of the autosomes' (or their arms') median ratios: one changed chromosome hardly moves it"""
+    v = np.array([r for k, r in dosage.items() if k in AUTOSOMES or k[:-1] in AUTOSOMES])
+    return float(mad(v)) if len(v) >= 3 else 0.0
+
+
+def dosage_calls(chrom_dosage, arm_dosage, chrom_bound, arm_bound):
+    """aneuploidy statements: whole autosomes whose median ratio deviates from 1 by >= chrom_bound, then the arms of
+    the other autosomes deviating by >= arm_bound; a deviation of >= 0.35 is a whole copy, a smaller one a mosaic (or a
+    large CNV), with the share of cells it implies (ROADMAP item 35)"""
+    out, called = [], set()
+    for c in AUTOSOMES:
+        r = chrom_dosage.get(c)
+        if r is None or abs(r - 1) < chrom_bound:
+            continue
+        called.add(c)
+        d, f = r - 1, cells(r - 1)
+        if d >= 0.35:
+            out.append(f"chromosome {c}: gain of a whole copy (trisomy), median ratio {r}")
+        elif d > 0:
+            out.append(f"chromosome {c}: partial gain (mosaic trisomy in about {f} % of cells, or a large duplication), "
+                       f"median ratio {r}")
+        elif d <= -0.35:
+            out.append(f"chromosome {c}: loss of a whole copy (monosomy), median ratio {r}")
+        else:
+            out.append(f"chromosome {c}: partial loss (mosaic monosomy in about {f} % of cells, or a large deletion), "
+                       f"median ratio {r}")
+    for c in AUTOSOMES:
+        if c in called:
+            continue
+        for arm in "pq":
+            r = arm_dosage.get(c + arm)
+            if r is None or abs(r - 1) < arm_bound:
+                continue
+            d, f = r - 1, cells(r - 1)
+            what = "gain" if d > 0 else "loss"
+            if abs(d) >= 0.35:
+                out.append(f"arm {c}{arm} of chromosome {c}: {what} of one copy of the arm (an unbalanced rearrangement "
+                           f"or an isochromosome), median ratio {round(r, 3)}")
+            else:
+                out.append(f"arm {c}{arm} of chromosome {c}: {what} in about {f} % of cells (a mosaic arm change, or a "
+                           f"large {'duplication' if d > 0 else 'deletion'}), median ratio {round(r, 3)}")
+    return out
+
+
 def mad(x, axis=None):
     m = np.median(x, axis=axis, keepdims=True)
     return 1.4826 * np.median(np.abs(x - m), axis=axis)
@@ -234,6 +297,12 @@ def main(argv=None):
     ap.add_argument("--shrink", type=float, default=10.0, help="prior weight (in samples) of the typical spread")
     ap.add_argument("--pcs", type=int, default=1, help="principal components of the panel removed (batch effects)")
     ap.add_argument("--df", type=float, default=10.0, help="degrees of freedom of the Student-t emission")
+    ap.add_argument("--chrom-bound", type=float, default=CHROM_BOUND,
+                    help="deviation of a chromosome's median ratio from 1 that is called (README section 7)")
+    ap.add_argument("--arm-bound", type=float, default=ARM_BOUND,
+                    help="deviation of an arm's median ratio from 1 that is called (README section 7)")
+    ap.add_argument("--spread-k", type=float, default=SPREAD_K,
+                    help="raise both bounds to K x the exome's spread (MAD) of its chromosome or arm medians")
     ap.add_argument("--ref-select", choices=("all", "best"), default="all",
                     help="reference set: the whole panel, or the best-correlated panel samples (at least 3); 'best' was tested in "
                          "0.3.0 and not adopted (README section 7)")
@@ -381,6 +450,14 @@ def main(argv=None):
         sel = use & (chrom == c) & (xnp if c == "X" else True)
         if sel.sum() >= 30:
             chrom_dosage[c] = round(float(np.median(ratio[sel])), 3)
+    # arm dosage: median ratio of each arm (p before, q after the centromere) with >= 30 targets in use
+    arm_dosage = {}
+    for c in AUTOSOMES + ["X"]:
+        cs, ce = CENTROMERES[c]
+        for arm, side in (("p", end <= cs), ("q", start >= ce)):
+            sel = use & (chrom == c) & side & (xnp if c == "X" else True)
+            if sel.sum() >= 30:
+                arm_dosage[c + arm] = round(float(np.median(ratio[sel])), 4)
     sex_c, sex_r = xc[0]
     male_x = sex_c == 1
     male_y = [y for (c_, _), y in zip(xc[1:], y_frac[1:]) if c_ == 1 and np.isfinite(y)]
@@ -388,18 +465,11 @@ def main(argv=None):
     y_rel = y_frac[0] / y_ref if np.isfinite(y_frac[0]) and y_ref > 0.05 else None
     y_copies = None if y_rel is None else (0 if y_rel < 0.2 else (1 if y_rel < 1.75 else 2))
     sex_complement = ("X" * sex_c + "Y" * y_copies) if y_copies is not None else None
-    aneuploidy = []
-    for c, r_ in chrom_dosage.items():
-        if c == "X":
-            continue
-        if r_ >= 1.35:
-            aneuploidy.append(f"chromosome {c}: gain of a whole copy (trisomy), median ratio {r_}")
-        elif r_ >= 1.10:
-            aneuploidy.append(f"chromosome {c}: partial gain (mosaic trisomy or a large duplication), median ratio {r_}")
-        elif r_ <= 0.65:
-            aneuploidy.append(f"chromosome {c}: loss of a whole copy (monosomy), median ratio {r_}")
-        elif r_ <= 0.90:
-            aneuploidy.append(f"chromosome {c}: partial loss (mosaic monosomy or a large deletion), median ratio {r_}")
+    cb = max(a.chrom_bound, a.spread_k * dosage_spread(chrom_dosage))
+    ab = max(a.arm_bound, a.spread_k * dosage_spread(arm_dosage))
+    dosage_bounds = {"chromosome": round(cb, 4), "arm": round(ab, 4),
+                     "raised": bool(cb > a.chrom_bound or ab > a.arm_bound)}
+    aneuploidy = dosage_calls(chrom_dosage, arm_dosage, cb, ab)
     if sex_complement and sex_complement not in ("XX", "XY"):
         aneuploidy.append(f"sex chromosomes {sex_complement} (X ratio {sex_r:.2f}, Y ratio {y_rel:.2f} of a male)")
 
@@ -604,7 +674,9 @@ def main(argv=None):
         "version": VERSION, "status": "analysed", "sample": name, "panel": [n for _, n in keep], "targets_total": T,
         "targets_used": int(use.sum()), "noise_inflation": round(k, 3),
         "ratio_sd_autosomes": round(float(mad(ratio[use & auto])), 4),
-        "x_copies": sex_c, "x_ratio": round(sex_r, 3), "chromosome_dosage": chrom_dosage, "pcs_removed": n_pc,
+        "x_copies": sex_c, "x_ratio": round(sex_r, 3), "chromosome_dosage": chrom_dosage, "arm_dosage": arm_dosage,
+        "dosage_bounds": dosage_bounds,
+        "pcs_removed": n_pc,
         "calls": len(calls), "deletions": sum(c["type"] == "DEL" for c in calls),
         "duplications": sum(c["type"] == "DUP" for c in calls),
         "panel_x_copies": [c for c, _ in xc[1:]], "y_ratio": round(y_rel, 3) if y_rel is not None else None,
