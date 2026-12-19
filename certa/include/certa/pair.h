@@ -83,9 +83,11 @@ struct PairParams {
   // where the pair MAPQ saturates; deeper proofs (--pair-prove, --pair-giveup)
   // serve truth labelling (bench/truth_label.py). Neither changes R1 or its
   // alignments: an anchor that cannot beat R1 never replaces it, and every
-  // pair above the default band level also fits the default band. Deeper, the
-  // tests find S2 (XS) no higher and the best other pair found (the point
-  // MAPQ) no lower; Proposition P2 holds for any of these levels.
+  // pair above the default band level also fits the default band. Deeper, an
+  // anchor the default bounds may be evaluated instead, and it then adds no
+  // more to S2 than its dynamic bound: the tests find S2 (XS) no higher and
+  // the best other pair found (the point MAPQ) no lower. Proposition P2
+  // holds for any of these levels.
   int prove_margin = 10;
   int giveup_margin = 10;
   int max_unrealized = 8;  // anchors tried before giving up when none realized a pair
@@ -829,19 +831,23 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
       S2 = std::max(S2, an.bound);
       break;
     }
-    {
-      const int db = dyn_bound(an);
-      if (db <= S2 || (id_strand >= 0 && db <= R1 &&
-                       (db <= R1 - pp.prove_margin || S2 >= R1 - pp.giveup_margin))) {
-        S2 = std::max(S2, db);
-        done[an.mate][an.chain] = 1;
-        continue;
-      }
+    const int db = dyn_bound(an);
+    if (db <= S2 || (id_strand >= 0 && db <= R1 &&
+                     (db <= R1 - pp.prove_margin || S2 >= R1 - pp.giveup_margin))) {
+      S2 = std::max(S2, db);
+      done[an.mate][an.chain] = 1;
+      continue;
     }
     if (evaluated == pp.max_anchors) { S2 = std::max(S2, an.bound); break; }
     if (id_strand < 0 && evaluated == pp.max_unrealized) return po;  // give up: no claim
     ++evaluated;
     done[an.mate][an.chain] = 1;  // every path below accounts for its pairs (or gives up)
+    // An anchor that does not realize R1's pair adds a bound on its pairs to
+    // S2. Those whose partner lies in a finished chain were bounded with that
+    // chain; the rest score <= db, however the bands below are narrowed. So
+    // it adds the smaller of db and the bound found here, never more than
+    // bounding it by db above would (a deeper proof evaluates more anchors).
+    auto bound_other = [&](int v) { S2 = std::max(S2, std::min(v, db)); };
     const Mate& X = M[an.mate];
     const Mate& Y = M[1 - an.mate];
     const Cluster& cl = X.ws->clusters[an.chain];
@@ -854,7 +860,7 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
     Band bx, bu, be;
     const int sx = chain_best(ix, X.L, cl, apad, *X.ws, &bx.lo, &bx.B);
     const int need = relevant - sx;
-    if (need >= Y.L * kMatch) { S2 = std::max(S2, sx + Y.L * kMatch); continue; }  // none relevant here
+    if (need >= Y.L * kMatch) { bound_other(sx + Y.L * kMatch); continue; }  // none relevant here
     // Union window (any placement of mate x in this chain) -> up.
     int64_t ulo, uhi, elo, ehi;
     partner_range(st, X.slo[an.chain], X.shi[an.chain], &ulo, &uhi);
@@ -862,14 +868,14 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
     int thr;
     const int fu = window_search(ix, ry, Y.L, ulo, uhi, pp.wq, need, sc, &bu, &thr);
     const int up = sx + std::max(fu, thr);
-    if (fu == kNoSub) { S2 = std::max(S2, up); continue; }  // nothing in the union: nothing exact
+    if (fu == kNoSub) { bound_other(up); continue; }  // nothing in the union: nothing exact
     // A pair actually realized: mate x at one best place in the chain, mate y
     // the best in that place's exact window.
     Result ax, ay;
     if (!locate(X.ws->seq[st], X.L, bx, sx, INT64_MIN, INT64_MAX, &ax)) return po;
     partner_range(st, ax.ref_pos, ax.ref_pos, &elo, &ehi);
     const int fe = window_search(ix, ry, Y.L, elo, ehi, pp.wq, need, sc, &be, &thr);
-    if (fe == kNoSub) { S2 = std::max(S2, up); continue; }
+    if (fe == kNoSub) { bound_other(up); continue; }
     if (!locate(ry, Y.L, be, fe, elo, ehi, &ay)) return po;
     const int r = sx + fe;
     const Result& a1 = an.mate == 0 ? ax : ay;
@@ -899,7 +905,7 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
       best[1] = a2;
       wins.assign(1, win);
     } else {
-      S2 = std::max(S2, up);
+      bound_other(up);
       found.push_back({r, {locus(a1, s1), locus(a2, 1 - s1)}});
     }
   }

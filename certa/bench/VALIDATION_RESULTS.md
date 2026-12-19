@@ -2948,6 +2948,12 @@ fix).
   - tighter for 97 of 152 pairs (before the fix: 55);
   - equal to the best other pair for 110 (54);
   - with a margin ≥ 10 for 88 (14).
+- **A deeper S2 is never above the default's**, on seeds 1–24 and the
+  default seed. An evaluated anchor now adds at most its dynamic bound
+  (THEORY.md, "How deep S2 is proven").
+  - Before that fix, CI seed 12 had 266 against 265 and seed 3 had 290
+    against 280.
+  - Mutant P24, a cap that ignores partners in unfinished chains, is killed.
 
 ## Next
 
@@ -3077,8 +3083,16 @@ fix).
      That raises their share of segmental duplications from 2.7 % to
      3.0 %, and every edit label is unchanged
      ([above](#labels-from-the-pair-certificate)).
-   - *Fixed on the way:* XS had counted shifted copies of the pair's own
-     mates, which capped S − XS at 12.
+   - *Fixed on the way:*
+     - XS had counted shifted copies of the pair's own mates, which capped
+       S − XS at 12.
+     - A deeper proof could report a higher XS than the default's: an
+       anchor it evaluated added a window bound above the anchor's dynamic
+       bound. CI found it on seed 12.
+       - *The fix:* lowers 2 of 3,870 deeper XS on the test seeds and changes
+         no default one.
+       - *The labels* were made before it and stand, because both builds'
+         XS are sound bounds.
    - *Next:*
      - Refit the pair model on the fixed build's records, with these labels
        in its training data, and score it on H. Its margin input now
