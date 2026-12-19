@@ -66,7 +66,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 | 0.48 | Changes read together: same codon, frame-restoring indels (report 0.43.0) | #132 |
 | 0.49 | Start signals before the protein: upstream ATGs in 5′UTRs (report 0.44.0) | #133 |
 | 0.50 | Laboratory references from FASTQ runs (`run_dragen.py --from-fastq`, `run_fastq.py --panel-dir`; tested, not adopted) | #135 |
-| 0.51 | Chromosome arms and the mosaic fraction (wes_cnv 0.4.0, report 0.45.0); noisy sites for any caller tested, not adopted | |
+| 0.51 | Chromosome arms and the mosaic fraction (wes_cnv 0.4.0, report 0.45.0); noisy sites for any caller tested, not adopted | #137 |
 | 0.46 | Biological traits and age-related blood changes (`wes_traits`) | #129 |
 | 0.45 | Genetic ancestry (`wes_ancestry`); masked reference and `run_fastq.py` for runs from FASTQ files | #127 |
 | 0.44 | Rh C/c from read depth (`wes_bloodgroup` 0.2.0) | #126 |
