@@ -48,7 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import codon  # noqa: E402  (variants read together: same codon, frame-restoring indels)
 import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 
-VERSION = "0.44.0"
+VERSION = "0.45.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -5117,7 +5117,7 @@ def plain_sections(R, F):
                       "common polymorphism, the gene itself intact): " + ", ".join(n[0] for _i, _v, n in rc) + ".",
                       "moderate", "", [i for i, _v, _n in rc]))
     for a in F.get("aneuploidy", []):
-        s.append(Stmt(f"Chromosome number: {a}.", "moderate", "yes, by karyotype or chromosomal microarray"))
+        s.append(Stmt(f"{'Chromosome arm' if a.startswith('arm ') else 'Chromosome number'}: {a}.", "moderate", "yes, by karyotype or chromosomal microarray"))
     for i, _v, note in by["upd"]:
         s.append(Stmt(f"Uniparental disomy: {note[1]} on chromosome {note[3][0]}, {note[2]}.", "moderate",
                       "yes, by methylation or microsatellite analysis", [i]))
@@ -5450,7 +5450,7 @@ def plain_sections(R, F):
     return out
 
 
-PLAIN_FACTS = ("Chromosome number", "Long stretches", "No medically actionable", "No carrier", "No tested risk",
+PLAIN_FACTS = ("Chromosome number", "Chromosome arm", "Long stretches", "No medically actionable", "No carrier", "No tested risk",
                "No known disease-causing")  # statements from the facts (CNV summary, ROH) or an absence of findings
 
 
@@ -6482,7 +6482,12 @@ def build(args):
                   "partial change can be mosaicism or a large CNV.</span></div>")
         elif dos:
             lo, hi = min(dos.values()), max(dos.values())
-            R.h(f"<p>Chromosome dosage: no whole-chromosome gain or loss (median ratio per chromosome {lo:.2f}-{hi:.2f}); "
+            db = sm.get("dosage_bounds") or {}
+            seen = ("this exome's depth is noisier than that of the exomes the bounds were set on, so the bounds were "
+                    f"raised to {db.get('chromosome')} (chromosome) and {db.get('arm')} (arm) and only larger changes are "
+                    "seen" if db.get("raised") else "a change in 20 % of the cells or more is found, README section 7")
+            R.h(f"<p>Chromosome dosage: no gain or loss of a chromosome or a chromosome arm (median ratio per chromosome "
+                f"{lo:.2f}-{hi:.2f}; {esc(seen)}); "
                 f"sex chromosomes {esc(cnv_sex or '?')}.</p>")
         if cnv_sex and sex in ("male", "female") and cnv_sex in ("XX", "XY") and \
                 (cnv_sex == "XY") != (sex == "male"):

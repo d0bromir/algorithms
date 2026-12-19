@@ -101,6 +101,26 @@ def test_male_x_and_aneuploidy():
     assert summ["sex_complement"] == "XXY" and any("XXY" in a for a in summ["aneuploidy"])
 
 
+def test_dosage_calls_arms_and_mosaic_fraction():
+    chrom = {c: 1.0 for c in CHROMS[:22]}
+    arms = {c + a: 1.0 for c in CHROMS[:22] for a in "pq"}
+    assert cnv.dosage_calls(chrom, arms, 0.05, 0.06) == []
+    chrom["21"], arms["21q"] = 1.48, 1.48            # trisomy 21: the chromosome, not its arm
+    chrom["8"] = 1.10                                # mosaic trisomy 8 in about 20 % of cells
+    chrom["5"], arms["5p"] = 0.97, 0.75              # 5p loss in about half of the cells, below the chromosome bound
+    arms["12p"] = 1.45                               # a whole extra copy of 12p
+    out = cnv.dosage_calls(chrom, arms, 0.05, 0.06)
+    assert out[0].startswith("chromosome 8: partial gain (mosaic trisomy in about 20 % of cells"), out
+    assert out[1].startswith("chromosome 21: gain of a whole copy"), out
+    assert out[2].startswith("arm 5p of chromosome 5: loss in about 50 % of cells"), out
+    assert out[3].startswith("arm 12p of chromosome 12: gain of one copy of the arm"), out
+    assert len(out) == 4 and not any(x.startswith("arm 21q") for x in out)
+    assert cnv.cells(0.04) == 10 and cnv.cells(-0.6) == 100
+    noisy = {c: 1.0 + (0.03 if int(c) % 2 else -0.03) for c in CHROMS[:22]}
+    assert abs(cnv.dosage_spread(noisy) - 1.4826 * 0.03) < 1e-9   # a noisy exome: bounds raised past its scatter
+    assert cnv.dosage_spread(chrom) < 0.01                        # one trisomy hardly moves the spread
+
+
 def test_small_panel_not_analysed():
     rows, summ = run([], n_panel=2)
     assert rows == [] and summ["status"].startswith("not analysed")
