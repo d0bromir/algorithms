@@ -63,7 +63,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 | 0.47 | Ancestry-aware carrier risks (carrier frequency per gnomAD group; couple screen 0.3.0, report 0.42.0) | #131 |
 | 0.48 | Changes read together: same codon, frame-restoring indels (report 0.43.0) | #132 |
 | 0.49 | Start signals before the protein: upstream ATGs in 5′UTRs (report 0.44.0) | #133 |
-| 0.50 | Laboratory references from FASTQ runs (`run_dragen.py --from-fastq`, `run_fastq.py --panel-dir`; tested, not adopted) | |
+| 0.50 | Laboratory references from FASTQ runs (`run_dragen.py --from-fastq`, `run_fastq.py --panel-dir`; tested, not adopted) | #135 |
 | 0.46 | Biological traits and age-related blood changes (`wes_traits`) | #129 |
 | 0.45 | Genetic ancestry (`wes_ancestry`); masked reference and `run_fastq.py` for runs from FASTQ files | #127 |
 | 0.44 | Rh C/c from read depth (`wes_bloodgroup` 0.2.0) | #126 |
