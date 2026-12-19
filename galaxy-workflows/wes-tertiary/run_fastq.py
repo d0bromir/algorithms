@@ -4,9 +4,11 @@
     run_fastq.py --fastq-dir /data/seqruns/<run>/Analysis/1/Data/fastq --name <run> --lab-work ~/runs/<run> \\
         --work ~/runs/<run>-fastq --reference-history ... [--samples 10,12] [--phenotypes pheno.tsv]
 
-Runs on the Galaxy server like run_dragen.py, whose working directory (--lab-work) gives the laboratory references:
-for each sample the kit references, the mosaic panel of normals, the artefact list and the CNV panel built WITHOUT
-that sample, and the other samples' genotype fingerprints. Those were built from the DRAGEN BAMs of the same run.
+Runs on the Galaxy server like run_dragen.py, whose working directory (--lab-work) gives the other samples' genotype
+fingerprints and, without --panel-dir, the laboratory references: for each sample the kit references, the mosaic panel
+of normals, the artefact list and the CNV panel built WITHOUT that sample from the DRAGEN BAMs of the same run. With
+--panel-dir they come from a directory built from earlier FASTQ runs instead (run_dragen.py --from-fastq
+--save-panel), which suits this workflow's aligner and caller (README section 7, ROADMAP item 30).
 
 The FASTQ files are linked, not copied. The workflow keeps every intermediate, about three times the size of the
 FASTQ files, so this script
@@ -43,6 +45,7 @@ EXTRA_REF = {
     "Reference genome (FASTA)": "fasta_masked", "Coding regions (BED)": "cds", "ClinVar (VCF)": "clinvar",
     "Population allele frequencies (VCF)": "gnomad", "SnpEff database": "snpeff",
 }
+PANEL_FILES = {"mosaic_pon": ("mosaic_pon.vcf", "vcf"), "artefacts": ("artefacts.vcf.gz", "vcf_bgzip")}
 # intermediate step -> the step after which nothing reads it any more
 DROP = {"trimming": "mapping", "mapping": "mark_duplicates"}
 
@@ -116,6 +119,17 @@ def link_reads(R, s, nm, pair):
         R.save()
 
 
+def panel_file(R, s, k):
+    """one laboratory reference of --panel-dir, uploaded once into the sample's history"""
+    fn, ft = PANEL_FILES.get(k, (f"{k}.tsv", "tabular"))
+    up = s.setdefault("panel_uploads", {})
+    if k not in up:
+        up[k] = R.upload(os.path.join(R.a.panel_dir, fn), s["history"],
+                         f"{k} laboratory reference ({os.path.basename(R.a.panel_dir.rstrip('/'))})", ft)
+        R.save()
+    return up[k]
+
+
 def start(R, lab, sid, pair, pheno):
     """history, inputs and invocation of one sample"""
     gi, a = R.gi, R.a
@@ -128,8 +142,9 @@ def start(R, lab, sid, pair, pheno):
         s["history"] = gi.histories.create_history(f"{a.name} {nm} from FASTQ")["id"]
         R.save()
     link_reads(R, s, nm, pair)
+    pdir = a.panel_dir or old["panel_dir"]
     if "cnv_panel" not in s:
-        files = [p for p in sorted(glob.glob(os.path.join(old["panel_dir"], "cnv", "*.regions.bed")))
+        files = [p for p in sorted(glob.glob(os.path.join(pdir, "cnv", "*.regions.bed")))
                  if os.path.basename(p) != f"{nm}.regions.bed"]
         s["cnv_panel"] = collection(R, s["history"], f"CNV panel without {nm}", "list", [
             {"name": os.path.basename(p)[:-len(".regions.bed")], "src": "hda",
@@ -152,7 +167,7 @@ def start(R, lab, sid, pair, pheno):
         if label in steps:
             x[label] = {"src": "hda", "id": R.ref(role)}
     for label, k in KIT_REF.items():
-        x[label] = {"src": "hda", "id": old["panel_uploads"][k]}
+        x[label] = {"src": "hda", "id": panel_file(R, s, k) if a.panel_dir else old["panel_uploads"][k]}
     for label, v in WF_PARAMS.items():
         if not label.startswith("Quality filter"):  # the workflow's own default, made for FreeBayes' QUAL
             x[label] = v
@@ -260,6 +275,8 @@ def main(argv=None):
     ap.add_argument("--fastq-dir", required=True)
     ap.add_argument("--name", required=True, help="name of the run in Galaxy")
     ap.add_argument("--lab-work", required=True, help="working directory of run_dragen.py for this run (its panels)")
+    ap.add_argument("--panel-dir", help="laboratory references built from earlier FASTQ runs (run_dragen.py "
+                                        "--from-fastq --save-panel) instead of the DRAGEN-based ones of --lab-work")
     ap.add_argument("--work", required=True)
     ap.add_argument("--reference-history", action="append", required=True)
     ap.add_argument("--fasta", help="reference FASTA (Ensembl names) linked from the server instead of the "
@@ -278,6 +295,10 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="show which samples fit on the disk, start nothing")
     a = ap.parse_args(argv)
     a.bin, a.ref = None, {}
+    if a.panel_dir:
+        a.panel_dir = os.path.abspath(os.path.expanduser(a.panel_dir))
+        if not os.path.exists(os.path.join(a.panel_dir, "DONE")):
+            ap.error(f"{a.panel_dir} is not a finished panel directory (no DONE)")
     R = Run(a)
     lab = json.load(open(os.path.join(os.path.expanduser(a.lab_work), "state.json")))
     if "shared" not in R.st:

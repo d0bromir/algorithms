@@ -81,6 +81,68 @@ def test_arguments():
             assert e.code == 2
         else:
             raise AssertionError(bad)
+    fq = ["--name", "n", "--kit-bed", "k", "--kit-name", "K", "--reference-history", "h", "--work", "w"]
+    for bad in ([], ["--run-dir", "r"], ["--run-dir", "r", "--hs38dh", "x", "--from-fastq", "f"]):
+        try:
+            rd.main(fq + bad)
+        except SystemExit as e:
+            assert e.code == 2, bad
+        else:
+            raise AssertionError(bad)
+
+
+def test_adopt():
+    """--from-fastq: complete runs only, a later directory wins, FASTQ steps stand for the read tools"""
+    import sys
+    import types
+    jobs = {"inv_a": ["mark_duplicates", "variant_calling"] + list(rd.FASTQ_STEPS) + ["tertiary/clinical_report"],
+            "inv_b": ["mark_duplicates", "variant_calling"] + list(rd.FASTQ_STEPS)}
+    sys.modules["run_fastq"] = types.SimpleNamespace(
+        step_jobs=lambda gi, inv: [(x, {"id": f"{inv}:{x}"}) for x in jobs[inv]])
+    with tempfile.TemporaryDirectory() as d:
+        for name, samples in (("fq1", {"1": {"name": "L1", "invocation": "inv_b", "failed_steps": [], "report_job": "r"},
+                                       "2": {"name": "L2", "invocation": "inv_b", "failed_steps": ["x"]}}),
+                              ("fq2", {"1": {"name": "L1", "invocation": "inv_a", "failed_steps": [], "report_job": "r"}})):
+            os.makedirs(os.path.join(d, name))
+            json.dump({"samples": samples}, open(os.path.join(d, name, "state.json"), "w"))
+        R = object.__new__(rd.Run)
+        R.work, R.st, cmds = d, {"samples": {}}, []
+        R.a = type("A", (), {"from_fastq": [os.path.join(d, "fq1"), os.path.join(d, "fq2")], "exclude": [],
+                             "samples": [], "name": "run", "kit_name": "K", "ref_given": {"fasta"}})()
+        R.save = lambda: None
+        R.ref = lambda role: "masked_fa"
+        R.file_of = lambda x: "/galaxy/" + x
+        R.outputs = lambda j: {"outFile": "bam:" + j, "output_vcf": "vcf:" + j}
+
+        def sh(c):
+            cmds.append(c)
+            for x in c.split("'")[1::2]:
+                if x.endswith(".bam") or x.endswith(".vcf.gz"):
+                    open(x + (".bai" if x.endswith(".bam") else ".tbi"), "w").close()
+        R.sh = sh
+
+        class DS:
+            def show_dataset(self, x):
+                return {"file_name": "/galaxy/" + x, "deleted": False}
+
+        class H:
+            def create_history(self, n):
+                return {"id": "h:" + n}
+        R.gi = type("GI", (), {"datasets": DS(), "histories": H()})()
+        old = rd.shared_inputs
+        rd.shared_inputs = lambda R: None
+        try:
+            rd.adopt(R)
+        finally:
+            rd.shared_inputs = old
+            del sys.modules["run_fastq"]
+        assert list(R.st["samples"]) == ["1"], "L2's run failed: not used"
+        s = R.st["samples"]["1"]
+        assert s["fastq_invocation"] == "inv_a", "the later directory wins"
+        assert s["dragen_bam"] == "bam:inv_a:mark_duplicates" and s["vcf"] == "vcf:inv_a:variant_calling"
+        assert s["jobs"]["wes_mei_pass1"] == "inv_a:mei_calls" and s["jobs"]["mosdepth_targets"] == "inv_a:target_coverage"
+        assert s["hs38dh"] == "masked_fa" and s["bam"].endswith(os.path.join("L1", "L1.bam"))
+        assert len(cmds) == 2 and "samtools index" in cmds[0] and "bcftools view" in cmds[1]
 
 
 if __name__ == "__main__":

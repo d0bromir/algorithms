@@ -49,6 +49,7 @@ TOOLS = os.path.join(HERE, "tools")
 PRIMARY = [str(c) for c in range(1, 23)] + ["X", "Y"]
 MOSDEPTH = "toolshed.g2.bx.psu.edu/repos/iuc/mosdepth/mosdepth/0.3.14+galaxy0"
 WORKFLOW = "WES tertiary analysis from VCF (v2)"
+FROM_FASTQ = False  # set by --from-fastq
 KIT_TOOLS = ("cyp2d6", "smn", "hba", "paralog", "pms2", "strc", "ncf1")
 # reference datasets by their names in the reference histories: the file names install.sh 'upload' gives them, then
 # older names; a name ending in '*' matches any name with that prefix (hla.dat and kir.dat may carry their release)
@@ -300,6 +301,30 @@ def ensembl_text(src, dst):
 
 
 # -- steps --------------------------------------------------------------------------------------------------------
+def shared_inputs(R):
+    """the kit BED in Ensembl names, chr-named copies of it and of the coding exons (mosdepth), and the run's
+    shared history with them"""
+    a, gi, st, W = R.a, R.gi, R.st, R.work
+    # BEDs
+    beds = {"kit": os.path.join(W, "kit.ensembl.bed"), "kit_chr": os.path.join(W, "kit.chr.bed"),
+            "cds_chr": os.path.join(W, "cds.chr.bed")}
+    if not os.path.exists(beds["cds_chr"]):
+        n = rename_bed(a.kit_bed, beds["kit"], False, keep_mt=False)
+        rename_bed(a.kit_bed, beds["kit_chr"], True, keep_mt=False)
+        rename_bed(R.local("cds"), beds["cds_chr"], True)
+        log("kit BED:", n, "targets on the primary chromosomes")
+    # Galaxy: the run's shared history
+    sh = st.setdefault("shared", {})
+    if "history" not in sh:
+        sh["history"] = gi.histories.create_history(f"{a.name}: shared inputs ({a.kit_name})")["id"]
+        R.save()
+    for k, nm in (("kit", f"{a.kit_name} targets (Ensembl names)"), ("kit_chr", f"{a.kit_name} targets (chr names, mosdepth)"),
+                  ("cds_chr", "canonical coding exons (chr names, mosdepth)")):
+        if k not in sh:
+            sh[k] = R.upload(beds[k], sh["history"], nm, "bed")
+            R.save()
+
+
 def prepare(R):
     a, gi, st, W = R.a, R.gi, R.st, R.work
     found = sorted(glob.glob(os.path.join(a.run_dir, "*", "enrich_seq", "*.bam")))
@@ -342,24 +367,9 @@ def prepare(R):
         os.remove(hdr + ".full")
         os.remove(hdr)
         log(s["name"], "VCF:", out)
-    # BEDs
-    beds = {"kit": os.path.join(W, "kit.ensembl.bed"), "kit_chr": os.path.join(W, "kit.chr.bed"),
-            "cds_chr": os.path.join(W, "cds.chr.bed")}
-    if not os.path.exists(beds["cds_chr"]):
-        n = rename_bed(a.kit_bed, beds["kit"], False, keep_mt=False)
-        rename_bed(a.kit_bed, beds["kit_chr"], True, keep_mt=False)
-        rename_bed(R.local("cds"), beds["cds_chr"], True)
-        log("kit BED:", n, "targets on the primary chromosomes")
-    # Galaxy: the run's shared history, the BAM library and the reference for Manta
-    sh = st.setdefault("shared", {})
-    if "history" not in sh:
-        sh["history"] = gi.histories.create_history(f"{a.name}: shared inputs ({a.kit_name})")["id"]
-        R.save()
-    for k, nm in (("kit", f"{a.kit_name} targets (Ensembl names)"), ("kit_chr", f"{a.kit_name} targets (chr names, mosdepth)"),
-                  ("cds_chr", "canonical coding exons (chr names, mosdepth)")):
-        if k not in sh:
-            sh[k] = R.upload(beds[k], sh["history"], nm, "bed")
-            R.save()
+    shared_inputs(R)
+    sh = st["shared"]
+    # Galaxy: the BAM library and the reference for Manta
     libs = [x for x in gi.libraries.get_libraries(name=f"{a.name} (wes-tertiary)") if not x.get("deleted")]
     lib = libs[0]["id"] if libs else gi.libraries.create_library(f"{a.name} (wes-tertiary)",
                                                                   "DRAGEN BAMs linked in place, not copied")["id"]
@@ -391,6 +401,91 @@ def prepare(R):
                 gi.histories.update_dataset(s["history"], s[k], name=nm)
                 R.save()
     log("prepared", len(R.samples()), "samples")
+
+
+# the FASTQ workflow's steps whose outputs stand for the DRAGEN-based read tools of 'reads' (--from-fastq)
+FASTQ_STEPS = {"target_coverage": "mosdepth_targets", "coding_coverage": "mosdepth_exons", "mito_calling": "wes_mito",
+               "y_haplogroup": "wes_yhaplo", "hla_typing": "wes_hla", "kir_typing": "wes_kir",
+               "sample_identity": "wes_identity", "sv_manta": "wes_manta", "blood_groups": "wes_bloodgroup",
+               "genetic_ancestry": "wes_ancestry", "mei_calls": "wes_mei_pass1"}
+
+
+def adopt(R):
+    """--from-fastq, in place of prepare and reads: the samples of run_fastq.py runs whose workflow ended with every
+    step ok, with their BAM (duplicates marked), FreeBayes calls and read-tool outputs, all from Galaxy as they are.
+    The reads are aligned to the masked reference, which is therefore the reference of every later step."""
+    from run_fastq import step_jobs
+    a, gi, st, W = R.a, R.gi, R.st, R.work
+    linked = None
+    for wd in a.from_fastq:
+        fs = json.load(open(os.path.join(os.path.expanduser(wd), "state.json")))
+        linked = fs.get("shared", {}).get("fasta") or linked  # run_fastq.py --fasta: linked into its shared history
+        for sid, f in fs["samples"].items():
+            if "invocation" not in f or f.get("failed_steps") != [] or not f.get("report_job"):
+                log(f["name"], "in", wd, "is not complete: not used")
+                continue
+            s = st["samples"].setdefault(sid, {"name": f["name"]})
+            if s.get("fastq_invocation", f["invocation"]) != f["invocation"]:
+                if "invocation" in s:  # analysed with the outputs of another run: keep them
+                    log(f["name"], "keeps the FASTQ run", s["fastq_invocation"], "(analysed with it)")
+                    continue
+                for k in ("fastq_invocation", "dragen_bam", "vcf", "bam"):
+                    s.pop(k, None)
+                s["jobs"] = {}
+            s["fastq_invocation"] = f["invocation"]  # a later --from-fastq directory wins
+    if not st["samples"]:
+        raise SystemExit(f"no complete FASTQ runs in {a.from_fastq}")
+    log("samples:", " ".join(st["samples"][x]["name"] for x in R.samples()),
+        "excluded from panels:", " ".join(a.exclude) or "none")
+    if linked and "fasta" not in R.a.ref_given:
+        R.ref("cds")  # reads the reference histories first, so that the next line is kept
+        R._resolved["fasta"] = linked
+    shared_inputs(R)
+    fa = R.ref("fasta")
+    os.makedirs(os.path.join(W, "vcf"), exist_ok=True)
+    for sid in R.samples():
+        s, nm = st["samples"][sid], st["samples"][sid]["name"]
+        if "history" not in s:
+            s["history"] = gi.histories.create_history(f"{a.name} {nm} from FASTQ, laboratory references from FASTQ "
+                                                       f"runs ({a.kit_name})")["id"]
+        jobs = s.setdefault("jobs", {})
+        for label, j in step_jobs(gi, s["fastq_invocation"]):
+            if label == "mark_duplicates":
+                s["dragen_bam"] = R.outputs(j["id"])["outFile"]  # the name of the BAM role in this script
+            elif label == "variant_calling":
+                s["vcf"] = R.outputs(j["id"])["output_vcf"]
+            elif label in FASTQ_STEPS:
+                jobs.setdefault(FASTQ_STEPS[label], j["id"])
+        miss = [k for k in ("dragen_bam", "vcf") if k not in s] + sorted(set(FASTQ_STEPS.values()) - set(jobs))
+        if miss:
+            raise SystemExit(f"{nm}: the FASTQ run {s['fastq_invocation']} lacks {miss}")
+        s["hs38dh"] = fa  # the reference the BAM is aligned to (Manta, blood groups, ancestry, traits)
+        d = os.path.join(W, "local", nm)
+        os.makedirs(d, exist_ok=True)
+        bam = os.path.join(d, nm + ".bam")
+        if not os.path.exists(bam + ".bai"):
+            info = gi.datasets.show_dataset(s["dragen_bam"])
+            if info.get("deleted") or info.get("purged"):
+                raise SystemExit(f"{nm}: the BAM of the FASTQ run was deleted; run the sample again (run_fastq.py)")
+            if os.path.lexists(bam):
+                os.remove(bam)
+            os.symlink(info["file_name"], bam)
+            R.sh(f"samtools index -@ 8 '{bam}'")
+        s["bam"] = bam
+        vcf = os.path.join(W, "vcf", nm + ".vcf.gz")
+        if not os.path.exists(vcf + ".tbi"):
+            R.sh(f"bcftools view --no-version -Oz -o '{vcf}' '{R.file_of(s['vcf'])}' && bcftools index -t '{vcf}'")
+        R.save()
+        log(nm, "FASTQ run", s["fastq_invocation"], "adopted")
+
+
+def skip_reads(R):
+    log("the read tools ran in the FASTQ workflow (--from-fastq)")
+
+
+def quality_filter():
+    """the quality filter of the DRAGEN calls; FASTQ runs keep the workflows' default, made for FreeBayes' QUAL"""
+    return None if FROM_FASTQ else WF_PARAMS["Quality filter (bcftools expression)"]
 
 
 def reads(R):
@@ -512,6 +607,11 @@ def has_noisy_sites(path):
     return False
 
 
+def quality_env(R):
+    q = quality_filter()
+    return dict(R.env, QUALITY=q) if q else R.env
+
+
 def panel_outdated(d):
     """a panel of an earlier release that build_panel completes: no repeat kit reference (0.39), an artefact list
     without noisy sites (0.40)"""
@@ -528,7 +628,7 @@ def build_panel(R, members, out):
                            env=R.env, stdout=subprocess.DEVNULL)
         if not has_noisy_sites(os.path.join(out, "artefacts.vcf.gz")):  # before release 0.41: add the noisy sites
             subprocess.run(artefact_job(R, {m: local_inputs(R, m) for m in members}, members, out), check=True,
-                           env=dict(R.env, QUALITY=WF_PARAMS["Quality filter (bcftools expression)"]),
+                           env=quality_env(R),
                            stdout=subprocess.DEVNULL)
         return out
     os.makedirs(out, exist_ok=True)
@@ -547,7 +647,7 @@ def build_panel(R, members, out):
                 + [f[m]["scan"] for m in members])
     jobs.append(artefact_job(R, f, members, out))
     # the artefact list counts the calls the report sees: the run's quality filter, not the FreeBayes default
-    env = dict(R.env, QUALITY=WF_PARAMS["Quality filter (bcftools expression)"])
+    env = quality_env(R)
     procs = [subprocess.Popen(j, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) for j in jobs]
     for j, p in zip(jobs, procs):
         err = p.communicate()[1]
@@ -717,6 +817,8 @@ def analyse(R):
         for label, role in WF_REF.items():
             inputs[label_step[label]] = {"src": "hda", "id": R.ref(role)}
         for label, v in list(WF_PARAMS.items()) + list(lab.items()):
+            if label.startswith("Quality filter") and not quality_filter():
+                continue  # FASTQ runs: the workflow's default
             inputs[label_step[label]] = {"src": "hda", "id": v.id} if isinstance(v, D) else v
         hpo, pan = pheno.get(s["name"], pheno.get(sid, ("", "")))
         if hpo:
@@ -781,13 +883,16 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog="\n".join(__doc__.splitlines()[1:]))
     ap.add_argument("steps", nargs="*", help="steps to run: " + ", ".join(STEPS) + " (default: all, in this order)")
-    ap.add_argument("--run-dir", required=True, help="DRAGEN output folder with one folder per sample")
+    ap.add_argument("--run-dir", help="DRAGEN output folder with one folder per sample")
+    ap.add_argument("--from-fastq", action="append", default=[], metavar="WORK",
+                    help="instead of --run-dir: the working directory of run_fastq.py runs (repeat; a later one wins "
+                         "for a sample in both); their BAMs, calls and read-tool outputs stand for DRAGEN's")
     ap.add_argument("--name", required=True, help="name of the run in Galaxy (histories, library)")
     ap.add_argument("--kit-bed", required=True, help="capture targets (BED, chr or Ensembl names)")
     ap.add_argument("--kit-name", required=True)
     ap.add_argument("--reference-history", action="append", required=True,
                     help="history with reference datasets, by the names install.sh gives them; repeat, newest first")
-    ap.add_argument("--hs38dh", required=True, help="the hg38 analysis set FASTA the DRAGEN BAMs are aligned to (Manta)")
+    ap.add_argument("--hs38dh", help="the hg38 analysis set FASTA the DRAGEN BAMs are aligned to (Manta)")
     ap.add_argument("--work", required=True, help="working directory (state, renamed VCFs, panels, results)")
     ap.add_argument("--prefix", default="", help="prefix of the sample names in the reports (e.g. L: sample 3 -> L3)")
     ap.add_argument("--exclude", default="", help="samples (DRAGEN ids, comma separated) kept out of every panel "
@@ -807,14 +912,22 @@ def main(argv=None):
     ap.add_argument("--ref", action="append", default=[], metavar="ROLE=NAME",
                     help="dataset name for a reference role instead of the default names (roles: " + ", ".join(REF) + ")")
     a = ap.parse_args(argv)
+    global FROM_FASTQ
+    FROM_FASTQ = bool(a.from_fastq)
+    if FROM_FASTQ == bool(a.run_dir) or (a.run_dir and not a.hs38dh):
+        ap.error("give either --run-dir and --hs38dh (DRAGEN) or --from-fastq (run_fastq.py runs)")
     bad = [s for s in a.steps if s not in STEPS]
     if bad:
         ap.error(f"unknown step(s) {bad}; steps are {list(STEPS)}")
     a.exclude = [x for x in a.exclude.split(",") if x]
     a.samples = [x for x in a.samples.split(",") if x]
     a.ref = {k: [v] for k, v in (x.split("=", 1) for x in a.ref)}
+    a.ref_given = set(a.ref)
     if set(a.ref) - set(REF):
         ap.error(f"unknown reference role(s) {sorted(set(a.ref) - set(REF))}")
+    if FROM_FASTQ:  # the reads were aligned to the masked reference: every step uses it
+        a.ref.setdefault("fasta", REF["fasta_masked"])
+        STEPS.update(prepare=adopt, reads=skip_reads)
     R = Run(a)
     for p in ("samtools", "bcftools"):
         if not shutil.which(p, path=R.env["PATH"]):

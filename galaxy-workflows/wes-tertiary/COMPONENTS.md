@@ -4,7 +4,7 @@ Everything the two workflows use: programs, Galaxy tools, reference and knowledg
 them. What comes next is in [`ROADMAP.md`](ROADMAP.md). Update this file with every release. `install.sh` installs all of it (column *Stage*: the `install.sh` stage
 that provides it); README section 1 explains the stages, section 2 the workflow inputs, section 7 the validation.
 
-Release 0.49 (2026-12-15). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
+Release 0.50 (2026-12-19). GRCh38 throughout, Ensembl chromosome names (`1`, `MT`) unless a file says otherwise.
 
 ## 1. Analyses, by release
 
@@ -25,6 +25,7 @@ Release 0.49 (2026-12-15). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.50 | 2026-12-19 | Laboratory references from FASTQ runs, as an option: `run_dragen.py --from-fastq` builds the kit references, CNV panel, mosaic panel of normals and artefact list from `run_fastq.py` runs, `run_fastq.py --panel-dir` uses them; tested, not adopted (a noisy MSH2 site missed, four high-confidence CNVs lost), so FASTQ runs keep the DRAGEN-based references; all 12 exomes of run 261008 run from FASTQ | Laboratory references from FASTQ runs |
 | release 0.49 | 2026-12-15 | Start signals before the protein: 5′UTR variants that create or remove an upstream ATG reading into the protein's start (`utr.py` of `wes_clinical_report`, 0.44.0; new input `utr_models.tsv.gz`) | Start signals before the protein |
 | release 0.48 | 2026-12-14 | Changes read together: two changes of one codon, or two indels that restore the frame, on the same chromosome copy (`codon.py` of `wes_clinical_report`, 0.43.0) | Changes read together |
 | release 0.47 | 2026-12-14 | Ancestry-aware carrier risks: carrier frequency per gnomAD group for every recessive gene (`data/build_group_freq.sh`, column `group_carrier_freq`), read by the couple screen (0.3.0) for the untested partner and by the report (0.42.0) for the chance that a partner carries | Ancestry-aware carrier risks |
