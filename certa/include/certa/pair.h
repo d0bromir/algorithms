@@ -71,8 +71,25 @@ struct PairParams {
   Params se;           // enumeration (k, budget); min_support must be 1
   int max_dist = 850;  // proper pair: 0 <= start(reverse) - start(forward) <= max_dist
   int wq = 12;         // window part length (exact, scanned)
+  // Anchors evaluated in full, the rest bounded (--pair-anchors). More can
+  // certify pairs the default gives up on; their mates then take the pair's
+  // placement instead of their single-end ones.
   int max_anchors = 16;
   int mapq_margin = 10;  // a pair score margin of 10 gives MAPQ 60
+  // How deep S2 is proven. Anchors that cannot beat R1 are evaluated until
+  // every remaining one is bounded at or below R1 - prove_margin, or S2 (which
+  // only rises) has reached R1 - giveup_margin; the band of an evaluated anchor
+  // covers the pairs above R1 - prove_margin. Both are mapq_margin by default,
+  // where the pair MAPQ saturates; deeper proofs (--pair-prove, --pair-giveup)
+  // serve truth labelling (bench/truth_label.py). Neither changes R1 or its
+  // alignments: an anchor that cannot beat R1 never replaces it, and every
+  // pair above the default band level also fits the default band. Deeper, an
+  // anchor the default bounds may be evaluated instead, and it then adds no
+  // more to S2 than its dynamic bound: the tests find S2 (XS) no higher and
+  // the best other pair found (the point MAPQ) no lower. Proposition P2
+  // holds for any of these levels.
+  int prove_margin = 10;
+  int giveup_margin = 10;
   int max_unrealized = 8;  // anchors tried before giving up when none realized a pair
   int max_loss = 1000;     // certify only pairs losing < max_loss points in total
 };
@@ -280,6 +297,55 @@ inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t 
   return best > t ? best : kNoSub;
 }
 
+// Whether no window part of `rd` (window_search's ~wq-base pieces) occurs
+// exactly in ref[lo, hi), with *ub the Lemma L bound over all the parts. If
+// none does, every alignment wholly in ref[lo, hi) scores <= *ub: one scoring
+// more aligns some part exactly (Lemma L), and that part then occurs where it
+// is aligned, inside the window. certify_pair skips its DP left of R1's mates
+// when this bound shows the DP can change nothing.
+inline bool window_parts_absent(const IndexView& ix, const uint8_t* rd, int L, int wq, int64_t lo, int64_t hi,
+                                int* ub) {
+  int n = L / wq;
+  if (n > kWinParts) n = kWinParts;
+  if (n < 1 || wq > 16) return false;
+  int off[kWinParts], end[kWinParts], nk = 0;
+  std::pair<uint32_t, int> keys[kWinParts];
+  for (int k = 0; k < n; ++k) {
+    int len;
+    part_geometry(L, n, k, &off[k], &len);
+    end[k] = off[k] + len;
+    uint32_t key = 0;
+    bool ok = true;
+    for (int i = 0; i < wq && ok; ++i) {
+      ok = rd[off[k] + i] <= 3;  // a part with N never occurs exactly
+      key = (key << 2) | (rd[off[k] + i] & 3u);
+    }
+    if (ok) keys[nk++] = {key, k};
+  }
+  *ub = span_bound(L, n, off, end, n == 32 ? ~0u : ((1u << n) - 1));
+  std::sort(keys, keys + nk);
+  if (lo < 0) lo = 0;
+  if (hi > (int64_t)ix.ref_len) hi = (int64_t)ix.ref_len;
+  const uint32_t mask = wq >= 16 ? ~0u : ((1u << (2 * wq)) - 1);
+  uint32_t key = 0;
+  int valid = 0;
+  for (int64_t j = lo; j < hi; ++j) {
+    const uint8_t c = ix.ref[j];
+    if (c > 3) { valid = 0; key = 0; continue; }
+    key = ((key << 2) | c) & mask;
+    if (++valid < wq) continue;
+    const int64_t s = j - wq + 1;  // occurrence start
+    for (auto it = std::lower_bound(keys, keys + nk, std::make_pair(key, -1)); it != keys + nk && it->first == key;
+         ++it) {
+      const int k = it->second;
+      bool ok = s + (end[k] - off[k]) <= hi;
+      for (int i = wq; ok && i < end[k] - off[k]; ++i) ok = ix.ref[s + i] == rd[off[k] + i];
+      if (ok) return false;  // part k occurs in the window
+    }
+  }
+  return true;
+}
+
 // The DP fill of window_local (below), row by row (read base i = 1..L),
 // column by column (window base c = 0..W-1, reference smin + c, in
 // sc.lref): cell (i, c) aligns read base i - 1 to window base c. The
@@ -452,38 +518,49 @@ inline int window_fill_vec16(const uint8_t* rd, int L, int W, int Wp, int cmax, 
 }
 #endif
 
-// The best alignment of `rd` (length L) in ref[smin, hi) whose first aligned
-// base lies in [smin, smax]: the objective of affine_align (Theorem L's local
-// score: +1 / -4, a gap of k 6 + k, 5 per clipped read end) with no band, so
-// clips at either end and gaps of any length. Exhaustive: the full DP of the
-// window (window_fill_*), ties to the first best end by read base, then
-// reference position. This is BWA-MEM's mate rescue (mem_matesw, a
-// Smith-Waterman alignment in the mate's window) under CERTA's scoring.
-// Returns true and the alignment (ref_pos, CIGAR, nm, score) if it scores
-// above `need`; false otherwise, or if the CIGAR does not fit.
-inline bool window_local(const IndexView& ix, const uint8_t* rd, int L, int64_t smin, int64_t smax, int64_t hi,
-                         int need, PairScratch& sc, Result& out, bool scalar = false) {
+// The DP of window_local (below) without its traceback: the best score of
+// `rd` (length L) over every alignment in ref[smin, hi) whose first aligned
+// base lies in [smin, smax] (below -2^19: there is none), its end cell, and
+// in sc the traceback bits for window_trace. Exhaustive, so its score bounds
+// all of them: certify_pair bounds a mate wholly left of R1's with it. False
+// only when the DP cannot run (L above LMAX).
+struct WindowDP {
+  int64_t smin = 0;
+  int Wp = 0, best = -(1 << 20), bi = 0, bc = 0;
+};
+inline bool window_fill(const IndexView& ix, const uint8_t* rd, int L, int64_t smin, int64_t smax, int64_t hi,
+                        PairScratch& sc, WindowDP* d, bool scalar = false) {
+  *d = WindowDP();
   if (smin < 0) smin = 0;
   if (hi > (int64_t)ix.ref_len) hi = (int64_t)ix.ref_len;
   if (smax > hi - 1) smax = hi - 1;
-  if (L < 1 || L > LMAX || smin > smax) return false;
+  if (L > LMAX) return false;
+  if (L < 1 || smin > smax) return true;  // no alignment
   const int W = (int)(hi - smin);  // no alignment starts before smin: no column there
   const int Wp = (W + 7) / 8 * 8;
   sc.lref.assign((size_t)Wp + 8, 4);
   std::copy(ix.ref + smin, ix.ref + hi, sc.lref.begin());
   sc.ltb.resize((size_t)(L + 1) * Wp);
-  int best_i = 0, best_c = 0, best;
+  d->smin = smin;
+  d->Wp = Wp;
 #ifdef CERTA_AFFINE_VEC
   if (!scalar && W <= kWinVecMax)
-    best = window_fill_vec16(rd, L, W, Wp, (int)(smax - smin), sc, &best_i, &best_c);
+    d->best = window_fill_vec16(rd, L, W, Wp, (int)(smax - smin), sc, &d->bi, &d->bc);
   else
 #endif
-    best = window_fill_scalar(rd, L, W, Wp, (int)(smax - smin), sc, &best_i, &best_c);
+    d->best = window_fill_scalar(rd, L, W, Wp, (int)(smax - smin), sc, &d->bi, &d->bc);
   (void)scalar;
-  if (best < -(1 << 19) || best <= need) return false;
+  return true;
+}
+
+// The alignment window_fill's best ends in (ref_pos, CIGAR, nm, score): false
+// if there is none, or if its CIGAR does not fit.
+inline bool window_trace(const uint8_t* rd, int L, const WindowDP& d, const PairScratch& sc, Result& out) {
+  if (d.best < -(1 << 19)) return false;
+  const int Wp = d.Wp, best_i = d.bi, best = d.best;
   uint32_t rev[MAX_CIGAR];
   int nrev = 0, nm = 0, i = best_i, state = 0;  // 0 H, 1 insertion, 2 deletion
-  int c = best_c;
+  int c = d.bc;
   uint32_t run_op = 99, run_len = 0;
   auto emit = [&](uint32_t op) -> bool {
     if (op == run_op) { ++run_len; return true; }
@@ -525,10 +602,26 @@ inline bool window_local(const IndexView& ix, const uint8_t* rd, int L, int64_t 
   if (lead > 0) out.cigar[out.n_cigar++] = ((uint32_t)lead << 4) | kOpS;
   for (int x = nrev - 1; x >= 0; --x) out.cigar[out.n_cigar++] = rev[x];
   if (trail > 0) out.cigar[out.n_cigar++] = ((uint32_t)trail << 4) | kOpS;
-  out.ref_pos = smin + c;
+  out.ref_pos = d.smin + c;
   out.nm = (uint8_t)std::min(nm, 255);
   out.score = (int16_t)best;
   return true;
+}
+
+// The best alignment of `rd` (length L) in ref[smin, hi) whose first aligned
+// base lies in [smin, smax]: the objective of affine_align (Theorem L's local
+// score: +1 / -4, a gap of k 6 + k, 5 per clipped read end) with no band, so
+// clips at either end and gaps of any length. Exhaustive: the full DP of the
+// window (window_fill_*), ties to the first best end by read base, then
+// reference position. This is BWA-MEM's mate rescue (mem_matesw, a
+// Smith-Waterman alignment in the mate's window) under CERTA's scoring.
+// Returns true and the alignment (ref_pos, CIGAR, nm, score) if it scores
+// above `need`; false otherwise, or if the CIGAR does not fit.
+inline bool window_local(const IndexView& ix, const uint8_t* rd, int L, int64_t smin, int64_t smax, int64_t hi,
+                         int need, PairScratch& sc, Result& out, bool scalar = false) {
+  WindowDP d;
+  if (!window_fill(ix, rd, L, smin, smax, hi, sc, &d, scalar) || d.best <= need) return false;
+  return window_trace(rd, L, d, sc, out);
 }
 
 // One mate: its enumerated parts, chains and bounds.
@@ -730,27 +823,31 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
   for (const Anchor& an : anchors) {
     if (an.bound <= S2) break;  // sorted: no remaining pair can matter
     // Remaining anchors cannot beat R1; their bounds only refine S2, which
-    // already gives the maximum pair MAPQ when R1 - S2 >= mapq_margin.
-    // Also stop when S2 is already within the margin (MAPQ is low either way)
-    // and no remaining anchor can beat R1.
+    // already gives the maximum pair MAPQ when R1 - S2 >= mapq_margin
+    // (prove_margin). Also stop when S2 is already within the margin (MAPQ is
+    // low either way; giveup_margin) and no remaining anchor can beat R1.
     if (id_strand >= 0 && an.bound <= R1 &&
-        (an.bound <= R1 - pp.mapq_margin || S2 >= R1 - pp.mapq_margin)) {
+        (an.bound <= R1 - pp.prove_margin || S2 >= R1 - pp.giveup_margin)) {
       S2 = std::max(S2, an.bound);
       break;
     }
-    {
-      const int db = dyn_bound(an);
-      if (db <= S2 || (id_strand >= 0 && db <= R1 &&
-                       (db <= R1 - pp.mapq_margin || S2 >= R1 - pp.mapq_margin))) {
-        S2 = std::max(S2, db);
-        done[an.mate][an.chain] = 1;
-        continue;
-      }
+    const int db = dyn_bound(an);
+    if (db <= S2 || (id_strand >= 0 && db <= R1 &&
+                     (db <= R1 - pp.prove_margin || S2 >= R1 - pp.giveup_margin))) {
+      S2 = std::max(S2, db);
+      done[an.mate][an.chain] = 1;
+      continue;
     }
     if (evaluated == pp.max_anchors) { S2 = std::max(S2, an.bound); break; }
     if (id_strand < 0 && evaluated == pp.max_unrealized) return po;  // give up: no claim
     ++evaluated;
     done[an.mate][an.chain] = 1;  // every path below accounts for its pairs (or gives up)
+    // An anchor that does not realize R1's pair adds a bound on its pairs to
+    // S2. Those whose partner lies in a finished chain were bounded with that
+    // chain; the rest score <= db, however the bands below are narrowed. So
+    // it adds the smaller of db and the bound found here, never more than
+    // bounding it by db above would (a deeper proof evaluates more anchors).
+    auto bound_other = [&](int v) { S2 = std::max(S2, std::min(v, db)); };
     const Mate& X = M[an.mate];
     const Mate& Y = M[1 - an.mate];
     const Cluster& cl = X.ws->clusters[an.chain];
@@ -758,12 +855,12 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
     // Only pairs above `relevant` can change R1, or S2 within the margin.
     // Such a pair loses < Ltot - relevant in total, so each mate's gaps fit
     // in a band of +-apad (narrower than the chains' pad once R1 is known).
-    const int relevant = id_strand >= 0 ? std::max(S2, R1 - pp.mapq_margin) : S2;
+    const int relevant = id_strand >= 0 ? std::max(S2, R1 - pp.prove_margin) : S2;
     const int apad = std::max(0, std::min(pad, Ltot - relevant - 7));
     Band bx, bu, be;
     const int sx = chain_best(ix, X.L, cl, apad, *X.ws, &bx.lo, &bx.B);
     const int need = relevant - sx;
-    if (need >= Y.L * kMatch) { S2 = std::max(S2, sx + Y.L * kMatch); continue; }  // none relevant here
+    if (need >= Y.L * kMatch) { bound_other(sx + Y.L * kMatch); continue; }  // none relevant here
     // Union window (any placement of mate x in this chain) -> up.
     int64_t ulo, uhi, elo, ehi;
     partner_range(st, X.slo[an.chain], X.shi[an.chain], &ulo, &uhi);
@@ -771,14 +868,14 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
     int thr;
     const int fu = window_search(ix, ry, Y.L, ulo, uhi, pp.wq, need, sc, &bu, &thr);
     const int up = sx + std::max(fu, thr);
-    if (fu == kNoSub) { S2 = std::max(S2, up); continue; }  // nothing in the union: nothing exact
+    if (fu == kNoSub) { bound_other(up); continue; }  // nothing in the union: nothing exact
     // A pair actually realized: mate x at one best place in the chain, mate y
     // the best in that place's exact window.
     Result ax, ay;
     if (!locate(X.ws->seq[st], X.L, bx, sx, INT64_MIN, INT64_MAX, &ax)) return po;
     partner_range(st, ax.ref_pos, ax.ref_pos, &elo, &ehi);
     const int fe = window_search(ix, ry, Y.L, elo, ehi, pp.wq, need, sc, &be, &thr);
-    if (fe == kNoSub) { S2 = std::max(S2, up); continue; }
+    if (fe == kNoSub) { bound_other(up); continue; }
     if (!locate(ry, Y.L, be, fe, elo, ehi, &ay)) return po;
     const int r = sx + fe;
     const Result& a1 = an.mate == 0 ? ax : ay;
@@ -808,7 +905,7 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
       best[1] = a2;
       wins.assign(1, win);
     } else {
-      S2 = std::max(S2, up);
+      bound_other(up);
       found.push_back({r, {locus(a1, s1), locus(a2, 1 - s1)}});
     }
   }
@@ -827,26 +924,26 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
     const Locus& lx = r1l[w.mate];
     const Locus& ly = r1l[1 - w.mate];
     S2 = std::max(S2, w.relevant);
-    // A pair found here (S2f) is located, proper (mate y starting in mate
-    // x's partner range) and other: the mate that moves does not overlap
-    // R1's. Where the best alignment overlaps (a shifted copy of R1's own),
-    // the best starting far enough before it is searched for instead (a
-    // band holds at most kPadMax gaps, so an alignment starting L + kPadMax
-    // before R1's ends before it). Tracebacks run only for a pair that would
+    // In another pair, a mate that moves does not overlap R1's: it lies
+    // wholly left of R1's, or starts at or after its end. One reaching into
+    // R1's from the left is a shifted copy of R1's own alignment, not another
+    // pair, so the searches before R1's mate are split at L + kPadMax before
+    // it (xcut, ycut). Starting at or before the cut, a mate reaching R1's
+    // has over kPadMax deleted bases and scores <= L - 7 - kPadMax, at or
+    // below the window threshold: the searches there are as before. After
+    // the cut, window_fill's DP over the reference up to R1's mate, whose
+    // alignments all end before it, bounds those wholly left exactly. A pair
+    // found here (S2f) is located, proper (mate y starting in mate x's
+    // partner range) and other. Tracebacks run only for a pair that would
     // raise S2f.
     auto pairs_with = [&](int64_t xpos, int64_t ypos) {
       int64_t lo, hi;
       partner_range(cl.strand, xpos, xpos, &lo, &hi);
       return ypos >= lo && ypos <= hi;
     };
-    // x where R1 has it (<= sx), y starting before R1's y or after its end.
+    // x where R1 has it (<= sx), y wholly left of R1's y or starting at or
+    // after its end.
     const uint8_t* ry = Y.ws->seq[1 - cl.strand];
-    auto y_found = [&](const Band& bd, int v, int64_t a, int64_t b) {
-      Result yo;  // R1's x with this y: 0 not found, 1 found, -1 overlapping R1's y
-      if (!locate(ry, Y.L, bd, v, a, b, &yo)) return 0;
-      if (overlaps(locus(yo, ly.strand), ly)) return -1;
-      return pairs_with(ax.ref_pos, yo.ref_pos) ? 1 : 0;
-    };
     auto ywin = [&](int64_t a, int64_t b) {
       if (b < a) return;
       Band bd;
@@ -854,42 +951,66 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
       const int v = window_search(ix, ry, Y.L, a, b, pp.wq, w.need, sc, &bd, &t);
       S2 = std::max(S2, w.sx + std::max(v, t));
       if (v == kNoSub || ax.score + v <= S2f) return;
-      const int got = y_found(bd, v, a, b);
-      if (got > 0) S2f = ax.score + v;
-      if (got >= 0) return;
-      const int64_t b2 = std::min<int64_t>(b, ay.ref_pos - Y.L - kPadMax);
-      if (b2 < a) return;
-      const int v2 = window_search(ix, ry, Y.L, a, b2, pp.wq, w.need, sc, &bd, &t);
-      if (v2 != kNoSub && ax.score + v2 > S2f && y_found(bd, v2, a, b2) > 0) S2f = ax.score + v2;
+      Result yo;  // R1's x with this y
+      if (locate(ry, Y.L, bd, v, a, b, &yo) && !overlaps(locus(yo, ly.strand), ly) &&
+          pairs_with(ax.ref_pos, yo.ref_pos))
+        S2f = ax.score + v;
     };
-    ywin(w.ulo, std::min(w.uhi, ay.ref_pos - 1));
+    // The DP is skipped when no window part of the mate occurs left of R1's
+    // (window_parts_absent) and that bound raises neither S2 nor S2f above
+    // what is reported (S2f at most R1 - mapq_margin is not): the DP's best is
+    // at most the bound, so nothing changes.
+    const int quiet = R1 - pp.mapq_margin;
+    const int64_t ycut = ay.ref_pos - Y.L - kPadMax, ylast = std::min(w.uhi, ay.ref_pos - 1);
+    ywin(w.ulo, std::min(ylast, ycut));
+    const int64_t ylo = std::max(w.ulo, ycut + 1);
+    int yub = 0;
+    if (ylo <= ylast && !(window_parts_absent(ix, ry, Y.L, pp.wq, ylo, ay.ref_pos, &yub) && w.sx + yub <= S2 &&
+                          ax.score + yub <= std::max(S2f, quiet))) {
+      WindowDP d;
+      if (!window_fill(ix, ry, Y.L, ylo, ylast, ay.ref_pos, sc, &d)) {
+        ywin(ylo, ylast);  // no DP: bounded with the shifted copies
+      } else if (d.best >= -(1 << 19)) {
+        S2 = std::max(S2, w.sx + d.best);
+        Result yo;
+        if (ax.score + d.best > S2f && window_trace(ry, Y.L, d, sc, yo) && pairs_with(ax.ref_pos, yo.ref_pos))
+          S2f = ax.score + d.best;
+      }
+    }
     ywin(std::max(w.ulo, ly.end), w.uhi);
-    // x elsewhere in its chain (starting before R1's x or after its end), y
-    // anywhere in the window (<= max(fu, thr)).
+    // x elsewhere in its chain (wholly left of R1's x or starting at or
+    // after its end), y anywhere in the window (<= max(fu, thr)). After xcut
+    // the DP sees every alignment wholly left of R1's x, in the chain or not.
+    const uint8_t* rx = X.ws->seq[cl.strand];
+    const int64_t xcut = ax.ref_pos - X.L - kPadMax;
     Band xb[2];
-    const int64_t xmin[2] = {INT64_MIN, lx.end}, xmax[2] = {ax.ref_pos - 1, INT64_MAX};
+    const int64_t xmin[2] = {INT64_MIN, lx.end}, xmax[2] = {xcut, INT64_MAX};
     int xv[2];
     for (int k = 0; k < 2; ++k) xv[k] = chain_best(ix, X.L, cl, w.apad, *X.ws, &xb[k].lo, &xb[k].B, xmin[k], xmax[k]);
-    const int xo = std::max(xv[0], xv[1]);
-    if (xo != kNoSub) S2 = std::max(S2, xo + std::max(w.fu, w.thr));
-    const uint8_t* rx = X.ws->seq[cl.strand];
-    auto x_found = [&](const Band& bd, int v, int64_t a, int64_t b) {
-      Result xr;  // this x with R1's y: as y_found
-      if (!locate(rx, X.L, bd, v, a, b, &xr)) return 0;
-      if (overlaps(locus(xr, lx.strand), lx)) return -1;
-      return pairs_with(xr.ref_pos, ay.ref_pos) ? 1 : 0;
-    };
-    for (int k = 0; k < 2; ++k) {
-      if (xv[k] == kNoSub || xv[k] + ay.score <= S2f) continue;
-      const int got = x_found(xb[k], xv[k], xmin[k], xmax[k]);
-      if (got > 0) S2f = xv[k] + ay.score;
-      if (got >= 0) continue;
-      const int64_t b2 = std::min<int64_t>(xmax[k], ax.ref_pos - X.L - kPadMax);
-      if (b2 < xmin[k]) continue;
+    int xo = std::max(xv[0], xv[1]);
+    WindowDP xd;
+    int xub = 0;
+    const bool xskip = window_parts_absent(ix, rx, X.L, pp.wq, xcut + 1, ax.ref_pos, &xub) &&
+                       xub + std::max(w.fu, w.thr) <= S2 && xub + ay.score <= std::max(S2f, quiet);
+    const bool xdp = !xskip && window_fill(ix, rx, X.L, xcut + 1, ax.ref_pos - 1, ax.ref_pos, sc, &xd);
+    if (!xskip && !xdp) {  // no DP: bounded with the shifted copies
       Band bd;
-      const int v2 = chain_best(ix, X.L, cl, w.apad, *X.ws, &bd.lo, &bd.B, xmin[k], b2);
-      if (v2 != kNoSub && v2 + ay.score > S2f && x_found(bd, v2, xmin[k], b2) > 0) S2f = v2 + ay.score;
+      xo = std::max(xo, chain_best(ix, X.L, cl, w.apad, *X.ws, &bd.lo, &bd.B, xcut + 1, ax.ref_pos - 1));
+    } else if (xd.best >= -(1 << 19)) {
+      xo = std::max(xo, xd.best);
     }
+    if (xo != kNoSub) S2 = std::max(S2, xo + std::max(w.fu, w.thr));
+    auto x_found = [&](const Band& bd, int v, int64_t a, int64_t b) {
+      Result xr;  // this x with R1's y
+      return locate(rx, X.L, bd, v, a, b, &xr) && !overlaps(locus(xr, lx.strand), lx) &&
+             pairs_with(xr.ref_pos, ay.ref_pos);
+    };
+    for (int k = 0; k < 2; ++k)
+      if (xv[k] != kNoSub && xv[k] + ay.score > S2f && x_found(xb[k], xv[k], xmin[k], xmax[k])) S2f = xv[k] + ay.score;
+    Result xr;
+    if (xdp && xd.best >= -(1 << 19) && xd.best + ay.score > S2f && window_trace(rx, X.L, xd, sc, xr) &&
+        pairs_with(xr.ref_pos, ay.ref_pos))
+      S2f = xd.best + ay.score;
   }
   S2 = std::min(S2, R1);  // every pair scores <= R1 = OPT
   S2f = std::min(S2f, S2);  // a pair found is a pair S2 bounds

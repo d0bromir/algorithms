@@ -195,6 +195,19 @@ reads, no significant change on simulated ones. In GRCh38's falsely
 duplicated genes 58–62 % are now right, against 23–24 %. Certificates and
 confident errors do not change.
 
+**Labels from the pair certificate** ([below](#labels-from-the-pair-certificate),
+2026-12-19): mates that only their pair places uniquely now get a label.
+- **Size:** 0.65 M more mates in B, 0.67 M in H, a fifth of them in
+  segmental duplications.
+- **Bug fixed:** XS of PR mates had counted shifted copies of the pair's
+  own mates. Placements, time and memory do not change.
+- **Results on the new truths:**
+  - CERTA places the most mates at their locus.
+  - With `--mapq pair` it misplaces the fewest of its most confident mates
+    overall.
+  - Among the pair-labelled mates in segmental duplications, minibwa's
+    MAPQ is 5–10 % better.
+
 ## Pilot (2 M HG002 NovaSeq X pairs, trimmed)
 
 | | default | `--bio` |
@@ -239,7 +252,9 @@ Result: 31,931,012 mates (80.05 %) have a GRCh38 truth.
 *Bias:* mates certified only by the pair certificate (PR, ~7 % of reads) or
 proven repeats get no label. So the labelled set holds half of Test A's
 share of segmental duplications (2.7 % against 5.5 %), and Test B
-understates the difficult regions.
+understates the difficult regions. Pair labels (2026-12-19) raise that share
+to 3.0 % on B and H ([below](#labels-from-the-pair-certificate)). That
+truth is kept apart, so the earlier results stay comparable.
 
 ## Accuracy
 
@@ -2741,6 +2756,205 @@ scale, through the table, the model, and the model on two certified mates
   after the model or after the table, or not written back for two
   certified mates.
 
+## Labels from the pair certificate
+
+*(2026-12-19.)*
+- **Pair labels:** [truth_label.py](truth_label.py), scored by
+  [truth_pair_labels.py](truth_pair_labels.py).
+- **XS of PR mates:** `certify_pair` in [pair.h](../include/certa/pair.h).
+- **Runs:** [truth_2026-12_labels](results/truth_2026-12_labels/).
+
+**The gap.** Tests B and H label a mate only from its own edit certificate
+on the haplotype genomes ([above](#the-truth-sets)).
+- The pair certificate places 8 % of the pairs there: 1.64 M of B's
+  19.94 M on the maternal genome. These are mostly in segmental
+  duplications, and they got no label.
+- So the truths held half of Test A's share of segmental duplications
+  (2.7 % against 5.5 %).
+
+**Pair labels.** A pair the pair certificate places on a haplotype (both
+mates tier PR) is labelled by its pair when S − XS ≥ 10 there.
+- S = AS + AS(mate) is the pair's score, and XS bounds every other proper
+  pair, so a margin of 10 is two mismatches.
+- On the other haplotype, its pair must score ≤ S − 10. Otherwise it must
+  be unique there by the same rule, with each mate projecting to the same
+  GRCh38 locus.
+- A mate's own edit label comes first.
+- minibwa's check applies to both kinds of label: same contig and strand,
+  within 20 bp, on the haplotype.
+- The haplotype maps run at `--pair-prove 40 --pair-giveup 0
+  --pair-anchors 64` ([THEORY.md](../THEORY.md), "How deep S2 is proven").
+
+**A looseness found.** The first run labelled only 84,781 of B's mates by
+their pair. The diagnosis used 200,000 pairs
+([slice.md](results/truth_2026-12_labels/slice.md)):
+- No PR pair had S − XS above 12.
+- At 7, 97 % of pairs had a mate starting after a repeated base. At 8–12,
+  none did.
+
+XS counted shifted copies of the pair's own mates: one base to the left
+with a 1-bp deletion. That costs 7 after a repeated base and 8–12
+otherwise. The bound was valid but loose.
+
+**The fix.**
+- The searches left of R1's mates now stop where a mate could start
+  without reaching into R1's own. An exact DP covers the rest
+  ([THEORY.md](../THEORY.md), Proposition P2).
+- Margins now reach the depth (40). At every margin, about half the pairs
+  have a mate after a repeated base: the background rate.
+- A pre-check skips the DP when none of the mate's window parts occurs in
+  the region, so that Lemma L's bound (90 for 150 bases) cannot reach S2.
+- With the pre-check, the fix costs no CPU on the slice: 17.30 s against
+  17.23 s at the default depth. Without it, the fix costs 7.4 % more.
+- The pre-check changes no record. The md5 is the same on all of Test B,
+  on GRCh38 and on the maternal genome at depth 40.
+
+**The new truths.** Labelling runs on galaxy as one Python process; the
+last two columns give its wall and CPU time and its peak memory.
+
+| truth | mates with a truth | labelled by the pair (of them in segmental duplications) | segmental duplications, share of the truth | pair labels minibwa disagreed with (dropped) | labelling wall / CPU | peak memory |
+|---|---|---|---|---|---|---|
+| B, CERTA 0.5 | 31,931,012 (80.05 %) | — | 2.687 % | — | — | — |
+| B, the old build | 32,007,523 (80.25 %) | 84,781 (18,656) | 2.736 % | 27 | 1,691 / 1,383 s | 8.9 GiB |
+| B, the fix | 32,571,657 (81.66 %) | 648,915 (133,331) | 3.041 % | 7,063 (1.1 %) | 1,744 / 1,359 s | 8.9 GiB |
+| H, CERTA 0.5 | 30,127,192 (75.38 %) | — | 2.706 % | — | — | — |
+| H, the old build | 30,203,650 (75.57 %) | 85,132 (14,639) | 2.744 % | 57 | 1,484 / 1,335 s | 8.9 GiB |
+| H, the fix | 30,792,296 (77.04 %) | 673,778 (108,761) | 2.998 % | 6,521 (1.0 %) | 1,476 / 1,356 s | 8.9 GiB |
+
+- **Edit labels.**
+  - Where both truths have one, they are unchanged: B 31,925,203, H
+    30,121,161, none disagreeing.
+  - 5,809 of B's and 6,031 of H's are gone. At depth 40 more anchors
+    certify their pair, so those mates are PR mates there.
+- **The haplotype maps** ran on a2 (64 threads, depth 40;
+  [runs_a2.log](results/truth_2026-12_labels/runs_a2.log)).
+  - The fix without the pre-check took 1,786–1,890 s of CPU, against
+    1,629–1,748 s for the old build.
+  - Memory was 23.7–25.2 GiB for both.
+  - The committed build writes the same records. On the slice it costs the
+    old build's CPU.
+- **minibwa disagreed with 1 % of the pair labels**, against 1 in 400,000
+  edit labels. On the slice, minibwa places 31 mates of pair-unique pairs
+  more than 20 bp away
+  ([slice.md](results/truth_2026-12_labels/slice.md#minibwas-disagreements)):
+  - 27 are at another copy, where minibwa's MAPQ is 0 or 1.
+    - 22 (11 pairs) form a proper pair in minibwa. Under BWA-MEM's scoring,
+      every such pair scores ≤ XS, and 4 of the pairs score exactly XS. The
+      bound is attained but never exceeded.
+    - The other 5 it did not pair.
+  - 2 are shifted 84–93 bp in a tandem repeat, and both placements are
+    exact. A placement that overlaps the pair's own mate is not another
+    pair, so XS does not bound it. Both shifts are within the 150 bp of "at
+    the locus".
+  - 2 write a long indel near the start differently.
+
+**The aligners on the new truths** (GRCh38).
+- *Misplaced:* not within 150 bp of the truth.
+- *N:* the number of minibwa's confident mates in each set.
+- *CERTA:* the default build of [Long indels](#long-indels-two-piece-gap-costs-at-the-certified-locus)
+  (`--intervals --iv-pair all --iv-rescue local`) with this fix.
+- *Cost:*
+  - CERTA's time and memory are from a2 (64 threads, SAM to /dev/null).
+  - `--mapq pair` was placed while mapping, which slows its wall time.
+  - The other aligners' cost is from their runs on galaxy
+    ([report_B.md](results/truth_2026-12_labels/report_B.md),
+    [grch38_B_pair.md](results/truth_2026-12_labels/grch38_B_pair.md); H
+    likewise).
+
+| test | run | pair labels: at the locus | pair labels: misplaced among the N most confident, per million (count) | in segmental duplications: at the locus | in segmental duplications: misplaced among the N most confident | all mates: misplaced among the N most confident | time | memory |
+|---|---|---|---|---|---|---|---|---|
+| B | CERTA, default MAPQ | **96.301 %** | 12,282 (7,275) | **86.559 %** | 54,513 (5,393) | 509 (16,516) | 64 s (3,696 s CPU) | 21.5 GiB |
+| B | CERTA, `--mapq pair` | **96.301 %** | **8,558 (5,069)** | **86.559 %** | 47,725 (4,721) | **323 (10,494)** | 182 s (3,900 s CPU) | 25.2 GiB |
+| B | minibwa | 96.173 % | 9,091 (5,385) | 86.231 % | **45,447 (4,496)** | 360 (11,687) | 69 s (3,367 s CPU) | 9.7 GiB |
+| B | BWA-MEM2 | 96.236 % | 10,497 (6,218) | 86.415 % | 51,962 (5,141) | 402 (13,053) | 353 s (16,111 s CPU) | 31.5 GiB |
+| B | strobealign | 96.027 % | 12,630 (7,481) | 86.234 % | 54,040 (5,346) | 493 (16,018) | 78 s (3,752 s CPU) | 13.5 GiB |
+| B | minimap2 | 95.753 % | 9,820 (5,817) | 86.135 % | 49,480 (4,895) | 392 (12,737) | 131 s (6,677 s CPU) | 12.6 GiB |
+| H | CERTA, default MAPQ | **97.109 %** | 10,923 (6,874) | **86.729 %** | 59,434 (4,836) | 527 (16,156) | 72 s (4,171 s CPU) | 21.5 GiB |
+| H | CERTA, `--mapq pair` | **97.109 %** | 7,134 (4,489) | **86.729 %** | 51,583 (4,197) | **329 (10,086)** | 189 s (4,391 s CPU) | 25.0 GiB |
+| H | minibwa | 96.974 % | **7,081 (4,456)** | 86.287 % | **46,590 (3,791)** | 348 (10,676) | 172 s (3,741 s CPU) | 10.1 GiB |
+| H | BWA-MEM2 | 97.026 % | 8,096 (5,095) | 86.428 % | 52,349 (4,260) | 385 (11,822) | 356 s (17,300 s CPU) | 32.9 GiB |
+| H | strobealign | 96.812 % | 10,279 (6,468) | 86.104 % | 55,796 (4,540) | 505 (15,480) | 175 s (4,000 s CPU) | 24.2 GiB |
+| H | minimap2 | 96.261 % | 8,746 (5,504) | 85.673 % | 52,360 (4,261) | 424 (13,013) | 201 s (6,477 s CPU) | 12.7 GiB |
+
+- **CERTA places the most mates at their locus in every set.** Among the
+  pair-labelled mates in segmental duplications, it is 0.33–0.44 points
+  ahead of minibwa.
+- **Its MAPQ ranks them worse there.**
+  - minibwa misplaces 5–10 % fewer of the N most confident pair-labelled
+    mates in segmental duplications than `--mapq pair`: B 45,447 against
+    47,725 per million, H 46,590 against 51,583.
+  - Over all pair labels the two are level: H 7,081 against 7,134, and B
+    9,091 against 8,558.
+  - Over all mates, `--mapq pair` is ahead (H 329 against 348).
+  - The default MAPQ misplaces 1.4–1.5× minibwa's among the N most
+    confident pair-labelled mates.
+- **The old truths understated this.** On the new truths every aligner
+  misplaces 1.3–4.2× as many mates per million among its N most confident,
+  and the rise is largest at the 99.75 % share.
+  - minibwa at the 99.75 % share: B 131.7 → 457.0 per million.
+  - CERTA's default MAPQ at the same share: B 168.9 → 633.5.
+
+**What the fix does to CERTA's output** (GRCh38, the old build against the
+fix).
+- *The placements are the same.* Not one mate moved.
+- *Each share's figure* is the misplaced mates per million among each
+  run's N most confident, on the truth with pair labels. The shares are
+  those used [before](#the-pair-model-refit-on-the-default-builds-placements).
+- *Time is CPU,* with the wall time in brackets.
+
+| test | run | 99.75 % | 99.44 % (B) / 99.29 % (H) | 98.00 % (H) | 95.58 % (B) / 95.00 % (H) | newly MAPQ ≥ 40: at the locus / elsewhere | time, old → fix | memory |
+|---|---|---|---|---|---|---|---|---|
+| B | default MAPQ, old → fix | 713.0 → 633.5 | 312.5 → 295.9 | — | 123.3 → 141.1 | 27,537 / 80 | 3,668 → 3,682 s (64 s) | 21.5 GiB |
+| B | `--mapq pair`, old → fix | 452.2 → 461.3 | 184.9 → 197.0 | — | 22.5 → 22.8 | 8,014 / 548 (402 / 26 drop below) | 3,905 → 3,900 s | 25.1 → 25.2 GiB |
+| B | minibwa | 457.0 | 250.9 | — | 61.2 | — | 3,367 s (69 s), galaxy | 9.7 GiB |
+| H | default MAPQ, old → fix | 822.7 → 791.5 | 284.5 → 268.6 | 163.4 → 165.8 | 111.1 → 127.2 | 32,638 / 59 | 4,162 → 4,171 s (72 s) | 21.5 GiB |
+| H | `--mapq pair`, old → fix | 594.3 → 594.4 | 154.9 → 163.3 | 48.4 → 50.4 | 15.5 → 16.1 | 7,138 / 469 (345 / 21 drop below) | 4,385 → 4,391 s | 25.0 GiB |
+| H | minibwa | 646.8 | 198.1 | 53.2 | 52.7 | — | 3,741 s (172 s), galaxy | 10.1 GiB |
+
+- **The default MAPQ.**
+  - PR mates whose margin the shifted copy had cut to 7 now get their pair
+    MAPQ: 0.08–0.11 % of the mates with a truth become confident, nearly
+    all at their locus.
+  - That removes errors at the 99.75 % and 99.4 % shares (B 713 → 634)
+    and adds some at 95 % (B 123 → 141).
+- **`--mapq pair`.**
+  - It is 0–7 % worse at every share, on both truths. It stays ahead of
+    minibwa everywhere but B's 99.75 % (461 against 457).
+  - Its trees were fitted on margins that never exceeded 12, and the
+    margin is one of their inputs.
+  - Over the N most confident pair-labelled mates (minibwa's count) it
+    gains 2–4 %.
+- **The time and memory are the same.** On a2 with nothing else running,
+  each test was timed old, fix, old, fix (B; H once each):
+  - CPU differs by 0.2–0.4 %;
+  - wall time differs by 0.5 s or less;
+  - peak memory is 21.5 GiB for both.
+- **On the CERTA 0.5 truths** the picture is the same
+  ([grch38_B.md](results/truth_2026-12_labels/grch38_B.md), H likewise).
+
+**Tests.**
+- **Families L–N** of the threshold test plant a copy of a mate:
+  - at the cut, just after it, and 160 bp before R1's mate (L);
+  - in R1's own chain (M);
+  - one base after a repeated base (N).
+  S2 must equal the best other pair in all of them
+  ([test_certa.cpp](../tests/test_certa.cpp)).
+- **Mutants P19–P23 are all killed** on seeds 1 and 2:
+  - either DP dropped;
+  - the cut moved by one on either side;
+  - the pre-check never finding a part.
+  P11–P14 behave as before.
+- **At depth 40, the pair oracle finds S2:**
+  - tighter for 97 of 152 pairs (before the fix: 55);
+  - equal to the best other pair for 110 (54);
+  - with a margin ≥ 10 for 88 (14).
+- **A deeper S2 is never above the default's**, on seeds 1–24 and the
+  default seed. An evaluated anchor now adds at most its dynamic bound
+  (THEORY.md, "How deep S2 is proven").
+  - Before that fix, CI seed 12 had 266 against 265 and seed 3 had 290
+    against 280.
+  - Mutant P24, a cap that ignores partners in unfinished chains, is killed.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -2865,6 +3079,30 @@ scale, through the table, the model, and the model on two certified mates
    (`bio_band`, Lemma B, the oracle test).
 6. **Test B labels.** Label PR-tier mates from the pair certificate, so the
    real-read truth covers segmental duplications.
+   - *Done (2026-12-19):* pair labels add 646 k mates to B and 671 k to H.
+     That raises their share of segmental duplications from 2.7 % to
+     3.0 %, and every edit label is unchanged
+     ([above](#labels-from-the-pair-certificate)).
+   - *Fixed on the way:*
+     - XS had counted shifted copies of the pair's own mates, which capped
+       S − XS at 12.
+     - A deeper proof could report a higher XS than the default's: an
+       anchor it evaluated added a window bound above the anchor's dynamic
+       bound. CI found it on seed 12.
+       - *The fix:* lowers 2 of 3,870 deeper XS on the test seeds and changes
+         no default one.
+       - *The labels* were made before it and stand, because both builds'
+         XS are sound bounds.
+   - *Next:*
+     - Refit the pair model on the fixed build's records, with these labels
+       in its training data, and score it on H. Its margin input now
+       reaches 40.
+     - minibwa's MAPQ is still 5–10 % better than CERTA's among the
+       pair-labelled mates in segmental duplications.
+   - *Open:* XS does not bound a placement shifted within the pair's own
+     mate, for example in a tandem repeat. A label can therefore lie up to
+     a read length away from an equal placement. That is within "at the
+     locus", but not within 20 bp.
 7. **Phase 2 for `--bio`.** HG005's truth is built and interval mode is
    scored on it ([above](#held-out-hg005)); `--bio` has not been run on it.
    Run it once, with the build frozen after any change from 1–6.

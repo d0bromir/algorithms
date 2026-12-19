@@ -1,0 +1,65 @@
+# Test B labels, the fix (--pair-prove 40 --pair-giveup 0 --pair-anchors 64), truth_label.py --margin 2 --pair-margin 10
+
+label time (wall s, user s, system s, max RSS kB): 1743.57	1311.22	48.04	9381600
+against CERTA 0.5's truth: truth 32,571,657 (CERTA 0.5: 31,931,012); labelled by both 31,925,203, agreeing 31,925,203, disagreeing 0; only 0.5 5,809, only now 646,454, of them by the pair 646,423
+
+  maternal: pairs placed by the pair certificate 1,637,818; without a bound 0; unique by 10 or more 515,869, of which certified otherwise on the other haplotype (no pair label) 124,472
+  paternal: pairs placed by the pair certificate 1,614,212; without a bound 0; unique by 10 or more 519,159, of which certified otherwise on the other haplotype (no pair label) 122,498
+[read_sam] 39887166 primary records
+[read_sam] 39887166 primary records
+  mate 1: origin maternal only: 170,458
+  mate 1: origin paternal only: 171,718
+  mate 1: homologous, same GRCh38 locus: 15,634,143
+  mate 1: on chrM / chrEBV in both (excluded): 45,701
+  mate 1: both haplotypes, different GRCh38 loci (unlabelled): 52,007
+  mate 1: by the pair, origin maternal only: 22,370
+  mate 1: by the pair, origin paternal only: 21,118
+  mate 1: by the pair, homologous, same GRCh38 locus: 293,534
+  mate 1: by the pair, both haplotypes, different GRCh38 loci (unlabelled): 17,194
+  mate 2: origin maternal only: 166,853
+  mate 2: origin paternal only: 168,750
+  mate 2: homologous, same GRCh38 locus: 15,621,123
+  mate 2: on chrM / chrEBV in both (excluded): 45,414
+  mate 2: both haplotypes, different GRCh38 loci (unlabelled): 51,361
+  mate 2: by the pair, origin maternal only: 22,370
+  mate 2: by the pair, origin paternal only: 21,118
+  mate 2: by the pair, homologous, same GRCh38 locus: 293,404
+  mate 2: by the pair, both haplotypes, different GRCh38 loci (unlabelled): 17,324
+  mate 1: second aligner agrees: 16,311,138
+  mate 1: second aligner disagrees (unlabelled): 2,203
+  mate 1: second aligner disagrees with a pair label (unlabelled): 2,187
+  mate 1: second aligner did not place: 0
+  mate 2: second aligner agrees: 16,288,720
+  mate 2: second aligner disagrees (unlabelled): 4,898
+  mate 2: second aligner disagrees with a pair label (unlabelled): 4,876
+  mate 2: second aligner did not place: 0
+  truth              32571657 mates (81.659%)
+  no linear truth       28201 mates (0.071%)
+  excluded              91115 mates (0.228%)
+  not labelled        7196193 mates (18.041%)
+  stratum bench            31827677 mates (97.716% of truth)
+  stratum easy             20795926 mates (63.847% of truth)
+  stratum difficult        11755379 mates (36.091% of truth)
+  stratum lowmap_segdup     1831544 mates (5.623% of truth)
+  stratum segdup             990490 mates (3.041% of truth)
+  stratum lowmap            1433034 mates (4.400% of truth)
+  stratum tandem            8541020 mates (26.222% of truth)
+  stratum mhc                 55109 mates (0.169% of truth)
+  stratum cmrg_falsedup        1131 mates (0.003% of truth)
+  stratum par                  3909 mates (0.012% of truth)
+  labelled by the pair: 648,915 mates
+pair labels only:
+  truth                648915 mates (1.627%)
+  no linear truth       28201 mates (0.071%)
+  excluded              91115 mates (0.228%)
+  not labelled       39118935 mates (98.074%)
+  stratum bench              562604 mates (86.699% of truth)
+  stratum easy               184812 mates (28.480% of truth)
+  stratum difficult          457895 mates (70.563% of truth)
+  stratum lowmap_segdup      279242 mates (43.032% of truth)
+  stratum segdup             133331 mates (20.547% of truth)
+  stratum lowmap             269955 mates (41.601% of truth)
+  stratum tandem             256223 mates (39.485% of truth)
+  stratum mhc                  1121 mates (0.173% of truth)
+  stratum cmrg_falsedup          16 mates (0.002% of truth)
+  stratum par                  2720 mates (0.419% of truth)
