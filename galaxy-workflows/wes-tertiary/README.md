@@ -451,6 +451,50 @@ Every Galaxy job and upload is recorded in `WORK/state.json`, so a step that sto
 is skipped. `--samples` analyses only some samples. The quality filter is depth only, `FMT/DP >= 10`, because
 DRAGEN's QUAL is not on FreeBayes' scale. Validation on run 261008: section 7, *One command for a DRAGEN run*.
 
+### The same run from its FASTQ files (run_fastq.py, run_dragen.py --from-fastq)
+
+[`run_fastq.py`](run_fastq.py) runs each exome of a run from its FASTQ files through the FASTQ workflow (BWA-MEM,
+FreeBayes, the masked reference of section 7), one exome at a time. It needs the working directory of a
+`run_dragen.py` run of the same sequencing run (`--lab-work`), for the other samples' genotype fingerprints and,
+without `--panel-dir`, for the laboratory references.
+
+```
+~/wes-venv/bin/python run_fastq.py --fastq-dir /data/seqruns/<run>/Analysis/1/Data/fastq --name <run> \
+    --lab-work ~/runs/<run> --work /data/mybook/scratch/<run>-fastq --galaxy-files /data/mybook/galaxy/datasets \
+    --fasta /data/galaxy/wes-ref/release-2026-11-28/GRCh38.ensembl115.primary_assembly.masked.fa \
+    --reference-history "WES reference data release-2026-11-28" --reference-history "WES reference data release-2026-11" \
+    [--wait] [--samples 10,12] [--panel-dir DIR]
+```
+
+- The FASTQ files are linked, not copied. The workflow keeps every intermediate (about three times the FASTQ size),
+  so an exome starts only when the disk named by `--galaxy-files` has room (`--factor`, `--index-gb`, `--reserve-gb`;
+  `--wait` waits for room instead of skipping), the trimmed reads and the first BAM are deleted once read, and a
+  workflow is cancelled below `--stop-gb`.
+- Reports, findings and summaries go to `WORK/results`, the time of every step to `WORK/<sample>.steps.tsv`.
+
+**Laboratory references from the FASTQ runs.** The references of `run_dragen.py` come from DRAGEN BAMs and calls.
+`run_dragen.py --from-fastq DIR` builds them from the `run_fastq.py` runs in `DIR` instead (several `--from-fastq`
+directories may be given; a later one wins for a sample) and analyses those runs again with them:
+
+```
+~/wes-venv/bin/python run_dragen.py --from-fastq /data/mybook/scratch/<run>-fastq --name <run> \
+    --kit-bed twist_exome_2.5.bed --kit-name "Twist Exome 2.5" --reference-history ... \
+    --prefix L --exclude 10 --work /data/mybook/scratch/<run>-fastq-panels [--save-panel DIR]
+```
+
+- It takes each exome's duplicate-marked BAM, its VCF and the outputs of its read-based tools from the FASTQ run, so
+  the `reads` step is not run again; only exomes whose run finished with no failed step are used.
+- The reference is the masked FASTA the FASTQ runs used, and the artefact list is counted with the FASTQ workflow's
+  own quality filter.
+- `panels`, `analyse` and `collect` then run as for a DRAGEN run, leave-one-out by default.
+- `--save-panel DIR` keeps panels built from all the exomes; `run_fastq.py --panel-dir DIR` uses them for later runs
+  of the same kit.
+
+**Tested, not adopted** (section 7, *Laboratory references from FASTQ runs*): they cut the false low-confidence CNVs
+of a FASTQ run tenfold, but lost four high-confidence CNVs and missed MSH2's noisy poly(A) site, so a known artefact
+came out as a reportable secondary finding. Without `--panel-dir`, `run_fastq.py` keeps the DRAGEN-based references;
+for CNVs read the DRAGEN-based report.
+
 ## 4. Outputs
 
 | Output | v1 | v2 | Content |
@@ -3888,6 +3932,74 @@ Two things are not right yet. The CNV panel comes from the DRAGEN BAMs of the ru
 repeated genes, so the FASTQ run reports many false low-confidence CNVs. And FreeBayes calls more one-base insertions in
 homopolymers than DRAGEN, which the laboratory's artefact list (from DRAGEN calls) does not know. Both need laboratory
 references built from FASTQ runs (ROADMAP item 30). Until then the DRAGEN-based report is the one to read for CNVs.
+
+**All 12 exomes of run 261008 from FASTQ** (2026-12-17/18, on the new data disk, masked reference, DRAGEN-based
+laboratory references): every Galaxy job ok, 51 per exome, 1.3 h (L10, 7x) to 4.7 h (L5) per exome, one exome at a time.
+
+### Laboratory references from FASTQ runs (run_dragen.py --from-fastq; tested, not adopted)
+
+ROADMAP item 30. With the DRAGEN-based references a FASTQ report has many false low-confidence CNVs (above). `run_dragen.py
+--from-fastq` (section 3) builds the same references from the FASTQ runs instead: each exome's from the other FASTQ
+runs of run 261008 (leave-one-out, L10 excluded as in all panels), then analyses the exome again with them. Nothing is
+tuned, so there is no held-out half. Rules fixed beforehand: adopt if (1) the median low-confidence CNVs per exome fall
+by at least half, (2) the high-confidence CNVs shared with the DRAGEN-based report do not fall in total, (3) no
+candidate, ClinVar pathogenic association, secondary finding or high-confidence CNV that the FASTQ report with
+DRAGEN-based references (B) shares with the DRAGEN-based report (A) is lost with the FASTQ-based references (C), and
+(4) the candidates not in A do not rise in total. Scored by `tests/fastq_panels_eval.py`.
+
+| Exome | Low-conf. CNVs A / B / C | High-conf. CNVs A / B / C | of them shared with A: B / C | Candidates A / B / C | B's findings shared with A, lost in C |
+|---|---|---|---|---|---|
+| L1 | 21 / 410 / 35 | 18 / 13 / 29 | 6 / 11 | 12 / 25 / 25 | 1 of 19 |
+| L2 | 26 / 327 / 34 | 11 / 8 / 17 | 2 / 4 | 10 / 28 / 28 | 0 of 12 |
+| L3 | 41 / 376 / 57 | 13 / 11 / 25 | 2 / 7 | 12 / 32 / 32 | 0 of 14 |
+| L4 | 19 / 308 / 32 | 13 / 7 / 24 | 2 / 10 | 13 / 29 / 29 | 0 of 16 |
+| L5 | 37 / 450 / 35 | 14 / 11 / 20 | 3 / 13 | 19 / 33 / 33 | 0 of 25 |
+| L6 | 26 / 404 / 30 | 13 / 14 / 20 | 7 / 11 | 14 / 28 / 28 | 0 of 21 |
+| L7 | 16 / 303 / 30 | 18 / 15 / 33 | 10 / 13 | 19 / 35 / 35 | 1 of 30 |
+| L8 | 31 / 434 / 32 | 13 / 10 / 19 | 2 / 7 | 10 / 33 / 33 | 1 of 12 |
+| L9 | 34 / 305 / 54 | 22 / 13 / 28 | 8 / 14 | 15 / 31 / 31 | 1 of 22 |
+| L10 (7x) | 6 / 9 / 8 | 2 / 1 / 5 | 0 / 1 | 7 / 6 / 6 | 0 of 1 |
+| L11 | 24 / 374 / 38 | 15 / 11 / 20 | 4 / 11 | 10 / 30 / 30 | 1 of 17 |
+| L12 | 21 / 247 / 38 | 14 / 10 / 23 | 5 / 11 | 16 / 33 / 33 | 1 of 20 |
+| **Total** | 302 / 3,947 / 423 | 166 / 124 / 263 | 51 / 113 | 157 / 343 / 343 | **6 of 209** |
+
+- Rule 1 met: median low-confidence CNVs 350.5 -> 34.5.
+- Rule 2 met: high-confidence CNVs shared with A 51 -> 113.
+- Rule 4 met: candidates not in A 202 -> 202. The candidates are the same in B and C.
+- **Rule 3 not met: 6 lost. Not adopted.**
+
+The six losses, each traced afterwards:
+
+- **L11, MSH2 2:47414420 T>G (poly(A) splice donor)** is the noisy site of item 23. With the DRAGEN-based list it is a
+  recurrent artefact (secondary finding to review). With the FASTQ-based list it became a high-confidence,
+  *reportable* secondary finding: a known artefact reported as a finding.
+  - The site is as noisy in the FASTQ runs: 11 of 12 exomes have a call there.
+  - The noisy-site rule wants a median QUAL below 30. That threshold was set on DRAGEN's QUAL (3-30 at this site), but
+    FreeBayes gives the same calls QUAL 34-227.
+  - The common one-base deletion of the run is in gnomAD, so no single allele is listed either.
+- **Four high-confidence CNVs are not called with the FASTQ-based CNV panel:** L1 HLA-DRB1/DQA1/DQB1 duplication
+  (81 kb), L7 COL4A6 deletion (3.4 kb), and the GSTT4 deletion of L8 and L9 and duplication of L12, which count as
+  three losses.
+  - Rerun with each panel, the five calls have log10 Bayes factors of 5.8-10.4 with the DRAGEN panel and are absent
+    with the FASTQ panel.
+  - The exome's own depths are nearly the same in both (L8's GSTT4 targets at 0.46-0.76 of the panel against
+    0.47-0.69); a different panel depth at single targets moves the segment under the threshold.
+  - GSTT4/GSTT2B and HLA-DR/DQ are common copy-number polymorphisms that some panel members carry.
+
+Gains (a description after the results, not a rule): C shares 270 key findings with A, B 209. Most of the gain is in
+high-confidence CNVs; C also has 150 high-confidence CNVs not in A, B 73.
+
+Time and memory (on a server shared with other jobs):
+- Adopting the 12 FASTQ runs (BAM index, VCF): about 1 min per exome.
+- Mosaic scans: 76-988 s per exome.
+- Leave-one-out references: 686-808 s per exome.
+- The second pass in Galaxy: about 3 h for 12 exomes, waiting in the Slurm queue behind each other.
+- Whole run: 4.96 h; the driver's peak memory 333 MB; `wes_cnv` 15-17 s and 0.97 GB per exome.
+
+What it would take: a noisy-site rule that does not depend on the caller's QUAL scale (or the DRAGEN noisy sites kept
+beside the FASTQ list), and a CNV panel that does not drop common polymorphic CNVs. Both are changes made after seeing
+these results, so they need another run's exomes to test them. Until then a FASTQ report uses the DRAGEN-based
+references, and the DRAGEN-based report is the one to read for CNVs.
 
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
