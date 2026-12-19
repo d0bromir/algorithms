@@ -3039,9 +3039,26 @@ int main(int argc, char** argv) {
         mb.lens.push_back(static_cast<uint16_t>(s->size()));
         mb.hashes.push_back(mb.lens.size() * 0x9E3779B97F4A7C15ULL);
       }
-    PrCheck prc;
+    PrCheck prc, prc_deep;
+    // A deeper proof of S2 (--pair-prove 40 --pair-giveup 0 --pair-anchors
+    // 64, truth labelling): the same pair and alignments, S2 no higher and
+    // still at least the best other pair, the best other pair found no lower,
+    // and the checker proves it too.
+    int deep_cert = 0, deep_lost = 0, deep_tighter = 0, deep_exact = 0, m10_default = 0, m10_deep = 0;
+    auto same_aln = [](const Result& x, const Result& y) {
+      if (x.ref_pos != y.ref_pos || x.strand != y.strand || x.score != y.score || x.nm != y.nm ||
+          x.n_cigar != y.n_cigar)
+        return false;
+      for (int c = 0; c < x.n_cigar; ++c)
+        if (x.cigar[c] != y.cigar[c]) return false;
+      return true;
+    };
     for (const Params& pc : cfgs) {
       pp.se = pc;
+      PairParams deep = pp;
+      deep.prove_margin = 40;
+      deep.giveup_margin = 0;
+      deep.max_anchors = 64;
       std::vector<Result> se_res;
       map_cpu(view, pc, mb, se_res, 4);
       int cert = 0;
@@ -3087,6 +3104,27 @@ int main(int argc, char** argv) {
         const Result rr[2] = {r1, r2}, ss[2] = {se_res[2 * i], se_res[2 * i + 1]};
         const std::vector<uint8_t> mm[2] = {pairs[i].a, pairs[i].b};
         check_pr(checker4, rr, ss, mm, D, sub, "PR pair", i, prc);
+        Result d1{}, d2{};
+        const PairOut pd = certify_pair(view, deep, pairs[i].a.data(), L, pairs[i].b.data(), L, *w1, *w2, sc, d1, d2);
+        m10_default += po.score - po.sub >= 10;
+        if (!pd.certified) {
+          ++deep_lost;
+          continue;
+        }
+        ++deep_cert;
+        CHECK(pd.score == po.score && same_aln(d1, r1) && same_aln(d2, r2),
+              "budget=%d pair %zu: the deeper proof moves the pair (score %d, was %d)", pc.budget, i, pd.score,
+              po.score);
+        CHECK(pd.sub <= po.sub && pd.sub >= sub, "budget=%d pair %zu: deeper S2 %d, default %d, best other pair %d",
+              pc.budget, i, pd.sub, po.sub, sub);
+        CHECK(d1.sub_found == d2.sub_found && d1.sub_found >= r1.sub_found && d1.sub_found <= pd.sub,
+              "budget=%d pair %zu: other pair found %d deeper, %d by default, S2 %d", pc.budget, i, d1.sub_found,
+              r1.sub_found, pd.sub);
+        deep_tighter += pd.sub < po.sub;
+        deep_exact += pd.sub == sub;
+        m10_deep += pd.score - pd.sub >= 10;
+        const Result dd[2] = {d1, d2};
+        check_pr(checker4, dd, ss, mm, D, sub, "PR pair, deeper S2", i, prc_deep);
       }
       std::fprintf(stderr, "pairs budget=%-3d certified %d/%zu\n", pc.budget, cert, pairs.size());
     }
@@ -3096,6 +3134,14 @@ int main(int argc, char** argv) {
     // S2 is a bound: the point MAPQ differs from the bound's there.
     CHECK(found_n > 0 && below_s2 > 0, "other pairs found %d times, below S2 %d times", found_n, below_s2);
     std::fprintf(stderr, "PR other pair found: %d pairs, below S2 for %d of %d\n", found_n, below_s2, sub_checked);
+    CHECK(deep_lost == 0 && deep_tighter > 0 && m10_deep > m10_default,
+          "deeper S2: %d certified pairs lost, %d tighter, margin >= 10 for %d (default %d)", deep_lost, deep_tighter,
+          m10_deep, m10_default);
+    std::fprintf(stderr,
+                 "deeper S2 (--pair-prove 40 --pair-giveup 0): %d pairs, tighter %d, equal to the best other pair %d, "
+                 "margin >= 10 for %d (default %d); checker: %d pairs, %d of %d false claims rejected\n",
+                 deep_cert, deep_tighter, deep_exact, m10_deep, m10_default, prc_deep.pairs, prc_deep.caught,
+                 prc_deep.tampered);
     std::fprintf(stderr, "checker on PR pairs: %d pairs, %d mates' XQ resting on XS, %d proven; %d of %d false pair claims rejected\n",
                  prc.pairs, prc.needed, prc.proven, prc.caught, prc.tampered);
   }
@@ -3128,10 +3174,11 @@ int main(int argc, char** argv) {
   //    chain" finds it;
   //  J (110-bp mates): R1's x with two partners without exact parts (180
   //    and 175): only "y elsewhere in R1's window" finds the second.
+  // L-N (below): mates reaching into R1's from the left, which S2 leaves out.
   {
     std::mt19937_64 h(seed ^ 0xA5A5A5A5ULL);
     Reference tr;
-    const int64_t len = 50000;
+    const int64_t len = 62000;
     tr.seq.owned.assign(kContigPad, 4);
     tr.names.push_back("thr");
     tr.offsets.push_back(kContigPad);
@@ -3259,6 +3306,46 @@ int main(int argc, char** argv) {
       plant(base + 450, cat(cat(sub(y2, 0, 50), random_seq(h, 1)), sub(y2, 50, 110)));  // 50M1D60M: 68
       fam.push_back({'K', x, rcv(yf), 5});
     }
+    // L-N: S2 and mates reaching into R1's from the left. Such a mate is a
+    // shifted copy of R1's own alignment, not another pair; the searches
+    // before R1's mate split at the cut, L + kPadMax before it (the window
+    // search at or before it, the DP of window_fill after it).
+    const std::initializer_list<int> F6 = {9, 28, 47, 66, 85, 104};  // F's y: no exact part, 120
+    for (int n = 0; n < 3; ++n, base += 1300) {  // L: a copy of y wholly left of R1's y
+      // One more mismatch (115, the pair 265), starting at the cut (the
+      // window search), just after it (the DP) or 160 bp before R1's y.
+      const std::vector<uint8_t> x = random_seq(h, 150), yref = random_seq(h, 150);
+      plant(base, x);
+      plant(base + 400, yref);
+      const int64_t cut = 400 - 150 - kPadMax;
+      plant(base + (n == 0 ? cut : n == 1 ? cut + 1 : 240), change(yref, {120}));
+      fam.push_back({'L', x, rcv(change(yref, F6)), 5});
+    }
+    for (int n = 0; n < 3; ++n, base += 1300) {  // M: a copy of x wholly left of R1's x, in its chain
+      // F's tandem array with a mismatch at 155 (in the placements at shifts
+      // 20-140) and one at 5 (shift 0's): x is exact only at shift 160 (R1).
+      // Its copy at shift 0 (145, the pair 265) lies wholly left of it, after
+      // the cut; those at 20-140 overlap it.
+      const std::vector<uint8_t> unit = random_seq(h, 20);
+      std::vector<uint8_t> arr;
+      for (int c = 0; c < 16; ++c) arr.insert(arr.end(), unit.begin(), unit.end());
+      plant(base, change(arr, {5, 155}));
+      const std::vector<uint8_t> yref = random_seq(h, 150);
+      plant(base + 420, yref);
+      fam.push_back({'M', sub(arr, 0, 150), rcv(change(yref, F6)), 5});
+    }
+    for (int n = 0; n < 3; ++n, base += 1300) {  // N: S2 tight, R1's shifted y left out
+      // The base before R1's y repeats its first, so y one base left with a
+      // 1-bp deletion scores 113 (the pair 263) and overlaps R1's y. The best
+      // other pair, with y's copy wholly left (two more mismatches: 110), is
+      // 260, and S2 must be exactly that.
+      const std::vector<uint8_t> x = random_seq(h, 150), yref = random_seq(h, 150);
+      plant(base, x);
+      plant(base + 400, yref);
+      T[at(base + 399)] = yref[0];
+      plant(base + 240, change(yref, {120, 140}));
+      fam.push_back({'N', x, rcv(change(yref, F6)), 5});
+    }
     Index tix = Index::build(tr, 14, 4, 4);
     const IndexView tv = tix.view(tr);
     PairParams tp;
@@ -3278,7 +3365,7 @@ int main(int argc, char** argv) {
       const int opt = oracle_pair(T, f.m1, f.m2, tp.max_dist);
       const int expect = f.kind == 'A' ? 260 : f.kind == 'B' ? 248 : f.kind == 'D' ? 180 : f.kind == 'F' ? 270
                          : f.kind == 'G' || f.kind == 'H' ? 300 : f.kind == 'I' ? 270
-                         : f.kind == 'J' || f.kind == 'K' ? 180 : 290;
+                         : f.kind == 'J' || f.kind == 'K' ? 180 : f.kind >= 'L' ? 270 : 290;
       const bool designed = opt == expect && (f.kind == 'A' ? !po.certified : po.certified);
       as_designed += designed;
       if (!designed)
@@ -3289,12 +3376,18 @@ int main(int argc, char** argv) {
       CHECK(po.score == opt, "threshold pair %c%zu: PR score %d != oracle %d", f.kind, i, po.score, opt);
       const int sub2 = oracle_pair_sub(T, f.m1, f.m2, tp.max_dist, r1, r2);
       CHECK(po.sub >= sub2, "threshold pair %c%zu: S2 %d below the best other pair %d", f.kind, i, po.sub, sub2);
+      // L-N: S2 is the best other pair itself (N: not the shifted copy's 263).
+      if (f.kind >= 'L')
+        CHECK(po.sub == sub2, "threshold pair %c%zu: S2 %d, the best other pair %d", f.kind, i, po.sub, sub2);
       // The best other pair found, by the path designed: x elsewhere in R1's
-      // chain (F: a tie, I), y elsewhere in R1's window (K), another anchor
-      // (H); D's and J's other pairs score exactly the window bound, which
-      // the search never returns: S2 bounds them, none is found.
-      const int found = f.kind == 'F' ? 270 : f.kind == 'I' ? 265 : f.kind == 'K' ? 178 : f.kind == 'H' ? 291
-                        : f.kind == 'D' || f.kind == 'J' ? kNoSub : INT32_MIN;
+      // chain (F: a tie, I; M: wholly left of R1's x), y elsewhere in R1's
+      // window (K; L: wholly left of R1's y), another anchor (H); D's and J's
+      // other pairs score exactly the window bound, which the search never
+      // returns: S2 bounds them, none is found. N's is 10 below R1: found,
+      // and not reported (MAPQ 60 either way).
+      const int found = f.kind == 'F' ? 270 : f.kind == 'I' || f.kind == 'L' || f.kind == 'M' ? 265
+                        : f.kind == 'K' ? 178 : f.kind == 'H' ? 291
+                        : f.kind == 'D' || f.kind == 'J' || f.kind == 'N' ? kNoSub : INT32_MIN;
       CHECK(r1.sub_found == r2.sub_found && r1.sub_found <= po.sub, "threshold pair %c%zu: other pair found %d/%d, S2 %d",
             f.kind, i, r1.sub_found, r2.sub_found, po.sub);
       if (found != INT32_MIN)

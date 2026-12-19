@@ -11,7 +11,7 @@ MapConfig MapConfig::from_args(const Args& a) {
     throw std::runtime_error(
         "usage: certa map ref.cidx reads.fq[.gz] [mates.fq[.gz]] [-k 5] [--k1 2] [--budget 16] [--budget2 256] "
         "[--budget3 0] [--support3 2] [--local 0] [--full-cert] [--adaptive-parts 0|1|2] [--vbudget 4096] [--index2 second.cidx] [--mapq-limit 8] [--mapq-local] [-t N] [--gpu] [--device 0] [-o out.sam] "
-        "[-u uncertified.fq] [-U uncertified_mates.fq] [--fallback-mates pair|single -S single_mates.fq] [--max-dist 850] [--stats s.json] [--batch N] [--io-threads N] [--serial-stages] "
+        "[-u uncertified.fq] [-U uncertified_mates.fq] [--fallback-mates pair|single -S single_mates.fq] [--max-dist 850] [--pair-prove 10] [--pair-giveup 10] [--pair-anchors 16] [--stats s.json] [--batch N] [--io-threads N] [--serial-stages] "
         "[--bio [--bio-snv 0.001] [--bio-titv 2.1] [--bio-indel 0.0001] [--bio-seq-indel 0.00001] [--bio-gap-ext 0.5] "
         "[--bio-str-min 4] [--bio-str-slope 3] [--bio-str-cap 24] [--bio-gap-cap 50] [--bio-delta 60] [--bio-max-band 1024] "
         "[--bio-budget 4096] [--bio-insert 400,100] [--bio-improper 40] [--bio-rescue-loci 8] [--bio-run-table 1] "
@@ -110,6 +110,15 @@ MapConfig MapConfig::from_args(const Args& a) {
   pp.se.min_support = 1;
   pp.max_dist = a.geti("--max-dist", 850);
   if (pp.max_dist < 0) throw std::runtime_error("--max-dist must be >= 0");
+  // How deep the pair certificate proves XS, its bound on every other proper
+  // pair (certa/pair.h, PairParams). The defaults stop where the pair MAPQ
+  // saturates; truth labelling proves deeper (bench/truth_label.py).
+  pp.prove_margin = a.geti("--pair-prove", pp.mapq_margin);
+  pp.giveup_margin = a.geti("--pair-giveup", pp.mapq_margin);
+  pp.max_anchors = a.geti("--pair-anchors", 16);
+  if (pp.prove_margin < 1 || pp.prove_margin > 1000) throw std::runtime_error("--pair-prove must be in [1, 1000]");
+  if (pp.giveup_margin < 0 || pp.giveup_margin > 1000) throw std::runtime_error("--pair-giveup must be in [0, 1000]");
+  if (pp.max_anchors < 1 || pp.max_anchors > 4096) throw std::runtime_error("--pair-anchors must be in [1, 4096]");
   c.out.max_dist = pp.max_dist;
   c.out.unc_tags = a.has("--unc-tags");
 
@@ -372,6 +381,9 @@ std::string MapConfig::command_line() const {
   if (t2t()) extra += " --t2t " + t2t_path + " --t2t-chain " + t2t_chain_path;
   if (out.t2t_commit) extra += " --t2t-commit --t2t-commit-mapq " + std::to_string(out.t2t_commit_mapq);
   if (!out.long_gaps) extra += " --long-gaps 0";
+  if (pp.prove_margin != pp.mapq_margin) extra += " --pair-prove " + std::to_string(pp.prove_margin);
+  if (pp.giveup_margin != pp.mapq_margin) extra += " --pair-giveup " + std::to_string(pp.giveup_margin);
+  if (pp.max_anchors != 16) extra += " --pair-anchors " + std::to_string(pp.max_anchors);
   return "certa map -k " + std::to_string(p2.k) + " --k1 " + std::to_string(p1.k) + " --budget " +
          std::to_string(p1.budget) + " --budget2 " + std::to_string(p2.budget) + " --s2 " +
          std::to_string(p2.s2_limit) + (gpu ? " --gpu" : "") + extra;

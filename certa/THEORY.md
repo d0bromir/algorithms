@@ -889,19 +889,26 @@ pair P* = (A₁*, A₂*) in some mate, i.e. that mate does not overlap.
 *Proof.* Let P′ score above the floor. It passes through some anchor C, a
 chain of mate x.
 - **C is not one of R1's anchors.** Then P′ ≤ the value C contributed to
-  S2. That is its bound, if skipped; its dynamic bound; its `up`, if
-  evaluated; or, if C held an earlier R1, the `upb` added when R1 moved on.
-  The dynamic bound leaves out partners in finished chains, whose own
-  evaluation bounded those pairs.
+  S2. That is its bound, if skipped; its dynamic bound; the smaller of its
+  `up` and its dynamic bound, if evaluated; or, if C held an earlier R1, the
+  `upb` added when R1 moved on. The dynamic bound leaves out partners in
+  finished chains, whose own evaluation bounded those pairs. It sums chain
+  bounds, so it holds whatever band an evaluation narrows to.
 - **C is one of R1's anchors** (it realized P*). Then C's `up` ≥ P′, but
-  `up` is about R1 itself and is not in S2. Split by mate x:
-  - *x overlaps A_x\*:* then y does not overlap A_y\*. y starts in C's union
-    window, before A_y\*'s start or at/after its end.
-    P′ ≤ s_x + (the window search over those start ranges), where s_x is C's
-    best for x.
-  - *x does not overlap A_x\*:* then x starts in C before A_x\* or after it.
-    P′ ≤ (the chain search over those start ranges) + max(fu, thr), which
-    bounds any partner in the union window.
+  `up` is about R1 itself and is not in S2. A mate that does not overlap
+  R1's lies wholly left of it (ending before its start p) or starts at or
+  after its end. Let cut = p − L − kPadMax for that mate. Split by mate x:
+  - *x overlaps A_x\*:* then y does not overlap A_y\*, and y starts in C's
+    union window. Let s_x be C's best for x.
+    - y starts at or before the cut, or at/after A_y\*'s end: P′ ≤ s_x + (the
+      window search over those start ranges).
+    - y starts after the cut: it lies wholly in [cut + 1, p), so P′ ≤ s_x +
+      (the exact best alignment of y there: window_fill's DP, whose
+      alignments all end before p).
+  - *x does not overlap A_x\*:* x starts in C at or before the cut, or
+    at/after A_x\*'s end (the chain search over those start ranges), or after
+    the cut, wholly in [cut + 1, p) (window_fill's DP, any alignment there).
+    P′ ≤ that + max(fu, thr), which bounds any partner in the union window.
   - *Pairs at or below the anchor's `relevant`:* its bands were narrowed to
     that level, and S2 ≥ relevant covers them.
 - **Finally,** S2 is capped at R1 = OPT. ∎
@@ -913,6 +920,81 @@ tie, went unbounded. For example, S2 was 246 while another pair also scored
 - *How it surfaced:* the S2 oracle (best other proper pair, whole
   reference) failed 9 times on the old code.
 - *Mutants:* P11, P12, P13.
+
+**Looseness found (fixed): shifted copies of R1's own mates.** Until
+2026-12-19 the searches before R1's mates took every alignment starting
+before A\*'s start p, including those reaching into A\*. Such an alignment
+is R1's own one shifted, not another pair, and the cheapest is one base to
+the left with a 1-bp deletion:
+- It costs 7 when the base before the mate repeats the mate's first base,
+  and 12 at most (a mismatch and the deletion).
+- So S2 was never more than 12 below R1, and only 7 below whenever a mate
+  started after a repeated base. That is sound, but it hid every larger
+  margin, however deep the proof.
+- *How it surfaced:* labelling Test B's PR pairs (VALIDATION_RESULTS.md,
+  "Labels from the pair certificate"). On 200,000 HG002 pairs proved to
+  depth 40, no PR pair had R1 − S2 above 12. Of the 2,588 at 7, 97 % had a
+  mate starting after a repeated base; of the 2,362 at 8–12, none had.
+- *The fix:* the split at the cut above. Starting at or before the cut, an
+  alignment reaching p has over kPadMax deleted bases, so it scores at most
+  L − 7 − kPadMax, at or below the window threshold; the searches there are
+  unchanged. After the cut, the exact DP sees only alignments wholly left of
+  p (about L × (L + kPadMax) cells per mate).
+- *The DP is mostly skipped:* when none of the mate's window parts occurs
+  exactly in [cut + 1, p), Lemma L bounds every alignment there by
+  span_bound over the parts (90 for 150 bases). That bound almost never
+  reaches S2 or a reported S2f, and then the DP, which cannot exceed it, is
+  not run (window_parts_absent). Output is the same either way.
+- *Test:* threshold families L–N. L has a copy of y wholly left of R1's y,
+  starting at the cut, just after it, or 160 bp before. M has a copy of x
+  wholly left of R1's x, in R1's own chain. N has a shifted copy of y that
+  scores 263 and a best other pair of 260. In L–N, S2 must equal the best
+  other pair.
+- *Mutants:* P19 and P20 (either DP dropped), P21 and P22 (the cut moved by
+  one on either side), P23 (the pre-check never finds a part, so both DPs
+  are skipped).
+
+**How deep S2 is proven** (`--pair-prove`, `--pair-giveup`,
+`--pair-anchors`). Which anchors are evaluated rather than bounded, and the
+`relevant` level each evaluated anchor's bands are narrowed to, only decide
+the work: every case of the proof above is covered by a bound, an `up`, or
+`relevant`, whatever they are.
+- *Default:* an anchor that cannot beat R1 is bounded, not evaluated, once its
+  bound is ≤ R1 − 10 or S2 ≥ R1 − 10, and `relevant` is ≥ R1 − 10. A margin of
+  10 already gives the pair MAPQ 60, so S2 is never proven more than ~10 below
+  R1.
+- *Deeper:* `--pair-prove N` evaluates anchors down to R1 − N and narrows bands
+  only to it; `--pair-giveup N` bounds the rest only once S2 ≥ R1 − N;
+  `--pair-anchors` raises the 16 anchors evaluated in full.
+- *What stays:* R1 and its alignments. An anchor that cannot beat R1 never
+  replaces it, and every pair above the default `relevant` also fits the
+  default band. A higher anchor cap can certify pairs the default gives up
+  on, whose mates then take the pair's placement.
+- *Test:* the pair oracle again, at `--pair-prove 40 --pair-giveup 0
+  --pair-anchors 64`. Every pair stays certified, with the same pair and
+  alignments. S2 is never higher, and is still ≥ the best other pair. The
+  best other pair found is never lower. The checker proves every deeper claim
+  and rejects every falsified one. On the default seed, S2 is lower for 97 of
+  152 pairs and equal to the oracle's best other pair for 110. The margin
+  R1 − S2 is ≥ 10 for 88 pairs, against 52 at the default depth. Before the
+  fix above the figures were 55, 54, 14 and 10.
+- *Looseness found (fixed):* until 2026-12-19, an evaluated anchor that
+  realized no pair added its `up` to S2 even when that was above its dynamic
+  bound, which is what it adds when bounded instead. The default bounds most
+  such anchors, but a deeper proof evaluates them, so its S2 could come out
+  higher.
+  - *How it surfaced:* CI seed 12 had a deeper S2 of 266 against the
+    default's 265, with R1 = 266 and a best other pair of 227. Seed 3 had
+    290 = R1 against 280, with a best other pair of 240.
+  - *The fix:* such an anchor now adds the smaller of the two (Proposition
+    P2).
+  - *Effect:* on seeds 1–24 (3,870 pairs certified at both depths), no
+    default S2 changes, and the two deeper ones above fall to 260 and 270.
+    No other S2 changes.
+  - *Mutant:* P24 (the cap ignores partners in unfinished chains).
+- *Use:* truth labelling, where a pair label needs a proven margin
+  (`bench/truth_label.py`; VALIDATION_RESULTS.md, "Labels from the pair
+  certificate").
 
 ## 6. Repeats
 
@@ -1249,6 +1331,8 @@ diagonals of mate x's band, and every mate has m ≥ 1 enumerated parts. Then:
 - **So P passes through y's chain C_y,** with A_x in C_y's union window.
   - *If C_y is evaluated:* the window search for x (Lemma WS) uses its own
     pad_w, which the mutation does not touch, so it finds or bounds A_x.
+    C_y adds the smaller of that bound and its dynamic bound, which is ≥ P
+    as in the next case.
   - *If C_y is skipped by its dynamic bound:* that bound replaces x-chains
     already done (possibly by the mutant, missing A_x) with U_x. So it is
     ≥ L_y + U_x. Meanwhile P ≤ L_y + L_x − 4 − pad ≤ L_y + U_x, because
@@ -1284,8 +1368,8 @@ positions, more than a mate covers.
 | Lemma L, S, W, C | core.h `local_bound`; pair.h `span_bound`; check.cpp | local oracle | L1–L5, L7, C1, C3; L6 equivalent (Lemma S) | L, S |
 | Thm L, SL SUB | core.h `certify_local` | local + SUB oracles, planted reads e–i | L1–L5, L7, L8, A4, A10 | — |
 | Lemma E, O, Prop. E′ | core.h `edit_bound`, `process_read`; interval.h | [XL, XU] and SUB oracles, planted reads | A1, A2 (equivalent), A3, A5 | E |
-| Thm P, Lemma WS, Prop. P3 | pair.h | pair oracle, threshold families A–F, Lemma WS against a start oracle | P1, P3, P5–P7, P9, P10, P14, P17; P2, P4, P8 equivalent (§9a) | — |
-| Prop. P2 (S2) | pair.h | other-pair oracle, family F | P11, P12; P13 equivalent (§9a) | — |
+| Thm P, Lemma WS, Prop. P3 | pair.h | pair oracle, threshold families A–K, Lemma WS against a start oracle; S2 proven deeper (`--pair-prove`) against the same oracles | P1, P3, P5–P7, P9, P10, P14, P17; P2, P4, P8 equivalent (§9a) | — |
+| Prop. P2 (S2) | pair.h | other-pair oracle, families F and L–N (S2 equal to the best other pair) | P11, P12, P19–P24; P13 equivalent (§9a) | — |
 | Thm G, Lemma R, R-int, Thm R | repeat.h | local + SUB oracles, planted reads d and j | R1–R6, A6–A9, A11, A12 | G |
 | Prop. Q (XQ) | interval.h `mapq_se` | — | C7 | XQ |
 | Thm V (incl. PR mates) | check.cpp; interval.h `cap_xq` | falsified claims rejected (single records and pairs), real-data fault injection; XQ ≤ MAPQ under `--mapq cal` and `--mapq pair` | C1–C22, mapper mutants K1–K6, XQ1–XQ3 | — |

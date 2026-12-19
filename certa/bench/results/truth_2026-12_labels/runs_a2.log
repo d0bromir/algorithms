@@ -1,0 +1,111 @@
+# a2 (64 cores), 2026-12-19, UTC. Builds: build = the old build (c26df82); build4 = the S2 fix;
+# build5 = the S2 fix with window_parts_absent (the committed code). Time files: wall s, user s,
+# system s, max RSS kB. full_* / fullH_*: tests B / H mapped to the haplotype genomes for the labels
+# (SAM streamed to galaxy, so wall time includes the transfer); fix40 = build4 at --pair-prove 40
+# --pair-giveup 0 --pair-anchors 64, p40g0 = the old build at the same depth. grch38_*: GRCh38,
+# --intervals --iv-pair all --iv-rescue local --long-gaps 1, placed on galaxy while mapping (old =
+# build, fix = build4; *_pair: --mapq pair, fix = build5); these overlapped the mutant runs, so their
+# times are not clean. time_*: the same GRCh38 runs to /dev/null, nothing else running (fix = build5).
+# The fix's outputs from build4 and build5 are identical (md5 below).
+
+== run_fix.log
+10:15:10 full_fix40 mat_Y_EBV_MT: 74.32	1746.70	42.36	26303572
+10:16:42 full_fix40 pat_X_EBV_MT: 91.48	1741.26	44.85	26314672
+LAB2DONE fullB fix40
+10:19:25 fullH_fix40 mat: 163.01	1831.99	48.24	25643400
+10:22:39 fullH_fix40 pat: 193.89	1841.32	48.79	24900688
+LAB2DONE fullH fix40
+10:26:00 grch38 B fix: 183.36	3868.62	52.40	26600888
+10:29:21 grch38 B old: 197.38	3714.76	47.82	26574168
+10:32:41 grch38 H fix: 188.34	4333.57	50.50	26580756
+10:36:02 grch38 H old: 191.10	4196.80	48.50	26465124
+RUNFIX DONE
+== timing.log
+10:39:23 start
+10:40:27 B old rep 1: 63.66	3644.73	25.74	22576960
+10:41:31 B fix rep 1: 64.10	3667.26	28.50	22572144
+10:42:34 B old rep 2: 63.48	3638.52	26.60	22590228
+10:43:38 B fix rep 2: 63.54	3643.08	25.96	22588772
+10:46:39 B old --mapq pair placed: 177.49	3852.22	52.54	26330648
+10:49:59 B fix --mapq pair placed: 182.47	3847.86	52.58	26382284
+TIMING DONE
+== post.log
+10:50:18 start
+10:51:30 H old: 71.61	4133.92	27.67	22582204
+10:52:42 H fix: 71.82	4143.51	27.74	22577488
+10:56:02 H old --mapq pair placed: 183.30	4329.78	54.95	26233940
+10:59:23 H fix --mapq pair placed: 188.60	4337.76	53.41	26193424
+10:59:24 times copied
+11:01:51 B def: build4 25a34809ac9a, build5 25a34809ac9a
+11:03:30 B p40: build4 b60dca6850c4, build5 b60dca6850c4
+POST DONE
+== slice_cmp.log
+1 def build 2.28	13.59	3.88	22759496
+1 def build4 2.20	14.76	3.82	22758464
+1 def build5 2.23	13.73	3.75	22756604
+1 p40 build 2.18	16.36	3.76	22762320
+1 p40 build4 2.22	17.88	3.75	22758756
+1 p40 build5 2.21	16.46	3.78	22758388
+2 def build 2.20	13.55	3.67	22761328
+2 def build4 2.23	14.74	3.76	22756652
+2 def build5 2.19	13.43	3.84	22764556
+2 p40 build 2.25	16.62	3.81	22758192
+2 p40 build4 2.23	17.98	3.81	22754432
+2 p40 build5 2.33	16.71	3.82	22756868
+3 def build 2.13	13.59	3.64	22759840
+3 def build4 2.13	14.81	3.70	22759388
+3 def build5 2.11	13.67	3.63	22758428
+3 p40 build 2.20	16.68	3.77	22755780
+3 p40 build4 2.15	18.00	3.65	22761160
+3 p40 build5 2.14	16.31	3.64	22756480
+SLICE DONE
+== mutants5.log
+P12	OK	killed	Thm P, S2: mate x elsewhere in R1s chain ignored (family F)	(lemmas: all lemma checks passed, seed 1: 47 check(s) FAILED, seed 2: 43 check(s) FAILED)
+P19	OK	killed	Prop. P2, S2: y wholly left of R1's y, after the cut, ignored (family L)	(lemmas: all lemma checks passed, seed 1: 10 check(s) FAILED, seed 2: 10 check(s) FAILED)
+P14	OK	killed	Thm P: window pad not clamped at 0 (found by the S2 oracle; the Lemma WS test)	(lemmas: all lemma checks passed, seed 1: 451 check(s) FAILED, seed 2: 443 check(s) FAILED)
+P20	OK	killed	Prop. P2, S2: x wholly left of R1's x, after the cut, ignored (family M)	(lemmas: all lemma checks passed, seed 1: 15 check(s) FAILED, seed 2: 15 check(s) FAILED)
+P11	OK	killed	Thm P, S2: other partners in R1's window ignored	(lemmas: all lemma checks passed, seed 1: 43 check(s) FAILED, seed 2: 47 check(s) FAILED)
+P21	OK	killed	Prop. P2, S2: the DP before R1's y starts one after the cut (family L)	(lemmas: all lemma checks passed, seed 1: 5 check(s) FAILED, seed 2: 5 check(s) FAILED)
+P22	OK	killed	Prop. P2, S2: the window search before R1's y ends one before the cut (family L)	(lemmas: all lemma checks passed, seed 1: 5 check(s) FAILED, seed 2: 5 check(s) FAILED)
+P23	OK	killed	Prop. P2, S2: window_parts_absent finds no part, so the DPs left of R1's mates are skipped (families L, M)	(lemmas: all lemma checks passed, seed 1: 25 check(s) FAILED, seed 2: 25 check(s) FAILED)
+P13	OK	equivalent	Thm P, S2: the relevant term dropped (implied by the window term, t >= need; THEORY.md)	(lemmas: all lemma checks passed, seed 1: all certificate checks passed, seed 2: all certificate checks passed)
+mutants: 9, unexpected: 0
+== time files (wall s, user s, system s, max RSS kB)
+full_fix40_mat_Y_EBV_MT.time 74.32	1746.70	42.36	26303572
+full_fix40_pat_X_EBV_MT.time 91.48	1741.26	44.85	26314672
+full_p40g0_mat_Y_EBV_MT.time 79.30	1641.29	39.57	26440160
+full_p40g0_pat_X_EBV_MT.time 91.98	1591.70	37.24	26324668
+fullH_fix40_mat.time 163.01	1831.99	48.24	25643400
+fullH_fix40_pat.time 193.89	1841.32	48.79	24900688
+fullH_p40g0_mat.time 72.75	1691.25	49.94	25602260
+fullH_p40g0_pat.time 108.49	1697.59	50.46	24927548
+slice_def_mat_Y_EBV_MT.time 5.25	13.41	4.10	22776748
+slice_def_pat_X_EBV_MT.time 5.24	13.00	3.75	22786100
+slice_fix40_mat_Y_EBV_MT.time 2.78	18.06	4.02	22763860
+slice_fix40_pat_X_EBV_MT.time 2.71	18.25	3.82	22775100
+slice_fixdef_mat_Y_EBV_MT.time 4.85	14.99	3.84	22746544
+slice_fixdef_pat_X_EBV_MT.time 2.73	15.15	3.66	22780216
+slice_p20g9_mat_Y_EBV_MT.time 5.33	15.47	3.90	22772760
+slice_p20g9_pat_X_EBV_MT.time 5.24	15.47	3.60	22787140
+slice_p40g0_mat_Y_EBV_MT.time 5.23	16.95	3.96	22776968
+slice_p40g0_pat_X_EBV_MT.time 5.29	17.10	3.75	22787020
+grch38_B_fix_pair.time 182.47	3847.86	52.58	26382284
+grch38_B_fix.time 183.36	3868.62	52.40	26600888
+grch38_B_old_pair.time 177.49	3852.22	52.54	26330648
+grch38_B_old.time 197.38	3714.76	47.82	26574168
+grch38_H_fix_pair.time 188.60	4337.76	53.41	26193424
+grch38_H_fix.time 188.34	4333.57	50.50	26580756
+grch38_H_old_pair.time 183.30	4329.78	54.95	26233940
+grch38_H_old.time 191.10	4196.80	48.50	26465124
+time_B_fix_1.time 64.10	3667.26	28.50	22572144
+time_B_fix_2.time 63.54	3643.08	25.96	22588772
+time_B_old_1.time 63.66	3644.73	25.74	22576960
+time_B_old_2.time 63.48	3638.52	26.60	22590228
+time_H_fix_1.time 71.82	4143.51	27.74	22577488
+time_H_old_1.time 71.61	4133.92	27.67	22582204
+== the slice (maternal haplotype), build4 against build5 (cmp45: the SAM records identical at both depths)
+default depth: build4 2.72	14.86	4.07	22740456; build5 2.63	13.63	4.12	22741644
+depth 40: build4 2.40	17.75	3.93	22741260; build5 2.74	16.16	4.14	22752260
+== md5 of all of test B's records (headers left out), build4 against build5
+GRCh38, as the grch38_* runs: build4 25a34809ac9a4d5237703f046df624ab, build5 25a34809ac9a4d5237703f046df624ab
+maternal haplotype, depth 40 (as the labels): build4 b60dca6850c4adde9095740e8e6c9cd7, build5 b60dca6850c4adde9095740e8e6c9cd7
