@@ -419,7 +419,7 @@
         "__class__": "ConnectedValue"
       },
       "clinvar": {
-        "__class__": "RuntimeValue"
+        "__class__": "ConnectedValue"
       },
       "germline": {
         "__class__": "ConnectedValue"
@@ -427,11 +427,12 @@
       "gnomad": {
         "__class__": "ConnectedValue"
       },
+      "indels": false,
       "max_vaf": "0.25",
       "min_alt": "6",
       "min_vaf": "0.01",
       "missense": {
-        "__class__": "RuntimeValue"
+        "__class__": "ConnectedValue"
       },
       "pon": {
         "__class__": "ConnectedValue"
@@ -446,7 +447,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.3.0+galaxy0"
+    "tool_version": "0.4.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/multiqc": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/multiqc/multiqc/1.35+galaxy5",
@@ -1012,7 +1013,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.46.0+galaxy0"
+    "tool_version": "0.47.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/tertiary/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
@@ -2057,7 +2058,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.46.0+galaxy0"
+    "tool_version": "0.47.0+galaxy0"
   },
   "WES tertiary analysis from VCF (v2)/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",

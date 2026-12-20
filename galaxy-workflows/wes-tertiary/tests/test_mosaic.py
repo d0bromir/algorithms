@@ -91,3 +91,14 @@ def test_lookup_clinvar_and_scores():
     ms = mos.lookup(os.path.join(td, "mosaic_missense.bcf"), rows, work, ["AM_score", "REVEL", "CADD"], "ms")
     assert ms[("t", 1001, "C", "A")] == ["0.9871", "0.912", ""], "first ALT; a field the file lacks stays empty"
     assert ("t", 1001, "C", "T") not in ms
+
+
+def test_repeat_run():
+    # one A deleted from AAAAA: the run of the unit A after the anchor
+    assert mos.repeat_run("AAAAAGC", "CA", "C") == 5
+    # CAG inserted before CAGCAG: 6 bases of CAG repeat
+    assert mos.repeat_run("CAGCAGTT", "T", "TCAG") == 6
+    # unit of an insertion of ATAT is AT
+    assert mos.repeat_run("ATATATG", "G", "GATAT") == 6
+    # no repeat: run of 0 when the next base differs
+    assert mos.repeat_run("GGGG", "TA", "T") == 0

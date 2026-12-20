@@ -66,3 +66,37 @@ def test_minus_strand_and_selenocysteine():
     assert prim == "missense_variant" and hc == "c.7G>T" and hp == "p.Gly3Cys"
     tx0 = utr.Tx("ENST2", "SEL", "1", "-", [(301, 315)], 315)
     assert effect.Coding(tx0, fetch).cds_e == 6, "without the annotated end the first stop ends the protein"
+
+
+def ind(pos, ref, alt):
+    return effect.indel_effect(C, pos, ref, alt)
+
+
+def test_indels():
+    # one base deleted at c.5: frameshift from Arg2
+    t, p, hc, hp = ind(108, "CG", "C")
+    assert p == "frameshift_variant" and hc == "c.5del" and hp.startswith("p.Arg2Leufs")
+    # codon 3 (TGG) deleted: in frame
+    t, p, hc, hp = ind(110, "TTGG", "T")
+    assert p == "inframe_deletion" and hc == "c.7_9del" and hp == "p.Trp3del"
+    # GAA inserted after codon 4 (GAA): a duplication
+    t, p, hc, hp = ind(116, "A", "AGAA")
+    assert p == "inframe_insertion" and hc == "c.10_12dup" and hp == "p.Glu4dup"
+    # TAA inserted between codons 2 and 3: stop gained
+    assert ind(110, "T", "TTAA")[1] == "stop_gained"
+    # the donor GT deleted
+    assert ind(120, "GGT", "G")[1] == "splice_donor_variant"
+    # SNVs go through variant_effect unchanged
+    assert effect.variant_effect(C, 109, "G", "T") == effect.snv_effect(C, 109, "G", "T")
+
+
+def test_shift3():
+    # + strand: a deleted G of GG moves to the last G; an inserted A before AA moves after them
+    w = (100, "ACGGTAAC")  # positions 100..107
+    assert effect.shift3("+", 102, "G", "", w) == (103, "G", "")
+    assert effect.shift3("+", 105, "", "A", w) == (107, "", "A")
+    # - strand: moves left (already leftmost in VCF style)
+    assert effect.shift3("-", 103, "G", "", w) == (102, "G", "")
+    # without a window, or for a deletion-insertion, nothing moves
+    assert effect.shift3("+", 102, "G", "", None) == (102, "G", "")
+    assert effect.shift3("+", 102, "G", "T", w) == (102, "G", "T")
