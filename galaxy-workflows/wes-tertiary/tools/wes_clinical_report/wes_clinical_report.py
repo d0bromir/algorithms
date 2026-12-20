@@ -3686,7 +3686,11 @@ def mosaic_effects(rows, models_path, fasta, prefix):
                      <= max(b for _, b in t.exons)), None)
     todo = [(r, tx_of(r)) for r in rows]
     todo = [(r, tx) for r, tx in todo if tx is not None]
-    regions = sorted({(tx.chrom, a, b) for _r, tx in todo for a, b in tx.exons})
+    regions = {(tx.chrom, a, b) for _r, tx in todo for a, b in tx.exons}
+    # the genome around each indel: its effect is judged after moving it 3' in transcript direction (item 38)
+    win = {id(r): (r["chrom"], max(1, int(r["pos"]) - 80), int(r["pos"]) + 100) for r, _tx in todo
+           if len(r["ref"]) != len(r["alt"])}
+    regions = sorted(regions | set(win.values()))
     seqs = {}
     for i in range(0, len(regions), 300):
         cur = None
@@ -3702,7 +3706,9 @@ def mosaic_effects(rows, models_path, fasta, prefix):
     for r, tx in todo:
         try:
             c = coding.get(tx.id) or coding.setdefault(tx.id, effect.Coding(tx, lambda ch, a, b: seqs.get(f"{ch}:{a}-{b}", "")))
-            terms, prim, hc, hp = effect.snv_effect(c, int(r["pos"]), r["ref"], r["alt"])
+            w = win.get(id(r))
+            terms, prim, hc, hp = effect.variant_effect(c, int(r["pos"]), r["ref"], r["alt"],
+                                                        (w[1], seqs.get(f"{w[0]}:{w[1]}-{w[2]}", "")) if w else None)
         except (IndexError, KeyError, TypeError):
             continue
         r.update(_terms=terms, _effect=prim, _hgvs_c=hc, _hgvs_p=hp, _tx=tx.id.split(".")[0])

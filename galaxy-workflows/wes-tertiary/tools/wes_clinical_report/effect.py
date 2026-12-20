@@ -1,5 +1,5 @@
-"""What an SNV does to a MANE Select transcript (ROADMAP item 36): for variants that reach the report without a SnpEff
-annotation, such as the mosaic calls of wes_mosaic.
+"""What an SNV (ROADMAP item 36) or a small insertion or deletion (item 38) does to a MANE Select transcript: for
+variants that reach the report without a SnpEff annotation, such as the mosaic calls of wes_mosaic.
 
 The terms are SnpEff's (Sequence Ontology), with SnpEff's splice-region sizes (3 exonic and 3-8 intronic bases at an
 exon boundary inside the transcript; the donor and acceptor are the 2 intronic bases next to the exon), so the result
@@ -12,13 +12,16 @@ AA3 = {"A": "Ala", "R": "Arg", "N": "Asn", "D": "Asp", "C": "Cys", "Q": "Gln", "
        "I": "Ile", "L": "Leu", "K": "Lys", "M": "Met", "F": "Phe", "P": "Pro", "S": "Ser", "T": "Thr", "W": "Trp",
        "Y": "Tyr", "V": "Val", "*": "Ter", "X": "Xaa"}
 # most severe first: the order used to name one effect per variant
-SEVERITY = ("splice_acceptor_variant", "splice_donor_variant", "stop_gained", "stop_lost", "start_lost",
-            "missense_variant", "splice_region_variant", "stop_retained_variant", "synonymous_variant",
+SEVERITY = ("splice_acceptor_variant", "splice_donor_variant", "exon_loss_variant", "stop_gained",
+            "frameshift_variant", "stop_lost", "start_lost", "inframe_deletion", "inframe_insertion", "missense_variant", "splice_region_variant", "stop_retained_variant", "synonymous_variant",
             "5_prime_UTR_variant", "3_prime_UTR_variant", "intron_variant", "outside_transcript")
-PROTEIN = {"splice_acceptor_variant", "splice_donor_variant", "stop_gained", "stop_lost", "start_lost",
-           "missense_variant"}
-LOF = {"splice_acceptor_variant", "splice_donor_variant", "stop_gained", "start_lost"}
+PROTEIN = {"splice_acceptor_variant", "splice_donor_variant", "exon_loss_variant", "stop_gained", "frameshift_variant",
+           "stop_lost", "start_lost", "inframe_deletion", "inframe_insertion", "missense_variant"}
+LOF = {"splice_acceptor_variant", "splice_donor_variant", "exon_loss_variant", "stop_gained", "frameshift_variant",
+       "start_lost"}
 WORDS = {"splice_acceptor_variant": "splice acceptor", "splice_donor_variant": "splice donor",
+         "exon_loss_variant": "exon loss", "frameshift_variant": "frameshift",
+         "inframe_deletion": "in-frame deletion", "inframe_insertion": "in-frame insertion",
          "stop_gained": "stop gained", "stop_lost": "stop lost", "start_lost": "start lost",
          "missense_variant": "missense", "splice_region_variant": "splice region",
          "stop_retained_variant": "synonymous (stop)", "synonymous_variant": "synonymous",
@@ -121,3 +124,192 @@ def snv_effect(c, pos, ref, alt):
         terms.add("missense_variant")
     hp = f"p.{AA3.get(x, x)}{i + 1}{AA3.get(y, y)}" if x != y else f"p.{AA3.get(x, x)}{i + 1}="
     return terms, primary(terms), f"c.{k + 1}{r}>{a}", hp
+
+
+def variant_effect(c, pos, ref, alt, window=None):
+    """snv_effect for single-base changes, indel_effect for the rest (window: see indel_effect)."""
+    if len(ref) == 1 and len(alt) == 1:
+        return snv_effect(c, pos, ref, alt)
+    return indel_effect(c, pos, ref, alt, window)
+
+
+def shift3(strand, p0, r, a, window):
+    """Move a trimmed insertion (a before p0) or deletion (r at p0) to its 3'-most position in transcript direction
+    (right on the + strand, left on the - strand) inside the genomic window (start, sequence), as SnpEff does."""
+    if not window or (r and a):
+        return p0, r, a
+    w0, ws = window
+    u = r or a
+
+    def base(g):
+        i = g - w0
+        return ws[i] if 0 <= i < len(ws) else ""
+    if strand == "+":
+        while True:
+            b = base(p0 + len(r)) if r else base(p0)
+            if not b or b != u[0]:
+                break
+            u, p0 = u[1:] + b, p0 + 1
+    else:
+        while True:
+            b = base(p0 - 1)
+            if not b or b != u[-1]:
+                break
+            u, p0 = b + u[:-1], p0 - 1
+    return (p0, u, "") if r else (p0, "", u)
+
+
+def _cpos(c, t):
+    """HGVS c. coordinate of transcript position t (0-based)."""
+    if t < c.cds_s:
+        return f"-{c.cds_s - t}"
+    if t >= c.cds_e:
+        return f"*{t - c.cds_e + 1}"
+    return str(t - c.cds_s + 1)
+
+
+def _protein(seq, start):
+    """Translation from start to the first stop (included) or the end of the sequence."""
+    out = []
+    for j in range(start, len(seq) - 2, 3):
+        aa = translate(seq[j:j + 3])
+        out.append(aa)
+        if aa == "*":
+            break
+    return "".join(out)
+
+
+def _aa(x):
+    return "".join(AA3.get(ch, ch) for ch in x)
+
+
+def indel_effect(c, pos, ref, alt, window=None):
+    """(terms, primary term, HGVS c., HGVS p.) of an insertion, deletion or deletion-insertion (VCF style, with or
+    without an anchor base) on the transcript c (Coding). The effect is SnpEff's, with its in-frame terms joined
+    (conservative and disruptive); HGVS positions are shifted 3' (in transcript direction) as HGVS asks. With window
+    (start, genomic sequence around the variant), the indel is first moved 3' in transcript direction, as SnpEff
+    does, so an indel in a run next to an exon is judged where its run ends."""
+    tx = c.tx
+    r, a, p0 = ref, alt, pos
+    while r and a and r[0] == a[0]:
+        r, a, p0 = r[1:], a[1:], p0 + 1
+    while r and a and r[-1] == a[-1]:
+        r, a = r[:-1], a[:-1]
+    if not r and not a:
+        return {"outside_transcript"}, "outside_transcript", "", ""
+    p0, r, a = shift3(tx.strand, p0, r, a, window)
+    span = list(range(p0, p0 + len(r))) if r else [p0 - 1, p0]
+    # an insertion is judged by the base that follows it in transcript direction (as SnpEff does)
+    # an insertion is judged by the genomic base after it, on either strand (as SnpEff does)
+    sps = [_splice(tx, g) for g in span] if r else [_splice(tx, p0)]
+    if all(x is None for x in sps):
+        return {"outside_transcript"}, "outside_transcript", "", ""
+    terms = set().union(*[x for x in sps if x is not None])
+    ts = [tx.tpos(g) for g in span]
+    if any(t is None for t in ts):
+        ex = [t for t in ts if t is not None]
+        if r and ex and c.cds_s is not None:  # across an exon boundary or the transcript's end
+            if min(ex) < c.cds_s:
+                terms.add("5_prime_UTR_variant")
+            if max(ex) >= c.cds_e:
+                terms.add("3_prime_UTR_variant")
+        terms = terms or {"intron_variant"}
+        return terms, primary(terms), "", ""
+    plus = tx.strand == "+"
+    rt, at = (r, a) if plus else (revcomp(r), revcomp(a))
+    if r:
+        lo, hi = min(ts), max(ts) + 1
+    else:
+        lo = hi = max(ts)
+    if c.seq[lo:hi] != rt:
+        return terms | {"outside_transcript"}, "outside_transcript", "", ""
+    new = c.seq[:lo] + at + c.seq[hi:]
+    hc = _hgvs_c(c, lo, hi, rt, at)
+    if c.cds_s is None or (hi <= c.cds_s if r else lo <= c.cds_s):
+        terms.add("5_prime_UTR_variant")
+        return terms, primary(terms), hc, ""
+    if lo >= c.cds_e:
+        terms.add("3_prime_UTR_variant")
+        return terms, primary(terms), hc, ""
+    if lo < c.cds_s + 3:  # the start codon: SnpEff names a frameshift there as such
+        terms.add("frameshift_variant" if (len(at) - len(rt)) % 3 else "start_lost")
+        return terms, primary(terms), hc, "p.Met1?"
+    old_p, new_p = _protein(c.seq, c.cds_s), _protein(new, c.cds_s)
+    k = 0
+    while k < min(len(old_p), len(new_p)) and old_p[k] == new_p[k]:
+        k += 1
+    d = len(at) - len(rt)
+    if d % 3:
+        terms.add("frameshift_variant")
+        if hi > c.cds_e - 3:
+            terms.add("stop_lost")
+        if k >= len(new_p):
+            return terms, primary(terms), hc, "p.="
+        x = old_p[k] if k < len(old_p) else "*"
+        if new_p[k] == "*":
+            return terms, primary(terms), hc, f"p.{_aa(x)}{k + 1}Ter"
+        stop = new_p.find("*", k)
+        tail = f"Ter{stop - k + 1}" if stop >= 0 else "Ter?"
+        return terms, primary(terms), hc, f"p.{_aa(x)}{k + 1}{_aa(new_p[k])}fs{tail}"
+    # in frame: the protein difference, shifted 3' (common prefix first)
+    if new_p.endswith("*") and len(new_p) < len(old_p) and k < len(old_p) and new_p[k] == "*":
+        # the protein now ends earlier: described by the first residue lost
+        terms |= {"stop_gained", "inframe_deletion" if d < 0 else "inframe_insertion" if d > 0 else "missense_variant"}
+        return terms, primary(terms), hc, f"p.{_aa(old_p[k])}{k + 1}Ter"
+    b = 0
+    while b < min(len(old_p), len(new_p)) - k and old_p[-1 - b] == new_p[-1 - b]:
+        b += 1
+    dl, ins = old_p[k:len(old_p) - b], new_p[k:len(new_p) - b]
+    if "*" in ins and old_p.find("*") != k + ins.find("*"):
+        terms.add("stop_gained")
+    if "*" in dl and "*" not in ins:
+        terms.add("stop_lost")
+    if d < 0:
+        terms.add("inframe_deletion")
+    elif d > 0:
+        terms.add("inframe_insertion")
+    elif dl != ins:
+        terms.add("missense_variant")
+    else:
+        terms.add("synonymous_variant")
+    return terms, primary(terms), hc, _hgvs_p(old_p, k, dl, ins)
+
+
+def _hgvs_c(c, lo, hi, rt, at):
+    """HGVS c. of replacing c.seq[lo:hi] (rt) by at, 3'-shifted for pure deletions and insertions."""
+    s = c.seq
+    if rt and not at:
+        while hi < len(s) and s[lo] == s[hi]:
+            lo, hi = lo + 1, hi + 1
+        return f"c.{_cpos(c, lo)}del" if hi - lo == 1 else f"c.{_cpos(c, lo)}_{_cpos(c, hi - 1)}del"
+    if at and not rt:
+        n = len(at)
+        while lo < len(s) and s[lo] == at[0]:
+            at, lo = at[1:] + s[lo], lo + 1
+        if s[lo - n:lo] == at and lo - n >= 0:
+            return f"c.{_cpos(c, lo - n)}dup" if n == 1 else f"c.{_cpos(c, lo - n)}_{_cpos(c, lo - 1)}dup"
+        return f"c.{_cpos(c, lo - 1)}_{_cpos(c, lo)}ins{at}"
+    rng = _cpos(c, lo) if hi - lo == 1 else f"{_cpos(c, lo)}_{_cpos(c, hi - 1)}"
+    return f"c.{rng}delins{at}"
+
+
+def _hgvs_p(old_p, k, dl, ins):
+    """HGVS p. of an in-frame change: dl (old residues from k) replaced by ins."""
+    if not dl and not ins:
+        return "p.="
+    if dl and not ins:
+        one = f"{_aa(dl[0])}{k + 1}"
+        return f"p.{one}del" if len(dl) == 1 else f"p.{one}_{_aa(dl[-1])}{k + len(dl)}del"
+    if ins and not dl:
+        n = len(ins)
+        if k - n >= 0 and old_p[k - n:k] == ins:
+            one = f"{_aa(ins[0])}{k - n + 1}"
+            return f"p.{one}dup" if n == 1 else f"p.{one}_{_aa(ins[-1])}{k}dup"
+        if k == 0 or k >= len(old_p):
+            return ""
+        return f"p.{_aa(old_p[k - 1])}{k}_{_aa(old_p[k])}{k + 1}ins{_aa(ins)}"
+    if ins[0] == "*":
+        return f"p.{_aa(dl[0])}{k + 1}Ter"
+    one = f"{_aa(dl[0])}{k + 1}"
+    rng = one if len(dl) == 1 else f"{one}_{_aa(dl[-1])}{k + len(dl)}"
+    return f"p.{rng}delins{_aa(ins)}"

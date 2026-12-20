@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Possible mosaic (low allele-fraction) SNVs in the coding exons, from the reads of an exome.
+"""Possible mosaic (low allele-fraction) SNVs, and with --indels small insertions and deletions, in the coding exons,
+from the reads of an exome.
 
     wes_mosaic.py --bam reads.bam --reference ref.fa --regions coding.bed --tsv mosaic.tsv --json summary.json
         [--germline calls.vcf.gz] [--gnomad gnomad.bcf] [--threads 8]
@@ -15,6 +16,10 @@ mpileup, mapping and base quality >= 20, per chromosome in parallel) and keeps S
     paralogous reads) and not at a site that is noisy in other samples (--pon: a panel of normals, e.g. built with
     data/build_mosaic_pon.py from the laboratory's own exomes). A candidate within 10 bp of another is marked
     "clustered" (often misaligned reads) but kept.
+With --indels (ROADMAP item 38) insertions and deletions of up to 20 bp are candidates too, with their own read
+threshold (--min-alt-indel), error rate (--indel-error, --max-p-indel) and repeat filter: an indel whose repeated
+unit runs for more than --max-repeat bases in the reference (homopolymers and short tandem repeats, where polymerase
+slippage makes indels) is dropped; a germline call within 10 bp of it counts as its germline call.
 Each call is looked up in ClinVar (--clinvar: classification and review status at the same allele) and in the missense
 scores of the workflow (--missense: AlphaMissense and REVEL), so that the report can name what it does (ROADMAP
 item 36; the effect on the transcript is worked out by the report).
@@ -37,10 +42,13 @@ import subprocess
 import sys
 import time
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 # defaults: chosen on the tuning mixtures (HG003 + HG004 reads; tests/mosaic_eval.py) for at most 20 calls in a
 # pure exome; MAX_VAF 0.25 keeps germline heterozygotes with allelic imbalance out
 MIN_ALT, MIN_DEPTH, MIN_VAF, MAX_VAF, ERROR, MAX_P = 6, 20, 0.01, 0.25, 0.002, 1e-6
+# indels (--indels, item 38): placeholders until the tuning mixtures choose them
+MIN_ALT_INDEL, INDEL_ERROR, MAX_P_INDEL, MAX_REPEAT = 6, 0.005, 1e-6, 8
+MAX_INDEL = 20
 NOTES = ("clustered",)  # reported, not filtered (dropping clusters lost true variants on the tuning mixtures)
 FLOOR_ALT, FLOOR_VAF = 2, 0.01  # candidates collected; calls need --min-alt and --min-vaf
 COLS = ["chrom", "pos", "ref", "alt", "gene", "depth", "alt_reads", "alt_fwd", "alt_rev", "vaf", "p_error", "gnomad_af",
@@ -131,8 +139,11 @@ def pileup_chrom(bam, ref, chrom, ivs, work, a, names=None, header=None):
         for s, e in ivs:
             f.write(f"{chrom}\t{s}\t{e}\n")
     bname = (names or {}).get(chrom, chrom)
-    mp = ["bcftools", "mpileup", "--no-version", "-f", ref, "--ignore-RG", "-I", "-q", "20", "-Q", "20",
+    mp = ["bcftools", "mpileup", "--no-version", "-f", ref, "--ignore-RG", "-q", "20", "-Q", "20",
           "-d", "100000", "-a", "FORMAT/AD,FORMAT/ADF,FORMAT/ADR,FORMAT/DP", "-Ou"]
+    # indels from 2 gapped reads and 0.2 % of the reads (bcftools' defaults), at any depth (the default stops
+    # looking for indels above 250 reads)
+    mp += ["-L", "100000", "-m", "2", "-F", "0.002"] if getattr(a, "indels", False) else ["-I"]
     p0 = None
     if header and bname != chrom:
         # this chromosome's reads streamed with the header renamed to the reference's names
@@ -165,13 +176,22 @@ def pileup_chrom(bam, ref, chrom, ivs, work, a, names=None, header=None):
         depth = sum(ad)
         if depth < a.min_depth:
             continue
+        indel = t[7].startswith("INDEL")
         for i, alt in enumerate(alts, 1):  # collected from 2 reads and 1 %: the cluster flag needs the weak ones too
-            if alt == "<*>" or len(alt) != 1 or len(t[3]) != 1 or ad[i] < FLOOR_ALT:
+            if alt == "<*>" or ad[i] < FLOOR_ALT:
+                continue
+            r = t[3]
+            if indel:
+                while len(r) > 1 and len(alt) > 1 and r[-1] == alt[-1]:  # mpileup writes REF of the longest allele
+                    r, alt = r[:-1], alt[:-1]
+                if min(len(r), len(alt)) != 1 or not 1 <= abs(len(r) - len(alt)) <= MAX_INDEL or r[0] != alt[0]:
+                    continue
+            elif len(alt) != 1 or len(r) != 1:
                 continue
             vaf = ad[i] / depth
             if not FLOOR_VAF <= vaf <= a.max_vaf:
                 continue
-            out.append({"chrom": t[0], "pos": int(t[1]), "ref": t[3], "alt": alt, "depth": depth,
+            out.append({"chrom": t[0], "pos": int(t[1]), "ref": r, "alt": alt, "depth": depth,
                         "alt_reads": ad[i], "alt_fwd": adf[i], "alt_rev": adr[i], "vaf": round(vaf, 4)})
     p2.wait()
     if p1.wait() or p2.returncode or (p0 is not None and p0.wait()):
@@ -261,6 +281,38 @@ def homopolymer(ref_seq, offset):
     return best
 
 
+def repeat_run(seq, ref, alt):
+    """Bases of the reference (seq starts at the base after the indel's anchor) covered by a tandem run of the inserted
+    or deleted sequence's smallest repeated unit."""
+    u = alt[1:] if len(alt) > len(ref) else ref[1:]
+    unit = next(u[:k] for k in range(1, len(u) + 1) if len(u) % k == 0 and u[:k] * (len(u) // k) == u)
+    i = 0
+    while i < len(seq) and seq[i] == unit[i % len(unit)]:
+        i += 1
+    return i
+
+
+def indel_repeats(ref, cands):
+    """(chrom, pos, ref, alt) -> repeat_run of each indel candidate (60 reference bases after the anchor)."""
+    out = {}
+    ind = [c for c in cands if len(c["ref"]) != len(c["alt"])]
+    for i in range(0, len(ind), 2000):
+        part = ind[i:i + 2000]
+        r = subprocess.run(["samtools", "faidx", ref] + [f"{c['chrom']}:{c['pos'] + 1}-{c['pos'] + 60}" for c in part],
+                           capture_output=True, text=True)
+        seqs, cur = {}, None
+        for line in r.stdout.splitlines():
+            if line.startswith(">"):
+                cur = line[1:]
+                seqs[cur] = []
+            elif cur:
+                seqs[cur].append(line.strip().upper())
+        for c in part:
+            sq = "".join(seqs.get(f"{c['chrom']}:{c['pos'] + 1}-{c['pos'] + 60}", []))
+            out[(c["chrom"], c["pos"], c["ref"], c["alt"])] = repeat_run(sq, c["ref"], c["alt"])
+    return out
+
+
 def contexts(ref, cands):
     """(chrom, pos) -> (11-bp context, homopolymer length) from samtools/bcftools-free FASTA access via faidx."""
     out = {}
@@ -307,6 +359,12 @@ def main(argv=None):
     ap.add_argument("--error", type=float, default=ERROR, help="per-base error rate for the binomial test")
     ap.add_argument("--max-p", type=float, default=MAX_P)
     ap.add_argument("--max-gnomad-af", type=float, default=0.001)
+    ap.add_argument("--indels", action="store_true", help=f"insertions and deletions up to {MAX_INDEL} bp too")
+    ap.add_argument("--min-alt-indel", type=int, default=MIN_ALT_INDEL)
+    ap.add_argument("--indel-error", type=float, default=INDEL_ERROR, help="per-read indel error rate")
+    ap.add_argument("--max-p-indel", type=float, default=MAX_P_INDEL)
+    ap.add_argument("--max-repeat", type=int, default=MAX_REPEAT,
+                    help="indels whose repeated unit runs for more bases than this in the reference are dropped")
     ap.add_argument("--all", action="store_true", help="write the candidates that failed a filter too (flagged)")
     a = ap.parse_args(argv)
     t0 = time.time()
@@ -328,6 +386,12 @@ def main(argv=None):
     pon = load_germline(a.pon)  # same format: positions
     gn = gnomad_af(a.gnomad, cands, work)
     ctx = contexts(a.reference, cands)
+    rep = indel_repeats(a.reference, cands) if a.indels else {}
+    germ_by = collections.defaultdict(list)  # germline positions per chromosome: the window of an indel
+    for ch, p in germ:
+        germ_by[ch].append(p)
+    for v in germ_by.values():
+        v.sort()
     seg = regions_by_chrom(a.segdups) if a.segdups else {}
     for ivs in seg.values():
         ivs.sort()
@@ -339,7 +403,8 @@ def main(argv=None):
     rows, n_flag = [], collections.Counter()
     for c in cands:
         flags = []
-        if c["alt_reads"] < a.min_alt or c["vaf"] < a.min_vaf:
+        isindel = len(c["ref"]) != len(c["alt"])
+        if c["alt_reads"] < (a.min_alt_indel if isindel else a.min_alt) or c["vaf"] < a.min_vaf:
             flags.append("below thresholds")
         near = pos_by[c["chrom"]]
         i = bisect.bisect_left(near, c["pos"] - 10)
@@ -351,18 +416,27 @@ def main(argv=None):
             flags.append("segmental duplication")
         if min(c["alt_fwd"], c["alt_rev"]) == 0:
             flags.append("one strand")
-        pe = binom_sf(c["alt_reads"], c["depth"], a.error)
-        if pe > a.max_p:
+        pe = binom_sf(c["alt_reads"], c["depth"], a.indel_error if isindel else a.error)
+        if pe > (a.max_p_indel if isindel else a.max_p):
             flags.append("possible sequencing error")
         if (c["chrom"], c["pos"]) in germ:
             flags.append("germline call at this position")
+        elif isindel:
+            g = germ_by.get(c["chrom"], [])
+            k = bisect.bisect_left(g, c["pos"] - 10)
+            if k < len(g) and g[k] <= c["pos"] + len(c["ref"]) + 10:
+                flags.append("germline call within 10 bp")
         if (c["chrom"], c["pos"]) in pon:
             flags.append("panel of normals")
         af = gn.get((c["chrom"], c["pos"], c["ref"], c["alt"]))
         if af is not None and af >= a.max_gnomad_af:
             flags.append("common in gnomAD")
         cx, hp = ctx.get((c["chrom"], c["pos"]), ("", 1))
-        if hp >= 6:
+        if isindel:
+            rr = rep.get((c["chrom"], c["pos"], c["ref"], c["alt"]), 0)
+            if rr > a.max_repeat:
+                flags.append(f"repeat ({rr} bp)")
+        elif hp >= 6:
             flags.append(f"homopolymer ({hp})")
         for fl in flags:
             n_flag[fl.split(" (")[0]] += 1
@@ -386,14 +460,17 @@ def main(argv=None):
                "candidates": len(cands), "calls": len(passed), "filtered": dict(n_flag),
                "settings": {"min_alt": a.min_alt, "min_depth": a.min_depth, "min_vaf": a.min_vaf,
                             "max_vaf": a.max_vaf, "error": a.error, "max_p": a.max_p,
-                            "max_gnomad_af": a.max_gnomad_af},
+                            "max_gnomad_af": a.max_gnomad_af, "indels": a.indels,
+                            "min_alt_indel": a.min_alt_indel, "indel_error": a.indel_error,
+                            "max_p_indel": a.max_p_indel, "max_repeat": a.max_repeat},
+               "indel_calls": sum(len(r[2]) != len(r[3]) for r in passed),
                "median_candidate_depth": statistics.median(depths) if depths else 0,
                "germline_given": bool(a.germline), "gnomad_given": bool(a.gnomad), "pon_given": bool(a.pon),
                "clinvar_given": bool(a.clinvar), "missense_given": bool(a.missense),
                "detection_limit_at_median_depth": round(a.min_alt / statistics.median(depths), 3) if depths else None,
                "seconds": round(time.time() - t0, 1)}, open(a.json, "w"), indent=1)
     subprocess.run(["rm", "-rf", work])
-    print(f"{len(passed)} possible mosaic SNVs of {len(cands)} candidates in {time.time() - t0:.0f} s", file=sys.stderr)
+    print(f"{len(passed)} possible mosaic variants of {len(cands)} candidates in {time.time() - t0:.0f} s", file=sys.stderr)
 
 
 if __name__ == "__main__":
