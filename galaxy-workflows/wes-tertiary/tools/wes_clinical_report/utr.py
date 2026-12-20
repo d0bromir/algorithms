@@ -34,10 +34,11 @@ def revcomp(s):
 class Tx:
     """A transcript: exons in transcript order as (start, end) 1-based inclusive genomic, strand, CDS start (genomic,
     the first base of the start codon in transcript order)."""
-    __slots__ = ("id", "gene", "chrom", "strand", "exons", "cds_start")
+    __slots__ = ("id", "gene", "chrom", "strand", "exons", "cds_start", "cds_end")
 
-    def __init__(self, id, gene, chrom, strand, exons, cds_start):
+    def __init__(self, id, gene, chrom, strand, exons, cds_start, cds_end=None):
         self.id, self.gene, self.chrom, self.strand, self.cds_start = id, gene, chrom, strand, cds_start
+        self.cds_end = cds_end  # the last coding base in transcript order (genomic), from the annotation (item 36)
         self.exons = sorted(exons, reverse=strand == "-")
 
     def tpos(self, g):
@@ -79,7 +80,8 @@ def load_gff(path, keep):
             continue
         c = cds[tid]
         start = min(a for a, _b in c) if strand == "+" else max(b for _a, b in c)
-        out[tid.split(".")[0]] = Tx(tid, name.split("-")[0], chrom, strand, ex[tid], start)
+        end = max(b for _a, b in c) if strand == "+" else min(a for a, _b in c)
+        out[tid.split(".")[0]] = Tx(tid, name.split("-")[0], chrom, strand, ex[tid], start, end)
     return out
 
 
@@ -180,12 +182,12 @@ def describe(res):
 
 
 def write_models(txs, path):
-    """The transcripts as a small table (data/build_utr_models.py): id gene chrom strand cds_start exons."""
+    """The transcripts as a small table (data/build_utr_models.py): id gene chrom strand cds_start exons cds_end."""
     with gzip.open(path, "wt") as f:
-        f.write("#transcript\tgene\tchrom\tstrand\tcds_start\texons\n")
+        f.write("#transcript\tgene\tchrom\tstrand\tcds_start\texons\tcds_end\n")
         for tx in sorted(txs.values(), key=lambda t: (t.chrom, min(a for a, _b in t.exons))):
             f.write(f"{tx.id}\t{tx.gene}\t{tx.chrom}\t{tx.strand}\t{tx.cds_start}\t"
-                    + ",".join(f"{a}-{b}" for a, b in tx.exons) + "\n")
+                    + ",".join(f"{a}-{b}" for a, b in tx.exons) + f"\t{tx.cds_end}\n")
 
 
 def load_models(path):
@@ -197,5 +199,6 @@ def load_models(path):
                 continue
             t = line.rstrip("\n").split("\t")
             ex = [tuple(map(int, x.split("-"))) for x in t[5].split(",")]
-            out[t[0].split(".")[0]] = Tx(t[0], t[1], t[2], t[3], ex, int(t[4]))
+            end = int(t[6]) if len(t) > 6 and t[6].isdigit() else None   # tables before release 0.52 lack it
+            out[t[0].split(".")[0]] = Tx(t[0], t[1], t[2], t[3], ex, int(t[4]), end)
     return out

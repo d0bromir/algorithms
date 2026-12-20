@@ -1,4 +1,4 @@
-<tool id="wes_cnv" name="Exome CNV calls" version="0.4.0+galaxy0" profile="23.0">
+<tool id="wes_cnv" name="Exome CNV calls" version="0.5.0+galaxy0" profile="23.0">
     <description>deletions, duplications and chromosome dosage from target read depth against a same-kit panel</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>

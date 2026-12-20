@@ -1,4 +1,4 @@
-<tool id="wes_mosaic" name="Mosaic variants" version="0.2.0+galaxy0" profile="23.0">
+<tool id="wes_mosaic" name="Mosaic variants" version="0.3.0+galaxy0" profile="23.0">
     <description>low allele-fraction SNVs in the coding exons of an exome</description>
     <requirements>
         <requirement type="package" version="1.22">bcftools</requirement>
@@ -28,6 +28,21 @@ samtools faidx reference.fa &&
         #set $gn = 'gnomad.vcf'
     #end if
 #end if
+#if $clinvar:
+    #if $clinvar.ext == 'vcf_bgzip':
+        ln -s '$clinvar' clinvar.vcf.gz && ln -s '${clinvar.metadata.tabix_index}' clinvar.vcf.gz.tbi &&
+        #set $cv = 'clinvar.vcf.gz'
+    #elif $clinvar.ext == 'bcf':
+        ln -s '$clinvar' clinvar.bcf && ln -s '${clinvar.metadata.bcf_index}' clinvar.bcf.csi &&
+        #set $cv = 'clinvar.bcf'
+    #else:
+        ln -s '$clinvar' clinvar.vcf &&
+        #set $cv = 'clinvar.vcf'
+    #end if
+#end if
+#if $missense:
+    ln -s '$missense' missense.bcf && ln -s '${missense.metadata.bcf_index}' missense.bcf.csi &&
+#end if
 python3 '$__tool_directory__/wes_mosaic.py'
     --bam input.bam
     --reference reference.fa
@@ -43,6 +58,12 @@ python3 '$__tool_directory__/wes_mosaic.py'
     #end if
     #if $pon:
         --pon '$pon'
+    #end if
+    #if $clinvar:
+        --clinvar '$cv'
+    #end if
+    #if $missense:
+        --missense missense.bcf
     #end if
     --threads \${GALAXY_SLOTS:-4}
     --min-alt $min_alt
@@ -62,6 +83,10 @@ python3 '$__tool_directory__/wes_mosaic.py'
         <param name="segdups" type="data" format="bed" optional="true" label="Segmental duplications (BED)"/>
         <param name="pon" type="data" format="vcf,vcf_bgzip,tabular" optional="true" label="Panel of normals (VCF)"
                help="Sites where low allele-fraction candidates recur in the laboratory's own exomes of the same kit (data/build_mosaic_pon.py --min-samples 2); dropped."/>
+        <param name="clinvar" type="data" format="vcf_bgzip,bcf,vcf" optional="true" label="ClinVar (VCF)"
+               help="The workflow's ClinVar VCF: the classification and review status of each call at the same allele."/>
+        <param name="missense" type="data" format="bcf" optional="true" label="Missense scores (BCF)"
+               help="The workflow's missense scores (INFO/AM_score, INFO/REVEL; data/build_alphamissense.sh)."/>
         <param name="min_alt" type="integer" value="6" min="2" label="Reads needed for the alternative allele"/>
         <param name="min_vaf" type="float" value="0.01" min="0" max="0.5" label="Lowest allele fraction"/>
         <param name="max_vaf" type="float" value="0.25" min="0.05" max="0.5" label="Highest allele fraction" help="Above it the allele is taken as germline (heterozygotes with allelic imbalance reach 0.3)."/>
@@ -84,6 +109,19 @@ python3 '$__tool_directory__/wes_mosaic.py'
             <output name="summary" ftype="json">
                 <assert_contents>
                     <has_text text="&quot;calls&quot;: 1"/>
+                </assert_contents>
+            </output>
+        </test>
+        <test expect_num_outputs="2">
+            <!-- with ClinVar and the missense scores: the call is found in both (a test record at t:1001 C>A) -->
+            <param name="bam" value="mosaic.bam" ftype="bam"/>
+            <param name="reference" value="mosaic_ref.fa" ftype="fasta"/>
+            <param name="regions" value="mosaic_regions.bed" ftype="bed"/>
+            <param name="clinvar" value="mosaic_clinvar.vcf.gz" ftype="vcf_bgzip"/>
+            <param name="missense" value="mosaic_missense.bcf" ftype="bcf"/>
+            <output name="calls" ftype="tabular">
+                <assert_contents>
+                    <has_text_matching expression="t\t1001\tC\tA\tTESTGENE\t.*\tPathogenic\tcriteria provided, multiple submitters, no conflicts\t0.9871\t0.912"/>
                 </assert_contents>
             </output>
         </test>
@@ -121,8 +159,12 @@ of about 100 reads, 73 % of the variants at ~20 % allele fraction and 41 % at ~1
 precision; below 5 % almost none. A pure exome gave 12-20 calls. Every call needs confirmation by an orthogonal
 method (deep amplicon sequencing, another tissue).
 
+**ClinVar and missense scores** (0.3.0, optional): each call's ClinVar classification and review status at the
+same allele and its AlphaMissense and REVEL scores, from the workflow's own files; the report adds the effect on the
+MANE Select transcript (ROADMAP item 36).
+
 **Outputs**: the calls (depth, alternative reads by strand, allele fraction, error probability, gnomAD frequency,
-sequence context, notes) and a JSON summary (candidates, calls, what each filter removed, the allele fraction
+sequence context, notes, ClinVar, AlphaMissense, REVEL) and a JSON summary (candidates, calls, what each filter removed, the allele fraction
 detectable at the median depth).
     ]]></help>
     <citations>

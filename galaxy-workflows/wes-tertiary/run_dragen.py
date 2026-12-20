@@ -766,7 +766,8 @@ def analyse(R):
                                           "reference": fa, "genes": cds})
         R.tool(s, "wes_mosaic", "wes_mosaic", {"bam": b, "reference": fa, "regions": cds, "germline": D(s["vcf"]),
                                                 "gnomad": D(R.ref("gnomad")), "segdups": D(R.ref("segdups")),
-                                                "pon": D(up["mosaic_pon"])})
+                                                "pon": D(up["mosaic_pon"]), "clinvar": D(R.ref("clinvar")),
+                                                "missense": D(R.ref("missense"))})
         mos, cnv = (R.outputs(s["jobs"][t]) for t in ("wes_mosaic", "wes_cnv"))
         R.tool(s, "wes_traits", "wes_traits", {"bam": b, "reference": D(s["hs38dh"]), "cnv": D(cnv["summary"]),
                                                 "mosaic": D(mos["calls"])})

@@ -386,7 +386,7 @@ outputs: BAM with `.bai`, hard-filtered VCF and gVCF, SV VCF and QC metrics.
     haplotypes, decoys, HLA alleles); duplicates are marked, not removed, as in the workflow's own BAMs. Every
     read-based tool reads them as they are (README section 7, *Read-based tools on DRAGEN BAMs*): wes_mito (0.2.1),
     wes_yhaplo, wes_hla, wes_kir, wes_identity, wes_repeats, wes_smn, wes_hba, wes_cyp2d6, wes_paralog, wes_pms2,
-    wes_strc, wes_ncf1 and wes_mosaic (0.2.0), with the workflow's Ensembl-named reference and BEDs.
+    wes_strc, wes_ncf1 and wes_mosaic (0.3.0), with the workflow's Ensembl-named reference and BEDs.
   - **mosdepth** (a Tool Shed tool) matches region names literally: give it `chr`-named copies of the target and
     coding-exon BEDs (`awk 'BEGIN{OFS="\t"} {$1 = ($1 == "MT" ? "chrM" : "chr" $1); print}'`).
   - **Manta** needs a reference with every contig of the BAM: for DRAGEN hg38 BAMs that is the 1000 Genomes
@@ -772,12 +772,23 @@ lost no variant found in read mixtures (section 7). The BAM may name chromosomes
 the tool reads it under its own names and reports Ensembl names. bcftools links OpenBLAS, which starts one thread per
 core in every process although mosaic calling uses none of it; the tool sets `OPENBLAS_NUM_THREADS=1`, without which
 several scans in parallel reached the host's limit of 4,096 processes per user.
-The report lists the calls after the candidate variants, genes with a disease association first, with the allele
-fraction detectable at the sample's depth. Every call needs confirmation by an orthogonal method.
+Since 0.3.0 each call also carries its ClinVar classification and review status at the same allele and its
+AlphaMissense and REVEL scores (optional inputs *ClinVar* and *Missense scores*, the workflow's own files).
+The report lists the calls after the candidate variants with the allele fraction detectable at the sample's depth.
+Since report 0.46.0 it works out each call's effect on the MANE Select transcript of its gene (synonymous, missense
+with the amino-acid change, stop gained or lost, start lost, splice donor, acceptor or region, UTR, intron;
+[`effect.py`](tools/wes_clinical_report/effect.py), section 7), and orders the calls:
+1. pathogenic or likely pathogenic in ClinVar;
+2. loss of function (stop gained, start lost, splice donor or acceptor);
+3. other protein changes;
+4. the rest;
+within each, disease genes come first and clustered calls last. Only calls in disease genes that change the protein or
+a splice site, or are pathogenic in ClinVar, become findings and reach the plain-language summary, with their effect.
+Every call needs confirmation by an orthogonal method.
 
 | Output | Content |
 |---|---|
-| *Mosaic calls* | Position, gene, depth, alternative reads by strand, allele fraction, error probability, gnomAD frequency, sequence context, notes |
+| *Mosaic calls* | Position, gene, depth, alternative reads by strand, allele fraction, error probability, gnomAD frequency, sequence context, notes; ClinVar classification and review status, AlphaMissense, REVEL (0.3.0) |
 | *Mosaic summary* (JSON) | Candidates, calls, what each filter removed, settings, allele fraction detectable at the median depth |
 
 ## 4h. Plain-language summary
@@ -4119,6 +4130,87 @@ Without the raise, the 10 % rows were 44, 56, 44 and 54 of 56.
 - **Panel input:** the panels' per-target depth files of release 0.39 had been purged in a disk cleanup, so they were
   uploaded again from `panels/without_<sample>/cnv` (the same files).
 
+### What a mosaic variant does (wes_mosaic 0.3.0, report 0.46.0, release 0.52)
+
+ROADMAP item 36. Until now the mosaic calls carried their gene only: a synonymous change and a stop gain in a disease
+gene looked alike, and both reached the plain-language summary.
+- `wes_mosaic` 0.3.0 looks up each call in ClinVar (classification and review status at the same allele) and in the
+  workflow's missense scores (AlphaMissense, REVEL) with `bcftools query`, as it already did for gnomAD.
+- The report works out each call's effect on the MANE Select transcript of its gene
+  ([`effect.py`](tools/wes_clinical_report/effect.py): SnpEff's terms and splice-region sizes). It uses the transcript
+  models the report already reads for 5′UTR start signals (item 33). Their table now also carries each transcript's
+  coding end from the Ensembl GFF3 (`data/build_utr_models.py`, `install.sh` rebuilds an older table), because
+  selenoproteins read a UGA as selenocysteine and do not end at the first stop.
+- Ordering and findings as in section 4g: ClinVar pathogenic first, then loss of function, other protein changes and
+  the rest; only protein-changing, splice-site or ClinVar-pathogenic calls in disease genes become findings.
+
+**Validation** (`tests/effect_eval.py`): the effect of every germline SNV of the GIAB HG001, HG002 and HG005 exomes
+(FreeBayes calls) against the workflow's own SnpEff 5.4c (`-ud 0 -ss 2`, database GRCh38.115) on the same MANE Select
+transcript. Counted: the SNVs that either gives a coding or splice effect. Tuning: odd chromosomes; held out: even.
+Rule fixed beforehand: the most severe effect agrees on at least 99 % of the held-out SNVs and the amino-acid change on
+at least 99 % of the missense ones.
+
+| Half | SNVs | Most severe effect agrees | Missense amino-acid change agrees | Time | Memory |
+|---|---|---|---|---|---|
+| Tuning (odd), first version | 39,463 | 39,443 (99.949 %) | 17,748 of 17,748 | 0.6 s | 0.19 GB |
+| Tuning (odd), with the coding ends | 39,463 | 39,452 (99.972 %) | 17,756 of 17,756 | 0.6 s | 0.19 GB |
+| **Held out (even)** | 29,863 | **29,858 (99.983 %)** | **12,770 of 12,770** | 0.5 s | 0.16 GB |
+
+- **Adopted.** The coding end was added on the tuning half, before the held-out half was scored. The first version
+  ended selenoproteins (SELENON, GPX1 and others) at their selenocysteine UGA.
+- **The differences that remain:**
+  - SnpEff calls the last 3 bases of a transcript a splice region, though there is no splice site there; the report
+    calls them 3′UTR (11 tuning, 4 held-out SNVs).
+  - One transcript starts at a CUG (leucine) codon: SnpEff says start lost, the report missense.
+- Time is for the effects of all SNVs once the models and sequences are read (6-7 s); SnpEff took about 2 min and 6.6
+  GB per exome.
+
+**End to end** (Galaxy, run 261008: `wes_mosaic` 0.3.0 rerun on each exome with ClinVar and the missense scores, then
+the report 0.46.0 with its outputs and the new transcript models, against release 0.51):
+- **219 mosaic calls** in the 12 exomes:
+  - 212 got an effect: 123 missense, 87 synonymous, 1 synonymous in a splice region and 1 stop gain (in ZYX,
+    which has no GenCC disease);
+  - 7 lie outside a MANE Select transcript;
+  - 52 are in ClinVar, none pathogenic or likely pathogenic.
+- **Mosaic findings:** 27 before, 14 now. The 13 that dropped are synonymous calls in disease genes. All 14 left are
+  missense, now named with their amino-acid change, ClinVar class and AlphaMissense score.
+- **Nothing else changed:** no other finding row differs from 0.51.
+- **Time:** the mosaic jobs took 37-1,237 s in Galaxy (mostly the pileup; several shared the host), the reports 33-50 s.
+
+### How far a CNV can reach (tested, not adopted; wes_cnv 0.5.0 `--extent`, release 0.52)
+
+ROADMAP item 37. A CNV call spans the targets it covers. The true breakpoints lie between its outermost changed targets
+and the nearest unchanged ones, and genes in that gap may or may not be included. `wes_cnv --extent` writes each call's
+largest extent: out to the nearest used target outside the call on either side, plus the genes only that extent
+reaches.
+
+**Validation** (`tests/cnv_extent_eval.py`):
+- **Simulated events.** Deletions and duplications with known breakpoints were added to real exomes: 5 runs of 20
+  events per exome, each over 3-30 targets, half heterozygous losses and half single-copy gains. Each breakpoint was
+  drawn uniformly inside the gap or the edge target. Each target's read count changed by the share of it the event
+  covers.
+- **Exomes.** Tuning: L1-L6. Held out: L7-L9, L11, L12 and the 9 GIAB IDT exomes.
+- **Rule fixed beforehand.** Adopted if both breakpoints lie inside the largest extent for at least 95 % of the
+  held-out events found; no setting is tuned.
+
+| Exomes | Events found | Both breakpoints inside the largest extent | Median uncertainty per side | Genes only in the largest extent | Time | Memory |
+|---|---|---|---|---|---|---|
+| Tuning (6) | 552 of 600 | 341 (61.8 %) | 1.1-1.5 kb | none | 16 s per run | 1.0 GB |
+| **Held out (14)** | 1,293 of 1,400 | **810 (62.6 %)**: deletions 71.1 %, duplications 53.7 % | 1.6 kb | none | 16 s per run | 1.0 GB |
+
+- **Not adopted** (62.6 % against 95 %). The 100 `wes_cnv` runs took 95 s with 16 at a time.
+- **Why it fails:** most misses lie just beyond the extent (held out: median 412 bp, 62 % within 1 kb). The breakpoint
+  falls inside an edge target that the event covers only partly, and that target's change is too small to call, so it
+  counts as unchanged.
+- **Genes only in the extent:** none, in any event. Coding exons without a target are rare in the kit, so a gap between
+  targets seldom holds one.
+- **GIAB HG002 truth deletions:** of the 20 v5.0q deletions over 3 or more targets, `wes_cnv` calls 2 (the others are
+  common deletions that the GIAB panel shares). 1 of the 2 lies inside its largest extent.
+- **What stays:** `--extent` is a research option, off by default, so the default output is unchanged. The report does
+  not use it.
+- **For a later item:** extending the extent past the nearest unchanged target would be chosen after these results, so
+  it needs exomes of another run to test it fairly.
+
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
 **Truth**: the genetic ancestry group gnomAD gave each 1000 Genomes genome (v3.1.2; a random forest on the genomes'
@@ -4343,7 +4435,7 @@ and a mention is not evidence of pathogenicity. CYP2D6 copy number needs a kit r
 exomes of several kits, misses about 20 % of duplications and does not see *36-type conversions or star alleles
 defined by small variants. Mosaic variants are found reliably only from about 10–20 %
 allele fraction at exome depth (SNVs in the coding exons only; the panel of normals has three GIAB exomes plus, where built, the laboratory's own exomes of the kit; the
-consequence of a call is not annotated); every call needs orthogonal confirmation. KIR typing gives gene content,
+effect is worked out on the MANE Select transcript only); every call needs orthogonal confirmation. KIR typing gives gene content,
 not copy number; KIR2DL5A and KIR2DL5B are the genes most often called present
 wrongly (paralogues), and three-digit KIR alleles were not validated. Haplogroups from an exome are often less resolved than from a genome (the Y call in 63 of 104
 1000 Genomes exomes, the mtDNA call in 13 of 99); with less than 40 % of the mtDNA covered the mtDNA haplogroup is low

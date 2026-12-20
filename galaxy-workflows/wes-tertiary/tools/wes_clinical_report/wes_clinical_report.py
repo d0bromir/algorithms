@@ -47,8 +47,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import codon  # noqa: E402  (variants read together: same codon, frame-restoring indels)
 import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
+import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
 
-VERSION = "0.45.0"
+VERSION = "0.46.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -3666,8 +3667,81 @@ def repeats_section(R, tsv, js):
     return na, sorted({r["gene"] for r in kb})
 
 
-def mosaic_section(R, tsv, js, gencc):
-    """Possible mosaic SNVs (wes_mosaic): disease genes first; every call needs orthogonal confirmation."""
+def mosaic_effects(rows, models_path, fasta, prefix):
+    """Effect of each mosaic call on the MANE Select transcript of its gene (effect.py; ROADMAP item 36): sets
+    r['_terms'], r['_effect'], r['_hgvs_c'], r['_hgvs_p'], r['_tx'] where a model is found. Returns the number annotated."""
+    if not models_path or not fasta or not rows:
+        return 0
+    models = utr.load_models(models_path)
+    by_gene = {tx.gene: tx for tx in models.values()}
+    by_chrom = collections.defaultdict(list)
+    for tx in models.values():
+        by_chrom[tx.chrom].append(tx)
+
+    def tx_of(r):
+        tx = by_gene.get(r.get("gene") or "")
+        if tx and tx.chrom == r["chrom"] and min(a for a, _ in tx.exons) - 10 <= int(r["pos"]) <= max(b for _, b in tx.exons) + 10:
+            return tx
+        return next((t for t in by_chrom.get(r["chrom"], []) if min(a for a, _ in t.exons) <= int(r["pos"])
+                     <= max(b for _, b in t.exons)), None)
+    todo = [(r, tx_of(r)) for r in rows]
+    todo = [(r, tx) for r, tx in todo if tx is not None]
+    regions = sorted({(tx.chrom, a, b) for _r, tx in todo for a, b in tx.exons})
+    seqs = {}
+    for i in range(0, len(regions), 300):
+        cur = None
+        for line in run_samtools(["faidx", fasta] + [f"{prefix}{c}:{a}-{b}" for c, a, b in regions[i:i + 300]]).splitlines():
+            if line.startswith(">"):
+                cur = line[1:].split()[0][len(prefix):]
+                seqs[cur] = []
+            else:
+                seqs[cur].append(line.strip().upper())
+    seqs = {k: "".join(x) for k, x in seqs.items()}
+    coding = {}
+    n = 0
+    for r, tx in todo:
+        try:
+            c = coding.get(tx.id) or coding.setdefault(tx.id, effect.Coding(tx, lambda ch, a, b: seqs.get(f"{ch}:{a}-{b}", "")))
+            terms, prim, hc, hp = effect.snv_effect(c, int(r["pos"]), r["ref"], r["alt"])
+        except (IndexError, KeyError, TypeError):
+            continue
+        r.update(_terms=terms, _effect=prim, _hgvs_c=hc, _hgvs_p=hp, _tx=tx.id.split(".")[0])
+        n += 1
+    return n
+
+
+def mosaic_pathogenic(r):
+    sig = (r.get("clinvar") or "").lower()
+    return ("pathogenic" in sig and "conflicting" not in sig and "benign" not in sig) or "likely pathogenic" in sig
+
+
+def mosaic_effect_text(r):
+    """'missense p.Arg12Trp (c.34C>T); ClinVar Pathogenic (2 stars); AlphaMissense 0.98' for a mosaic call."""
+    out = []
+    if r.get("_effect"):
+        out.append(effect.WORDS.get(r["_effect"], r["_effect"]) + (f" {r['_hgvs_p']}" if r.get("_hgvs_p")
+                                                                     and r["_effect"] != "synonymous_variant" else "")
+                   + (f" ({r['_hgvs_c']})" if r.get("_hgvs_c") else ""))
+    if r.get("clinvar"):
+        out.append(f"ClinVar {r['clinvar']}" + (f" ({REVIEW_STARS.get(r['clinvar_review'].replace(' ', '_'), 0)} stars)"
+                                                 if r.get("clinvar_review") else ""))
+    if r.get("am_score"):
+        out.append(f"AlphaMissense {float(r['am_score']):.2f}")
+    return "; ".join(out)
+
+
+def mosaic_tier(r, dis):
+    """Order of the mosaic table: ClinVar pathogenic, loss of function, other protein changes, the rest; disease
+    genes before others; clustered calls last."""
+    clustered = "clustered" in (r.get("flags") or "")
+    eff = r.get("_effect")
+    t = 0 if mosaic_pathogenic(r) else 1 if eff in effect.LOF else 2 if eff in effect.PROTEIN else 3
+    return (clustered, r not in dis, t)
+
+
+def mosaic_section(R, tsv, js, gencc, models_path=None, fasta=None, prefix=""):
+    """Possible mosaic SNVs (wes_mosaic): what each does (item 36), ClinVar pathogenic and loss of function first,
+    disease genes first; every call needs orthogonal confirmation."""
     R.h("<h3>Possible mosaic variants</h3>")
     if not tsv:
         R.h("<p class='none'>Not analysed: no mosaic scan given (wes_mosaic on the aligned reads). The germline "
@@ -3677,26 +3751,39 @@ def mosaic_section(R, tsv, js, gencc):
     summ = json.load(opener(js)) if js else {}
     calls = [r for r in rows if not [f for f in (r.get("flags") or "").split("; ") if f and f != "clustered"]]
     dis = [r for r in calls if gencc.get(r.get("gene", ""))]
+    n_eff = mosaic_effects(calls, models_path, fasta, prefix)
     lim = summ.get("detection_limit_at_median_depth")
     R.h(f"<p class='small'>{esc(summ.get('tool', 'wes_mosaic'))}: SNVs at 1-25% allele fraction in the coding exons "
         f"({len(calls)} calls, {len(dis)} in genes with a GenCC disease association"
         + (f"; at the median depth an allele needs about {100 * lim:.0f}% to be called" if lim else "")
         + "). Validated on read mixtures of GIAB exomes: about 73% of variants at 20% and 41% at 10% allele fraction "
-        "found, 96-98% precision, 12-20 calls in an exome without mosaicism (README section 7). Consequences are not "
-        "annotated here; every call needs confirmation by deep amplicon sequencing or another tissue. Calls marked "
+        "found, 96-98% precision, 12-20 calls in an exome without mosaicism (README section 7). "
+        + (f"The effect on the MANE Select transcript is worked out here ({n_eff} of {len(calls)} calls; it agreed with "
+           "SnpEff on 99.98% of held-out germline SNVs, README section 7); ClinVar pathogenic and loss-of-function calls "
+           "come first. " if n_eff else "Consequences are not annotated (no transcript models or reference given). ")
+        + "Every call needs confirmation by deep amplicon sequencing or another tissue. Calls marked "
         "<i>clustered</i> (other candidates within a few bases) are listed last: in highly polymorphic genes (HLA, "
         "mucins) they are mapping artefacts or unresolved alleles more often than mosaicism.</p>")
-    cl = [r for r in calls if "clustered" in (r.get("flags") or "")]
-    show = [r for r in dis if r not in cl] + [r for r in calls if r not in dis and r not in cl] + cl
-    R.table(["Gene", "Variant", "Allele fraction", "Reads (alt fwd/rev of depth)", "Notes"],
+    show = sorted(calls, key=lambda r: mosaic_tier(r, dis))
+    R.table(["Gene", "Variant", "Effect, ClinVar, AlphaMissense", "Allele fraction", "Reads (alt fwd/rev of depth)",
+             "Notes"],
             [[f"<b>{esc(r['gene'] or '-')}</b>" + (" " + panel_tag(r["gene"]) if PANEL and r["gene"] else "")
               + ("" if r in dis else "<br><span class='small'>no GenCC disease</span>"),
               f"{esc(r['chrom'])}:{esc(r['pos'])} {esc(r['ref'])}&gt;{esc(r['alt'])}",
+              ("<b>" if mosaic_pathogenic(r) or r.get("_effect") in effect.LOF else "")
+              + (esc(mosaic_effect_text(r)) or "-")
+              + ("</b>" if mosaic_pathogenic(r) or r.get("_effect") in effect.LOF else ""),
               f"{100 * float(r['vaf']):.1f}%", f"{esc(r['alt_reads'])} ({esc(r['alt_fwd'])}/{esc(r['alt_rev'])}) of "
               f"{esc(r['depth'])}", esc(r.get("flags", ""))] for r in show[:60]])
-    for r in (r for r in dis if r not in cl):
+    # findings: calls in disease genes that change the protein or a splice site, or are pathogenic in ClinVar (with
+    # no transcript models, every disease-gene call as before); clustered calls are not findings
+    for r in sorted((r for r in dis if "clustered" not in (r.get("flags") or "")), key=lambda r: mosaic_tier(r, dis)):
+        if n_eff and not (r.get("_effect") in effect.PROTEIN or mosaic_pathogenic(r)):
+            continue
+        txt = mosaic_effect_text(r)
         R.rows.append(("mosaic_candidate", None, (r["gene"], f"{r['chrom']}:{r['pos']} {r['ref']}>{r['alt']} "
-                                                  f"VAF {float(r['vaf']):.3f}", "possible mosaic; confirm")))
+                                                  f"VAF {float(r['vaf']):.3f}",
+                                                  "possible mosaic; " + (txt + "; " if txt else "") + "confirm")))
     return len(calls), len(dis)
 
 
@@ -5158,8 +5245,10 @@ def plain_sections(R, F):
                           "yes, by repeat-primed PCR or a validated repeat assay", [i]))
     mos = by["mosaic_candidate"]
     for i, _v, note in mos[:PLAIN_TOP]:
+        what = note[2][len("possible mosaic; "):-len("confirm")].rstrip("; ") if note[2].startswith("possible mosaic; ") else ""
         s.append(Stmt(f"A possible mosaic variant (carried by only some of the cells) in the disease gene {note[0]}: "
-                      f"{_pct(note[1]).replace(' (', ' (in ')[:-1]} of the reads).", "low",
+                      f"{_pct(note[1]).replace(' (', ' (in ')[:-1]} of the reads)" + (f"; {what}." if what else "."),
+                      "low",
                       "yes, by deep sequencing or in another tissue", [i]))
     if len(mos) > PLAIN_TOP:
         s.append(Stmt(f"{_n(len(mos) - PLAIN_TOP, 'further possible mosaic variant')} in disease genes are listed.", "low",
@@ -6450,7 +6539,7 @@ def build(args):
             "a rare one in a gene where loss of function causes disease is a candidate (no ACMG code; " + UTR_LR + ").</p>")
 
     # copy-number variants and chromosome dosage
-    mosaic_section(R, args.mosaic_tsv, args.mosaic_json, K.gencc)
+    mosaic_section(R, args.mosaic_tsv, args.mosaic_json, K.gencc, args.utr_models, args.reference, prefix)
     repeat_na, repeat_kb = repeats_section(R, args.repeats_tsv, args.repeats_json)
     R.h("<h2>4. Copy-number variants and chromosome dosage</h2>")
     if not args.cnv_calls:
