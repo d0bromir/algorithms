@@ -4211,6 +4211,72 @@ reaches.
 - **For a later item:** extending the extent past the nearest unchanged target would be chosen after these results, so
   it needs exomes of another run to test it fairly.
 
+### Mosaic insertions and deletions (tested, not adopted; wes_mosaic 0.4.0 `--indels`, report 0.47.0, release 0.53)
+
+ROADMAP item 38. `wes_mosaic` piles up single-base changes only, so a low-fraction frameshift or in-frame deletion is
+never seen. Two parts were tested, each with its own rule fixed beforehand.
+
+**What an indel does** ([`effect.py`](tools/wes_clinical_report/effect.py), `tests/effect_eval.py --indels`): the
+effect of every coding or splice-site indel of up to 20 bp of the GIAB HG001, HG002 and HG005 exomes (FreeBayes calls)
+against the workflow's SnpEff 5.4c on the same MANE Select transcript. Tuning: odd chromosomes; held out: even. Rule:
+the effect agrees on at least 98 % of the held-out indels; the protein change is shown only if it also agrees on at
+least 95 % of the held-out frameshift and in-frame ones.
+
+| Half | Indels | Effect agrees | Protein change agrees (frameshift, in-frame) | Time | Memory |
+|---|---|---|---|---|---|
+| Tuning (odd), first version | 1,687 | 1,076 (63.8 %) | 493 of 589 | 1.0 s | 0.10 GB |
+| Tuning (odd), final | 1,537 | 1,526 (99.3 %) | 588 of 599 (98.2 %) | 1.0 s | 0.10 GB |
+| **Held out (even)** | 1,392 | **1,386 (99.6 %)** | **434 of 436 (99.5 %)** | 0.8 s | 0.09 GB |
+
+- **Passed.** Changes made on the tuning half, before the held-out half was scored:
+  - An indel is first moved to its 3′-most position in transcript direction, as SnpEff does, so an indel in a run next
+    to an exon is judged where the run ends.
+  - An insertion's splice effect is taken from the genomic base after it, on either strand. Of five choices tried on
+    the tuning half (the base after in transcript direction, before, both, the anchor, the genomic base after), this
+    one matched SnpEff best (99.3 %).
+  - The comparison of protein changes: in a repeat, SnpEff names the first unit and HGVS (and the report) the last.
+    Two descriptions now count as agreeing when they give the same protein.
+- **Left:** SnpEff writes `p.Met1fs` where HGVS writes `p.Met1?`. A frameshift whose first new codon is a stop is
+  sometimes called stop gained by SnpEff, sometimes not.
+- The effects are used for any mosaic indel that reaches the report. With the calling part not adopted, none does.
+
+**Finding mosaic indels** (`tests/mosaic_indel_eval.py`): the read mixtures of the SNV evaluation rebuilt (GIAB
+coding-exon reads of one parent plus 5-40 % of the other's; tuning HG003 + HG004, held out HG006 + HG007; panel of
+normals from HG001, NA12891, NA12892).
+- **Truth:** the minor parent's indels of up to 20 bp inside both benchmark regions (48 Mb of coding regions), with no
+  variant of the major parent within 10 bp: 773 heterozygous in the tuning pair, 638 in the held-out pair. It is not
+  restricted by gnomAD, since only about 65 per pair are rare. So recall and precision are counted with the gnomAD
+  filter off, and the pure exome's calls with every production filter.
+- **Tuning:** the tuning pair chose 3 alternate reads, an indel error rate of 2 %, p ≤ 1e-4, repeats of at most 4 bp,
+  both strands and no panel of normals. That gave the most truth indels in the 20 % mixture with at most 5 indel calls
+  in the pure exome.
+- **Rule fixed beforehand:** adopted if on the held-out pair at least 25 % of the truth indels are found in the 20 %
+  mixture with a precision of at least 90 %, and the pure exome gets at most 5 indel calls.
+
+| Held-out pair (HG006 + HG007) | Heterozygous truth indels found | Precision | Pure exome (HG006) | Time per scan | Memory |
+|---|---|---|---|---|---|
+| ~2.5 % allele fraction (5 % mixture) | 2/638 (0.3 %) | 3.2 % | 2 indel calls (0.04 per Mb) | 251 s median (118-548 s) | 1.3 GB |
+| ~5 % (10 % mixture) | 14/638 (2.2 %) | 13.8 % | | | |
+| **~10 % (20 % mixture)** | **104/638 (16.3 %)** | **41.0 %** | | | |
+| ~20 % (40 % mixture) | 333/638 (52.2 %) | 52.5 % | | | |
+
+- **Not adopted:** 16.3 % found against 25 %, precision 41 % against 90 %. The tuning pair gave 14.6 % and 46.1 % at
+  the same fraction, with 5 calls in its pure exome.
+- **Why precision is low:** of the 189 held-out calls at 20 % with no GIAB variant of either parent within 10 bp, 147
+  are also seen in the pure HG007 exome. There they sit at a median allele fraction of 0.13, often with several
+  lengths at one site (−1, +1, −3 bases). These are slippage artefacts of that library at allele fractions like a
+  mosaic variant's, mostly at indels common in gnomAD.
+- **With the gnomAD filter on** (a figure added after the results): the held-out precision at 20 % is 11 of 13 calls,
+  but few truth indels are left to find, because most of the truth is common.
+- **Why recall is low:** at the exomes' depth of about 60 reads, a 10 % indel has about 6 supporting reads. Indel reads
+  are also aligned less reliably than single-base changes.
+- **What stays:** `--indels` (Galaxy: "Insertions and deletions too") is a research option, off by default, so the
+  default output is unchanged. With it on, it uses the settings chosen on the tuning pair.
+- **For a later item:** deeper sequencing, or a panel of normals of the laboratory's own exomes built with `--indels`
+  (the lab panel holds SNV sites only), would be the next things to test.
+
+**End to end** (Galaxy, run 261008: `wes_mosaic` 0.4.0 with its default, indels off, rerun on each exome, then the report 0.47.0, against release 0.52): the mosaic calls of all 12 exomes are byte-identical, no finding row and no line of the plain-language summary changed. The mosaic jobs took 60-1,274 s (several shared the host), the reports 34-50 s.
+
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
 **Truth**: the genetic ancestry group gnomAD gave each 1000 Genomes genome (v3.1.2; a random forest on the genomes'
@@ -4434,7 +4500,7 @@ fingerprints. SMN1 copies need a kit reference and at least 100 reads at exon 7 
 and a mention is not evidence of pathogenicity. CYP2D6 copy number needs a kit reference of the laboratory's own exomes; it was validated on older 1000 Genomes
 exomes of several kits, misses about 20 % of duplications and does not see *36-type conversions or star alleles
 defined by small variants. Mosaic variants are found reliably only from about 10–20 %
-allele fraction at exome depth (SNVs in the coding exons only; the panel of normals has three GIAB exomes plus, where built, the laboratory's own exomes of the kit; the
+allele fraction at exome depth (SNVs in the coding exons only: small insertions and deletions were tested and not adopted, item 38; the panel of normals has three GIAB exomes plus, where built, the laboratory's own exomes of the kit; the
 effect is worked out on the MANE Select transcript only); every call needs orthogonal confirmation. KIR typing gives gene content,
 not copy number; KIR2DL5A and KIR2DL5B are the genes most often called present
 wrongly (paralogues), and three-digit KIR alleles were not validated. Haplogroups from an exome are often less resolved than from a genome (the Y call in 63 of 104

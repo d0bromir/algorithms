@@ -1,4 +1,4 @@
-<tool id="wes_mosaic" name="Mosaic variants" version="0.3.0+galaxy0" profile="23.0">
+<tool id="wes_mosaic" name="Mosaic variants" version="0.4.0+galaxy0" profile="23.0">
     <description>low allele-fraction SNVs in the coding exons of an exome</description>
     <requirements>
         <requirement type="package" version="1.22">bcftools</requirement>
@@ -69,6 +69,7 @@ python3 '$__tool_directory__/wes_mosaic.py'
     --min-alt $min_alt
     --min-vaf $min_vaf
     --max-vaf $max_vaf
+    $indels
     --tsv '$calls'
     --json '$summary'
     ]]></command>
@@ -89,6 +90,8 @@ python3 '$__tool_directory__/wes_mosaic.py'
                help="The workflow's missense scores (INFO/AM_score, INFO/REVEL; data/build_alphamissense.sh)."/>
         <param name="min_alt" type="integer" value="6" min="2" label="Reads needed for the alternative allele"/>
         <param name="min_vaf" type="float" value="0.01" min="0" max="0.5" label="Lowest allele fraction"/>
+        <param name="indels" type="boolean" truevalue="--indels" falsevalue="" checked="false" label="Insertions and deletions too"
+               help="Small insertions and deletions (up to 20 bp) with their own error rate and a repeat filter (ROADMAP item 38)."/>
         <param name="max_vaf" type="float" value="0.25" min="0.05" max="0.5" label="Highest allele fraction" help="Above it the allele is taken as germline (heterozygotes with allelic imbalance reach 0.3)."/>
     </inputs>
     <outputs>

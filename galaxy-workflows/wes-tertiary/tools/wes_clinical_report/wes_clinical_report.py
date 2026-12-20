@@ -49,7 +49,7 @@ import codon  # noqa: E402  (variants read together: same codon, frame-restoring
 import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
 
-VERSION = "0.46.0"
+VERSION = "0.47.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,

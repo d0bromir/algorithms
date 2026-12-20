@@ -46,8 +46,9 @@ VERSION = "0.4.0"
 # defaults: chosen on the tuning mixtures (HG003 + HG004 reads; tests/mosaic_eval.py) for at most 20 calls in a
 # pure exome; MAX_VAF 0.25 keeps germline heterozygotes with allelic imbalance out
 MIN_ALT, MIN_DEPTH, MIN_VAF, MAX_VAF, ERROR, MAX_P = 6, 20, 0.01, 0.25, 0.002, 1e-6
-# indels (--indels, item 38): placeholders until the tuning mixtures choose them
-MIN_ALT_INDEL, INDEL_ERROR, MAX_P_INDEL, MAX_REPEAT = 6, 0.005, 1e-6, 8
+# indels (--indels, item 38; tested, not adopted, off by default): chosen on the tuning mixtures
+# (tests/mosaic_indel_eval.py) for at most 5 indel calls in a pure exome
+MIN_ALT_INDEL, INDEL_ERROR, MAX_P_INDEL, MAX_REPEAT = 3, 0.02, 1e-4, 4
 MAX_INDEL = 20
 NOTES = ("clustered",)  # reported, not filtered (dropping clusters lost true variants on the tuning mixtures)
 FLOOR_ALT, FLOOR_VAF = 2, 0.01  # candidates collected; calls need --min-alt and --min-vaf
