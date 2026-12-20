@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The exons and protein start of every MANE Select transcript, for the upstream-ATG check of the report (ROADMAP item 33).
+"""The exons, protein start and coding end of every MANE Select transcript, for the upstream-ATG check (ROADMAP item 33) and
+the effect of variants without a SnpEff annotation, such as mosaic calls (item 36).
 
     build_utr_models.py ENSEMBL.gff3.gz MANE.summary.txt.gz OUT.tsv.gz
 

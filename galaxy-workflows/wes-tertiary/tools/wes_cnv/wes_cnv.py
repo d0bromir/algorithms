@@ -22,6 +22,7 @@ Outputs: --calls TSV (one row per call), --targets TSV (per-target ratios, optio
 Needs Python >= 3.10 and numpy.
 """
 import argparse
+import bisect
 import gzip
 import json
 import math
@@ -30,7 +31,7 @@ import sys
 
 import numpy as np
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 PAR = {"X": [(10000, 2781479), (155701382, 156030895)], "Y": [(10000, 2781479), (56887902, 57217415)]}
 AUTOSOMES = [str(i) for i in range(1, 23)]
 # bounds of the chromosome and arm dosage calls, chosen on simulations in the laboratory's exomes (ROADMAP item 35)
@@ -303,6 +304,8 @@ def main(argv=None):
                     help="deviation of an arm's median ratio from 1 that is called (README section 7)")
     ap.add_argument("--spread-k", type=float, default=SPREAD_K,
                     help="raise both bounds to K x the exome's spread (MAD) of its chromosome or arm medians")
+    ap.add_argument("--extent", action="store_true",
+                    help="research option: write each call's largest extent (outer_start, outer_end, outer_genes)")
     ap.add_argument("--ref-select", choices=("all", "best"), default="all",
                     help="reference set: the whole panel, or the best-correlated panel samples (at least 3); 'best' was tested in "
                          "0.3.0 and not adopted (README section 7)")
@@ -324,6 +327,8 @@ def main(argv=None):
     keep = [(p, n) for p, n in zip(panel_files, pnames) if n != name and os.path.realpath(p) != os.path.realpath(a.sample)]
     cols = ["sample", "chrom", "start", "end", "length_bp", "type", "copy_number", "normal_copies", "targets",
             "mean_ratio", "log10_bf", "segdup_fraction", "panel_carriers", "confidence", "genes", "missing_copy_fraction"]
+    if a.extent:  # research option (ROADMAP item 37, tested, not adopted): the largest extent of each call
+        cols += ["outer_start", "outer_end", "outer_genes"]
     if len(keep) < 3:  # not an error: a run with too few samples gets an empty, explained result
         msg = f"not analysed: {len(keep)} panel samples other than {name} (at least 3 of the same kit are needed)"
         with open(a.calls, "w") as f:
@@ -588,6 +593,25 @@ def main(argv=None):
             why.append("weak evidence")
         return "high" if not why else "low: " + ", ".join(why)
 
+    # largest extent of a call (--extent; item 37, tested, not adopted: the breakpoint lay outside it for 37 % of the
+    # held-out simulated events, mostly inside an edge target whose partial change was too small to call; README 7):
+    # to the nearest used target outside the call on either side (NA: none before or after on the chromosome)
+    used_at = {}
+    for t in np.flatnonzero(use):
+        used_at.setdefault(chrom[t], []).append(int(t))
+
+    def outer(c, t0, t1):
+        """(outer start, outer end, genes only the largest extent reaches) of a call over targets t0..t1."""
+        u = used_at.get(c, [])
+        i = bisect.bisect_left(u, t0) - 1
+        j = bisect.bisect_right(u, t1)
+        os_ = int(end[u[i]]) if i >= 0 else "NA"
+        oe_ = int(start[u[j]]) if j < len(u) else "NA"
+        inner = {g.split(":")[0] for g in genes_in(c, int(start[t0]), int(end[t1]))}
+        wide = genes_in(c, os_ if os_ != "NA" else 0, oe_ if oe_ != "NA" else 10 ** 10)
+        only = [g for g in wide if g.split(":")[0] not in inner]
+        return os_, oe_, ",".join(only)
+
     calls, copy_at = [], {}
     for idx, path, logB, normal, brk in segs:
         for u, t in enumerate(idx):
@@ -612,6 +636,7 @@ def main(argv=None):
                         "missing_copy_fraction": round(float(np.mean(mc[idx[i:j + 1]])), 2),
                         "mc_max": float(np.max(mc[idx[i:j + 1]])),
                     })
+                    calls[-1].update(zip(("outer_start", "outer_end", "outer_genes"), outer(c, int(idx[i]), int(idx[j]))))
                     calls[-1]["confidence"] = confidence(calls[-1])
             i = j + 1
     # short events: windows of 1 or 2 targets that the HMM leaves normal (its entry penalty, made for runs of targets,
@@ -654,6 +679,7 @@ def main(argv=None):
                 "genes": ",".join(genes_in(c, s_, e_)),
                 "missing_copy_fraction": round(float(np.mean(mc[ts])), 2), "mc_max": float(np.max(mc[ts])),
             })
+            calls[-1].update(zip(("outer_start", "outer_end", "outer_genes"), outer(c, ts[0], ts[-1])))
             calls[-1]["confidence"] = short_confidence(calls[-1])
     calls.sort(key=lambda c: ((AUTOSOMES + ["X"]).index(c["chrom"]), c["start"]))
 
@@ -661,7 +687,7 @@ def main(argv=None):
         f.write(f"##wes_cnv {VERSION}; panel {P} samples: {','.join(n for _, n in keep)}; noise {k:.2f}\n")
         f.write("#" + "\t".join(cols) + "\n")
         for c in calls:
-            f.write("\t".join(str(c[x]) for x in cols) + "\n")
+            f.write("\t".join(str(c.get(x, "")) for x in cols) + "\n")
     if a.targets:
         with open(a.targets, "w") as f:
             f.write("chrom\tstart\tend\tdepth\tpanel_depth\tratio\tsd\tused\tcall_copy\tgc\n")

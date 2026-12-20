@@ -76,3 +76,18 @@ def test_chromosome_names():
         f.write("##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\n" "chr7\t100\t.\tA\tG\nchrM\t50\t.\tC\tT\nX\t9\t.\tG\tA\n")
     got = mos.load_germline(p)
     assert {("7", 100), ("chr7", 100), ("MT", 50), ("chrM", 50), ("X", 9), ("chrX", 9)} <= got
+
+
+def test_lookup_clinvar_and_scores():
+    """ClinVar and missense scores at the call's allele (bcftools; skipped without it)."""
+    import shutil
+    if not shutil.which("bcftools"):
+        return
+    td = os.path.join(HERE, "..", "tools", "wes_mosaic", "test-data")
+    work = tempfile.mkdtemp()
+    rows = [["t", 1001, "C", "A"], ["t", 1001, "C", "T"]]
+    cv = mos.lookup(os.path.join(td, "mosaic_clinvar.vcf.gz"), rows, work, ["CLNSIG", "CLNREVSTAT"], "cv")
+    assert cv == {("t", 1001, "C", "A"): ["Pathogenic", "criteria_provided,_multiple_submitters,_no_conflicts"]}
+    ms = mos.lookup(os.path.join(td, "mosaic_missense.bcf"), rows, work, ["AM_score", "REVEL", "CADD"], "ms")
+    assert ms[("t", 1001, "C", "A")] == ["0.9871", "0.912", ""], "first ALT; a field the file lacks stays empty"
+    assert ("t", 1001, "C", "T") not in ms

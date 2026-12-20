@@ -176,3 +176,27 @@ def test_short_scan_opt_in():
     assert hit[0]["confidence"].startswith("low") and "weak evidence" in hit[0]["confidence"], hit
     rows2, _ = run(ev, extra=("--ref-select", "best"))
     assert not any(r["chrom"] == "4" for r in rows2)
+
+
+def test_extent_research_option():
+    """--extent (item 37, tested, not adopted): each call's largest extent, to the nearest used targets outside it."""
+    ev = [("2", 100, 8, 0.5)]
+    d = tempfile.mkdtemp()
+    panel = []
+    for k in range(6):
+        p = os.path.join(d, f"P{k}.bed")
+        write_sample(p, "male" if k % 2 else "female", seed=100 + k)
+        panel.append(p)
+    s = os.path.join(d, "S.bed")
+    write_sample(s, "female", ev, seed=7)
+    for extra, want in (([], False), (["--extent"], True)):
+        calls = os.path.join(d, "c.tsv")
+        cnv.main(["--sample", s, "--sample-name", "S", "--panel", *panel, "--calls", calls, "--summary",
+                  os.path.join(d, "s.json"), "--min-depth", "10", *extra])
+        lines = [x.rstrip("\n").split("\t") for x in open(calls) if not x.startswith("##")]
+        cols = [x.lstrip("#") for x in lines[0]]
+        assert ("outer_start" in cols) == want, "the default output is unchanged"
+        if want:
+            c = next(dict(zip(cols, t)) for t in lines[1:] if t[1] == "2")
+            assert int(c["outer_start"]) <= int(c["start"]) and int(c["outer_end"]) >= int(c["end"])
+            assert int(c["start"]) - int(c["outer_start"]) <= 5000 * 3, "the previous used target is close"

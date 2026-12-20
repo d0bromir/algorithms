@@ -1125,6 +1125,18 @@ def test_mosaic_section():
     assert "GENEY" not in sec
     assert ("mosaic_candidate", "BRCA2") in {(r["category"], r["gene"]) for r in rows}
     assert ("mosaic_candidate", "GENEZ") not in {(r["category"], r["gene"]) for r in rows}, "clustered: table only"
+    assert "<b>ClinVar Pathogenic (1 stars); AlphaMissense 0.91</b>" in sec, "ClinVar of wes_mosaic 0.3.0, in bold"
+    assert "Consequences are not annotated (no transcript models or reference given)" in sec
+    note = next(r["note"] for r in rows if r["category"] == "mosaic_candidate")
+    assert note == "possible mosaic; ClinVar Pathogenic (1 stars); AlphaMissense 0.91; confirm"
+    r = {"gene": "G", "flags": "", "_effect": "stop_gained", "_hgvs_p": "p.Trp3Ter", "_hgvs_c": "c.9G>A"}
+    assert rep.mosaic_effect_text(r) == "stop gained p.Trp3Ter (c.9G>A)"
+    syn = dict(r, _effect="synonymous_variant", _hgvs_p="p.Arg2=")
+    assert rep.mosaic_effect_text(syn) == "synonymous (c.9G>A)"
+    mis = dict(r, _effect="missense_variant")
+    cl = dict(r, clinvar="Likely pathogenic", _effect="synonymous_variant")
+    order = sorted([syn, mis, r, cl], key=lambda x: rep.mosaic_tier(x, [syn, mis, r, cl]))
+    assert order == [cl, r, mis, syn], "ClinVar pathogenic, loss of function, protein change, the rest"
     _, html0 = run_report()
     assert "Not analysed: no mosaic scan given" in html0
 

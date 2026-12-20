@@ -15,6 +15,9 @@ mpileup, mapping and base quality >= 20, per chromosome in parallel) and keeps S
     paralogous reads) and not at a site that is noisy in other samples (--pon: a panel of normals, e.g. built with
     data/build_mosaic_pon.py from the laboratory's own exomes). A candidate within 10 bp of another is marked
     "clustered" (often misaligned reads) but kept.
+Each call is looked up in ClinVar (--clinvar: classification and review status at the same allele) and in the missense
+scores of the workflow (--missense: AlphaMissense and REVEL), so that the report can name what it does (ROADMAP
+item 36; the effect on the transcript is worked out by the report).
 Every call needs confirmation by an orthogonal method (deep amplicon sequencing, another tissue).
 A BAM with other chromosome names than the reference and the regions (chr1 and chrM against 1 and MT, as DRAGEN
 writes them) is read as it is: each chromosome's reads are streamed through samtools reheader with the names of the
@@ -34,14 +37,14 @@ import subprocess
 import sys
 import time
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 # defaults: chosen on the tuning mixtures (HG003 + HG004 reads; tests/mosaic_eval.py) for at most 20 calls in a
 # pure exome; MAX_VAF 0.25 keeps germline heterozygotes with allelic imbalance out
 MIN_ALT, MIN_DEPTH, MIN_VAF, MAX_VAF, ERROR, MAX_P = 6, 20, 0.01, 0.25, 0.002, 1e-6
 NOTES = ("clustered",)  # reported, not filtered (dropping clusters lost true variants on the tuning mixtures)
 FLOOR_ALT, FLOOR_VAF = 2, 0.01  # candidates collected; calls need --min-alt and --min-vaf
 COLS = ["chrom", "pos", "ref", "alt", "gene", "depth", "alt_reads", "alt_fwd", "alt_rev", "vaf", "p_error", "gnomad_af",
-        "context", "flags"]
+        "context", "flags", "clinvar", "clinvar_review", "am_score", "revel"]
 
 
 def binom_sf(k, n, p):
@@ -212,6 +215,36 @@ def gnomad_af(path, cands, work):
     return out
 
 
+def lookup(path, rows, work, fields, name):
+    """(chrom, pos, ref, alt) -> [field values] of an indexed VCF/BCF at the rows' positions (bcftools query)."""
+    if not path or not rows:
+        return {}
+    reg = os.path.join(work, name + ".tsv")
+    with open(reg, "w") as f:
+        for c, p in sorted({(r[0], r[1]) for r in rows}):
+            f.write(f"{c}\t{p}\n")
+    indexed = any(os.path.exists(path + x) for x in (".csi", ".tbi"))
+    hdr = subprocess.run(["bcftools", "view", "-h", path], capture_output=True, text=True).stdout
+    have = [x for x in fields if f"##INFO=<ID={x}," in hdr]   # a field the file lacks is left empty
+    per_alt = {x for x in have if f"##INFO=<ID={x},Number=A," in hdr}  # one value per ALT; others kept whole
+    if not have:
+        return {}
+    q = subprocess.run(["bcftools", "query", "-R" if indexed else "-T", reg, "-f",
+                        "%CHROM\t%POS\t%REF\t%ALT\t" + "\t".join(f"%INFO/{x}" for x in have) + "\n", path],
+                       capture_output=True, text=True)
+    if q.returncode != 0:
+        print(f"bcftools query of {name} failed: {q.stderr.strip()[:300]}", file=sys.stderr)
+    out = {}
+    for line in q.stdout.splitlines():
+        t = line.split("\t")
+        if len(t) != 4 + len(have):
+            continue
+        for i, alt in enumerate(t[3].split(",")):
+            got = {f: (x.split(",")[i] if f in per_alt and len(x.split(",")) > i else x) for f, x in zip(have, t[4:])}
+            out[(t[0], int(t[1]), t[2], alt)] = ["" if got.get(x, ".") == "." else got[x] for x in fields]
+    return out
+
+
 def homopolymer(ref_seq, offset):
     """Length of the longest single-base run touching the position (offset into ref_seq)."""
     best = 1
@@ -262,6 +295,8 @@ def main(argv=None):
     ap.add_argument("--gnomad", help="gnomAD frequency BCF/VCF of the workflow (INFO/gnomAD_AF)")
     ap.add_argument("--segdups", help="segmental duplications (BED, GIAB): candidates there are dropped")
     ap.add_argument("--pon", help="panel of normals: VCF (or chrom/pos TSV) of sites noisy in other samples")
+    ap.add_argument("--clinvar", help="ClinVar VCF (bgzipped and indexed): CLNSIG and CLNREVSTAT of each call")
+    ap.add_argument("--missense", help="missense scores BCF of the workflow (indexed): INFO/AM_score and INFO/REVEL")
     ap.add_argument("--tsv", required=True)
     ap.add_argument("--json", required=True)
     ap.add_argument("--threads", type=int, default=4)
@@ -336,6 +371,11 @@ def main(argv=None):
         rows.append([c["chrom"], c["pos"], c["ref"], c["alt"], gene_at(genes, c["chrom"], c["pos"]), c["depth"],
                      c["alt_reads"], c["alt_fwd"], c["alt_rev"],
                      f"{c['vaf']:.4f}", f"{pe:.2e}", "" if af is None else f"{af:.2e}", cx, "; ".join(flags)])
+    cv = lookup(a.clinvar, rows, work, ["CLNSIG", "CLNREVSTAT"], "clinvar")
+    ms = lookup(a.missense, rows, work, ["AM_score", "REVEL"], "missense")
+    for r in rows:
+        k = (r[0], r[1], r[2], r[3])
+        r += [x.replace("_", " ") for x in cv.get(k, ["", ""])] + ms.get(k, ["", ""])
     with open(a.tsv, "w", newline="\n") as f:
         f.write("\t".join(COLS) + "\n")
         for r in rows:
@@ -349,6 +389,7 @@ def main(argv=None):
                             "max_gnomad_af": a.max_gnomad_af},
                "median_candidate_depth": statistics.median(depths) if depths else 0,
                "germline_given": bool(a.germline), "gnomad_given": bool(a.gnomad), "pon_given": bool(a.pon),
+               "clinvar_given": bool(a.clinvar), "missense_given": bool(a.missense),
                "detection_limit_at_median_depth": round(a.min_alt / statistics.median(depths), 3) if depths else None,
                "seconds": round(time.time() - t0, 1)}, open(a.json, "w"), indent=1)
     subprocess.run(["rm", "-rf", work])
