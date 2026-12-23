@@ -2,11 +2,15 @@
 SNVs/indels (<= 50 bp) on 1-22 and X, 15,000 per side with up to 5,000 expert-panel/practice-guideline (3-4 star)
 variants each, as one heterozygous pseudo-sample VCF (clinvar_set.vcf) plus the truth table (clinvar_truth.tsv).
 
-    python3 tests/acmg_clinvar_set.py clinvar.GRCh38.vcf.gz GRCh38.ensembl115.primary_assembly.fa.fai OUTDIR
+    python3 tests/acmg_clinvar_set.py clinvar.GRCh38.vcf.gz GRCh38.ensembl115.primary_assembly.fa.fai OUTDIR [--splice]
+
+--splice (ROADMAP item 39): every >= 2-star P/LP and B/LB canonical splice-site SNV instead (ClinVar MC
+splice_donor_variant or splice_acceptor_variant), no sampling.
 
 Run clinvar_set.vcf through the VCF workflow, then tests/acmg_clinvar_eval.py on its annotated VCF."""
 import gzip, random, sys, collections
 cv, fai, out = sys.argv[1:4]
+SPLICE = "--splice" in sys.argv[4:]
 TWO = {"criteria_provided,_multiple_submitters,_no_conflicts": 2, "reviewed_by_expert_panel": 3, "practice_guideline": 4}
 CLS = {"Pathogenic": "P", "Likely_pathogenic": "LP", "Pathogenic/Likely_pathogenic": "P",
        "Benign": "B", "Likely_benign": "LB", "Benign/Likely_benign": "B"}
@@ -22,16 +26,22 @@ for line in gzip.open(cv, "rt"):
     st, sig = TWO.get(info.get("CLNREVSTAT")), CLS.get(info.get("CLNSIG"))
     if not st or not sig or "GENEINFO" not in info:
         continue
+    if SPLICE and not (len(t[3]) == 1 and len(t[4]) == 1 and
+                       ("splice_donor_variant" in info.get("MC", "") or "splice_acceptor_variant" in info.get("MC", ""))):
+        continue
     side = "P" if sig in ("P", "LP") else "B"
     pool[(side, st >= 3)].append((t[0], int(t[1]), t[2], t[3], t[4], sig, st, info["GENEINFO"].split(":")[0]))
 random.seed(1)
 keep = []
-for side in "PB":
+for side in ("PB" if not SPLICE else ""):
     ex = pool[(side, True)]
     keep += random.sample(ex, min(5000, len(ex)))
     rest = pool[(side, False)]
     keep += random.sample(rest, min(15000 - min(5000, len(ex)), len(rest)))
     print(side, "pool: expert", len(ex), "multi-submitter", len(rest))
+if SPLICE:
+    keep = [x for k in pool for x in pool[k]]
+    print("canonical splice SNVs:", {k: len(v) for k, v in pool.items()})
 order = {c: i for i, c in enumerate([l.split("\t")[0] for l in open(fai)])}
 keep.sort(key=lambda x: (order[x[0]], x[1]))
 with open(f"{out}/clinvar_set.vcf", "w") as f, open(f"{out}/clinvar_truth.tsv", "w") as g:

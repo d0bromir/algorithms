@@ -29,6 +29,8 @@ ap.add_argument("--cov-min", type=float, help="COVERAGE_MIN_OVER20 (default: the
 ap.add_argument("--pext-low", type=float, help="PEXT_LOW (default: the report's)")
 ap.add_argument("--pext-measure", choices=("mean", "max"), help="PEXT_MEASURE (default: the report's)")
 ap.add_argument("--pext-action", choices=("drop", "moderate"), help="PEXT_ACTION (default: the report's)")
+ap.add_argument("--utr-models", help="data/build_utr_models.py table: exon skips of canonical splice sites (item 39)")
+ap.add_argument("--pvs1-splice", choices=("tree", "always"), help="PVS1_SPLICE_TREE (default: the report's)")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
 t0 = time.time()
@@ -65,6 +67,11 @@ R.load_runs(a.pext, variants, "pext")
 for k, attr in (("cov_min", "COVERAGE_MIN_OVER20"), ("pext_low", "PEXT_LOW"), ("pext_action", "PEXT_ACTION"), ("pext_measure", "PEXT_MEASURE")):
     if getattr(a, k) is not None:
         setattr(R, attr, getattr(a, k))
+if a.pvs1_splice:
+    R.PVS1_SPLICE_TREE = a.pvs1_splice == "tree"
+if a.utr_models:
+    print("exon skips of canonical splice sites:", dict(R.splice_skips(
+        variants, a.utr_models, f"{a.ref}/GRCh38.ensembl115.primary_assembly.fa", prefix)))
 inframe = [v for v in variants if any(e in (v.anns[0][1] if v.anns else "") for e in R.INFRAME_EFFECTS)]
 ctx = R.reference_contexts(f"{a.ref}/GRCh38.ensembl115.primary_assembly.fa", prefix, inframe)
 for v in inframe:
@@ -111,7 +118,11 @@ for v in variants:
     cls, pts = R.acmg_classify(ev)
     auto = R.ACMG_ABBR[cls]
     side = "P/LP" if cls_true in ("P", "LP") else "B/LB"
-    rows.append((side, cls_true, stars, auto, pts, ev, kind(v, g), fbin(v), bool(moi)))
+    ma = R.main_ann(v, g) or (v.anns[0] if v.anns else [""] * 16)
+    canon = "splice_acceptor" in ma[1] or "splice_donor" in ma[1]
+    pv = next((c for c in ev if c.startswith("PVS1")), "none")
+    rows.append((side, cls_true, stars, auto, pts, ev, kind(v, g), fbin(v), bool(moi), canon, pv,
+                 (getattr(v, "skip", None) or ("no model",))[0], g in R.VCEP))
     if out:
         out.write("\t".join(map(str, (v.chrom, v.pos, v.ref, v.alt, g, cls_true, stars, auto, pts, ",".join(ev),
                                       kind(v, g), fbin(v)))) + "\n")
@@ -141,6 +152,16 @@ table("Expert panel / practice guideline (3-4 stars)", lambda r: r[2] >= 3)
 table("Rare (gnomAD < 1 % or absent)", lambda r: r[7] != ">= 1 %")
 for k in ("LoF", "missense", "in-frame/stop-lost", "synonymous", "intronic/splice region", "other (UTR, non-coding)"):
     table(f"Rare, {k}", lambda r, k=k: r[6] == k and r[7] != ">= 1 %")
+if any(r[9] for r in rows):
+    table("Canonical splice sites (+-1,2)", lambda r: r[9])
+    table("Canonical splice sites, rare", lambda r: r[9] and r[7] != ">= 1 %")
+    table("Canonical splice sites, genes without an expert-panel specification", lambda r: r[9] and not r[12])
+    table("Canonical splice sites, genes with an expert-panel specification", lambda r: r[9] and r[12])
+    print("\nCanonical splice sites: PVS1 strength and predicted exon skip per ClinVar side")
+    for side in ("P/LP", "B/LB"):
+        rs = [r for r in rows if r[0] == side and r[9]]
+        print(f"  {side}: n={len(rs)} PVS1 {dict(collections.Counter(r[10] for r in rs))} skip "
+              f"{dict(collections.Counter(r[11] for r in rs))}")
 print("\nEvidence codes: share of ClinVar P/LP and B/LB variants with the code, and the likelihood ratio")
 print("(P/LP share / B/LB share; ACMG point system expects ~2.1 Supporting, 4.3 Moderate, 19 Strong, 350 Very strong)")
 nP, nB = sum(r[0] == "P/LP" for r in rows), sum(r[0] == "B/LB" for r in rows)
