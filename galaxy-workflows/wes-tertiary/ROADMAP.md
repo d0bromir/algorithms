@@ -69,7 +69,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.57 | PP2 only in genes where missense variants are a common cause of disease (report 0.51.0) | @@PR@@ |
+| 0.57 | PP2 only in genes where missense variants are a common cause of disease (report 0.51.0) | #143 |
 | 0.56 | PM4 for in-frame changes only where the protein does not tolerate change (report 0.50.0) | #142 |
 | 0.55 | PS1 for splicing tested, not adopted; the known variant at the same splice site shown (report 0.49.0) | #141 |
 | 0.54 | PVS1 decision tree at canonical splice sites tested, not adopted; the predicted exon skip shown (report 0.48.0) | #140 |
