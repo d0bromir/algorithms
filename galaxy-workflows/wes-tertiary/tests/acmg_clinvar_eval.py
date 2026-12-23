@@ -71,6 +71,8 @@ for k, attr in (("cov_min", "COVERAGE_MIN_OVER20"), ("pext_low", "PEXT_LOW"), ("
         setattr(R, attr, getattr(a, k))
 if a.pvs1_splice:
     R.PVS1_SPLICE_TREE = a.pvs1_splice == "tree"
+if a.clinvar_splice:
+    R.PS1_SPLICE = True  # the test of item 40; the report only shows the known variant
 if a.utr_models:
     print("exon skips of canonical splice sites:", dict(R.splice_skips(
         variants, a.utr_models, f"{a.ref}/GRCh38.ensembl115.primary_assembly.fa", prefix)))

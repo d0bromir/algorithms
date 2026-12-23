@@ -55,6 +55,41 @@ def test_report_code():
         assert rep.splice_ps1_evidence([v], {"G:donor:200": [row]}, "models") == {"PS1": 1}
     finally:
         rep.utr.load_models = real
-    ev = rep.acmg_evidence(v, "G", {"AR"}, {}, False, 0.01)
-    assert {"PS1", "PP3_Supporting", "PM2_supporting"} <= set(ev) and rep.acmg_classify(ev) == ("likely pathogenic", 6)
-    assert "PS1" not in rep.acmg_evidence(v, "OTHER", {"AR"}, {}, False, 0.01), "only in the motif's gene"
+    go = lambda gene: rep.acmg_evidence(v, gene, {"AR"}, {}, False, 0.01)
+    assert "PS1" not in go("G"), "shown, not scored (ROADMAP item 40)"
+    t = rep.splice_known_text(v)
+    assert "known pathogenic variant at the same base" in t and "1-205-G-T (ClinVar 1, 1 star)" in t and "not scored" in t
+    rep.PS1_SPLICE = True
+    try:
+        ev = go("G")
+        assert {"PS1", "PP3_Supporting", "PM2_supporting"} <= set(ev) and rep.acmg_classify(ev) == ("likely pathogenic", 6)
+        assert "PS1" not in go("OTHER"), "only in the motif's gene"
+    finally:
+        rep.PS1_SPLICE = False
+    assert rep.splice_known_text(rep.Variant()) is None
+
+
+def test_builder_reuses_scores(tmp_path, monkeypatch, capsys):
+    import gzip
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data"))
+    import build_clinvar_splice as b
+    info = "CLNSIG={};CLNREVSTAT=criteria_provided,_single_submitter;MC=SO:0001627|intron_variant"
+    with gzip.open(tmp_path / "cv.gz", "wt") as f:
+        f.write("1\t205\t11\tG\tA\t.\t.\t" + info.format("Pathogenic") + "\n"
+                "1\t205\t12\tG\tT\t.\t.\t" + info.format("Likely_pathogenic") + "\n"
+                "1\t205\t13\tG\tC\t.\t.\t" + info.format("Benign") + "\n")
+    (tmp_path / "fai").write_text("1\t1000\t0\t60\t61\n")
+    monkeypatch.setattr(b.utr, "load_models", lambda _p: {"T1": PLUS})
+    P = lambda n: str(tmp_path / n)
+    with gzip.open(P("old.gz"), "wt") as f:
+        f.write("#x\nG:donor:200\t1\t205\tG\tA\tLP\t1\t11\tdonor loss\t200\t0.80\n")
+    monkeypatch.setattr(sys, "argv", ["b", "select", P("cv.gz"), "m", P("fai"), P("sites.vcf"), P("old.gz")])
+    b.main()
+    sites = [l for l in open(P("sites.vcf")) if l[0] != "#"]
+    assert len(sites) == 1 and sites[0].split("\t")[4] == "T", "only the new P/LP variant is scored"
+    (tmp_path / "scored.vcf").write_text("1\t205\t12\tG\tT\t.\t.\tSpliceAI=T|G|0.00|0.00|0.00|0.70|3|4|5|-5\n")
+    monkeypatch.setattr(sys, "argv", ["b", "table", P("scored.vcf"), P("cv.gz"), "m", P("new.gz"), P("old.gz")])
+    b.main()
+    got = sp.load(P("new.gz"))["G:donor:200"]
+    assert [(c["alt"], c["cls"], c["delta"], c["at"]) for c in got] == [("A", "P", 0.8, 200), ("T", "LP", 0.7, 200)], \
+        "the class is this release's, the score of a known variant the earlier one's"

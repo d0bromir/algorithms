@@ -269,6 +269,32 @@ stage_data() {
         curl -fL --no-progress-meter --retry 8 --retry-all-errors -C - -o "$2.part" "$1"
         mv "$2.part" "$2"
     }
+    build_clinvar_splice() {  # genome.fa: P/LP splice variants with SpliceAI scores; those of the current release are reused
+        [[ -s clinvar_splice.tsv.gz ]] && { echo "  clinvar_splice.tsv.gz: present"; return; }
+        local prev=../current/clinvar_splice.tsv.gz sai="${SPLICEAI:-}" w=clinvar_splice.tmp old=() n
+        [[ -s $prev ]] && old=("$prev")
+        [[ -n $sai ]] || sai="$(command -v spliceai || ls -d "$PWD"/../../tool-deps/_conda/envs/*/bin/spliceai 2>/dev/null | head -1 || true)"
+        if [[ -z $sai ]]; then
+            echo "  clinvar_splice.tsv.gz: SpliceAI not found (set SPLICEAI=/path/to/spliceai)${old:+; kept from the current release}"
+            if [[ -n ${old:-} ]]; then cp "$prev" clinvar_splice.tsv.gz; fi
+            return
+        fi
+        echo "  clinvar_splice.tsv.gz <- ClinVar and SpliceAI (about 1 h on 128 cores the first time, then only new variants)"
+        rm -rf $w; mkdir $w
+        python3 "$HERE/data/build_clinvar_splice.py" select clinvar.GRCh38.vcf.gz utr_models.tsv.gz "$1.fai" $w/sites.vcf "${old[@]}"
+        grep '^#' $w/sites.vcf > $w/head
+        n="$(grep -vc '^#' $w/sites.vcf || true)"
+        if ((n)); then
+            grep -v '^#' $w/sites.vcf | split -l 150 -a 4 -d - $w/part.
+            ls $w/part.* | PATH="$(dirname "$sai"):$PATH" OMP_NUM_THREADS=2 TF_NUM_INTRAOP_THREADS=2 TF_CPP_MIN_LOG_LEVEL=3 \
+                xargs -P "$(( ($(nproc) + 1) / 2 ))" -I{} sh -c 'cat "$1/head" "$2" > "$2.vcf" &&
+                    nice spliceai -I "$2.vcf" -O "$2.out" -R "$3" -A grch38 -D 50 -M 0 > "$2.log" 2>&1' _ $w {} "$1"
+            cat $w/part.*.out > $w/scored.vcf
+        else cp $w/head $w/scored.vcf; fi
+        python3 "$HERE/data/build_clinvar_splice.py" table $w/scored.vcf clinvar.GRCh38.vcf.gz utr_models.tsv.gz $w/out.tsv.gz "${old[@]}"
+        mv $w/out.tsv.gz clinvar_splice.tsv.gz
+        rm -rf $w
+    }
     local ENS="https://ftp.ensembl.org/pub/release-$ENSEMBL"
     local FA="GRCh38.ensembl$ENSEMBL.primary_assembly.fa"
     if [[ ! -s $FA ]]; then
@@ -466,6 +492,10 @@ stage_data() {
             rm -f ensembl115.gff3.gz
         fi
         manifest utr_models.tsv.gz tabular "Ensembl 115 GFF3 and MANE v1.5 via data/build_utr_models.py"
+        build_clinvar_splice "$FA"
+        if [[ -s clinvar_splice.tsv.gz ]]; then
+            manifest clinvar_splice.tsv.gz tabular "ClinVar and SpliceAI via data/build_clinvar_splice.py"
+        fi
         if [[ ! -s carrier_genes.tsv ]]; then
             echo "  carrier_genes.tsv <- ClinVar P/LP x gnomAD v4.1 extract, curated genes, ClinGen pediatric actionability"
             fetch "https://actionability.clinicalgenome.org/ac/Pediatric/api/summ?flavor=flat" actionability_pediatric.json

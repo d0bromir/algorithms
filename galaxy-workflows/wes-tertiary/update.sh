@@ -39,7 +39,7 @@ KEEP=0
 FORCE=0
 DRY=0
 # Sources that change between releases, and the files built from them (install.sh data rebuilds what is missing).
-FREQUENT=(clinvar.GRCh38.vcf.gz clinvar_protein.tsv.gz gencc-submissions.tsv phenotype_to_genes.txt phenotype.hpoa
+FREQUENT=(clinvar.GRCh38.vcf.gz clinvar_protein.tsv.gz clinvar_splice.tsv.gz gencc-submissions.tsv phenotype_to_genes.txt phenotype.hpoa
           ClinGen_gene_curation_list_GRCh38.tsv ClinGen_region_curation_list_GRCh38.tsv gene_disease.tsv
           vcep_rules.tsv erepo_variants.tsv uniprot_features.tsv.gz hla.dat kir.dat carrier_genes.tsv panelapp_panels.tsv
           pubtator_variants.tsv.gz pubtator_genes.tsv.gz hpo_organs.tsv)
