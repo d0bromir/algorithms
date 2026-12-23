@@ -4443,6 +4443,69 @@ every line of the plain-language summary except the version is identical, becaus
 outside a splice site. The reports took 35–49 s. The note is not shown for a loss-of-function variant that also deletes
 residues: the first rerun put it on a splice-site deletion, where it was misleading.
 
+### PP2 only where missense variants cause disease (report 0.51.0, release 0.57)
+
+ROADMAP item 42. The report gave PP2 (Supporting) to every missense variant in a gene with a gnomAD missense Z above 3.09.
+The ACMG definition also asks that missense variants are a common cause of the gene's disease. The ClinVar residue table the
+report already reads says so: PP2 is now given where the gene has at least 3 P/LP missense variants (≥ 1 star) and they are at
+least 40 % of its P/LP and B/LB ones. The variant itself is never counted. No new input; without the table, the Z rule remains.
+
+**Test on later knowledge.** Gene counts, PS1, PM5 and PM1 came from ClinVar of January 2025. The variants are missense SNVs that
+were neither P/LP nor B/LB then and are, with ≥ 1 star, in the 2026-11 release: all 14,927 P/LP and 15,000 random B/LB,
+through the VCF workflow. Likelihood ratios are among missense variants. The rule was committed before any result.
+
+**Tuning** (odd chromosomes and X; 8,999 P/LP, 8,503 B/LB). Every bin of the share from 0.4 up had a likelihood ratio of at least 2.1
+(0.4–0.5: 2.7; 0.9–1: 51), the bins below 1.1 or less.
+
+| Candidate | P/LP with PP2 | B/LB with PP2 | Likelihood ratio (95 % CI) |
+|---|---|---|---|
+| Z > 3.09 (before) | 27.3 % | 13.4 % | 2.03 (1.91–2.17) |
+| A: Z > 3.09 and ≥ 3 P/LP | 26.4 % | 8.9 % | 2.96 (2.74–3.19) |
+| **B: P/LP share ≥ 0.4 and ≥ 3 P/LP** (chosen) | 66.2 % | 8.2 % | 8.06 (7.49–8.67) |
+| C: A or B | 69.6 % | 14.3 % | 4.85 (4.60–5.12) |
+
+**Held out** (even chromosomes, looked at once): adopted, every condition holds.
+
+| 5,377 P/LP, 6,229 B/LB | Before | **B** | Required |
+|---|---|---|---|
+| Likelihood ratio of PP2 (95 % CI) | 1.58 (1.47–1.68) | **9.74** (8.82–10.77) | lower limit ≥ 2.1 |
+| The same, ≥ 2 stars (1,051 P/LP, 300 B/LB) | 0.57 (0.46–0.70) | **5.01** (3.67–6.83) | ≥ 2.1 |
+| The same, variants without PS1, PM5 or PM1 | 1.54 (1.43–1.66) | **9.61** (8.67–10.65) | ≥ 2.1 |
+| P/LP classified P/LP | 1,288 (24.0 %) | **1,840 (34.2 %)** | at most 1 point lower |
+| B/LB classified P/LP | 3 (0.05 %) | 2 (0.03 %) | at most 0.5 points higher |
+| B/LB classified LB/B | 4,238 (68.0 %) | 4,565 (73.3 %) | |
+| P/LP classified LB/B | 50 (0.93 %) | 55 (1.02 %) | |
+| Time, memory | 9 s, 0.82 GB | 10 s, 0.82 GB | |
+
+- **Bias:** ClinVar submitters use PP2 themselves, and genes keep the kind of submissions they had, so the ratios are optimistic.
+  They would support Moderate; PP2 stays at Supporting, its ACMG strength.
+- **Not a few genes:** the P/LP variants with PP2 lie in 401 genes; without the 10 most frequent the ratio is 8.8 (checked afterwards).
+- **Classified variants only:** variants still uncertain in ClinVar are not in the test.
+- **Little-studied genes:** with fewer than 3 known P/LP missense variants a gene gives no PP2, even with a high Z.
+- **Expert panels** still decide: PP2 is removed where the gene's panel does not use it.
+- **Shown:** a candidate with PP2 carries the gene's counts ("PP2: 41 of 45 classified ClinVar missense variants of … are pathogenic").
+- The 1.4 in the table of section 7's ACMG validation was measured over all kinds of variants; among missense variants the old rule gave 1.6–2.0.
+
+Scripts: `tests/acmg_clinvar_set.py --missense-since OLD NEW`, `tests/acmg_clinvar_eval.py --pp2 … --clinvar-protein …`,
+`tests/pp2_eval.py`.
+
+**End to end** (Galaxy, run 261008: the report 0.51.0 rerun on the 12 exomes, against release 0.56; the reports took 35–49 s): the
+same finding rows, 99 of 4,221 changed. 66 are places or scores in the gene ranking, 33 are evidence codes of missense
+variants. Four variants changed class: two uncertain → likely pathogenic, two likely pathogenic → uncertain. The
+plain-language summaries of 4 people changed accordingly.
+
+**Gene ranking.** The ranking uses the evidence points, so the published-patient benchmark (section "Ranked candidate genes") was
+repeated with the old and the new PP2, everything else equal. The limit was set before the runs: at most 1 point lower.
+
+| Held out: 1,434 published patients | Old PP2 | **New PP2** | Time per report, memory |
+|---|---|---|---|
+| Disease gene first | 92.2 % | **92.6 %** | 28 s, 2.1 GB (both) |
+| Among the first 5 | 96.1 % | **96.0 %** | |
+| Among the first 10 | 96.4 % | **96.4 %** | |
+
+These use the report's own weights (w 4, eps 0.05), so the accuracy quoted in the plain-language summary (92 % and 96 %) still
+holds. With weights chosen again on the tuning half: 92.5 → 92.8 % first, 96.0 → 96.2 % among five; the weights were not changed.
+
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
 **Truth**: the genetic ancestry group gnomAD gave each 1000 Genomes genome (v3.1.2; a random forest on the genomes'
