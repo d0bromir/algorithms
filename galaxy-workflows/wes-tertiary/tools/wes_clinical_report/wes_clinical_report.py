@@ -49,6 +49,7 @@ import codon  # noqa: E402  (variants read together: same codon, frame-restoring
 import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
 import splice_ps1  # noqa: E402  (PS1 for splicing)
+import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
 VERSION = "0.49.0"
 
@@ -2337,6 +2338,21 @@ INFRAME_EFFECTS = ("inframe_insertion", "inframe_deletion", "disruptive_inframe_
 BS1_DOMINANT = 1e-3  # BS1 cut-off for genes with only dominant disorders (the report's 'too common for dominant')
 
 
+AM_RESIDUES = {}  # transcript -> mean AlphaMissense score of each residue (inframe.py)
+PM4_CUTS = None   # (lower, upper) mean score of the affected residues: PM4_Supporting from the lower, PM4 from the upper
+
+
+def pm4_code(a):
+    """PM4 of an in-frame change or stop loss (annotation a), at the strength the affected residues support (ROADMAP
+    item 41): None where they tolerate change; Moderate where there is no score, and for a stop loss."""
+    if not PM4_CUTS or "stop_lost" in a[1]:
+        return "PM4"
+    x = inframe.score(AM_RESIDUES, a[6], a[10])
+    if x is None or x >= PM4_CUTS[1]:
+        return "PM4"
+    return "PM4_Supporting" if x >= PM4_CUTS[0] else None
+
+
 def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protein_codes=()):
     """Automated ACMG/AMP 2015 evidence codes with the ClinGen SVI strength modifications, the subset a single VCF
     with population, predictor and ClinVar-residue data supports (no functional, segregation or case-count evidence).
@@ -2361,7 +2377,8 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
         codes.append("BS2_Supporting")  # homozygotes in gnomAD for a recessive disorder (penetrance unknown)
     codes += list(protein_codes)
     if any(e in a[1] for e in INFRAME_EFFECTS) and not is_lof(v, gene):
-        codes.append("BP3" if getattr(v, "repeat", None) and "stop_lost" not in a[1] else "PM4")
+        c = "BP3" if getattr(v, "repeat", None) and "stop_lost" not in a[1] else pm4_code(a)
+        codes += [c] if c else []
     if is_missense(v, gene):
         z = constraint.get(gene, (None, None, None))[2]
         if z is not None and z > 3.09:
