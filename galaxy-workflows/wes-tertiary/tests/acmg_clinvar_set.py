@@ -8,11 +8,14 @@ variants each, as one heterozygous pseudo-sample VCF (clinvar_set.vcf) plus the 
 splice_donor_variant or splice_acceptor_variant), no sampling.
 --motif utr_models.tsv.gz (item 40): >= 2-star SNVs in the splice motifs of MANE Select transcripts outside +-1,2 instead,
 exonic ones only when synonymous: every P/LP and 10,000 B/LB at random.
+--inframe (item 41): every >= 2-star in-frame insertion, deletion or delins and stop loss (ClinVar MC) instead;
+--one-star: the 1-star ones of the even chromosomes.
 
 Run clinvar_set.vcf through the VCF workflow, then tests/acmg_clinvar_eval.py on its annotated VCF."""
 import gzip, random, sys, collections
 cv, fai, out = sys.argv[1:4]
 SPLICE = "--splice" in sys.argv[4:]
+INFRAME = "--inframe" in sys.argv[4:]
 MOTIF = None
 if "--motif" in sys.argv[4:]:
     import os
@@ -21,6 +24,9 @@ if "--motif" in sys.argv[4:]:
     import build_clinvar_splice, splice_ps1, utr
     MOTIF = splice_ps1.motifs(utr.load_models(sys.argv[sys.argv.index("--motif") + 1]).values())
 TWO = {"criteria_provided,_multiple_submitters,_no_conflicts": 2, "reviewed_by_expert_panel": 3, "practice_guideline": 4}
+ONE_STAR = "--one-star" in sys.argv[4:]
+if ONE_STAR:
+    TWO = {"criteria_provided,_single_submitter": 1}
 CLS = {"Pathogenic": "P", "Likely_pathogenic": "LP", "Pathogenic/Likely_pathogenic": "P",
        "Benign": "B", "Likely_benign": "LB", "Benign/Likely_benign": "B"}
 CHR = {str(i) for i in range(1, 23)} | {"X"}
@@ -38,6 +44,10 @@ for line in gzip.open(cv, "rt"):
     if SPLICE and not (len(t[3]) == 1 and len(t[4]) == 1 and
                        ("splice_donor_variant" in info.get("MC", "") or "splice_acceptor_variant" in info.get("MC", ""))):
         continue
+    if ONE_STAR and (t[0] == "X" or int(t[0]) % 2):
+        continue
+    if INFRAME and not any(x in info.get("MC", "") for x in ("inframe_", "stop_lost")):
+        continue
     if MOTIF is not None:
         here = MOTIF.get((t[0], int(t[1])))
         if not here or len(t[3]) != 1 or len(t[4]) != 1 or any(can for _m, can, _e in here) or \
@@ -51,15 +61,15 @@ if MOTIF is not None:
     every = {s: sorted(x for k in pool if k[0] == s for x in pool[k]) for s in "PB"}
     keep = every["P"] + random.sample(every["B"], min(10000, len(every["B"])))
     print("splice-motif SNVs:", {s: len(x) for s, x in every.items()})
-for side in ("PB" if not SPLICE and MOTIF is None else ""):
+for side in ("PB" if not SPLICE and not INFRAME and MOTIF is None else ""):
     ex = pool[(side, True)]
     keep += random.sample(ex, min(5000, len(ex)))
     rest = pool[(side, False)]
     keep += random.sample(rest, min(15000 - min(5000, len(ex)), len(rest)))
     print(side, "pool: expert", len(ex), "multi-submitter", len(rest))
-if SPLICE:
+if SPLICE or INFRAME:
     keep = [x for k in pool for x in pool[k]]
-    print("canonical splice SNVs:", {k: len(v) for k, v in pool.items()})
+    print("in-frame changes and stop losses:" if INFRAME else "canonical splice SNVs:", {k: len(v) for k, v in pool.items()})
 order = {c: i for i, c in enumerate([l.split("\t")[0] for l in open(fai)])}
 keep.sort(key=lambda x: (order[x[0]], x[1]))
 with open(f"{out}/clinvar_set.vcf", "w") as f, open(f"{out}/clinvar_truth.tsv", "w") as g:

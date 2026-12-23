@@ -386,6 +386,14 @@ inputs:
       SpliceAI event (data/build_clinvar_splice.py): a variant with the same predicted effect at the same splice site is
       marked in the report, not scored.
     position: {left: 0, top: 8200}
+  "Residue tolerance (AlphaMissense TSV)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Mean AlphaMissense score of every residue of the MANE Select transcripts (data/build_am_residues.py): an in-frame
+      insertion or deletion counts as evidence (PM4) only where the protein does not tolerate change.
+    position: {left: 0, top: 8320}
   "HLA alleles (IPD-IMGT/HLA hla.dat)":
     type: data
     format: [txt]
@@ -1307,6 +1315,7 @@ steps:
       "Exon expression, pext (runs)": "Exon expression, pext (runs)"
       "MANE transcript exons (TSV)": "MANE transcript exons (TSV)"
       "ClinVar splice-site variants (TSV)": "ClinVar splice-site variants (TSV)"
+      "Residue tolerance (AlphaMissense TSV)": "Residue tolerance (AlphaMissense TSV)"
       "HLA types (wes_hla summary)": hla_typing/summary
       "HLA outside calls (PharmCAT TSV)": hla_typing/outside_calls
       "Y haplogroup (wes_yhaplo summary)": y_haplogroup/summary

@@ -49,8 +49,9 @@ import codon  # noqa: E402  (variants read together: same codon, frame-restoring
 import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
 import splice_ps1  # noqa: E402  (PS1 for splicing)
+import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.49.0"
+VERSION = "0.50.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -2337,6 +2338,37 @@ INFRAME_EFFECTS = ("inframe_insertion", "inframe_deletion", "disruptive_inframe_
 BS1_DOMINANT = 1e-3  # BS1 cut-off for genes with only dominant disorders (the report's 'too common for dominant')
 
 
+AM_RESIDUES = {}  # transcript -> mean AlphaMissense score of each residue (inframe.py)
+# (lower, upper) mean score of the affected residues: PM4_Supporting from the lower, PM4 from the upper. A Supporting level
+# (0.3-0.4) failed on held-out ClinVar variants (likelihood ratio 1.1), so one cut, tested on further variants (item 41)
+PM4_CUTS = (0.4, 0.4)
+
+
+def pm4_code(a):
+    """PM4 of an in-frame change or stop loss (annotation a), at the strength the affected residues support (ROADMAP
+    item 41): None where they tolerate change; Moderate where there is no score, and for a stop loss."""
+    if not PM4_CUTS or not AM_RESIDUES or "stop_lost" in a[1]:
+        return "PM4"
+    x = inframe.score(AM_RESIDUES, a[6], a[10])
+    if x is None or x >= PM4_CUTS[1]:
+        return "PM4"
+    return "PM4_Supporting" if x >= PM4_CUTS[0] else None
+
+
+def inframe_text(v):
+    """How well the residues of an in-frame change tolerate change, in words, or None."""
+    a = main_ann(v, v.gene) if v.anns else None
+    if not a or not PM4_CUTS or "stop_lost" in a[1] or not any(e in a[1] for e in INFRAME_EFFECTS) \
+            or is_lof(v, v.gene):  # e.g. a deletion that also removes a splice site: PVS1, not PM4
+        return None
+    x = inframe.score(AM_RESIDUES, a[6], a[10])
+    if x is None:
+        return None
+    ok = x < PM4_CUTS[0]
+    return (f"in-frame change where the protein {'tolerates' if ok else 'does not tolerate'} change well (mean AlphaMissense "
+            f"{x:.2f} of the affected and neighbouring residues{': PM4 not given' if ok else ''})")
+
+
 def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protein_codes=()):
     """Automated ACMG/AMP 2015 evidence codes with the ClinGen SVI strength modifications, the subset a single VCF
     with population, predictor and ClinVar-residue data supports (no functional, segregation or case-count evidence).
@@ -2361,7 +2393,8 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
         codes.append("BS2_Supporting")  # homozygotes in gnomAD for a recessive disorder (penetrance unknown)
     codes += list(protein_codes)
     if any(e in a[1] for e in INFRAME_EFFECTS) and not is_lof(v, gene):
-        codes.append("BP3" if getattr(v, "repeat", None) and "stop_lost" not in a[1] else "PM4")
+        c = "BP3" if getattr(v, "repeat", None) and "stop_lost" not in a[1] else pm4_code(a)
+        codes += [c] if c else []
     if is_missense(v, gene):
         z = constraint.get(gene, (None, None, None))[2]
         if z is not None and z > 3.09:
@@ -5742,6 +5775,10 @@ def build(args):
     bloodgroup = load_hla(args.bloodgroup)
     ancestry = load_hla(args.ancestry)
     traits = load_hla(args.traits)
+    AM_RESIDUES.clear()
+    if args.am_residues:
+        AM_RESIDUES.update(inframe.load(args.am_residues, {a[6].split(".")[0] for v in variants for a in v.anns if len(a) > 6
+                                                           and any(e in a[1] for e in INFRAME_EFFECTS)}))
     load_runs(args.gnomad_coverage, variants, "coverage")
     PEXT_MAX.clear()
     load_runs(args.pext, variants, "pext")
@@ -5827,7 +5864,7 @@ def build(args):
     for v in variants:
         v.flags = (variant_flags(v) + ([v.joint] if v.joint else [])
                    + ([f"upstream start: {utr.describe(v.utr[1])} ({UTR_LR})"] if utr_candidate(v) else [])
-                   + [t for t in (skip_text(v), splice_known_text(v)) if t])
+                   + [t for t in (skip_text(v), splice_known_text(v), inframe_text(v)) if t])
         if MANE:
             o = other_transcript_lof(v)
             if o:
@@ -5975,11 +6012,11 @@ def build(args):
 
     # ---------------------------------------------------------------- automated ACMG classification
     # repeat context of the rare in-frame changes (PM4 outside repeats, BP3 inside)
-    inframe = [v for v in variants if (freq(v) is None or freq(v) <= 0.05)
+    inframe_rare = [v for v in variants if (freq(v) is None or freq(v) <= 0.05)
                and any(e in (v.anns[0][1] if v.anns else "") for e in INFRAME_EFFECTS)]
-    if args.reference and inframe:
-        ictx = reference_contexts(args.reference, prefix, inframe)
-        for v in inframe:
+    if args.reference and inframe_rare:
+        ictx = reference_contexts(args.reference, prefix, inframe_rare)
+        for v in inframe_rare:
             if v.key() in ictx:
                 v.repeat = repeat_flag(ictx[v.key()][0], ictx[v.key()][1], len(v.ref))
 
@@ -7274,7 +7311,8 @@ def build(args):
         "rare-variant cut-off (0.1 % for dominant-only genes); BS2_Supporting for &ge; 2 gnomAD homozygotes in a "
         "recessive-only autosomal gene; PS1, PM5 and PM1_Supporting (&ge; 3 pathogenic and no benign ClinVar missense "
         "variants at other residues within 5 residues; with PP3 at most 4 points) from the ClinVar residue table; PM4 "
-        "for in-frame changes and stop loss outside repeats, BP3 inside repeats; PP2 (missense Z &gt; 3.09); PP3/BP4 "
+        "for in-frame changes and stop loss outside repeats (with the AlphaMissense residue table: an in-frame change only "
+        "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense Z &gt; 3.09); PP3/BP4 "
         "and BP7 (synonymous, SpliceAI &le; 0.1) from the calibrated predictors; PM3 (ClinGen SVI points; in trans, "
         "phase unknown or homozygous with a ClinVar pathogenic variant), PS2/PM6 and PP4 only when phenotype terms "
         "match the gene; CPIC allele-function and "
@@ -7636,6 +7674,8 @@ def main(argv=None):
                     "PM2 for an allele absent from gnomAD where gnomAD exomes were poorly covered")
     ap.add_argument("--utr-models", help="exons and protein start of the MANE Select transcripts (data/build_utr_models.py): "
                     "5'UTR variants that create or remove an upstream ATG reading into the protein's start")
+    ap.add_argument("--am-residues", help="mean AlphaMissense score of every residue of the MANE Select transcripts "
+                    "(data/build_am_residues.py): PM4 for in-frame changes only where the protein does not tolerate change")
     ap.add_argument("--clinvar-splice", help="ClinVar P/LP variants of the splice sites with their SpliceAI event "
                     "(data/build_clinvar_splice.py; needs --utr-models): a known variant with the same predicted effect "
                     "at the same splice site is shown")

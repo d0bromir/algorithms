@@ -220,6 +220,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **Exon expression, pext (runs)** (optional) | Built with `data/build_gnomad_sites.py pext` from gnomAD's GTEx v10 base-level pext (198 MB streamed, 33 MB out, CC0) | The share of the gene's expression that includes the base (mean over tissues and the highest tissue) next to loss-of-function variants. Not scored (`PEXT_LOW = None`; see section 7). |
 | **MANE transcript exons (TSV)** (optional) | Built with `data/build_utr_models.py` from Ensembl 115's GFF3 (84 MB) and MANE v1.5 (1.8 MB out) | 5′UTR variants that create or remove an upstream ATG reading into the protein's start are marked (section 4cc); the predicted exon skip of canonical splice-site variants (shown, not scored) |
 | **ClinVar splice-site variants (TSV)** (optional) | Built with `data/build_clinvar_splice.py` from ClinVar and SpliceAI (43,476 rows, 0.7 MB; `install.sh data` runs it, over an hour on 128 cores the first time, afterwards only new ClinVar variants are scored) | A variant near a splice site with the same predicted effect as a known pathogenic one at that site gets a note (shown, not scored; needs the MANE transcript exons) |
+| **Residue tolerance (AlphaMissense TSV)** (optional) | Built with `data/build_am_residues.py` from the AlphaMissense BCF and the MANE transcript exons (8.5 MB, CC BY 4.0; `install.sh data` runs it, 8 s) | An in-frame insertion or deletion gets PM4 only where the affected residues do not tolerate change (mean score ≥ 0.4). Without the table every in-frame change outside a repeat gets PM4. |
 | **Mitochondrial frequencies (gnomAD chrM VCF)** (FASTQ workflow, optional) | `gnomad.genomes.v3.1.sites.chrM.vcf.bgz` (5 MB, CC0) with `chrM` renamed to the reference's name (`install.sh data` does it) | mtDNA frequencies, haplogroup-defining flags and tRNA predictions for `wes_mito`. |
 | **HLA alleles (IPD-IMGT/HLA hla.dat)** (FASTQ workflow, optional) | [`hla.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/imgt/hla/) of the current IPD-IMGT/HLA release (350 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | HLA typing of the reads with T1K (`wes_hla`, section 4c). Without it the HLA genes are not typed. |
 | **KIR alleles (IPD-KIR kir.dat)** (FASTQ workflow, optional) | [`kir.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/kir/) of the current IPD-KIR release (37 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | KIR gene content of the reads with T1K (`wes_kir`, section 4e). Without it the KIR genes are not typed. |
@@ -551,7 +552,7 @@ laboratory.
 | Diagnostic findings | ClinVar pathogenic/likely pathogenic (not conflicting) **and** a genotype that fits the gene's mode of inheritance in GenCC: one allele for dominant genes, hemizygous for X-linked genes in males, two alleles for recessive genes. Genes with both dominant and recessive disorders, X-linked heterozygous females and genes without a GenCC entry go to a *review* table. A gene's mode of inheritance is the set of GenCC modes, less a minority mode that has neither a Strong/Definitive submission nor two submitters at Moderate or above when another mode has a Strong/Definitive one (since 0.41: one Ambry Moderate AD entry made NARS2 "dominant"); X-linked genes are never counted as dominant |
 | Candidate variants | Not classified in ClinVar (or VUS/conflicting), gnomAD frequency below the cut-off (default 1 %), in a GenCC gene: predicted loss-of-function; missense with AlphaMissense (and REVEL, when the predictions file has it) ≥ 0.906 (PP3_Moderate or stronger); missense at a residue with a pathogenic ClinVar missense variant (PS1/PM5); predicted splice-altering outside the canonical sites (SpliceAI ≥ 0.5, or ≥ 0.2 in genes matching the HPO terms); missense/in-frame variants in genes matching the HPO terms. An automated ACMG/AMP class (next row), inheritance fit (incl. compound heterozygotes, phased from the reads where possible) and ranking by phenotype match, disease-level phenotype match and evidence |
 | Phenotype match by disease | With HPO terms: for every gene with a finding, the HPO-annotated disease that explains the largest share of the patient's terms, each term weighted by its information content; which terms it explains and which it does not, with the disease's onset, course and inheritance |
-| Automated ACMG/AMP class | For every candidate and de novo variant, and beside the ClinVar class of every P/LP finding (flagged when the automated class is benign): the evidence codes a VCF supports, combined by the Bayesian point system (Tavtigian et al. 2018, 2020; Supporting 1, Moderate 2, Strong 4, Very strong 8 points; pathogenic ≥ 10, likely pathogenic 6–9, uncertain 0–5, likely benign −1 to −6, benign ≤ −7; BA1 alone is benign). **PVS1** by the ClinGen SVI decision tree as far as SnpEff supports it, on the principal transcript (the longest protein the variant hits; SnpEff lists minor isoforms first) (nonsense/frameshift before the penultimate exon or SnpEff-predicted NMD, canonical splice site outside UTR introns, exon loss: Very strong; NMD-escaping truncation removing > 10 % of the protein: Strong, else Moderate; start loss: Moderate), only where loss of function is a disease mechanism. **PM2_Supporting**, **BA1** (> 5 %, except the ClinGen BA1 exception list), **BS1** (above the rare-variant cut-off; 0.1 % for genes with only dominant disorders), **BS2_Supporting** (≥ 2 gnomAD homozygotes, recessive-only autosomal gene). **PS1**, **PM5** and **PM1_Supporting** (≥ 3 pathogenic and no benign ClinVar missense variants at other residues within 5; PM1 + PP3 ≤ 4 points) from the ClinVar residue table. **PM4** (in-frame indel or stop loss outside a repeat) / **BP3** (in a repeat). **PP2** (missense Z > 3.09). **PP3/BP4** (AlphaMissense, SpliceAI; calibrated strengths) and **BP7** (synonymous, SpliceAI ≤ 0.1). With HPO terms matching the gene: **PP4**, **PM3** (ClinGen SVI points: in trans, phase unknown or homozygous with a ClinVar P/LP variant) and **PS2/PM6** (trio). Not used: functional data, case counts, segregation, VCEP gene-specific rules, literature. A draft for the analyst, validated against ClinVar in section 7 |
+| Automated ACMG/AMP class | For every candidate and de novo variant, and beside the ClinVar class of every P/LP finding (flagged when the automated class is benign): the evidence codes a VCF supports, combined by the Bayesian point system (Tavtigian et al. 2018, 2020; Supporting 1, Moderate 2, Strong 4, Very strong 8 points; pathogenic ≥ 10, likely pathogenic 6–9, uncertain 0–5, likely benign −1 to −6, benign ≤ −7; BA1 alone is benign). **PVS1** by the ClinGen SVI decision tree as far as SnpEff supports it, on the principal transcript (the longest protein the variant hits; SnpEff lists minor isoforms first) (nonsense/frameshift before the penultimate exon or SnpEff-predicted NMD, canonical splice site outside UTR introns, exon loss: Very strong; NMD-escaping truncation removing > 10 % of the protein: Strong, else Moderate; start loss: Moderate), only where loss of function is a disease mechanism. **PM2_Supporting**, **BA1** (> 5 %, except the ClinGen BA1 exception list), **BS1** (above the rare-variant cut-off; 0.1 % for genes with only dominant disorders), **BS2_Supporting** (≥ 2 gnomAD homozygotes, recessive-only autosomal gene). **PS1**, **PM5** and **PM1_Supporting** (≥ 3 pathogenic and no benign ClinVar missense variants at other residues within 5; PM1 + PP3 ≤ 4 points) from the ClinVar residue table. **PM4** (in-frame indel or stop loss outside a repeat; with the residue table an in-frame indel only where the affected residues do not tolerate change, mean AlphaMissense ≥ 0.4) / **BP3** (in a repeat). **PP2** (missense Z > 3.09). **PP3/BP4** (AlphaMissense, SpliceAI; calibrated strengths) and **BP7** (synonymous, SpliceAI ≤ 0.1). With HPO terms matching the gene: **PP4**, **PM3** (ClinGen SVI points: in trans, phase unknown or homozygous with a ClinVar P/LP variant) and **PS2/PM6** (trio). Not used: functional data, case counts, segregation, VCEP gene-specific rules, literature. A draft for the analyst, validated against ClinVar in section 7 |
 | Gene knowledge | Next to every gene: GenCC diseases, GenCC disputed/refuted/no-known-relationship assertions, ClinGen haploinsufficiency and triplosensitivity, and (HPO) onset, course and inheritance of its diseases |
 | Transcripts and names (with *MANE transcripts*) | Every variant is named and classified on the MANE Select transcript of its gene (MANE Plus Clinical where that is the only MANE transcript hit), with the paired RefSeq `NM_`/`NP_` name (identical sequence, so the same c./p. numbering; flagged if SnpEff's transcript version differs) and the genomic name on the RefSeq chromosome (`NC_…:g.`, indels 3'-shifted on the reference as HGVS requires). A variant that truncates only a non-MANE isoform is flagged and gets no PVS1 |
 | Disease context (with the *Curated gene-disease table*) | For every gene with a finding, each disease that ClinGen, Gene2Phenotype or Orphanet links to it: MONDO/ORPHA id, the curators' validity, inheritance, disease mechanism (loss/gain of function, dominant negative), onset, the patient's HPO terms annotated to that disease, and whether the patient's genotype fits that disease's inheritance (zygosity, sex, a second allele and its phase). Curated inheritance adds to GenCC's; where the curated diseases name only gain-of-function or dominant-negative mechanisms, loss of function gets no PVS1 |
@@ -2122,7 +2123,7 @@ B/LB. Tavtigian's scale expects about 2.1 for Supporting, 4.3 Moderate, 19 Stron
 | Pathogenic, weaker than their strength | PM2_Supporting 1.9; PM4 1.5; PP2 1.4 |
 | Benign | BP4_Supporting 0.05; BP4_Moderate 0.03; BS2_Supporting 0.01; BP7, BS1 and BA1 0 (no P/LP) |
 
-PM4 is weak mainly because of two benign regions that gene-specific rules exclude: the MECP2 C-terminal in-frame
+(Since release 0.56 PM4 of in-frame changes depends on the affected residues; see below.) PM4 was weak mainly because of two benign regions that gene-specific rules exclude: the MECP2 C-terminal in-frame
 deletions and RPGR exon ORF15. PM4 and PP2 cannot make a variant LP without other evidence.
 
 **Tuning: the transcript for PVS1.** At first the classifier used SnpEff's first annotation, which is often a minor
@@ -4384,6 +4385,63 @@ Scripts: `data/build_clinvar_splice.py`, `tests/acmg_clinvar_set.py --motif`, `t
 **End to end** (Galaxy, run 261008: the report 0.49.0 rerun on the 12 exomes, against release 0.54): the note is new on
 one variant in one of the 12 exomes. Without it every finding row is identical, and no line of the plain-language summary
 changed. The reports took 34–49 s.
+
+### In-frame insertions and deletions: PM4 only where the protein does not tolerate change (report 0.50.0, release 0.56)
+
+ROADMAP item 41. The report gave PM4 (Moderate) to every in-frame change outside a repeat, but most benign ones got it too.
+AlphaMissense (CC BY 4.0, not trained on ClinVar classes) says how well each residue tolerates change.
+
+- **Residue table** ([`data/build_am_residues.py`](data/build_am_residues.py)): the mean score of all missense SNVs in each
+  codon of the MANE Select transcripts; 19,227 transcripts, 11.1 million residues (3.9 % without a score), 8.5 MB.
+- **Score of a change** ([`inframe.py`](tools/wes_clinical_report/inframe.py)): the mean over the residues it removes or
+  replaces and two on each side; for an insertion or duplication, the two residues beside the insertion point and two
+  more on each side.
+- **PM4** (Moderate) from a score of 0.4; no PM4 below it. Unchanged: BP3 inside repeats, stop loss, and PM4 where there
+  is no score (another transcript, or a residue AlphaMissense does not cover).
+
+**First proposal, not adopted.** ClinVar ≥ 2-star in-frame changes (≤ 50 bp) through the VCF workflow; tuning: odd chromosomes
+and X, held out: even. It had a second level, PM4_Supporting. The tuning half (AUC 0.942 with two more residues on each
+side, 0.899 without) chose the cuts 0.3 and 0.4. The rule, fixed beforehand, required held-out likelihood ratios of 4.3 for PM4
+and 2.1 for PM4_Supporting.
+
+| Held out: 332 P/LP, 617 B/LB | P/LP with the code | B/LB with the code | Likelihood ratio (95 % CI) | Required | Time | Memory |
+|---|---|---|---|---|---|---|
+| PM4, before | 298 | 501 | 1.11 (1.05–1.17) | 4.3 | 6 s | 0.27 GB |
+| PM4, score ≥ 0.4 | 211 | 64 | 6.13 (4.79–7.83) | 4.3 | 6 s | 0.27 GB |
+| PM4_Supporting, 0.3–0.4 | 35 | 57 | **1.14** (0.77–1.70) | 2.1 | | |
+
+**Second proposal, adopted.** One cut, 0.4, without the Supporting level. It was made after seeing the table above, so it was
+tested on variants not used before: every ClinVar 1-star in-frame change of the even chromosomes. The rule was committed first:
+likelihood ratio at least 4.3, B/LB with PM4 at least halved, at least 60 % of the P/LP keep it, P/LP classified P/LP
+falls by at most 2 points, no more B/LB classified P/LP.
+
+| 1-star set: 759 P/LP, 711 B/LB | Before | **PM4 from 0.4** | Required |
+|---|---|---|---|
+| Likelihood ratio of PM4 (95 % CI) | 1.14 (1.08–1.21) | **4.55** (3.76–5.51) | ≥ 4.3 |
+| B/LB with PM4 | 525 | **99** (−81 %) | ≤ 262 |
+| P/LP with PM4 | 641 | **481** (75 % kept) | ≥ 60 % kept |
+| P/LP classified P/LP | 60 | 60 | at most 2 points lower |
+| B/LB classified P/LP | 0 | 0 | no more |
+| B/LB classified LB/B | 151 (21.2 %) | 210 (29.5 %) | |
+| P/LP classified LB/B | 1 | 1 | |
+| Time, memory | 6 s, 0.27 GB | 6 s, 0.27 GB | |
+
+- **Narrow margin:** the interval of the likelihood ratio (3.76–5.51) includes 4.3. The ≥ 2-star held-out half gave 6.13.
+- **Bias:** ClinVar submitters use PM4 themselves, and 1-star classes are less certain than 2-star ones.
+- **What it changes:** PM4 alone never makes a variant likely pathogenic, so recall is unchanged; benign in-frame changes are
+  now more often called likely benign instead of uncertain.
+- **Lost evidence:** a quarter of the P/LP in-frame changes lie where the score is below 0.4 and no longer get PM4.
+- **Stop loss** keeps PM4, but its likelihood ratio was 1.00 (54 P/LP, 11 B/LB, 1-star) and 0.86 (29 and 5, ≥ 2-star
+  held out): too few benign ones to set a rule.
+- **Shown:** the flags of an in-frame change give the score and whether PM4 was withheld.
+
+Building the table takes 8 s and 1.5 GB. Scripts: `tests/acmg_clinvar_set.py --inframe [--one-star]`,
+`tests/acmg_clinvar_eval.py --am-residues … --pm4-cuts …`, `tests/inframe_eval.py`.
+
+**End to end** (Galaxy, run 261008: the report 0.50.0 rerun on the 12 exomes, against release 0.55): every finding row and
+every line of the plain-language summary except the version is identical, because none of the 12 lists an in-frame change
+outside a splice site. The reports took 35–49 s. The note is not shown for a loss-of-function variant that also deletes
+residues: the first rerun put it on a splice-site deletion, where it was misleading.
 
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 

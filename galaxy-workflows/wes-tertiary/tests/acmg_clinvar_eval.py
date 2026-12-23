@@ -33,6 +33,9 @@ ap.add_argument("--utr-models", help="data/build_utr_models.py table: exon skips
 ap.add_argument("--clinvar-splice", help="data/build_clinvar_splice.py table: PS1 for splicing (item 40; needs --utr-models)")
 ap.add_argument("--tolerance", type=float, help="splice_ps1.TOLERANCE (default: the report's)")
 ap.add_argument("--pvs1-splice", choices=("tree", "always"), help="PVS1_SPLICE_TREE (default: the report's)")
+ap.add_argument("--am-residues", help="data/build_am_residues.py table (item 41); alone, only adds the scores to --tsv")
+ap.add_argument("--pm4-cuts", help="LOWER,UPPER mean score of the affected residues: PM4_CUTS (needs --am-residues)")
+ap.add_argument("--flank", type=int, help="inframe.FLANK (default: the report's)")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
 t0 = time.time()
@@ -80,6 +83,13 @@ if a.clinvar_splice:
     if a.tolerance is not None:
         R.splice_ps1.TOLERANCE = a.tolerance
     print("PS1 for splicing:", dict(R.splice_ps1_evidence(variants, R.splice_ps1.load(a.clinvar_splice), a.utr_models)))
+R.PM4_CUTS = None
+if a.am_residues:
+    R.AM_RESIDUES.update(R.inframe.load(a.am_residues))
+    if a.flank is not None:
+        R.inframe.FLANK = a.flank
+    if a.pm4_cuts:
+        R.PM4_CUTS = tuple(map(float, a.pm4_cuts.split(",")))
 inframe = [v for v in variants if any(e in (v.anns[0][1] if v.anns else "") for e in R.INFRAME_EFFECTS)]
 ctx = R.reference_contexts(f"{a.ref}/GRCh38.ensembl115.primary_assembly.fa", prefix, inframe)
 for v in inframe:
@@ -132,8 +142,10 @@ for v in variants:
     rows.append((side, cls_true, stars, auto, pts, ev, kind(v, g), fbin(v), bool(moi), canon, pv,
                  (getattr(v, "skip", None) or ("no model",))[0], g in R.VCEP))
     if out:
-        out.write("\t".join(map(str, (v.chrom, v.pos, v.ref, v.alt, g, cls_true, stars, auto, pts, ",".join(ev),
-                                      kind(v, g), fbin(v)))) + "\n")
+        cols = [v.chrom, v.pos, v.ref, v.alt, g, cls_true, stars, auto, pts, ",".join(ev), kind(v, g), fbin(v)]
+        if a.am_residues:
+            cols += [ma[1], ma[10]] + [R.inframe.score(R.AM_RESIDUES, ma[6], ma[10], f) for f in (0, 2)]
+        out.write("\t".join(map(str, cols)) + "\n")
 secs = time.time() - t0
 mem = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
 AUTO = ["P", "LP", "VUS", "LB", "B"]
