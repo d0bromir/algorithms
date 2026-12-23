@@ -216,6 +216,19 @@ def test_acmg_criteria():
     assert rep.pvs1_code(nmd, "G") == "PVS1"
     assert rep.pvs1_code(_var("stop_gained", aa="100/400"), "G") == "PVS1_Strong", "escapes NMD, removes 75 %"
     assert rep.pvs1_code(_var("frameshift_variant", aa="390/400"), "G") == "PVS1_Moderate", "removes < 10 %"
+    sp = _var("splice_donor_variant")
+    sp.effect, sp.skip = "splice_donor_variant", ("inframe", 0.05)
+    assert rep.pvs1_code(sp, "G") == "PVS1", "exon skip shown, not scored (ROADMAP item 39)"
+    assert "5 % of the protein lost" in rep.skip_text(sp) and "not scored" in rep.skip_text(sp)
+    rep.PVS1_SPLICE_TREE = True
+    try:
+        assert rep.pvs1_code(sp, "G") == "PVS1_Moderate"
+        sp.skip = ("inframe", 0.2)
+        assert rep.pvs1_code(sp, "G") == "PVS1_Strong"
+        sp.skip = ("nmd", 0.8)
+        assert rep.pvs1_code(sp, "G") == "PVS1"
+    finally:
+        rep.PVS1_SPLICE_TREE = False
     assert rep.pvs1_code(_var("start_lost"), "G") == "PVS1_Moderate"
     assert rep.pvs1_code(_var("splice_donor_variant&intron_variant"), "G") == "PVS1"
     ev = lambda v, moi={"AR"}: rep.acmg_evidence(v, "G", moi, {}, False, 0.01, {})

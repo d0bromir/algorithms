@@ -313,3 +313,53 @@ def _hgvs_p(old_p, k, dl, ins):
     one = f"{_aa(dl[0])}{k + 1}"
     rng = one if len(dl) == 1 else f"{one}_{_aa(dl[-1])}{k + len(dl)}"
     return f"p.{rng}delins{_aa(ins)}"
+
+
+def exon_skip(c, pos):
+    """What skipping the exon next to a canonical splice site (intron +-1,2) does on the transcript c (Coding):
+    (kind, share of the protein lost) or None when pos is not at a canonical site. kind: 'nmd' (a premature stop more
+    than 50 nt before the last exon junction of the skipped transcript), 'frameshift' or 'inframe' (no NMD predicted),
+    'start' (the skipped exon holds the start codon) or 'noncoding' (it has no coding bases). For the ClinGen SVI
+    PVS1 decision tree (Abou Tayoun et al. 2018); cryptic splice sites are not modelled."""
+    tx = c.tx
+    sp = _splice(tx, pos)
+    if not sp or not ({"splice_donor_variant", "splice_acceptor_variant"} & sp) or c.cds_s is None:
+        return None
+    ex, plus = tx.exons, tx.strand == "+"
+    skip = None
+    for i in range(len(ex) - 1):
+        three = ex[i][1] if plus else ex[i][0]
+        nxt = ex[i + 1][0] if plus else ex[i + 1][1]
+        lo, hi = (three, nxt) if plus else (nxt, three)
+        if lo < pos < hi:
+            skip = i if abs(pos - three) <= 2 else i + 1
+            break
+    if skip is None:
+        return None
+    lens = [b - a + 1 for a, b in ex]
+    es = sum(lens[:skip])
+    ee = es + lens[skip]
+    if ee <= c.cds_s or es >= c.cds_e:
+        return "noncoding", 0.0
+    if es <= c.cds_s < ee:
+        return "start", None
+    coding = min(ee, c.cds_e) - max(es, c.cds_s)
+    new = c.seq[:es] + c.seq[ee:]
+    old_p, new_p = _protein(c.seq, c.cds_s), _protein(new, c.cds_s)
+    n_old = max(1, len(old_p) - 1)
+    k = 0
+    while k < min(len(old_p), len(new_p)) and old_p[k] == new_p[k]:
+        k += 1
+    rest = lens[:skip] + lens[skip + 1:]
+    last_junction = sum(rest[:-1])  # first base of the last exon in the skipped transcript
+    frameshift = coding % 3 != 0
+    premature = new_p.endswith("*") and (frameshift or len(new_p) - 1 < n_old - coding // 3)
+    stop_t = c.cds_s + 3 * (len(new_p) - 1) if new_p.endswith("*") else None
+    if premature and len(rest) > 1 and stop_t is not None and stop_t < last_junction - 50:
+        return "nmd", 1 - k / n_old
+    if frameshift or premature:
+        return "frameshift" if frameshift else "inframe", 1 - k / n_old
+    b = 0
+    while b < min(len(old_p), len(new_p)) - k and old_p[-1 - b] == new_p[-1 - b]:
+        b += 1
+    return "inframe", max(0.0, 1 - (k + max(0, b - 1)) / n_old)

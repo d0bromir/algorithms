@@ -49,7 +49,7 @@ import codon  # noqa: E402  (variants read together: same codon, frame-restoring
 import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
 
-VERSION = "0.47.0"
+VERSION = "0.48.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -240,7 +240,7 @@ class Variant:
                  "zyg", "gene", "effect", "impact", "hgvs_c", "hgvs_p", "feature", "af", "clnsig", "revstat",
                  "clndn", "stars", "rs", "ab", "flags",
                  "an", "nhomalt", "grpmax", "grpmax_af", "faf", "faf_grp", "gfilter", "gdisc", "artefact",
-                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr")
+                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr", "skip")
 
     def __init__(self):
         self.repeat = None  # repeat context of an in-frame change (repeat_flag), set when the reference is given
@@ -249,6 +249,7 @@ class Variant:
         self.cadd = None
         self.cov, self.pext = None, {}
         self.joint = ""  # what the variant means together with a neighbour on the same chromosome copy (read_together)
+        self.skip = None  # (kind, share of the protein lost): exon skip of a canonical splice site (splice_skips)
         self.utr = None  # (transcript, utr.annotate result) for a 5'UTR variant of a MANE transcript (upstream_atgs)
         self.joint_rank = 0  # the missense evidence rank it had alone, before the combined change replaced it
 
@@ -1894,6 +1895,60 @@ def read_together(variants, fasta, prefix, bam, bprefix):
     return rows, counts
 
 
+def skip_text(v):
+    """The predicted exon skip of a canonical splice-site variant in words, or None. Shown, not scored."""
+    if not v.skip or not any(e in (v.effect or "") for e in ("splice_acceptor", "splice_donor")):
+        return None
+    kind, lost = v.skip
+    what = {"nmd": "reading frame lost, NMD predicted",
+            "frameshift": f"reading frame lost near the end, NMD not predicted, {100 * (lost or 0):.0f} % of the protein changed or lost",
+            "inframe": f"reading frame kept or NMD not predicted, {100 * (lost or 0):.0f} % of the protein lost",
+            "start": "the exon with the start codon"}.get(kind)
+    return f"if the exon next to the site is skipped: {what} (prediction, not scored)" if what else None
+
+
+def splice_skips(variants, models_path, fasta, prefix):
+    """Sets v.skip = (kind, share of the protein lost) for canonical splice-site variants of MANE Select transcripts
+    (effect.exon_skip; ROADMAP item 39). Returns counts per kind."""
+    counts = collections.Counter()
+    if not models_path or not fasta:
+        return counts
+    models = utr.load_models(models_path)
+    by_gene = {tx.gene: tx for tx in models.values()}
+    todo = []
+    for v in variants:
+        if len(v.ref) != 1 or len(v.alt) != 1:
+            continue
+        for a in v.anns:
+            if a[0] == v.alt and ("splice_acceptor" in a[1] or "splice_donor" in a[1]):
+                tx = models.get(a[6].split(".")[0]) or by_gene.get(a[3])
+                if tx is not None:
+                    todo.append((v, tx))
+                break
+    regions = sorted({(tx.chrom, a, b) for _v, tx in todo for a, b in tx.exons})
+    seqs = {}
+    for i in range(0, len(regions), 300):
+        cur = None
+        for line in run_samtools(["faidx", fasta] + [f"{prefix}{c}:{a}-{b}" for c, a, b in regions[i:i + 300]]).splitlines():
+            if line.startswith(">"):
+                cur = line[1:].split()[0][len(prefix):]
+                seqs[cur] = []
+            else:
+                seqs[cur].append(line.strip().upper())
+    seqs = {k: "".join(x) for k, x in seqs.items()}
+    coding = {}
+    for v, tx in todo:
+        try:
+            c = coding.get(tx.id) or coding.setdefault(tx.id, effect.Coding(tx, lambda ch, a, b: seqs.get(f"{ch}:{a}-{b}", "")))
+            sk = effect.exon_skip(c, v.pos)
+        except (IndexError, KeyError, TypeError):
+            continue
+        if sk:
+            v.skip = sk
+            counts[sk[0]] += 1
+    return counts
+
+
 UTR_LR = "likelihood ratio 9.9 in ClinVar tuning, 11.1 held out (README 7)"
 
 
@@ -2197,13 +2252,27 @@ def protein_fraction_lost(a):
     return 1 - int(m.group(1)) / int(m.group(2))
 
 
+# Canonical splice sites by the predicted exon skip. False: always Very strong, and the skip is shown, not scored: on
+# held-out ClinVar the tree cut P/LP recall from 98.9 % to 56.7 % (ROADMAP item 39, README 7)
+PVS1_SPLICE_TREE = False
+
+
 def pvs1_code(v, gene):
     """PVS1 strength after the ClinGen SVI decision tree (Abou Tayoun et al., Hum Mutat 2018), the parts that a VCF
-    supports: nonsense/frameshift predicted to undergo NMD, canonical splice-site, exon or transcript loss: Very strong;
+    supports: nonsense/frameshift predicted to undergo NMD, exon or transcript loss: Very strong;
     nonsense/frameshift escaping NMD (last exon, end of the penultimate exon) that removes > 10 % of the protein:
-    Strong, otherwise Moderate; start loss: Moderate (another in-frame start codon may be used)."""
+    Strong, otherwise Moderate; start loss: Moderate (another in-frame start codon may be used). A canonical splice
+    site (+-1,2): Very strong. With PVS1_SPLICE_TREE (tested, not adopted) by the skip of its exon on the MANE Select
+    transcript (v.skip, set by splice_skips): NMD predicted: Very strong; the frame kept or NMD escaped: Strong if
+    > 10 % of the protein is lost, otherwise Moderate."""
     a = main_ann(v, gene) or v.anns[0]
     eff = a[1]
+    skip = getattr(v, "skip", None)
+    if PVS1_SPLICE_TREE and skip and ("splice_acceptor" in eff or "splice_donor" in eff) \
+            and not any(e in eff for e in ("stop_gained", "frameshift", "start_lost")):
+        kind, lost = skip
+        if kind in ("frameshift", "inframe"):
+            return "PVS1_Strong" if lost > 0.10 else "PVS1_Moderate"
     if "start_lost" in eff and not any(e in eff for e in ("stop_gained", "frameshift", "splice_")):
         return "PVS1_Moderate"
     if ("stop_gained" in eff or "frameshift" in eff) and "splice_" not in eff and not nmd_predicted(v, gene) \
@@ -5635,6 +5704,7 @@ def build(args):
         apply_main_annotation(v)
     joint_rows, joint_counts = read_together(variants, args.reference, prefix, args.bam, bprefix)
     utr_counts = upstream_atgs(variants, args.utr_models, args.reference, prefix)
+    splice_skips(variants, args.utr_models, args.reference, prefix)
     vr, vcep_src = load_vcep_rules(args.vcep_rules)
     VCEP.clear()
     VCEP.update(vr)
@@ -5706,7 +5776,8 @@ def build(args):
     n_artefact = n_noisy = 0
     for v in variants:
         v.flags = (variant_flags(v) + ([v.joint] if v.joint else [])
-                   + ([f"upstream start: {utr.describe(v.utr[1])} ({UTR_LR})"] if utr_candidate(v) else []))
+                   + ([f"upstream start: {utr.describe(v.utr[1])} ({UTR_LR})"] if utr_candidate(v) else [])
+                   + [t for t in (skip_text(v),) if t])
         if MANE:
             o = other_transcript_lof(v)
             if o:
@@ -7147,7 +7218,8 @@ def build(args):
         "transcript (longest protein among those hit; NMD when the stop is before the penultimate exon or SnpEff "
         "predicts it): nonsense/frameshift with NMD, canonical splice sites outside UTR introns and exon loss Very "
         "strong; NMD-escaping truncation Strong if it removes &gt; 10 % of the protein, else Moderate; start loss "
-        "Moderate); PM2_Supporting (gnomAD &lt; 0.01 % for "
+        "Moderate; for a canonical splice site the effect of skipping the neighbouring exon of the MANE Select transcript "
+        "is predicted and shown, not scored; cryptic splice sites are not modelled); PM2_Supporting (gnomAD &lt; 0.01 % for "
         "dominant-only genes, &lt; 0.1 % otherwise); BA1 &gt; 5 % (ClinGen exception list excepted), BS1 above the "
         "rare-variant cut-off (0.1 % for dominant-only genes); BS2_Supporting for &ge; 2 gnomAD homozygotes in a "
         "recessive-only autosomal gene; PS1, PM5 and PM1_Supporting (&ge; 3 pathogenic and no benign ClinVar missense "

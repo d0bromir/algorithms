@@ -100,3 +100,22 @@ def test_shift3():
     # without a window, or for a deletion-insertion, nothing moves
     assert effect.shift3("+", 102, "G", "", None) == (102, "G", "")
     assert effect.shift3("+", 102, "G", "T", w) == (102, "G", "T")
+
+
+def test_exon_skip():
+    # four exons: E1 101-110 (5'UTR GGCC, ATG AAA), E2 201-209 (CCC GGG TTT, in frame), E3 301-310 (10 bases),
+    # E4 401-437 (CA + GCA x4 + TAA + C x20); protein M K P G F K P G S A A A A * (13 residues)
+    g = {}
+    for start, seq in ((101, "GGCCATGAAA"), (201, "CCCGGGTTT"), (301, "AAACCCGGGT"),
+                       (401, "CA" + "GCA" * 4 + "TAA" + "C" * 20)):
+        for i, b in enumerate(seq):
+            g[start + i] = b
+    tx = utr.Tx("ENST2", "GENE2", "1", "+", [(101, 110), (201, 209), (301, 310), (401, 437)], 105, 417)
+    c = effect.Coding(tx, lambda _c, a, b: "".join(g[i] for i in range(a, b + 1)))
+    kind, lost = effect.exon_skip(c, 210)          # donor of E2: 3 residues of 13 skipped in frame
+    assert kind == "inframe" and abs(lost - 3 / 13) < 1e-9
+    kind, lost = effect.exon_skip(c, 300)          # acceptor of E3: 10 bases, frame lost from residue 6
+    assert kind == "frameshift" and abs(lost - (1 - 5 / 13)) < 1e-9
+    assert effect.exon_skip(c, 111) == ("start", None)   # E1 holds the start codon
+    assert effect.exon_skip(c, 205) is None              # exonic, not a canonical site
+    assert effect.exon_skip(c, 214) is None              # intron +5: splice region only

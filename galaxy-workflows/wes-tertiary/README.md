@@ -218,7 +218,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **Protein features (UniProt TSV)** (optional) | Built with [`data/build_uniprot_features.py`](data/build_uniprot_features.py) from the reviewed human UniProt entries (REST API; 15 MB in, 2.2 MB out, CC BY 4.0) | The domain, region, motif or site at each variant's residue, on the MANE transcripts that encode UniProt's canonical isoform (12,926 of 19,438). Shown for review (PM1 needs a gene-specific definition), not scored. |
 | **gnomAD exome coverage (runs)** (optional) | Built with [`data/build_gnomad_sites.py`](data/build_gnomad_sites.py) `coverage` from the gnomAD v4.0 exome coverage summary (4 GB streamed, 75 MB out, CC0; `install.sh data` with `--regions`) | An allele absent from gnomAD gets PM2 only where ≥ 50 % of gnomAD exomes reached 20× (`COVERAGE_MIN_OVER20`); the depth is shown next to absent alleles. |
 | **Exon expression, pext (runs)** (optional) | Built with `data/build_gnomad_sites.py pext` from gnomAD's GTEx v10 base-level pext (198 MB streamed, 33 MB out, CC0) | The share of the gene's expression that includes the base (mean over tissues and the highest tissue) next to loss-of-function variants. Not scored (`PEXT_LOW = None`; see section 7). |
-| **MANE transcript exons (TSV)** (optional) | Built with `data/build_utr_models.py` from Ensembl 115's GFF3 (84 MB) and MANE v1.5 (1.8 MB out) | 5′UTR variants that create or remove an upstream ATG reading into the protein's start are marked (section 4cc) |
+| **MANE transcript exons (TSV)** (optional) | Built with `data/build_utr_models.py` from Ensembl 115's GFF3 (84 MB) and MANE v1.5 (1.8 MB out) | 5′UTR variants that create or remove an upstream ATG reading into the protein's start are marked (section 4cc); the predicted exon skip of canonical splice-site variants (shown, not scored) |
 | **Mitochondrial frequencies (gnomAD chrM VCF)** (FASTQ workflow, optional) | `gnomad.genomes.v3.1.sites.chrM.vcf.bgz` (5 MB, CC0) with `chrM` renamed to the reference's name (`install.sh data` does it) | mtDNA frequencies, haplogroup-defining flags and tRNA predictions for `wes_mito`. |
 | **HLA alleles (IPD-IMGT/HLA hla.dat)** (FASTQ workflow, optional) | [`hla.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/imgt/hla/) of the current IPD-IMGT/HLA release (350 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | HLA typing of the reads with T1K (`wes_hla`, section 4c). Without it the HLA genes are not typed. |
 | **KIR alleles (IPD-KIR kir.dat)** (FASTQ workflow, optional) | [`kir.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/kir/) of the current IPD-KIR release (37 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | KIR gene content of the reads with T1K (`wes_kir`, section 4e). Without it the KIR genes are not typed. |
@@ -4276,6 +4276,50 @@ normals from HG001, NA12891, NA12892).
   (the lab panel holds SNV sites only), would be the next things to test.
 
 **End to end** (Galaxy, run 261008: `wes_mosaic` 0.4.0 with its default, indels off, rerun on each exome, then the report 0.47.0, against release 0.52): the mosaic calls of all 12 exomes are byte-identical, no finding row and no line of the plain-language summary changed. The mosaic jobs took 60-1,274 s (several shared the host), the reports 34-50 s.
+
+### PVS1 strength at canonical splice sites (tested, not adopted; report 0.48.0, release 0.54)
+
+ROADMAP item 39. The report gives every variant at the ±1,2 positions of an intron PVS1 Very strong. The ClinGen SVI
+decision tree (Abou Tayoun et al. 2018) asks what skipping the neighbouring exon does. Reading frame lost and NMD
+predicted: Very strong. Frame kept, or NMD escaped: Strong if more than 10 % of the protein is lost, otherwise Moderate.
+[`effect.py`](tools/wes_clinical_report/effect.py) (`exon_skip`) predicts the skip on the MANE Select transcript.
+
+**Test set.** Every ClinVar SNV with ≥ 2 stars whose consequence is splice donor or acceptor on 1–22 and X: 13,152 P/LP
+and 150 B/LB, as one pseudo-sample through the VCF workflow in Galaxy. 13,297 remained after its filters. Tuning: odd
+chromosomes and X; held out: even. Nothing was tuned.
+
+**Rule, fixed beforehand:** on the held-out half, the share of B/LB classified P/LP falls by at least a quarter, and
+the share of P/LP classified P/LP falls by at most 2 percentage points.
+
+| Half | PVS1 at ±1,2 | P/LP → P/LP (95 % CI) | B/LB → P/LP (95 % CI) | Time | Memory |
+|---|---|---|---|---|---|
+| Tuning | always Very strong | 7,855 of 8,007, 98.1 % (97.8–98.4) | 7 of 85, 8.2 % (4.0–16.0) | 22 s | 0.46 GB |
+| Tuning | decision tree | 4,452 of 8,007, 55.6 % (54.5–56.7) | 3 of 85, 3.5 % (1.2–9.9) | 22 s | 0.46 GB |
+| **Held out** | always Very strong | **5,074 of 5,145, 98.6 %** (98.3–98.9) | **3 of 60, 5.0 %** (1.7–13.7) | 21 s | 0.46 GB |
+| **Held out** | decision tree | **2,912 of 5,145, 56.6 %** (55.2–57.9) | **1 of 60, 1.7 %** (0.3–8.9) | 21 s | 0.46 GB |
+
+- **Not adopted.** The benign half of the rule was met (three variants became one, too few to be sure of), but the
+  pathogenic half failed: recall fell by 42 points against the 2 allowed.
+- **Why:** in this set PVS1 is usually the only strong evidence. With PM2_Supporting it gives 9 points (likely
+  pathogenic); PVS1_Strong with PM2_Supporting gives 5 and PVS1_Moderate 3, both uncertain. About a third of the
+  held-out variants are predicted to keep the frame. Such variants need patient, segregation or RNA evidence to reach
+  likely pathogenic under the tree, which a single exome does not have.
+- **Bias of the test:** ClinVar submitters apply PVS1 themselves, so the P/LP labels partly repeat the rule in use and
+  favour "always Very strong". The set cannot show that Very strong is right for a frame-keeping skip.
+- **Expert-panel genes** (canonical sites, held out): P/LP recall 99.1 % → 49.7 %; other genes 98.9 % → 58.1 %. In some
+  (such as *PAH* and *MYBPC3*) no PVS1 was left at all after the panel's rules were applied to the lower strength.
+- **Check of the prediction:** in 12,381 of 12,520 variants it agrees with the skipped exon's length being a multiple of
+  three or not. The others can differ because the exon is partly coding or the skip creates a stop codon.
+- **What stays, shown and not scored** (added after the results, so not part of the test): each canonical splice SNV
+  carries a note such as "if the exon next to the site is skipped: reading frame kept or NMD not predicted, 4 % of the
+  protein lost". A reviewer can then lower PVS1 by hand. Cryptic splice sites and critical protein regions are not
+  modelled.
+
+Scripts: `tests/acmg_clinvar_set.py --splice`, `tests/acmg_clinvar_eval.py --utr-models … --pvs1-splice tree|always`.
+
+**End to end** (Galaxy, run 261008: the report 0.48.0 rerun on the 12 exomes, against release 0.53): 
+the exon-skip note is new on 15 variants in 8 of the 12 exomes. Without that note every finding row is identical, and no
+line of the plain-language summary changed. The reports took 34–52 s.
 
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
