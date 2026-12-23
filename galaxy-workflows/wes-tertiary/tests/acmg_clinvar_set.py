@@ -6,11 +6,20 @@ variants each, as one heterozygous pseudo-sample VCF (clinvar_set.vcf) plus the 
 
 --splice (ROADMAP item 39): every >= 2-star P/LP and B/LB canonical splice-site SNV instead (ClinVar MC
 splice_donor_variant or splice_acceptor_variant), no sampling.
+--motif utr_models.tsv.gz (item 40): >= 2-star SNVs in the splice motifs of MANE Select transcripts outside +-1,2 instead,
+exonic ones only when synonymous: every P/LP and 10,000 B/LB at random.
 
 Run clinvar_set.vcf through the VCF workflow, then tests/acmg_clinvar_eval.py on its annotated VCF."""
 import gzip, random, sys, collections
 cv, fai, out = sys.argv[1:4]
 SPLICE = "--splice" in sys.argv[4:]
+MOTIF = None
+if "--motif" in sys.argv[4:]:
+    import os
+    HERE = os.path.dirname(os.path.abspath(__file__))
+    sys.path[:0] = [os.path.join(HERE, "..", "data"), os.path.join(HERE, "..", "tools", "wes_clinical_report")]
+    import build_clinvar_splice, splice_ps1, utr
+    MOTIF = splice_ps1.motifs(utr.load_models(sys.argv[sys.argv.index("--motif") + 1]).values())
 TWO = {"criteria_provided,_multiple_submitters,_no_conflicts": 2, "reviewed_by_expert_panel": 3, "practice_guideline": 4}
 CLS = {"Pathogenic": "P", "Likely_pathogenic": "LP", "Pathogenic/Likely_pathogenic": "P",
        "Benign": "B", "Likely_benign": "LB", "Benign/Likely_benign": "B"}
@@ -29,11 +38,20 @@ for line in gzip.open(cv, "rt"):
     if SPLICE and not (len(t[3]) == 1 and len(t[4]) == 1 and
                        ("splice_donor_variant" in info.get("MC", "") or "splice_acceptor_variant" in info.get("MC", ""))):
         continue
+    if MOTIF is not None:
+        here = MOTIF.get((t[0], int(t[1])))
+        if not here or len(t[3]) != 1 or len(t[4]) != 1 or any(can for _m, can, _e in here) or \
+                (any(e for _m, _c, e in here) and not build_clinvar_splice.exonic_ok(info.get("MC", ""))):
+            continue
     side = "P" if sig in ("P", "LP") else "B"
     pool[(side, st >= 3)].append((t[0], int(t[1]), t[2], t[3], t[4], sig, st, info["GENEINFO"].split(":")[0]))
 random.seed(1)
 keep = []
-for side in ("PB" if not SPLICE else ""):
+if MOTIF is not None:
+    every = {s: sorted(x for k in pool if k[0] == s for x in pool[k]) for s in "PB"}
+    keep = every["P"] + random.sample(every["B"], min(10000, len(every["B"])))
+    print("splice-motif SNVs:", {s: len(x) for s, x in every.items()})
+for side in ("PB" if not SPLICE and MOTIF is None else ""):
     ex = pool[(side, True)]
     keep += random.sample(ex, min(5000, len(ex)))
     rest = pool[(side, False)]

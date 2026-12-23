@@ -48,6 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import codon  # noqa: E402  (variants read together: same codon, frame-restoring indels)
 import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
+import splice_ps1  # noqa: E402  (PS1 for splicing)
 
 VERSION = "0.48.0"
 
@@ -240,7 +241,7 @@ class Variant:
                  "zyg", "gene", "effect", "impact", "hgvs_c", "hgvs_p", "feature", "af", "clnsig", "revstat",
                  "clndn", "stars", "rs", "ab", "flags",
                  "an", "nhomalt", "grpmax", "grpmax_af", "faf", "faf_grp", "gfilter", "gdisc", "artefact",
-                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr", "skip")
+                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr", "skip", "ps1_splice")
 
     def __init__(self):
         self.repeat = None  # repeat context of an in-frame change (repeat_flag), set when the reference is given
@@ -249,6 +250,7 @@ class Variant:
         self.cadd = None
         self.cov, self.pext = None, {}
         self.joint = ""  # what the variant means together with a neighbour on the same chromosome copy (read_together)
+        self.ps1_splice = None  # (code, comparison row, motif gene): PS1 for splicing (splice_ps1.py)
         self.skip = None  # (kind, share of the protein lost): exon skip of a canonical splice site (splice_skips)
         self.utr = None  # (transcript, utr.annotate result) for a 5'UTR variant of a MANE transcript (upstream_atgs)
         self.joint_rank = 0  # the missense evidence rank it had alone, before the combined change replaced it
@@ -1907,6 +1909,32 @@ def skip_text(v):
     return f"if the exon next to the site is skipped: {what} (prediction, not scored)" if what else None
 
 
+def splice_ps1_evidence(variants, table, models_path):
+    """Sets v.ps1_splice for SNVs in a splice motif outside +-1,2 with a ClinVar P/LP comparison variant of the same
+    predicted event (splice_ps1.py; ROADMAP item 40). Exonic variants only when synonymous. Returns counts per code."""
+    counts = collections.Counter()
+    if not table or not models_path:
+        return counts
+    mot = splice_ps1.motifs(utr.load_models(models_path).values())
+    for v in variants:
+        here = mot.get((v.chrom, v.pos)) if len(v.ref) == 1 == len(v.alt) else None
+        if not here or (v.sai or 0) < splice_ps1.MIN_DELTA:
+            continue
+        for gene in {m[0].split(":")[0] for m in here}:
+            mine = [m for m in here if m[0].split(":")[0] == gene]
+            a = ann_for_gene(v, gene)
+            eff = a[1] if a else ""
+            if any(m[2] for m in mine) and ("synonymous_variant" not in eff or "missense" in eff):
+                continue
+            code, row = splice_ps1.ps1(v.chrom, v.pos, v.ref, v.alt,
+                                       splice_ps1.event(v.info.get("SpliceAI"), v.alt, v.pos), mine, table)
+            if code and (not v.ps1_splice or splice_ps1.RANK[code] > splice_ps1.RANK[v.ps1_splice[0]]):
+                v.ps1_splice = (code, row, gene)
+        if v.ps1_splice:
+            counts[v.ps1_splice[0]] += 1
+    return counts
+
+
 def splice_skips(variants, models_path, fasta, prefix):
     """Sets v.skip = (kind, share of the protein lost) for canonical splice-site variants of MANE Select transcripts
     (effect.exon_skip; ROADMAP item 39). Returns counts per kind."""
@@ -2325,6 +2353,9 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
         if "synonymous_variant" in a[1] and pc == ["BP4_Supporting"]:
             pc = ["BP7"]  # synonymous, no predicted splice effect (Walker et al. 2023: BP7 instead of BP4)
         codes += pc
+        if v.ps1_splice and v.ps1_splice[2] == gene and any(c.startswith("PP3") for c in pc) \
+                and not any(c.startswith("PS1") for c in codes):
+            codes.append(v.ps1_splice[0])
     if hpo_hit:
         codes.append("PP4")
     mc = mave_code(v) if MAVE else None
