@@ -219,6 +219,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **gnomAD exome coverage (runs)** (optional) | Built with [`data/build_gnomad_sites.py`](data/build_gnomad_sites.py) `coverage` from the gnomAD v4.0 exome coverage summary (4 GB streamed, 75 MB out, CC0; `install.sh data` with `--regions`) | An allele absent from gnomAD gets PM2 only where ≥ 50 % of gnomAD exomes reached 20× (`COVERAGE_MIN_OVER20`); the depth is shown next to absent alleles. |
 | **Exon expression, pext (runs)** (optional) | Built with `data/build_gnomad_sites.py pext` from gnomAD's GTEx v10 base-level pext (198 MB streamed, 33 MB out, CC0) | The share of the gene's expression that includes the base (mean over tissues and the highest tissue) next to loss-of-function variants. Not scored (`PEXT_LOW = None`; see section 7). |
 | **MANE transcript exons (TSV)** (optional) | Built with `data/build_utr_models.py` from Ensembl 115's GFF3 (84 MB) and MANE v1.5 (1.8 MB out) | 5′UTR variants that create or remove an upstream ATG reading into the protein's start are marked (section 4cc); the predicted exon skip of canonical splice-site variants (shown, not scored) |
+| **ClinVar splice-site variants (TSV)** (optional) | Built with `data/build_clinvar_splice.py` from ClinVar and SpliceAI (43,476 rows, 0.7 MB; `install.sh data` runs it, over an hour on 128 cores the first time, afterwards only new ClinVar variants are scored) | A variant near a splice site with the same predicted effect as a known pathogenic one at that site gets a note (shown, not scored; needs the MANE transcript exons) |
 | **Mitochondrial frequencies (gnomAD chrM VCF)** (FASTQ workflow, optional) | `gnomad.genomes.v3.1.sites.chrM.vcf.bgz` (5 MB, CC0) with `chrM` renamed to the reference's name (`install.sh data` does it) | mtDNA frequencies, haplogroup-defining flags and tRNA predictions for `wes_mito`. |
 | **HLA alleles (IPD-IMGT/HLA hla.dat)** (FASTQ workflow, optional) | [`hla.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/imgt/hla/) of the current IPD-IMGT/HLA release (350 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | HLA typing of the reads with T1K (`wes_hla`, section 4c). Without it the HLA genes are not typed. |
 | **KIR alleles (IPD-KIR kir.dat)** (FASTQ workflow, optional) | [`kir.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/kir/) of the current IPD-KIR release (37 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | KIR gene content of the reads with T1K (`wes_kir`, section 4e). Without it the KIR genes are not typed. |
@@ -4320,6 +4321,69 @@ Scripts: `tests/acmg_clinvar_set.py --splice`, `tests/acmg_clinvar_eval.py --utr
 **End to end** (Galaxy, run 261008: the report 0.48.0 rerun on the 12 exomes, against release 0.53): 
 the exon-skip note is new on 15 variants in 8 of the 12 exomes. Without that note every finding row is identical, and no
 line of the plain-language summary changed. The reports took 34–52 s.
+
+### Known pathogenic variants at the same splice site (PS1 for splicing; tested, not adopted; report 0.49.0, release 0.55)
+
+ROADMAP item 40. A variant near a splice site but outside ±1,2 can get only PP3_Supporting from SpliceAI. ClinGen
+(Walker et al., AJHG 2023) adds PS1 when ClinVar has a pathogenic variant with the same predicted event at that site.
+The strengths were read from the table as reproduced by the PALB2 expert panel (PMC12520758):
+
+| Known variant | Pathogenic | Likely pathogenic |
+|---|---|---|
+| at the same base | PS1 | PS1_Moderate |
+| elsewhere in the same motif, ±1,2 included | PS1_Moderate | PS1_Supporting |
+
+- **Motifs:** donor: last 3 exon and 6 intron bases; acceptor: 20 intron bases and the first exon base (MANE Select).
+- **Same event:** the largest SpliceAI delta has the same type and position, and is not lower than the known variant's by
+  more than a tolerance ([`splice_ps1.py`](tools/wes_clinical_report/splice_ps1.py)).
+- **Known variants:** ClinVar P/LP SNVs with ≥ 1 star, never the variant itself. "Pathogenic/Likely pathogenic" counts
+  as likely pathogenic; the ROADMAP rule did not say so, and it was decided before any result. 44,121 variants were
+  scored with SpliceAI; 699 got no score and are left out.
+
+**Test set.** ClinVar ≥ 2-star SNVs in the motifs outside ±1,2 on 1–22 and X: all 1,427 P/LP and 10,000 random B/LB
+through the VCF workflow in Galaxy; 11,419 remained after its filters. Tuning: odd chromosomes and X; held out: even.
+The tuning half chose the tolerance 0.2 from 0, 0.05, 0.1 and 0.2 (P/LP recall 3.8, 4.7, 5.3 and 5.8 %; no B/LB affected).
+
+**Rule, fixed beforehand,** on the held-out half: P/LP classified P/LP rises by at least 5 percentage points, B/LB
+classified P/LP rises by at most 0.5 points, and each strength given to ≥ 20 P/LP variants has a likelihood ratio at or
+above its ACMG level.
+
+| Half | PS1 for splicing | P/LP → P/LP (95 % CI) | B/LB → P/LP (95 % CI) | Time | Memory |
+|---|---|---|---|---|---|
+| Tuning | off | 2 of 993, 0.2 % (0.1–0.7) | 0 of 5,820 (0–0.1) | 7 s | 0.42 GB |
+| Tuning | on | 58 of 993, 5.8 % (4.5–7.5) | 0 of 5,820 (0–0.1) | 8 s | 0.42 GB |
+| **Held out** | off | **0 of 434** (0–0.9) | **0 of 4,172** (0–0.1) | 6 s | 0.42 GB |
+| **Held out** | on | **19 of 434, 4.4 %** (2.8–6.7) | **0 of 4,172** (0–0.1) | 7 s | 0.42 GB |
+
+| Held out | P/LP with the code | B/LB with the code | Likelihood ratio (95 % CI) | ACMG level |
+|---|---|---|---|---|
+| PS1 | 19 | 0 | 374 (23–6,186) | 18.7 |
+| PS1_Moderate | 73 | 0 | 1,410 (88–22,720) | 4.3 |
+| PS1_Supporting | 58 | 0 | 1,122 (69–18,127) | 2.1 |
+
+(0.5 added to each count, because no B/LB variant got a code.)
+
+- **Not adopted:** recall rose by 4.4 points against the 5 required. The other two conditions were met. The interval
+  includes 5, so the miss is narrow, but the bar was set beforehand and is kept.
+- **Why recall rises so little:** 150 of 434 held-out P/LP variants got a code, but only PS1 at full strength (4 points)
+  reaches likely pathogenic with PP3_Supporting and PM2_Supporting. PS1_Moderate gives 4 points in total and
+  PS1_Supporting 3; likely pathogenic needs 6.
+- **Bias of the test:** ClinVar submitters can use the same argument, so the labels partly repeat it. The likelihood
+  ratios are therefore upper estimates.
+- **What stays, shown and not scored** (decided after the results, so not part of the test): the variant's flags name the
+  known variant, its ClinVar number and stars, and the strength ClinGen allows. A reviewer can add it by hand.
+
+| Step | Time | Memory |
+|---|---|---|
+| SpliceAI scores of all 44,121 known variants (once; CPU, up to 64 processes) | 1 h 38 min | not measured |
+| Update with 988 new variants (`install.sh data`) | 5 min 53 s | not measured |
+
+Scripts: `data/build_clinvar_splice.py`, `tests/acmg_clinvar_set.py --motif`, `tests/acmg_clinvar_eval.py --clinvar-splice
+… --tolerance …`.
+
+**End to end** (Galaxy, run 261008: the report 0.49.0 rerun on the 12 exomes, against release 0.54): the note is new on
+one variant in one of the 12 exomes. Without it every finding row is identical, and no line of the plain-language summary
+changed. The reports took 34–49 s.
 
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
