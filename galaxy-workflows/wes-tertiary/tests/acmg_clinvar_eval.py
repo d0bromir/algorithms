@@ -30,6 +30,8 @@ ap.add_argument("--pext-low", type=float, help="PEXT_LOW (default: the report's)
 ap.add_argument("--pext-measure", choices=("mean", "max"), help="PEXT_MEASURE (default: the report's)")
 ap.add_argument("--pext-action", choices=("drop", "moderate"), help="PEXT_ACTION (default: the report's)")
 ap.add_argument("--utr-models", help="data/build_utr_models.py table: exon skips of canonical splice sites (item 39)")
+ap.add_argument("--clinvar-splice", help="data/build_clinvar_splice.py table: PS1 for splicing (item 40; needs --utr-models)")
+ap.add_argument("--tolerance", type=float, help="splice_ps1.TOLERANCE (default: the report's)")
 ap.add_argument("--pvs1-splice", choices=("tree", "always"), help="PVS1_SPLICE_TREE (default: the report's)")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
@@ -69,9 +71,15 @@ for k, attr in (("cov_min", "COVERAGE_MIN_OVER20"), ("pext_low", "PEXT_LOW"), ("
         setattr(R, attr, getattr(a, k))
 if a.pvs1_splice:
     R.PVS1_SPLICE_TREE = a.pvs1_splice == "tree"
+if a.clinvar_splice:
+    R.PS1_SPLICE = True  # the test of item 40; the report only shows the known variant
 if a.utr_models:
     print("exon skips of canonical splice sites:", dict(R.splice_skips(
         variants, a.utr_models, f"{a.ref}/GRCh38.ensembl115.primary_assembly.fa", prefix)))
+if a.clinvar_splice:
+    if a.tolerance is not None:
+        R.splice_ps1.TOLERANCE = a.tolerance
+    print("PS1 for splicing:", dict(R.splice_ps1_evidence(variants, R.splice_ps1.load(a.clinvar_splice), a.utr_models)))
 inframe = [v for v in variants if any(e in (v.anns[0][1] if v.anns else "") for e in R.INFRAME_EFFECTS)]
 ctx = R.reference_contexts(f"{a.ref}/GRCh38.ensembl115.primary_assembly.fa", prefix, inframe)
 for v in inframe:

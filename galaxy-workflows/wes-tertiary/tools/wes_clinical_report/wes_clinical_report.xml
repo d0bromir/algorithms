@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.48.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.49.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -137,6 +137,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #end if
     #if $utr_models:
         --utr-models '$utr_models'
+    #end if
+    #if $clinvar_splice:
+        --clinvar-splice '$clinvar_splice'
     #end if
     #if $uniprot_features:
         --uniprot-features '$uniprot_features'
@@ -326,6 +329,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="Built with data/build_gnomad_sites.py pext from gnomAD's GTEx v10 base-level pext: shown next to loss-of-function variants."/>
         <param name="utr_models" type="data" format="tabular,tsv,txt" optional="true" label="MANE transcript exons (TSV)"
                help="Built with data/build_utr_models.py from Ensembl's GFF3 and MANE: the exons and protein start of every MANE Select transcript. 5'UTR variants that create or remove an upstream ATG reading into the protein's start are marked."/>
+        <param name="clinvar_splice" type="data" format="tabular,tsv,txt" optional="true" label="ClinVar splice-site variants (TSV)"
+               help="Built with data/build_clinvar_splice.py from ClinVar and SpliceAI: pathogenic and likely pathogenic variants near the splice sites of the MANE Select transcripts. A variant with the same predicted effect at the same site gets a note (needs the MANE transcript exons; not scored)."/>
         <param name="uniprot_features" type="data" format="tabular,tsv,txt" optional="true" label="Protein features (UniProt)"
                help="Built with data/build_uniprot_features.py from UniProtKB/Swiss-Prot (CC BY 4.0): the domain, region or site at each variant's residue."/>
         <param name="gnomad_cnv" type="data" format="vcf,vcf_bgzip" optional="true" label="gnomAD v4.1 exome CNVs (VCF)"

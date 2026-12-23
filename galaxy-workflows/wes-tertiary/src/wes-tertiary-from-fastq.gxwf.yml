@@ -377,6 +377,15 @@ inputs:
       Exons and protein start of every MANE Select transcript, from Ensembl's GFF3 by data/build_utr_models.py: 5'UTR
       variants that create or remove an upstream ATG reading into the protein's start.
     position: {left: 0, top: 8080}
+  "ClinVar splice-site variants (TSV)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      ClinVar pathogenic and likely pathogenic SNVs near the splice sites of the MANE Select transcripts with their
+      SpliceAI event (data/build_clinvar_splice.py): a variant with the same predicted effect at the same splice site is
+      marked in the report, not scored.
+    position: {left: 0, top: 8200}
   "HLA alleles (IPD-IMGT/HLA hla.dat)":
     type: data
     format: [txt]
@@ -1297,6 +1306,7 @@ steps:
       "gnomAD exome coverage (runs)": "gnomAD exome coverage (runs)"
       "Exon expression, pext (runs)": "Exon expression, pext (runs)"
       "MANE transcript exons (TSV)": "MANE transcript exons (TSV)"
+      "ClinVar splice-site variants (TSV)": "ClinVar splice-site variants (TSV)"
       "HLA types (wes_hla summary)": hla_typing/summary
       "HLA outside calls (PharmCAT TSV)": hla_typing/outside_calls
       "Y haplogroup (wes_yhaplo summary)": y_haplogroup/summary

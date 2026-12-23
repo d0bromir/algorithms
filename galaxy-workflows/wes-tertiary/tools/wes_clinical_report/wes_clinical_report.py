@@ -48,8 +48,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import codon  # noqa: E402  (variants read together: same codon, frame-restoring indels)
 import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
+import splice_ps1  # noqa: E402  (PS1 for splicing)
 
-VERSION = "0.48.0"
+VERSION = "0.49.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -240,7 +241,7 @@ class Variant:
                  "zyg", "gene", "effect", "impact", "hgvs_c", "hgvs_p", "feature", "af", "clnsig", "revstat",
                  "clndn", "stars", "rs", "ab", "flags",
                  "an", "nhomalt", "grpmax", "grpmax_af", "faf", "faf_grp", "gfilter", "gdisc", "artefact",
-                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr", "skip")
+                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr", "skip", "ps1_splice")
 
     def __init__(self):
         self.repeat = None  # repeat context of an in-frame change (repeat_flag), set when the reference is given
@@ -249,6 +250,7 @@ class Variant:
         self.cadd = None
         self.cov, self.pext = None, {}
         self.joint = ""  # what the variant means together with a neighbour on the same chromosome copy (read_together)
+        self.ps1_splice = None  # (code, comparison row, motif gene): PS1 for splicing (splice_ps1.py)
         self.skip = None  # (kind, share of the protein lost): exon skip of a canonical splice site (splice_skips)
         self.utr = None  # (transcript, utr.annotate result) for a 5'UTR variant of a MANE transcript (upstream_atgs)
         self.joint_rank = 0  # the missense evidence rank it had alone, before the combined change replaced it
@@ -1907,6 +1909,50 @@ def skip_text(v):
     return f"if the exon next to the site is skipped: {what} (prediction, not scored)" if what else None
 
 
+# PS1 for splicing (splice_ps1.py). False: the known variant is shown, not scored: on held-out ClinVar P/LP recall rose by
+# 4.4 percentage points against the 5 required beforehand (ROADMAP item 40, README 7)
+PS1_SPLICE = False
+
+
+def splice_known_text(v):
+    """The known pathogenic variant of the same splice site with the same predicted event in words, or None."""
+    if not v.ps1_splice:
+        return None
+    code, c, gene = v.ps1_splice
+    cls = {"P": "pathogenic", "LP": "likely pathogenic"}[c["cls"]]
+    where = "at the same base" if c["pos"] == v.pos else f"at the same splice site of {gene}"
+    return (f"known {cls} variant {where} with the same predicted effect ({c['type']}): {c['chrom']}-{c['pos']}-{c['ref']}-"
+            f"{c['alt']} (ClinVar {c['vid']}, {c['stars']} star{'s' if c['stars'] != 1 else ''}); "
+            f"ClinGen allows {code} for this" + ("" if PS1_SPLICE else " (not scored)"))
+
+
+def splice_ps1_evidence(variants, table, models_path):
+    """Sets v.ps1_splice for SNVs in a splice motif outside +-1,2 with a ClinVar P/LP comparison variant of the same
+    predicted event (splice_ps1.py; ROADMAP item 40). Exonic variants only when synonymous. Returns counts per code."""
+    counts = collections.Counter()
+    if not table or not models_path:
+        return counts
+    todo = [v for v in variants if len(v.ref) == 1 == len(v.alt) and (v.sai or 0) >= splice_ps1.MIN_DELTA]
+    mot = splice_ps1.motifs(utr.load_models(models_path).values(), {(v.chrom, v.pos) for v in todo})
+    for v in todo:
+        here = mot.get((v.chrom, v.pos))
+        if not here:
+            continue
+        for gene in {m[0].split(":")[0] for m in here}:
+            mine = [m for m in here if m[0].split(":")[0] == gene]
+            a = ann_for_gene(v, gene)
+            eff = a[1] if a else ""
+            if any(m[2] for m in mine) and ("synonymous_variant" not in eff or "missense" in eff):
+                continue
+            code, row = splice_ps1.ps1(v.chrom, v.pos, v.ref, v.alt,
+                                       splice_ps1.event(v.info.get("SpliceAI"), v.alt, v.pos), mine, table)
+            if code and (not v.ps1_splice or splice_ps1.RANK[code] > splice_ps1.RANK[v.ps1_splice[0]]):
+                v.ps1_splice = (code, row, gene)
+        if v.ps1_splice:
+            counts[v.ps1_splice[0]] += 1
+    return counts
+
+
 def splice_skips(variants, models_path, fasta, prefix):
     """Sets v.skip = (kind, share of the protein lost) for canonical splice-site variants of MANE Select transcripts
     (effect.exon_skip; ROADMAP item 39). Returns counts per kind."""
@@ -2325,6 +2371,9 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
         if "synonymous_variant" in a[1] and pc == ["BP4_Supporting"]:
             pc = ["BP7"]  # synonymous, no predicted splice effect (Walker et al. 2023: BP7 instead of BP4)
         codes += pc
+        if PS1_SPLICE and v.ps1_splice and v.ps1_splice[2] == gene and any(c.startswith("PP3") for c in pc) \
+                and not any(c.startswith("PS1") for c in codes):
+            codes.append(v.ps1_splice[0])
     if hpo_hit:
         codes.append("PP4")
     mc = mave_code(v) if MAVE else None
@@ -5705,6 +5754,7 @@ def build(args):
     joint_rows, joint_counts = read_together(variants, args.reference, prefix, args.bam, bprefix)
     utr_counts = upstream_atgs(variants, args.utr_models, args.reference, prefix)
     splice_skips(variants, args.utr_models, args.reference, prefix)
+    splice_ps1_evidence(variants, splice_ps1.load(args.clinvar_splice), args.utr_models)
     vr, vcep_src = load_vcep_rules(args.vcep_rules)
     VCEP.clear()
     VCEP.update(vr)
@@ -5777,7 +5827,7 @@ def build(args):
     for v in variants:
         v.flags = (variant_flags(v) + ([v.joint] if v.joint else [])
                    + ([f"upstream start: {utr.describe(v.utr[1])} ({UTR_LR})"] if utr_candidate(v) else [])
-                   + [t for t in (skip_text(v),) if t])
+                   + [t for t in (skip_text(v), splice_known_text(v)) if t])
         if MANE:
             o = other_transcript_lof(v)
             if o:
@@ -7586,6 +7636,9 @@ def main(argv=None):
                     "PM2 for an allele absent from gnomAD where gnomAD exomes were poorly covered")
     ap.add_argument("--utr-models", help="exons and protein start of the MANE Select transcripts (data/build_utr_models.py): "
                     "5'UTR variants that create or remove an upstream ATG reading into the protein's start")
+    ap.add_argument("--clinvar-splice", help="ClinVar P/LP variants of the splice sites with their SpliceAI event "
+                    "(data/build_clinvar_splice.py; needs --utr-models): a known variant with the same predicted effect "
+                    "at the same splice site is shown")
     ap.add_argument("--pext", help="gnomAD pext runs (data/build_gnomad_sites.py pext, GTEx v10): no PVS1 for a "
                     "loss of function in a little-expressed part of a gene")
     ap.add_argument("--uniprot-features", help="protein features by Ensembl transcript (data/build_uniprot_features.py): "
