@@ -9,7 +9,7 @@ The predicted event must be the same (type and position of the largest SpliceAI 
 TOLERANCE. ClinVar's combined "Pathogenic/Likely pathogenic" counts as likely pathogenic."""
 import gzip
 
-TOLERANCE = 0.0       # how far the variant's delta may lie below the comparison's; tuned (item 40)
+TOLERANCE = 0.2       # how far the variant's delta may lie below the comparison's; tuned (item 40)
 MIN_DELTA = 0.2       # PP3 from SpliceAI (Walker et al. 2023)
 RANK = {"PS1": 3, "PS1_Moderate": 2, "PS1_Supporting": 1}
 EVENTS = ("acceptor gain", "acceptor loss", "donor gain", "donor loss")
