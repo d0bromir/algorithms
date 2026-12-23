@@ -67,7 +67,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.55 | PS1 for splicing tested, not adopted; the known variant at the same splice site shown (report 0.49.0) | #PR |
+| 0.55 | PS1 for splicing tested, not adopted; the known variant at the same splice site shown (report 0.49.0) | #141 |
 | 0.54 | PVS1 decision tree at canonical splice sites tested, not adopted; the predicted exon skip shown (report 0.48.0) | #140 |
 | 0.53 | Mosaic insertions and deletions tested: indel effects pass, calling not adopted (wes_mosaic 0.4.0 --indels, report 0.47.0) | #139 |
 | 0.52 | What a mosaic variant does (wes_mosaic 0.3.0, report 0.46.0); how far a CNV can reach tested, not adopted (wes_cnv 0.5.0 --extent) | #138 |
