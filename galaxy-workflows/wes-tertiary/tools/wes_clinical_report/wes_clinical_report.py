@@ -1646,6 +1646,43 @@ def load_clinvar_protein(path):
     return out
 
 
+# PP2: missense variants in a gene where they are a common cause of disease (README, item 42)
+GENE_MISSENSE = {}  # gene -> {(chrom, pos, ref, alt): class P or B}, ClinVar missense variants with >= 1 star
+PP2_MODE = "z"  # "z": missense Z > PP2_MIN_Z; "share": P/LP share >= PP2_SHARE; "either"; "z_only": Z alone, no ClinVar
+PP2_MIN_Z = 3.09
+PP2_MIN_PATHOGENIC = 3  # P/LP missense variants the gene needs in every mode but z_only
+PP2_SHARE = 0.9
+
+
+def gene_missense(cvp):
+    out = collections.defaultdict(dict)
+    for (gene, _res), xs in cvp.items():
+        for x in xs:
+            if x[3] >= 1:
+                out[gene][x[5:9]] = x[2]
+    return out
+
+
+def missense_counts(v, gene):
+    """(P/LP, B/LB) ClinVar missense variants of the gene, without the variant itself."""
+    cl = [c for k, c in GENE_MISSENSE.get(gene, {}).items() if k != (v.chrom, v.pos, v.ref, v.alt)]
+    return cl.count("P"), cl.count("B")
+
+
+def pp2(v, gene, constraint):
+    """ACMG PP2: a missense variant in a gene with little benign missense variation where missense variants are a common
+    cause of disease. Without the ClinVar residue table only the gnomAD missense Z is known."""
+    z = constraint.get(gene, (None, None, None))[2]
+    high_z = z is not None and z > PP2_MIN_Z
+    if PP2_MODE == "z_only" or not GENE_MISSENSE:
+        return high_z
+    p, b = missense_counts(v, gene)
+    if p < PP2_MIN_PATHOGENIC:
+        return False
+    share = p / (p + b) >= PP2_SHARE
+    return {"z": high_z, "share": share, "either": high_z or share}[PP2_MODE]
+
+
 PM1_MIN_PATHOGENIC = 3  # pathogenic ClinVar missense variants at other residues within the window for PM1
 PROTEIN_CHANGE = re.compile(r"^p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2})$")
 
@@ -2395,10 +2432,8 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
     if any(e in a[1] for e in INFRAME_EFFECTS) and not is_lof(v, gene):
         c = "BP3" if getattr(v, "repeat", None) and "stop_lost" not in a[1] else pm4_code(a)
         codes += [c] if c else []
-    if is_missense(v, gene):
-        z = constraint.get(gene, (None, None, None))[2]
-        if z is not None and z > 3.09:
-            codes.append("PP2")
+    if is_missense(v, gene) and pp2(v, gene, constraint):
+        codes.append("PP2")
     if not any(c.startswith("PVS1") for c in codes):  # PP3 is not combined with PVS1
         pc = predictor_codes(v, gene)
         if "synonymous_variant" in a[1] and pc == ["BP4_Supporting"]:
@@ -5764,6 +5799,8 @@ def build(args):
     hpoa = load_hpoa(args.hpo_annotations)
     dosage = load_dosage(args.clingen_dosage)
     cvp = load_clinvar_protein(args.clinvar_protein)
+    GENE_MISSENSE.clear()
+    GENE_MISSENSE.update(gene_missense(cvp))
     K = Knowledge(gencc, load_gencc_disputed(args.gencc), pheno, hpoa, dosage, load_collins(args.collins_dosage),
                   load_gnomad_cnv(args.gnomad_cnv))
     MANE.clear()
