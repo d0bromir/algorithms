@@ -492,6 +492,11 @@ stage_data() {
             rm -f ensembl115.gff3.gz
         fi
         manifest utr_models.tsv.gz tabular "Ensembl 115 GFF3 and MANE v1.5 via data/build_utr_models.py"
+        if [[ ! -s am_residues.tsv.gz ]]; then
+            echo "  am_residues.tsv.gz <- AlphaMissense, mean score of every residue of the MANE Select transcripts (10 s)"
+            python3 "$HERE/data/build_am_residues.py" alphamissense.hg38.bcf utr_models.tsv.gz am_residues.tsv.gz
+        fi
+        manifest am_residues.tsv.gz tabular "AlphaMissense (CC BY 4.0) via data/build_am_residues.py"
         build_clinvar_splice "$FA"
         if [[ -s clinvar_splice.tsv.gz ]]; then
             manifest clinvar_splice.tsv.gz tabular "ClinVar and SpliceAI via data/build_clinvar_splice.py"

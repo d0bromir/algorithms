@@ -37,14 +37,23 @@ def test_pm4_code():
     a = lambda e, p: ["", e, "", "G", "", "", "T1", "", "", "", p]
     old = rep.PM4_CUTS, dict(rep.AM_RESIDUES)
     try:
-        rep.AM_RESIDUES.update(T1="".join(map(f.encode, (0.1, 0.5, 0.9))))
+        rep.AM_RESIDUES.update(T1="".join(map(f.encode, [0.1] * 6 + [0.5] * 6 + [0.9] * 6)))
         rep.PM4_CUTS = None
         assert rep.pm4_code(a("inframe_deletion", "p.Ala1del")) == "PM4"
         rep.PM4_CUTS = (0.3, 0.7)
-        assert rep.pm4_code(a("conservative_inframe_deletion", "p.Ala3del")) == "PM4"
-        assert rep.pm4_code(a("conservative_inframe_deletion", "p.Ala1del")) in (None, "PM4_Supporting") and f.FLANK in (0, 2)
+        assert rep.pm4_code(a("conservative_inframe_deletion", "p.Ala16del")) == "PM4"
+        assert rep.pm4_code(a("disruptive_inframe_insertion", "p.Ala9_Gly10insTrp")) == "PM4_Supporting"
+        assert rep.pm4_code(a("conservative_inframe_deletion", "p.Ala1del")) is None
         assert rep.pm4_code(a("stop_lost", "p.Ter4Glnext*?")) == "PM4"
         assert rep.pm4_code(["", "inframe_deletion", "", "G", "", "", "T9", "", "", "", "p.Ala1del"]) == "PM4"
+        rep.PM4_CUTS = (0.4, 0.4)
+        v = rep.Variant()
+        v.gene, v.anns = "G", [a("conservative_inframe_deletion", "p.Ala1del") + [""] * 5]
+        assert "tolerates change" in rep.inframe_text(v) and "PM4 not given" in rep.inframe_text(v)
+        v.anns = [a("conservative_inframe_deletion", "p.Ala16del") + [""] * 5]
+        assert "does not tolerate change" in rep.inframe_text(v) and "not given" not in rep.inframe_text(v)
+        v.anns = [a("missense_variant", "p.Ala16Gly") + [""] * 5]
+        assert rep.inframe_text(v) is None
     finally:
         rep.PM4_CUTS = old[0]
         rep.AM_RESIDUES.clear()

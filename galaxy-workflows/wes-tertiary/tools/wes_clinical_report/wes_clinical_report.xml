@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.49.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.50.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -137,6 +137,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #end if
     #if $utr_models:
         --utr-models '$utr_models'
+    #end if
+    #if $am_residues:
+        --am-residues '$am_residues'
     #end if
     #if $clinvar_splice:
         --clinvar-splice '$clinvar_splice'
@@ -329,6 +332,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="Built with data/build_gnomad_sites.py pext from gnomAD's GTEx v10 base-level pext: shown next to loss-of-function variants."/>
         <param name="utr_models" type="data" format="tabular,tsv,txt" optional="true" label="MANE transcript exons (TSV)"
                help="Built with data/build_utr_models.py from Ensembl's GFF3 and MANE: the exons and protein start of every MANE Select transcript. 5'UTR variants that create or remove an upstream ATG reading into the protein's start are marked."/>
+        <param name="am_residues" type="data" format="tabular,tsv,txt" optional="true" label="Residue tolerance (AlphaMissense TSV)"
+               help="Built with data/build_am_residues.py from AlphaMissense (CC BY 4.0): the mean score of every residue of the MANE Select transcripts. An in-frame insertion or deletion gets PM4 only where the protein does not tolerate change (mean score at least 0.4)."/>
         <param name="clinvar_splice" type="data" format="tabular,tsv,txt" optional="true" label="ClinVar splice-site variants (TSV)"
                help="Built with data/build_clinvar_splice.py from ClinVar and SpliceAI: pathogenic and likely pathogenic variants near the splice sites of the MANE Select transcripts. A variant with the same predicted effect at the same site gets a note (needs the MANE transcript exons; not scored)."/>
         <param name="uniprot_features" type="data" format="tabular,tsv,txt" optional="true" label="Protein features (UniProt)"
@@ -418,6 +423,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
             <param name="vcf" value="annotated.vcf" ftype="vcf"/>
             <param name="gencc" value="gencc.tsv" ftype="tabular"/>
             <param name="constraint" value="constraint.tsv" ftype="tabular"/>
+            <param name="am_residues" value="am_residues.tsv" ftype="tabular"/>
             <output name="report" ftype="html">
                 <assert_contents>
                     <has_text text="Exome interpretation report"/>
