@@ -52,6 +52,8 @@ def test_pm4_code():
         assert "tolerates change" in rep.inframe_text(v) and "PM4 not given" in rep.inframe_text(v)
         v.anns = [a("conservative_inframe_deletion", "p.Ala16del") + [""] * 5]
         assert "does not tolerate change" in rep.inframe_text(v) and "not given" not in rep.inframe_text(v)
+        v.anns = [a("splice_donor_variant&conservative_inframe_deletion", "p.Ala16del") + [""] * 5]
+        assert rep.inframe_text(v) is None
         v.anns = [a("missense_variant", "p.Ala16Gly") + [""] * 5]
         assert rep.inframe_text(v) is None
     finally:

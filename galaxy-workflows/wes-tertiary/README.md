@@ -4438,7 +4438,10 @@ falls by at most 2 points, no more B/LB classified P/LP.
 Building the table takes 8 s and 1.5 GB. Scripts: `tests/acmg_clinvar_set.py --inframe [--one-star]`,
 `tests/acmg_clinvar_eval.py --am-residues … --pm4-cuts …`, `tests/inframe_eval.py`.
 
-@@E2E@@
+**End to end** (Galaxy, run 261008: the report 0.50.0 rerun on the 12 exomes, against release 0.55): every finding row and
+every line of the plain-language summary except the version is identical, because none of the 12 lists an in-frame change
+outside a splice site. The reports took 35–49 s. The note is not shown for a loss-of-function variant that also deletes
+residues: the first rerun put it on a splice-site deletion, where it was misleading.
 
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 

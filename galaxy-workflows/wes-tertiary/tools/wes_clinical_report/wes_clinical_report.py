@@ -2358,7 +2358,8 @@ def pm4_code(a):
 def inframe_text(v):
     """How well the residues of an in-frame change tolerate change, in words, or None."""
     a = main_ann(v, v.gene) if v.anns else None
-    if not a or not PM4_CUTS or "stop_lost" in a[1] or not any(e in a[1] for e in INFRAME_EFFECTS):
+    if not a or not PM4_CUTS or "stop_lost" in a[1] or not any(e in a[1] for e in INFRAME_EFFECTS) \
+            or is_lof(v, v.gene):  # e.g. a deletion that also removes a splice site: PVS1, not PM4
         return None
     x = inframe.score(AM_RESIDUES, a[6], a[10])
     if x is None:
