@@ -15,8 +15,9 @@ RANK = {"PS1": 3, "PS1_Moderate": 2, "PS1_Supporting": 1}
 EVENTS = ("acceptor gain", "acceptor loss", "donor gain", "donor loss")
 
 
-def motifs(models):
-    """{(chrom, pos): [(motif id, +-1,2 or not, exonic or not)]} for the splice sites of the transcript models (Tx)."""
+def motifs(models, keep=None):
+    """{(chrom, pos): [(motif id, +-1,2 or not, exonic or not)]} for the splice sites of the transcript models (Tx).
+    keep: only these (chrom, pos); all of them take about 2 GB."""
     out = {}
     for tx in models:
         s = 1 if tx.strand == "+" else -1
@@ -25,6 +26,8 @@ def motifs(models):
             last, first = (a[1], b[0]) if s == 1 else (a[0], b[1])
             for side, edge, rng in (("donor", last, range(-2, 7)), ("acceptor", first, range(-20, 1))):
                 for k in rng:  # donor: 0 is the last exon base, 1 is +1; acceptor: 0 is the first exon base, -1 is -1
+                    if keep is not None and (tx.chrom, edge + s * k) not in keep:
+                        continue
                     exonic = k <= 0 if side == "donor" else k == 0
                     out.setdefault((tx.chrom, edge + s * k), []).append(
                         (f"{tx.gene}:{side}:{edge}", not exonic and abs(k) <= 2, exonic))

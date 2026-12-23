@@ -14,6 +14,7 @@ def test_motifs():
     assert ("1", 206) in m and ("1", 207) not in m
     assert m[("1", 299)] == [("G:acceptor:300", True, False)] and m[("1", 300)] == [("G:acceptor:300", False, True)]
     assert ("1", 280) in m and ("1", 279) not in m and ("1", 301) not in m
+    assert sp.motifs([PLUS], {("1", 202)}) == {("1", 202): m[("1", 202)]}
     assert m[("2", 299)] == [("H:donor:300", True, False)] and m[("2", 302)][0][2]     # minus strand
     assert m[("2", 201)] == [("H:acceptor:200", True, False)] and ("2", 220) in m and ("2", 221) not in m
 

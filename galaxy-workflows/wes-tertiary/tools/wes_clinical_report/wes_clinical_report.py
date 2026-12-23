@@ -1932,10 +1932,11 @@ def splice_ps1_evidence(variants, table, models_path):
     counts = collections.Counter()
     if not table or not models_path:
         return counts
-    mot = splice_ps1.motifs(utr.load_models(models_path).values())
-    for v in variants:
-        here = mot.get((v.chrom, v.pos)) if len(v.ref) == 1 == len(v.alt) else None
-        if not here or (v.sai or 0) < splice_ps1.MIN_DELTA:
+    todo = [v for v in variants if len(v.ref) == 1 == len(v.alt) and (v.sai or 0) >= splice_ps1.MIN_DELTA]
+    mot = splice_ps1.motifs(utr.load_models(models_path).values(), {(v.chrom, v.pos) for v in todo})
+    for v in todo:
+        here = mot.get((v.chrom, v.pos))
+        if not here:
             continue
         for gene in {m[0].split(":")[0] for m in here}:
             mine = [m for m in here if m[0].split(":")[0] == gene]
