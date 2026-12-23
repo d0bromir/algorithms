@@ -1648,10 +1648,10 @@ def load_clinvar_protein(path):
 
 # PP2: missense variants in a gene where they are a common cause of disease (README, item 42)
 GENE_MISSENSE = {}  # gene -> {(chrom, pos, ref, alt): class P or B}, ClinVar missense variants with >= 1 star
-PP2_MODE = "z"  # "z": missense Z > PP2_MIN_Z; "share": P/LP share >= PP2_SHARE; "either"; "z_only": Z alone, no ClinVar
+PP2_MODE = "share"  # "z": missense Z > PP2_MIN_Z; "share": P/LP share >= PP2_SHARE; "either"; "z_only": Z alone, no ClinVar
 PP2_MIN_Z = 3.09
 PP2_MIN_PATHOGENIC = 3  # P/LP missense variants the gene needs in every mode but z_only
-PP2_SHARE = 0.9
+PP2_SHARE = 0.4
 
 
 def gene_missense(cvp):
