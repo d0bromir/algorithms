@@ -51,7 +51,7 @@ import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosa
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.50.0"
+VERSION = "0.51.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -6083,6 +6083,9 @@ def build(args):
         pc, pn = protein_evidence(v, g, cvp)
         ev = acmg_evidence(v, g, moi, constraint, bool(hpo_match.get(g)), args.max_af, dosage,
                            pc + list(extra) + pm3_codes(v, g, moi))
+        if "PP2" in ev and GENE_MISSENSE:
+            n_p, n_b = missense_counts(v, g)
+            pn = pn + [f"PP2: {n_p} of {n_p + n_b} classified ClinVar missense variants of {g} are pathogenic"]
         cls, pts = acmg_classify(ev)
         R.acmg[id(v)] = (cls, pts, ev)
         return ev, pn, cls, pts
@@ -7349,7 +7352,9 @@ def build(args):
         "recessive-only autosomal gene; PS1, PM5 and PM1_Supporting (&ge; 3 pathogenic and no benign ClinVar missense "
         "variants at other residues within 5 residues; with PP3 at most 4 points) from the ClinVar residue table; PM4 "
         "for in-frame changes and stop loss outside repeats (with the AlphaMissense residue table: an in-frame change only "
-        "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense Z &gt; 3.09); PP3/BP4 "
+        "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense in a gene with "
+        "&ge; 3 pathogenic ClinVar missense variants that make up &ge; 40 % of its classified ones; without the ClinVar "
+        "residue table missense Z &gt; 3.09); PP3/BP4 "
         "and BP7 (synonymous, SpliceAI &le; 0.1) from the calibrated predictors; PM3 (ClinGen SVI points; in trans, "
         "phase unknown or homozygous with a ClinVar pathogenic variant), PS2/PM6 and PP4 only when phenotype terms "
         "match the gene; CPIC allele-function and "
