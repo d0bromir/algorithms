@@ -51,7 +51,7 @@ import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosa
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.50.0"
+VERSION = "0.51.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -1646,6 +1646,43 @@ def load_clinvar_protein(path):
     return out
 
 
+# PP2: missense variants in a gene where they are a common cause of disease (README, item 42)
+GENE_MISSENSE = {}  # gene -> {(chrom, pos, ref, alt): class P or B}, ClinVar missense variants with >= 1 star
+PP2_MODE = "share"  # "z": missense Z > PP2_MIN_Z; "share": P/LP share >= PP2_SHARE; "either"; "z_only": Z alone, no ClinVar
+PP2_MIN_Z = 3.09
+PP2_MIN_PATHOGENIC = 3  # P/LP missense variants the gene needs in every mode but z_only
+PP2_SHARE = 0.4
+
+
+def gene_missense(cvp):
+    out = collections.defaultdict(dict)
+    for (gene, _res), xs in cvp.items():
+        for x in xs:
+            if x[3] >= 1:
+                out[gene][x[5:9]] = x[2]
+    return out
+
+
+def missense_counts(v, gene):
+    """(P/LP, B/LB) ClinVar missense variants of the gene, without the variant itself."""
+    cl = [c for k, c in GENE_MISSENSE.get(gene, {}).items() if k != (v.chrom, v.pos, v.ref, v.alt)]
+    return cl.count("P"), cl.count("B")
+
+
+def pp2(v, gene, constraint):
+    """ACMG PP2: a missense variant in a gene with little benign missense variation where missense variants are a common
+    cause of disease. Without the ClinVar residue table only the gnomAD missense Z is known."""
+    z = constraint.get(gene, (None, None, None))[2]
+    high_z = z is not None and z > PP2_MIN_Z
+    if PP2_MODE == "z_only" or not GENE_MISSENSE:
+        return high_z
+    p, b = missense_counts(v, gene)
+    if p < PP2_MIN_PATHOGENIC:
+        return False
+    share = p / (p + b) >= PP2_SHARE
+    return {"z": high_z, "share": share, "either": high_z or share}[PP2_MODE]
+
+
 PM1_MIN_PATHOGENIC = 3  # pathogenic ClinVar missense variants at other residues within the window for PM1
 PROTEIN_CHANGE = re.compile(r"^p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2})$")
 
@@ -2395,10 +2432,8 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
     if any(e in a[1] for e in INFRAME_EFFECTS) and not is_lof(v, gene):
         c = "BP3" if getattr(v, "repeat", None) and "stop_lost" not in a[1] else pm4_code(a)
         codes += [c] if c else []
-    if is_missense(v, gene):
-        z = constraint.get(gene, (None, None, None))[2]
-        if z is not None and z > 3.09:
-            codes.append("PP2")
+    if is_missense(v, gene) and pp2(v, gene, constraint):
+        codes.append("PP2")
     if not any(c.startswith("PVS1") for c in codes):  # PP3 is not combined with PVS1
         pc = predictor_codes(v, gene)
         if "synonymous_variant" in a[1] and pc == ["BP4_Supporting"]:
@@ -5764,6 +5799,8 @@ def build(args):
     hpoa = load_hpoa(args.hpo_annotations)
     dosage = load_dosage(args.clingen_dosage)
     cvp = load_clinvar_protein(args.clinvar_protein)
+    GENE_MISSENSE.clear()
+    GENE_MISSENSE.update(gene_missense(cvp))
     K = Knowledge(gencc, load_gencc_disputed(args.gencc), pheno, hpoa, dosage, load_collins(args.collins_dosage),
                   load_gnomad_cnv(args.gnomad_cnv))
     MANE.clear()
@@ -6046,6 +6083,9 @@ def build(args):
         pc, pn = protein_evidence(v, g, cvp)
         ev = acmg_evidence(v, g, moi, constraint, bool(hpo_match.get(g)), args.max_af, dosage,
                            pc + list(extra) + pm3_codes(v, g, moi))
+        if "PP2" in ev and GENE_MISSENSE:
+            n_p, n_b = missense_counts(v, g)
+            pn = pn + [f"PP2: {n_p} of {n_p + n_b} classified ClinVar missense variants of {g} are pathogenic"]
         cls, pts = acmg_classify(ev)
         R.acmg[id(v)] = (cls, pts, ev)
         return ev, pn, cls, pts
@@ -7312,7 +7352,9 @@ def build(args):
         "recessive-only autosomal gene; PS1, PM5 and PM1_Supporting (&ge; 3 pathogenic and no benign ClinVar missense "
         "variants at other residues within 5 residues; with PP3 at most 4 points) from the ClinVar residue table; PM4 "
         "for in-frame changes and stop loss outside repeats (with the AlphaMissense residue table: an in-frame change only "
-        "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense Z &gt; 3.09); PP3/BP4 "
+        "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense in a gene with "
+        "&ge; 3 pathogenic ClinVar missense variants that make up &ge; 40 % of its classified ones; without the ClinVar "
+        "residue table missense Z &gt; 3.09); PP3/BP4 "
         "and BP7 (synonymous, SpliceAI &le; 0.1) from the calibrated predictors; PM3 (ClinGen SVI points; in trans, "
         "phase unknown or homozygous with a ClinVar pathogenic variant), PS2/PM6 and PP4 only when phenotype terms "
         "match the gene; CPIC allele-function and "

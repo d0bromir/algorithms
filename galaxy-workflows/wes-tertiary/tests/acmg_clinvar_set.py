@@ -10,12 +10,20 @@ splice_donor_variant or splice_acceptor_variant), no sampling.
 exonic ones only when synonymous: every P/LP and 10,000 B/LB at random.
 --inframe (item 41): every >= 2-star in-frame insertion, deletion or delins and stop loss (ClinVar MC) instead;
 --one-star: the 1-star ones of the even chromosomes.
+--missense-since OLD NEW (item 42): two data/build_clinvar_protein.py tables; the missense SNVs that are P/LP or B/LB with
+>= 1 star in NEW and were neither in OLD: every P/LP and 15,000 B/LB at random.
 
 Run clinvar_set.vcf through the VCF workflow, then tests/acmg_clinvar_eval.py on its annotated VCF."""
 import gzip, random, sys, collections
 cv, fai, out = sys.argv[1:4]
 SPLICE = "--splice" in sys.argv[4:]
 INFRAME = "--inframe" in sys.argv[4:]
+SINCE = None
+if "--missense-since" in sys.argv[4:]:
+    k = sys.argv.index("--missense-since")
+    old, new = ({tuple(t[7:11]) for t in (l.rstrip("\n").split("\t") for l in gzip.open(f, "rt")) if t[5] != "0" or f == sys.argv[k + 1]}
+                for f in sys.argv[k + 1:k + 3])
+    SINCE = new - old
 MOTIF = None
 if "--motif" in sys.argv[4:]:
     import os
@@ -27,6 +35,8 @@ TWO = {"criteria_provided,_multiple_submitters,_no_conflicts": 2, "reviewed_by_e
 ONE_STAR = "--one-star" in sys.argv[4:]
 if ONE_STAR:
     TWO = {"criteria_provided,_single_submitter": 1}
+if SINCE is not None:
+    TWO["criteria_provided,_single_submitter"] = 1
 CLS = {"Pathogenic": "P", "Likely_pathogenic": "LP", "Pathogenic/Likely_pathogenic": "P",
        "Benign": "B", "Likely_benign": "LB", "Benign/Likely_benign": "B"}
 CHR = {str(i) for i in range(1, 23)} | {"X"}
@@ -40,6 +50,8 @@ for line in gzip.open(cv, "rt"):
     info = dict(kv.split("=", 1) for kv in t[7].split(";") if "=" in kv)
     st, sig = TWO.get(info.get("CLNREVSTAT")), CLS.get(info.get("CLNSIG"))
     if not st or not sig or "GENEINFO" not in info:
+        continue
+    if SINCE is not None and (t[0], t[1], t[3], t[4]) not in SINCE:
         continue
     if SPLICE and not (len(t[3]) == 1 and len(t[4]) == 1 and
                        ("splice_donor_variant" in info.get("MC", "") or "splice_acceptor_variant" in info.get("MC", ""))):
@@ -61,7 +73,11 @@ if MOTIF is not None:
     every = {s: sorted(x for k in pool if k[0] == s for x in pool[k]) for s in "PB"}
     keep = every["P"] + random.sample(every["B"], min(10000, len(every["B"])))
     print("splice-motif SNVs:", {s: len(x) for s, x in every.items()})
-for side in ("PB" if not SPLICE and not INFRAME and MOTIF is None else ""):
+if SINCE is not None:
+    every = {s: sorted(x for k in pool if k[0] == s for x in pool[k]) for s in "PB"}
+    keep = every["P"] + random.sample(every["B"], min(15000, len(every["B"])))
+    print("newly classified missense SNVs:", {s: len(x) for s, x in every.items()})
+for side in ("PB" if not SPLICE and not INFRAME and MOTIF is None and SINCE is None else ""):
     ex = pool[(side, True)]
     keep += random.sample(ex, min(5000, len(ex)))
     rest = pool[(side, False)]

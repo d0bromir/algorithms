@@ -36,6 +36,9 @@ ap.add_argument("--pvs1-splice", choices=("tree", "always"), help="PVS1_SPLICE_T
 ap.add_argument("--am-residues", help="data/build_am_residues.py table (item 41); alone, only adds the scores to --tsv")
 ap.add_argument("--pm4-cuts", help="LOWER,UPPER mean score of the affected residues: PM4_CUTS (needs --am-residues)")
 ap.add_argument("--flank", type=int, help="inframe.FLANK (default: the report's)")
+ap.add_argument("--clinvar-protein", help="data/build_clinvar_protein.py table (default: REF_DIR's), e.g. of an older release")
+ap.add_argument("--pp2", choices=("z_only", "z", "share", "either"), help="PP2_MODE (item 42; default: the report's)")
+ap.add_argument("--pp2-share", type=float, help="PP2_SHARE (default: the report's)")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
 t0 = time.time()
@@ -47,7 +50,12 @@ for l in open(a.truth):
 gencc = R.load_gencc(f"{a.ref}/gencc-submissions.tsv")
 constraint = R.load_constraint(f"{a.ref}/gnomad.v4.1.constraint_metrics.tsv")
 dosage = R.load_dosage(f"{a.ref}/ClinGen_gene_curation_list_GRCh38.tsv")
-cvp = R.load_clinvar_protein(f"{a.ref}/clinvar_protein.tsv.gz")
+cvp = R.load_clinvar_protein(a.clinvar_protein or f"{a.ref}/clinvar_protein.tsv.gz")
+R.GENE_MISSENSE.update(R.gene_missense(cvp))
+if a.pp2:
+    R.PP2_MODE = a.pp2
+if a.pp2_share is not None:
+    R.PP2_SHARE = a.pp2_share
 R.MANE.update(R.load_mane(a.mane))
 R.CURATED.update(R.load_gene_disease(a.gene_disease)[0])
 R.VCEP.update(R.load_vcep_rules(a.vcep_rules)[0])
@@ -145,6 +153,9 @@ for v in variants:
         cols = [v.chrom, v.pos, v.ref, v.alt, g, cls_true, stars, auto, pts, ",".join(ev), kind(v, g), fbin(v)]
         if a.am_residues:
             cols += [ma[1], ma[10]] + [R.inframe.score(R.AM_RESIDUES, ma[6], ma[10], f) for f in (0, 2)]
+        if a.pp2:
+            cols += [constraint.get(g, (None,) * 3)[2], *R.missense_counts(v, g),
+                     "PP2" in R.vcep_adjust(g, ["PP2"], None)[0]]  # does the gene's panel use PP2?
         out.write("\t".join(map(str, cols)) + "\n")
 secs = time.time() - t0
 mem = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
