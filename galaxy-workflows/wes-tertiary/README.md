@@ -4535,6 +4535,44 @@ VCF workflow. Nothing was tuned; the odd chromosomes and X served to find progra
 - **Bias:** ClinVar submitters use BP4 and BP7 themselves, which favours the benign side of the test.
 - **Gene ranking** with both codes (1,434 held-out patients): first 92.8 %, among five 96.2 % (now 92.6 and 96.0 %); 30 s and 2.1 GB per report.
 
+### PM1 at Moderate in missense hotspots (report 0.52.0, release 0.58)
+
+ROADMAP item 44. The report gives PM1 to a missense variant with at least 3 pathogenic and no benign ClinVar missense variants at other
+residues within 5. Until release 0.57 it counted as Supporting (1 point). ACMG's default is Moderate (2 points). Now it is Moderate, except
+in genes whose ClinGen panel allows only Supporting (AKT3, MTOR, PIK3CA, PIK3R2, TNNT2). A gene whose panel does not use PM1 stays without it, and PM1 with PP3
+still counts at most 4 points. The definition of a hotspot did not change and nothing was tuned.
+
+**Prospective test** (`tests/acmg_clinvar_set.py --missense-since`, `tests/pm1_eval.py`). Hotspots, PS1 and PM5 came from the report's ClinVar table (release
+of 2026-11-22). The variants are the 602 missense SNVs that ClinVar classified with ≥ 1 star between then and 2026-12-21; 586
+were classified as missense after the workflow. The rule was committed first and the set looked at once.
+
+| 309 P/LP, 277 B/LB | Supporting (0.57) | Moderate (0.58) | Rule |
+|---|---|---|---|
+| P/LP with PM1 | 63 (20.4 %) | same | at least 50 |
+| Likelihood ratio of PM1 (95 % interval) | 56.5 (7.9–404.5) | same | lower limit ≥ 4.3 |
+| The same, variants without PS1 or PM5 | 39.9 (5.5–289.3) | same | lower limit ≥ 4.3 |
+| **P/LP classified P/LP** | 91 (29.4 %) | **107 (34.6 %)** | at least +2 points |
+| B/LB classified P/LP | 0 | 0 | at most +0.5 points |
+| P/LP classified LB/B | 3 | 3 | – |
+| Time, memory | 7 s, 0.22 GB | 7 s, 0.22 GB | |
+
+**Gene ranking** (1,434 held-out published patients, `tests/ranking_eval.py`; at most 1 point lower allowed):
+
+| | 0.57 | 0.58 |
+|---|---|---|
+| Disease gene first | 92.6 % | 92.7 % |
+| Among the first 5 / 10 | 96.0 / 96.4 % | 96.2 / 96.4 % |
+| Time, memory per report (40 side by side; 32 for 0.57) | 28 s, 2.1 GB | 26 s, 2.1 GB |
+
+- **Small set:** only one B/LB variant had PM1, so the intervals are wide. The 63 P/LP variants lie in 51 genes, at most 3 in one.
+- **Bias:** ClinVar submitters use PM1 themselves, which favours the test.
+- **Overlap:** 14 of the 17 variants whose class changed have PM1, PP2 and PP3_Moderate together. PM1 and PP2 both come from ClinVar missense
+  variants, of the neighbourhood and of the whole gene, so they are not fully independent.
+
+**End to end** (Galaxy, run 261008: the report 0.52.0 rerun on the 12 exomes, against release 0.57; the reports took 35–58 s): the same 4,221
+finding rows, 11 changed: 7 evidence codes and 4 places or scores in the gene ranking. No variant changed class, and all 12
+plain-language summaries are the same.
+
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
 **Truth**: the genetic ancestry group gnomAD gave each 1000 Genomes genome (v3.1.2; a random forest on the genomes'
