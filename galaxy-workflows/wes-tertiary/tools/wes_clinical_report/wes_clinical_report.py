@@ -487,6 +487,33 @@ def is_canonical_splice(v, gene):
     return bool(a) and ("splice_acceptor_variant" in a[1] or "splice_donor_variant" in a[1])
 
 
+# Kinds of variants that get BP7 on top of BP4 (ROADMAP item 43; Walker et al. 2023)
+BP7_PAIR = {"synonymous", "intronic"}
+INTRON_OFFSET = re.compile(r"^[cn]\.[-*]?\d+([+-])(\d+)[ACGT]>[ACGT]$")
+CONSERVATION = re.compile(r"conserv|phylop|phastcons", re.I)
+NO_CONSERVATION = re.compile(r"no conservation|conservation[^.;]{0,60}\bnot\b", re.I)
+VCEP_TEXT_LENGTH = 400  # data/build_vcep.py keeps this much of a panel's text: a longer one may ask for more
+
+
+def asks_conservation(text):
+    """A panel's BP7 text asks for a nucleotide that is not conserved, or is cut off before one could tell."""
+    return not NO_CONSERVATION.search(text) and (bool(CONSERVATION.search(text)) or len(text) >= VCEP_TEXT_LENGTH)
+
+
+def bp7_kind(a):
+    """'synonymous' (outside the exon's splice-region bases) or 'intronic' (at or beyond +7/-21) where BP7 applies to
+    annotation a if BP4 does, else None."""
+    if "synonymous_variant" in a[1]:
+        return None if "splice_region_variant" in a[1] else "synonymous"
+    m = INTRON_OFFSET.match(a[9]) if "intron_variant" in a[1] else None
+    return "intronic" if m and int(m.group(2)) >= (7 if m.group(1) == "+" else 21) else None
+
+
+def bp7_needs_conservation(gene):
+    """The gene's expert panel asks for a nucleotide that is not conserved, which the report cannot check."""
+    return any(sp.get("bp7_conservation") for sp in VCEP.get(gene, ()))
+
+
 def predictor_codes(v, gene):
     """PP3/BP4 from one calibrated missense predictor (AlphaMissense) and SpliceAI (Walker et al. 2023: max delta
     >= 0.2 PP3, <= 0.1 BP4, Supporting, outside the canonical +/-1,2 positions). The two PP3s are never summed: the
@@ -1034,6 +1061,8 @@ def load_vcep_rules(path):
                 specs[k] = {"spec": r["spec"], "version": r["version"], "panel": r["panel"], "codes": {}, "freq": {}}
                 out[r["gene"]].append(specs[k])
             specs[k]["codes"][r["code"]] = {s for s in r["applicable"].split(";") if s}
+            if r["code"] == "BP7":
+                specs[k]["bp7_conservation"] = asks_conservation(r.get("text", ""))
             if r["value"]:
                 specs[k]["freq"][r["code"]] = float(r["value"])
     return out, src
@@ -2436,8 +2465,12 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
         codes.append("PP2")
     if not any(c.startswith("PVS1") for c in codes):  # PP3 is not combined with PVS1
         pc = predictor_codes(v, gene)
-        if "synonymous_variant" in a[1] and pc == ["BP4_Supporting"]:
-            pc = ["BP7"]  # synonymous, no predicted splice effect (Walker et al. 2023: BP7 instead of BP4)
+        if pc == ["BP4_Supporting"]:
+            kind = bp7_kind(a)
+            if kind in BP7_PAIR:
+                pc = ["BP4_Supporting"] + ([] if bp7_needs_conservation(gene) else ["BP7"])
+            elif "synonymous_variant" in a[1] and "synonymous" not in BP7_PAIR:
+                pc = ["BP7"]
         codes += pc
         if PS1_SPLICE and v.ps1_splice and v.ps1_splice[2] == gene and any(c.startswith("PP3") for c in pc) \
                 and not any(c.startswith("PS1") for c in codes):
@@ -7355,7 +7388,8 @@ def build(args):
         "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense in a gene with "
         "&ge; 3 pathogenic ClinVar missense variants that make up &ge; 40 % of its classified ones; without the ClinVar "
         "residue table missense Z &gt; 3.09); PP3/BP4 "
-        "and BP7 (synonymous, SpliceAI &le; 0.1) from the calibrated predictors; PM3 (ClinGen SVI points; in trans, "
+        "from the calibrated predictors, with BP7 on top of BP4 for silent variants outside the exon's splice region and "
+        "intronic ones at or beyond +7/-21 (SpliceAI &le; 0.1; not where the gene's panel asks for conservation); PM3 (ClinGen SVI points; in trans, "
         "phase unknown or homozygous with a ClinVar pathogenic variant), PS2/PM6 and PP4 only when phenotype terms "
         "match the gene; CPIC allele-function and "
         "phenotype assignments for single-nucleotide alleles.</li>")

@@ -39,6 +39,8 @@ ap.add_argument("--flank", type=int, help="inframe.FLANK (default: the report's)
 ap.add_argument("--clinvar-protein", help="data/build_clinvar_protein.py table (default: REF_DIR's), e.g. of an older release")
 ap.add_argument("--pp2", choices=("z_only", "z", "share", "either"), help="PP2_MODE (item 42; default: the report's)")
 ap.add_argument("--pp2-share", type=float, help="PP2_SHARE (default: the report's)")
+ap.add_argument("--bp7", choices=("old", "pair"), help="item 43: BP7 instead of BP4 for silent variants only (old), or on "
+                "top of BP4 for silent and intronic ones (pair); adds the kind and SpliceAI to --tsv")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
 t0 = time.time()
@@ -54,6 +56,8 @@ cvp = R.load_clinvar_protein(a.clinvar_protein or f"{a.ref}/clinvar_protein.tsv.
 R.GENE_MISSENSE.update(R.gene_missense(cvp))
 if a.pp2:
     R.PP2_MODE = a.pp2
+if a.bp7 == "old":
+    R.BP7_PAIR = set()
 if a.pp2_share is not None:
     R.PP2_SHARE = a.pp2_share
 R.MANE.update(R.load_mane(a.mane))
@@ -156,6 +160,8 @@ for v in variants:
         if a.pp2:
             cols += [constraint.get(g, (None,) * 3)[2], *R.missense_counts(v, g),
                      "PP2" in R.vcep_adjust(g, ["PP2"], None)[0]]  # does the gene's panel use PP2?
+        if a.bp7:
+            cols += [R.bp7_kind(ma), v.sai, ma[1], ma[9], R.bp7_needs_conservation(g)]
         out.write("\t".join(map(str, cols)) + "\n")
 secs = time.time() - t0
 mem = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
