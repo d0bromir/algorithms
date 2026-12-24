@@ -1034,7 +1034,7 @@ VCEP_NOTES = {}  # (variant key, gene) -> what the panel's rules changed (filled
 # all). Chosen on the tuning half of the ClinVar benchmark (README section 7): many specifications predate the ClinGen
 # calibration of computational predictors (Pejaver et al. 2022) and allow PP3/BP4 only at Supporting, and define PM1
 # by their own domains at Moderate; applying those caps lost 4 points of pathogenic recall for 0.4 of benign.
-VCEP_KEEP_STRENGTH = {"PP3", "BP4", "PM1"}  # PM1 here is the report's own ClinVar-hotspot PM1_Supporting
+VCEP_KEEP_STRENGTH = {"PP3", "BP4", "PM1"}  # PM1 here is the report's own ClinVar hotspot
 STRENGTH_OF = {"supporting": "Supporting", "moderate": "Moderate", "strong": "Strong", "verystrong": "Very Strong"}
 STRENGTH_ORDER = ["Supporting", "Moderate", "Strong", "Very Strong"]
 SUFFIX_OF = {"Supporting": "Supporting", "Moderate": "Moderate", "Strong": "Strong", "Very Strong": "VeryStrong"}
@@ -1141,6 +1141,9 @@ def vcep_adjust(gene, codes, p, ba1_exception=False):
             final.append(c)  # code not covered by the specification
         elif not allowed:
             notes.append(f"{c} not used for {gene}")
+        elif base == "PM1" and set(allowed) == {"Supporting"} and st != "Supporting":
+            final.append("PM1_Supporting")
+            notes.append(f"{c} -> PM1_Supporting")
         elif st in allowed or st == "Stand Alone" or base in VCEP_KEEP_STRENGTH:
             final.append(c)
         else:
@@ -1714,6 +1717,7 @@ def pp2(v, gene, constraint):
     return {"z": high_z, "share": share, "either": high_z or share}[PP2_MODE]
 
 
+PM1_CODE = "PM1"  # Moderate (ROADMAP item 44); "PM1_Supporting" before release 0.58
 PM1_MIN_PATHOGENIC = 3  # pathogenic ClinVar missense variants at other residues within the window for PM1
 PROTEIN_CHANGE = re.compile(r"^p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2})$")
 
@@ -1756,9 +1760,9 @@ def protein_evidence(v, gene, cvp, window=5):
                 n_b += x[2] == "B"
                 n_p_near += x[2] == "P" and r != res
     if n_p_near >= PM1_MIN_PATHOGENIC and n_b == 0:
-        # PM1 (mutational hot spot), Supporting: pathogenic missense at other residues nearby and no benign one; the
+        # PM1 (mutational hot spot): pathogenic missense at other residues nearby and no benign one; the
         # variant's own residue is left to PS1/PM5 so that the same ClinVar entries are not counted twice
-        codes.append("PM1_Supporting")
+        codes.append(PM1_CODE)
     if n_p >= 3:
         notes.append(f"ClinVar missense within {window} residues: {n_p} pathogenic, {n_b} benign"
                      + (" (pathogenic cluster)" if n_b == 0 else ""))

@@ -41,6 +41,7 @@ ap.add_argument("--pp2", choices=("z_only", "z", "share", "either"), help="PP2_M
 ap.add_argument("--pp2-share", type=float, help="PP2_SHARE (default: the report's)")
 ap.add_argument("--bp7", choices=("old", "pair"), help="item 43: BP7 instead of BP4 for silent variants only (old), or on "
                 "top of BP4 for silent and intronic ones (pair); adds the kind and SpliceAI to --tsv")
+ap.add_argument("--pm1", choices=("supporting", "moderate"), help="item 44: strength of PM1 (default: the report's)")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
 t0 = time.time()
@@ -56,6 +57,8 @@ cvp = R.load_clinvar_protein(a.clinvar_protein or f"{a.ref}/clinvar_protein.tsv.
 R.GENE_MISSENSE.update(R.gene_missense(cvp))
 if a.pp2:
     R.PP2_MODE = a.pp2
+if a.pm1:
+    R.PM1_CODE = {"supporting": "PM1_Supporting", "moderate": "PM1"}[a.pm1]
 if a.bp7:
     R.BP7_PAIR = {"synonymous", "intronic"} if a.bp7 == "pair" else set()
 if a.pp2_share is not None:
