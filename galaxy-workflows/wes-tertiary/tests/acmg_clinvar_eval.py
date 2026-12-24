@@ -56,8 +56,8 @@ cvp = R.load_clinvar_protein(a.clinvar_protein or f"{a.ref}/clinvar_protein.tsv.
 R.GENE_MISSENSE.update(R.gene_missense(cvp))
 if a.pp2:
     R.PP2_MODE = a.pp2
-if a.bp7 == "old":
-    R.BP7_PAIR = set()
+if a.bp7:
+    R.BP7_PAIR = {"synonymous", "intronic"} if a.bp7 == "pair" else set()
 if a.pp2_share is not None:
     R.PP2_SHARE = a.pp2_share
 R.MANE.update(R.load_mane(a.mane))

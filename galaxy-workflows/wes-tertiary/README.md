@@ -4506,6 +4506,35 @@ repeated with the old and the new PP2, everything else equal. The limit was set 
 These use the report's own weights (w 4, eps 0.05), so the accuracy quoted in the plain-language summary (92 % and 96 %) still
 holds. With weights chosen again on the tuning half: 92.5 → 92.8 % first, 96.0 → 96.2 % among five; the weights were not changed.
 
+### BP7 on top of BP4 for silent and intronic variants (tested, not adopted)
+
+A silent variant with no predicted splice effect gets one benign point (BP7), an intronic one also one (BP4). PM2 gives one point
+the other way, so a rare one stays uncertain. ClinGen's splicing group (Walker et al. 2023, as applied by the PALB2 expert panel,
+PMC12520758) lets both codes be used: SpliceAI ≤ 0.1, and the variant silent and away from the exon's edges, or intronic at or beyond
++7/−21. Where a gene's panel also asks for a position that is not conserved, which the report cannot check, the test left BP7 out.
+
+Test set (`tests/acmg_clinvar_set.py --silent`): ClinVar SNVs with ≥ 1 star, all P/LP and 4,000 random B/LB of each kind, through the
+VCF workflow. Nothing was tuned; the odd chromosomes and X served to find programming errors, the even ones were looked at once, after the rule
+(ROADMAP item 43) was committed.
+
+| Held out (even chromosomes) | Silent, before | Silent, both codes | Intronic, before | Intronic, both codes | Rule |
+|---|---|---|---|---|---|
+| Variants (P/LP, B/LB) | 212, 1,745 | same | 1,027, 1,331 | same | |
+| Likelihood ratio of BP4 + BP7 (95 % interval) | – | 0.154 (0.108–0.220) | – | 0.095 (0.069–0.130) | upper limit ≤ 0.23 |
+| B/LB classified LB/B | 11.9 % | 87.3 % | 16.2 % | 51.2 % | at least +10 points |
+| **P/LP classified LB/B** | 0.5 % | **13.2 %** | 0.4 % | **3.7 %** | at most +3 points |
+| P/LP classified P/LP | 0 % | 0 % | 0 % | 0 % | at most −1 point |
+| Time, memory (both kinds) | 7 s, 0.44 GB | 7 s, 0.44 GB | | | |
+
+- **Not adopted:** both kinds break the limit on pathogenic variants called benign, the intronic ones narrowly (3.3 points). The limit was not
+  moved afterwards. The report keeps one code per variant.
+- **What was given up:** most benign silent variants stay uncertain. Such variants reach the report only when something else points to
+  them (a ClinVar entry, a predicted splice effect), so few are seen.
+- **What the misses are:** 53 of the 63 pathogenic variants with both codes that moved have a SpliceAI score of 0.02 or less: SpliceAI sees nothing there. Which of them are real splice
+  variants it misses, and which are wrong ClinVar entries, was not checked.
+- **Bias:** ClinVar submitters use BP4 and BP7 themselves, which favours the benign side of the test.
+- **Gene ranking** with both codes (1,434 held-out patients): first 92.8 %, among five 96.2 % (now 92.6 and 96.0 %); 30 s and 2.1 GB per report.
+
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
 **Truth**: the genetic ancestry group gnomAD gave each 1000 Genomes genome (v3.1.2; a random forest on the genomes'

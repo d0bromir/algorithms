@@ -245,7 +245,7 @@ def test_acmg_criteria():
     assert "BP3" in ev(inf) and "PM4" not in ev(inf)
     syn = _var("synonymous_variant")
     syn.sai = 0.02
-    assert {"BP4_Supporting", "BP7"} <= set(ev(syn)), "Walker et al. 2023: both codes"
+    assert "BP7" in ev(syn) and "BP4_Supporting" not in ev(syn)
     early = _var("frameshift_variant", aa="100/400")
     early.anns[0][8] = "3/10"
     assert rep.pvs1_code(early, "G") == "PVS1", "stop before the penultimate exon: NMD (50-nt rule)"

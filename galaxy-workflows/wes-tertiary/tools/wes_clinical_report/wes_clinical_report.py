@@ -487,8 +487,10 @@ def is_canonical_splice(v, gene):
     return bool(a) and ("splice_acceptor_variant" in a[1] or "splice_donor_variant" in a[1])
 
 
-# Kinds of variants that get BP7 on top of BP4 (ROADMAP item 43; Walker et al. 2023)
-BP7_PAIR = {"synonymous", "intronic"}
+# Kinds of variants ("synonymous", "intronic") that get BP7 on top of BP4 (ROADMAP item 43; Walker et al. 2023). None:
+# on held-out ClinVar it called 13 % of the pathogenic silent and 3.7 % of the pathogenic intronic variants benign.
+# A silent variant keeps BP7 alone and an intronic one BP4 alone (1 point)
+BP7_PAIR = set()
 INTRON_OFFSET = re.compile(r"^[cn]\.[-*]?\d+([+-])(\d+)[ACGT]>[ACGT]$")
 CONSERVATION = re.compile(r"conserv|phylop|phastcons", re.I)
 NO_CONSERVATION = re.compile(r"no conservation|conservation[^.;]{0,60}\bnot\b", re.I)
@@ -7388,8 +7390,7 @@ def build(args):
         "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense in a gene with "
         "&ge; 3 pathogenic ClinVar missense variants that make up &ge; 40 % of its classified ones; without the ClinVar "
         "residue table missense Z &gt; 3.09); PP3/BP4 "
-        "from the calibrated predictors, with BP7 on top of BP4 for silent variants outside the exon's splice region and "
-        "intronic ones at or beyond +7/-21 (SpliceAI &le; 0.1; not where the gene's panel asks for conservation); PM3 (ClinGen SVI points; in trans, "
+        "and BP7 (synonymous, SpliceAI &le; 0.1) from the calibrated predictors; PM3 (ClinGen SVI points; in trans, "
         "phase unknown or homozygous with a ClinVar pathogenic variant), PS2/PM6 and PP4 only when phenotype terms "
         "match the gene; CPIC allele-function and "
         "phenotype assignments for single-nucleotide alleles.</li>")
