@@ -292,6 +292,7 @@ def test_plus_clinical(monkeypatch):
     used = lambda s, p: (setattr(v, "anns", [ann("TX", "stop_gained", "HIGH"), ann("TP", *p), ann("TS", *s)]), rep.main_ann(v, "G")[6])[1]
     intron, syn = ("intron_variant", "MODIFIER"), ("synonymous_variant", "LOW")
     mis, stop = ("missense_variant", "MODERATE"), ("stop_gained", "HIGH")
+    assert rep.PLUS_CLINICAL
     monkeypatch.setattr(rep, "PLUS_CLINICAL", False)
     assert used(intron, stop) == "TS"
     monkeypatch.setattr(rep, "PLUS_CLINICAL", True)

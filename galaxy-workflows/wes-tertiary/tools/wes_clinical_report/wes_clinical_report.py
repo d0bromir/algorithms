@@ -51,7 +51,7 @@ import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosa
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.54.0"
+VERSION = "0.55.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -578,7 +578,7 @@ def ann_for_gene(v, gene):
 
 
 # Use MANE Plus Clinical for a variant that does little on MANE Select and more on Plus Clinical (ROADMAP item 47)
-PLUS_CLINICAL = False
+PLUS_CLINICAL = True
 IMPACTS = ("MODIFIER", "LOW", "MODERATE", "HIGH")
 
 
@@ -7389,7 +7389,8 @@ def build(args):
         f"({'loaded, ' + str(len(hpoa)) + ' diseases' if hpoa else 'not provided'}).</li>")
     if MANE:
         R.h(f"<li>Transcripts: variants are named and classified on the MANE Select transcript of the gene (MANE Plus "
-            f"Clinical where it is the only MANE transcript hit; {len(MANE):,} MANE transcripts, release "
+            f"Clinical where Select is not hit, or where the variant does little on Select and more on Plus Clinical, for "
+            f"example in an exon only Plus Clinical has; such a variant is flagged; {len(MANE):,} MANE transcripts, release "
             f"{esc(mane_release(args.mane))}); the RefSeq NM_/NP_ name is the MANE pair, "
             "identical in sequence, so c./p. numbering is the same. Genomic names are on the RefSeq chromosome, indels "
             "3'-shifted (HGVS). Variants that truncate only a non-MANE isoform are flagged and do not get PVS1.</li>")
