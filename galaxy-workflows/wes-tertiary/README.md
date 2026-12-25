@@ -599,7 +599,7 @@ filters, or whose exome and genome frequencies disagree (p < 10⁻⁴), are flag
 |---|---|---|
 | PVS1 (applicability) | GenCC, ClinGen dosage, gnomAD LOEUF | Loss of function is a disease mechanism if the gene is recessive or X-linked, has ClinGen haploinsufficiency score 3 or 2, or has LOEUF < 0.6 unless ClinGen scores haploinsufficiency unlikely (40) (Abou Tayoun et al. 2018; Riggs et al. 2020) |
 | PS1 | ClinVar residue table | Same amino-acid change, by a different nucleotide change, pathogenic/likely pathogenic with ≥ 1 star, and SpliceAI < 0.2 for this variant |
-| PM5 | ClinVar residue table | A different missense change at the same residue pathogenic/likely pathogenic with ≥ 1 star |
+| PM5 | ClinVar residue table | A different missense change at the same residue pathogenic/likely pathogenic with ≥ 1 star; PM5_Strong when at least two different ones are (then no PM1; Moderate beside PS1; only where the gene's expert panel allows Strong for missense variants) |
 | (shown, not scored) | ClinVar residue table | Pathogenic and benign missense variants within ±5 residues; the same change classified benign |
 
 Residues are compared only where the reference amino acid of SnpEff's transcript and ClinVar's RefSeq transcript
@@ -4533,7 +4533,7 @@ VCF workflow. Nothing was tuned; the odd chromosomes and X served to find progra
 - **What the misses are:** 53 of the 63 pathogenic variants with both codes that moved have a SpliceAI score of 0.02 or less: SpliceAI sees nothing there. Which of them are real splice
   variants it misses, and which are wrong ClinVar entries, was not checked.
 - **Bias:** ClinVar submitters use BP4 and BP7 themselves, which favours the benign side of the test.
-- **Gene ranking** with both codes (1,434 held-out patients): first 92.8 %, among five 96.2 % (now 92.6 and 96.0 %); 30 s and 2.1 GB per report.
+- **Gene ranking** with both codes (1,434 held-out patients): first 92.8 %, among five 96.2 % with weights chosen again on the tuning half (release 0.57 with such weights: the same; corrected in 0.59); 30 s and 2.1 GB per report.
 
 ### PM1 at Moderate in missense hotspots (report 0.52.0, release 0.58)
 
@@ -4560,10 +4560,12 @@ were classified as missense after the workflow. The rule was committed first and
 
 | | 0.57 | 0.58 |
 |---|---|---|
-| Disease gene first | 92.6 % | 92.7 % |
-| Among the first 5 / 10 | 96.0 / 96.4 % | 96.2 / 96.4 % |
+| Disease gene first | 92.6 % | 92.5 % |
+| Among the first 5 / 10 | 96.0 / 96.4 % | 96.0 / 96.4 % |
 | Time, memory per report (40 side by side; 32 for 0.57) | 28 s, 2.1 GB | 26 s, 2.1 GB |
 
+- **Corrected in release 0.59:** the ranking table first gave 92.7 and 96.2 % for 0.58. Those used weights chosen again on the tuning half, while the 0.57
+  column used the report's own. The 0.58 report was run again; both columns now use the report's own weights. The decision does not change.
 - **Small set:** only one B/LB variant had PM1, so the intervals are wide. The 63 P/LP variants lie in 51 genes, at most 3 in one.
 - **Bias:** ClinVar submitters use PM1 themselves, which favours the test.
 - **Overlap:** 14 of the 17 variants whose class changed have PM1, PP2 and PP3_Moderate together. PM1 and PP2 both come from ClinVar missense
@@ -4572,6 +4574,61 @@ were classified as missense after the workflow. The rule was committed first and
 **End to end** (Galaxy, run 261008: the report 0.52.0 rerun on the 12 exomes, against release 0.57; the reports took 35–58 s): the same 4,221
 finding rows, 11 changed: 7 evidence codes and 4 places or scores in the gene ranking. No variant changed class, and all 12
 plain-language summaries are the same.
+
+### PM5 at Strong with two pathogenic changes at the residue (report 0.53.0, release 0.59)
+
+ROADMAP item 45. PM5 says that another missense change at the same residue is P/LP in ClinVar (≥ 1 star). Until release 0.58 it counted 2 points
+(Moderate) however many such changes were known. With at least two different ones it is now PM5_Strong, 4 points, as most ClinGen panels
+that allow PM5_Strong for missense variants define it (hearing loss, RASopathy, HHT, LDLR, TP53 and others). Not counted twice: PM5_Strong takes the place of PM1,
+and beside PS1, PM5 stays Moderate. A panel that does not allow Strong, or only for truncating variants (SCID, BRCA1/2), keeps its own level.
+
+**Test on later knowledge** (the variants of item 42: missense SNVs classified after January 2025, judged with the ClinVar residues of January 2025;
+the number of pathogenic changes per residue had not been looked at). The rule was committed before any result.
+
+**Tuning** (odd chromosomes and X; 8,999 P/LP, 8,503 B/LB) compared two candidates:
+
+| Candidate | P/LP with PM5_Strong | B/LB with PM5_Strong | P/LP classified P/LP |
+|---|---|---|---|
+| Before | – | – | 45.0 % |
+| **A: at least two P/LP changes** (chosen) | 724 | 0 | 45.8 % |
+| B: and no B/LB change at the residue | 721 | 0 | 45.8 % |
+
+**Held out** (even chromosomes, looked at once): adopted, every condition holds.
+
+| 5,377 P/LP, 6,229 B/LB | Before | **A** | Required |
+|---|---|---|---|
+| P/LP with PM5_Strong | – | 378 (7.0 %) | at least 50 |
+| B/LB with PM5_Strong | – | 1 (0.02 %) | |
+| Likelihood ratio of PM5_Strong (95 % interval) | – | **438** (62–3,116) | lower limit ≥ 18.7 |
+| The same, ≥ 2 stars (1,051 P/LP, 300 B/LB) | – | ≥ 51 (3–816; no B/LB) | ≥ 18.7 |
+| The same, variants without PS1 or a PM1 hotspot | – | 287 (40–2,046) | ≥ 18.7 |
+| **P/LP classified P/LP** | 2,015 (37.5 %) | **2,076 (38.6 %)** | at least +1 point |
+| B/LB classified P/LP | 2 (0.03 %) | 2 (0.03 %) | at most +0.5 points |
+| P/LP classified LB/B | 55 | 55 | |
+| Time, memory | 10 s, 0.82 GB | 10 s, 0.82 GB | |
+
+- **Narrow margin:** the gain, 1.1 points, is just above the 1 point required; on the tuning half it was 0.8. Many variants with PM5_Strong lose PM1 for it
+  and keep the same points.
+- **Few benign variants** have PM5 at all, so the intervals are wide.
+- **Bias:** ClinVar submitters use PM5 themselves, which favours the test.
+- **Genes:** the 378 P/LP variants lie in 134 genes; SCN1A has 50, COL2A1 23, ACVRL1 17.
+- **One pathogenic change** (PM5 left at Moderate) also had a likelihood ratio above Strong (1,042 P/LP and no B/LB held out). It stays at Moderate, ACMG's strength.
+
+**Gene ranking** (1,434 held-out published patients, `tests/ranking_eval.py`; at most 1 point lower allowed):
+
+| | 0.58 | 0.59 |
+|---|---|---|
+| Disease gene first, the report's own weights | 92.5 % | **92.6 %** |
+| Among the first 5 / 10, the report's own weights | 96.0 / 96.4 % | 96.0 / 96.4 % |
+| Disease gene first, weights chosen again on the tuning half | 92.7 % | 92.8 % |
+| Time, memory per report (40 side by side) | 25 s, 2.1 GB | 25 s, 2.1 GB |
+
+**End to end** (Galaxy, run 261008: the report 0.53.0 rerun on the 12 exomes, against release 0.58; the reports took 39–62 s, with the ranking benchmark
+running beside them): the same 4,221 finding rows, 7 changed. Three missense variants, in three people, went from uncertain to likely
+pathogenic; two rows changed only their codes (PM5_Strong in place of PM5 and PM1, the same points) and two are scores in the gene ranking. One plain-language summary
+changed: a variant to review is now a draft likely pathogenic finding.
+
+Scripts: `tests/acmg_clinvar_set.py --missense-since OLD NEW`, `tests/acmg_clinvar_eval.py --pm5 … --clinvar-protein …`, `tests/pm5_eval.py`.
 
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
