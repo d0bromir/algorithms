@@ -264,12 +264,23 @@ def test_pm1_from_clinvar_residues():
     v.anns[0][10] = "p.Arg50Trp"
     v.pos, v.ref, v.alt = 100, "C", "T"
     cvp = {("G", r): [("Gly", "Asp", "P", 2, "1", "1", 1, "G", "A")] for r in (47, 48, 52)}
-    assert "PM1_Supporting" in rep.protein_evidence(v, "G", cvp)[0]
+    assert "PM1" in rep.protein_evidence(v, "G", cvp)[0]
     cvp[("G", 53)] = [("Ala", "Thr", "B", 2, "2", "1", 2, "G", "A")]
-    assert "PM1_Supporting" not in rep.protein_evidence(v, "G", cvp)[0], "a benign missense nearby: no hot spot"
+    assert "PM1" not in rep.protein_evidence(v, "G", cvp)[0], "a benign missense nearby: no hot spot"
     cvp2 = {("G", 50): [("Arg", "Gln", "P", 2, "1", "1", 1, "G", "A")] * 3}
     codes = rep.protein_evidence(v, "G", cvp2)[0]
-    assert "PM5" in codes and "PM1_Supporting" not in codes, "the variant's own residue counts for PM5 only"
+    assert "PM5" in codes and "PM1" not in codes, "the variant's own residue counts for PM5 only"
+
+
+def test_pm1_strength_and_panels(monkeypatch):
+    assert rep.PM1_CODE == "PM1" and rep.code_points("PM1") == 2
+    assert rep.acmg_classify(["PM2_supporting", "PP2", "PP3_Moderate", "PM1"]) == ("likely pathogenic", 6)
+    assert rep.acmg_classify(["PM2_supporting", "PP3_Strong", "PM1"])[1] == 5, "PM1 + PP3 count at most 4 points"
+    spec = {"spec": "GN1", "version": "1", "panel": "P", "freq": {}}
+    for allowed, want in (({"Supporting"}, ["PM1_Supporting"]), ({"Moderate"}, ["PM1"]), ({"Strong"}, ["PM1"]),
+                          ({"Moderate", "Supporting"}, ["PM1"]), (set(), [])):
+        monkeypatch.setitem(rep.VCEP, "G", [dict(spec, codes={"PM1": allowed})] * 2)
+        assert rep.vcep_adjust("G", ["PM1"], None)[0] == want, allowed
 
 
 def test_pharmacogenomics_vcf_only():

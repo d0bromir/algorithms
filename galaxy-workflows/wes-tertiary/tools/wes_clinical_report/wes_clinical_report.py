@@ -51,7 +51,7 @@ import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosa
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.51.0"
+VERSION = "0.52.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -485,6 +485,35 @@ def missense_code(v, policy=None, gene=None):
 def is_canonical_splice(v, gene):
     a = ann_for_gene(v, gene) if gene else (v.anns[0] if v.anns else None)
     return bool(a) and ("splice_acceptor_variant" in a[1] or "splice_donor_variant" in a[1])
+
+
+# Kinds of variants ("synonymous", "intronic") that get BP7 on top of BP4 (ROADMAP item 43; Walker et al. 2023). None:
+# on held-out ClinVar it called 13 % of the pathogenic silent and 3.7 % of the pathogenic intronic variants benign.
+# A silent variant keeps BP7 alone and an intronic one BP4 alone (1 point)
+BP7_PAIR = set()
+INTRON_OFFSET = re.compile(r"^[cn]\.[-*]?\d+([+-])(\d+)[ACGT]>[ACGT]$")
+CONSERVATION = re.compile(r"conserv|phylop|phastcons", re.I)
+NO_CONSERVATION = re.compile(r"no conservation|conservation[^.;]{0,60}\bnot\b", re.I)
+VCEP_TEXT_LENGTH = 400  # data/build_vcep.py keeps this much of a panel's text: a longer one may ask for more
+
+
+def asks_conservation(text):
+    """A panel's BP7 text asks for a nucleotide that is not conserved, or is cut off before one could tell."""
+    return not NO_CONSERVATION.search(text) and (bool(CONSERVATION.search(text)) or len(text) >= VCEP_TEXT_LENGTH)
+
+
+def bp7_kind(a):
+    """'synonymous' (outside the exon's splice-region bases) or 'intronic' (at or beyond +7/-21) where BP7 applies to
+    annotation a if BP4 does, else None."""
+    if "synonymous_variant" in a[1]:
+        return None if "splice_region_variant" in a[1] else "synonymous"
+    m = INTRON_OFFSET.match(a[9]) if "intron_variant" in a[1] else None
+    return "intronic" if m and int(m.group(2)) >= (7 if m.group(1) == "+" else 21) else None
+
+
+def bp7_needs_conservation(gene):
+    """The gene's expert panel asks for a nucleotide that is not conserved, which the report cannot check."""
+    return any(sp.get("bp7_conservation") for sp in VCEP.get(gene, ()))
 
 
 def predictor_codes(v, gene):
@@ -1005,7 +1034,7 @@ VCEP_NOTES = {}  # (variant key, gene) -> what the panel's rules changed (filled
 # all). Chosen on the tuning half of the ClinVar benchmark (README section 7): many specifications predate the ClinGen
 # calibration of computational predictors (Pejaver et al. 2022) and allow PP3/BP4 only at Supporting, and define PM1
 # by their own domains at Moderate; applying those caps lost 4 points of pathogenic recall for 0.4 of benign.
-VCEP_KEEP_STRENGTH = {"PP3", "BP4", "PM1"}  # PM1 here is the report's own ClinVar-hotspot PM1_Supporting
+VCEP_KEEP_STRENGTH = {"PP3", "BP4", "PM1"}  # PM1 here is the report's own ClinVar hotspot
 STRENGTH_OF = {"supporting": "Supporting", "moderate": "Moderate", "strong": "Strong", "verystrong": "Very Strong"}
 STRENGTH_ORDER = ["Supporting", "Moderate", "Strong", "Very Strong"]
 SUFFIX_OF = {"Supporting": "Supporting", "Moderate": "Moderate", "Strong": "Strong", "Very Strong": "VeryStrong"}
@@ -1034,6 +1063,8 @@ def load_vcep_rules(path):
                 specs[k] = {"spec": r["spec"], "version": r["version"], "panel": r["panel"], "codes": {}, "freq": {}}
                 out[r["gene"]].append(specs[k])
             specs[k]["codes"][r["code"]] = {s for s in r["applicable"].split(";") if s}
+            if r["code"] == "BP7":
+                specs[k]["bp7_conservation"] = asks_conservation(r.get("text", ""))
             if r["value"]:
                 specs[k]["freq"][r["code"]] = float(r["value"])
     return out, src
@@ -1110,6 +1141,9 @@ def vcep_adjust(gene, codes, p, ba1_exception=False):
             final.append(c)  # code not covered by the specification
         elif not allowed:
             notes.append(f"{c} not used for {gene}")
+        elif base == "PM1" and set(allowed) == {"Supporting"} and st != "Supporting":
+            final.append("PM1_Supporting")
+            notes.append(f"{c} -> PM1_Supporting")
         elif st in allowed or st == "Stand Alone" or base in VCEP_KEEP_STRENGTH:
             final.append(c)
         else:
@@ -1683,6 +1717,7 @@ def pp2(v, gene, constraint):
     return {"z": high_z, "share": share, "either": high_z or share}[PP2_MODE]
 
 
+PM1_CODE = "PM1"  # Moderate (ROADMAP item 44); "PM1_Supporting" before release 0.58
 PM1_MIN_PATHOGENIC = 3  # pathogenic ClinVar missense variants at other residues within the window for PM1
 PROTEIN_CHANGE = re.compile(r"^p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2})$")
 
@@ -1725,9 +1760,9 @@ def protein_evidence(v, gene, cvp, window=5):
                 n_b += x[2] == "B"
                 n_p_near += x[2] == "P" and r != res
     if n_p_near >= PM1_MIN_PATHOGENIC and n_b == 0:
-        # PM1 (mutational hot spot), Supporting: pathogenic missense at other residues nearby and no benign one; the
+        # PM1 (mutational hot spot): pathogenic missense at other residues nearby and no benign one; the
         # variant's own residue is left to PS1/PM5 so that the same ClinVar entries are not counted twice
-        codes.append("PM1_Supporting")
+        codes.append(PM1_CODE)
     if n_p >= 3:
         notes.append(f"ClinVar missense within {window} residues: {n_p} pathogenic, {n_b} benign"
                      + (" (pathogenic cluster)" if n_b == 0 else ""))
@@ -2436,8 +2471,12 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
         codes.append("PP2")
     if not any(c.startswith("PVS1") for c in codes):  # PP3 is not combined with PVS1
         pc = predictor_codes(v, gene)
-        if "synonymous_variant" in a[1] and pc == ["BP4_Supporting"]:
-            pc = ["BP7"]  # synonymous, no predicted splice effect (Walker et al. 2023: BP7 instead of BP4)
+        if pc == ["BP4_Supporting"]:
+            kind = bp7_kind(a)
+            if kind in BP7_PAIR:
+                pc = ["BP4_Supporting"] + ([] if bp7_needs_conservation(gene) else ["BP7"])
+            elif "synonymous_variant" in a[1] and "synonymous" not in BP7_PAIR:
+                pc = ["BP7"]
         codes += pc
         if PS1_SPLICE and v.ps1_splice and v.ps1_splice[2] == gene and any(c.startswith("PP3") for c in pc) \
                 and not any(c.startswith("PS1") for c in codes):
@@ -7349,7 +7388,7 @@ def build(args):
         "is predicted and shown, not scored; cryptic splice sites are not modelled); PM2_Supporting (gnomAD &lt; 0.01 % for "
         "dominant-only genes, &lt; 0.1 % otherwise); BA1 &gt; 5 % (ClinGen exception list excepted), BS1 above the "
         "rare-variant cut-off (0.1 % for dominant-only genes); BS2_Supporting for &ge; 2 gnomAD homozygotes in a "
-        "recessive-only autosomal gene; PS1, PM5 and PM1_Supporting (&ge; 3 pathogenic and no benign ClinVar missense "
+        "recessive-only autosomal gene; PS1, PM5 and PM1 (Moderate; &ge; 3 pathogenic and no benign ClinVar missense "
         "variants at other residues within 5 residues; with PP3 at most 4 points) from the ClinVar residue table; PM4 "
         "for in-frame changes and stop loss outside repeats (with the AlphaMissense residue table: an in-frame change only "
         "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense in a gene with "

@@ -12,6 +12,8 @@ exonic ones only when synonymous: every P/LP and 10,000 B/LB at random.
 --one-star: the 1-star ones of the even chromosomes.
 --missense-since OLD NEW (item 42): two data/build_clinvar_protein.py tables; the missense SNVs that are P/LP or B/LB with
 >= 1 star in NEW and were neither in OLD: every P/LP and 15,000 B/LB at random.
+--silent (item 43): SNVs with >= 1 star whose ClinVar MC is only silent, or only intronic outside +-1,2: every P/LP and
+4,000 B/LB of each kind at random.
 
 Run clinvar_set.vcf through the VCF workflow, then tests/acmg_clinvar_eval.py on its annotated VCF."""
 import gzip, random, sys, collections
@@ -32,10 +34,12 @@ if "--motif" in sys.argv[4:]:
     import build_clinvar_splice, splice_ps1, utr
     MOTIF = splice_ps1.motifs(utr.load_models(sys.argv[sys.argv.index("--motif") + 1]).values())
 TWO = {"criteria_provided,_multiple_submitters,_no_conflicts": 2, "reviewed_by_expert_panel": 3, "practice_guideline": 4}
+SILENT = "--silent" in sys.argv[4:]
+CODING = ("missense", "nonsense", "frameshift", "inframe", "splice_donor", "splice_acceptor", "stop_lost", "initiat")
 ONE_STAR = "--one-star" in sys.argv[4:]
 if ONE_STAR:
     TWO = {"criteria_provided,_single_submitter": 1}
-if SINCE is not None:
+if SINCE is not None or SILENT:
     TWO["criteria_provided,_single_submitter"] = 1
 CLS = {"Pathogenic": "P", "Likely_pathogenic": "LP", "Pathogenic/Likely_pathogenic": "P",
        "Benign": "B", "Likely_benign": "LB", "Benign/Likely_benign": "B"}
@@ -66,6 +70,11 @@ for line in gzip.open(cv, "rt"):
                 (any(e for _m, _c, e in here) and not build_clinvar_splice.exonic_ok(info.get("MC", ""))):
             continue
     side = "P" if sig in ("P", "LP") else "B"
+    if SILENT:
+        mc = info.get("MC", "")
+        if len(t[3]) != 1 or len(t[4]) != 1 or any(x in mc for x in CODING) or not ("synonymous" in mc or "intron_variant" in mc):
+            continue
+        side += "s" if "synonymous" in mc else "i"
     pool[(side, st >= 3)].append((t[0], int(t[1]), t[2], t[3], t[4], sig, st, info["GENEINFO"].split(":")[0]))
 random.seed(1)
 keep = []
@@ -77,7 +86,11 @@ if SINCE is not None:
     every = {s: sorted(x for k in pool if k[0] == s for x in pool[k]) for s in "PB"}
     keep = every["P"] + random.sample(every["B"], min(15000, len(every["B"])))
     print("newly classified missense SNVs:", {s: len(x) for s, x in every.items()})
-for side in ("PB" if not SPLICE and not INFRAME and MOTIF is None and SINCE is None else ""):
+if SILENT:
+    every = {s: sorted(x for k in pool if k[0] == s for x in pool[k]) for s in ("Ps", "Pi", "Bs", "Bi")}
+    keep = every["Ps"] + every["Pi"] + random.sample(every["Bs"], 4000) + random.sample(every["Bi"], 4000)
+    print("silent (s) and intronic (i) SNVs:", {s: len(x) for s, x in every.items()})
+for side in ("PB" if not SPLICE and not INFRAME and MOTIF is None and SINCE is None and not SILENT else ""):
     ex = pool[(side, True)]
     keep += random.sample(ex, min(5000, len(ex)))
     rest = pool[(side, False)]
