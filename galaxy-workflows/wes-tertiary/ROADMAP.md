@@ -73,7 +73,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.60 | BP1 where missense variants rarely cause disease: tested, not adopted, shown as a note (item 46, report 0.54.0) | @@PR@@ |
+| 0.60 | BP1 where missense variants rarely cause disease: tested, not adopted, shown as a note (item 46, report 0.54.0) | #146 |
 | 0.59 | PM5 at Strong where at least two other changes of the residue are pathogenic (item 45, report 0.53.0); ranking figures of 0.58 corrected | #145 |
 | 0.58 | PM1 at Moderate in ClinVar missense hotspots (item 44, report 0.52.0); BP7 on top of BP4 tested, not adopted (item 43) | #144 |
 | 0.57 | PP2 only in genes where missense variants are a common cause of disease (report 0.51.0) | #143 |
