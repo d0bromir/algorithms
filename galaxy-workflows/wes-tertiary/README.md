@@ -4630,6 +4630,51 @@ changed: a variant to review is now a draft likely pathogenic finding.
 
 Scripts: `tests/acmg_clinvar_set.py --missense-since OLD NEW`, `tests/acmg_clinvar_eval.py --pm5 … --clinvar-protein …`, `tests/pm5_eval.py`.
 
+### BP1 where missense variants rarely cause disease (tested, not adopted; shown since report 0.54.0, release 0.60)
+
+ROADMAP item 46, the counterpart of PP2. ACMG BP1 (Supporting, 1 benign point) is for a missense variant in a gene whose disease comes mainly from
+loss of function. Tested definition: loss of function is a mechanism of the gene, at least 10 of its missense variants are classified in ClinVar
+(≥ 1 star, the variant itself not counted), and at most a tuned share of them is P/LP. Not with PS1, PM5 or PM1, nor with SpliceAI ≥ 0.2. A gene
+whose ClinGen panel lists BP1 follows the panel (PALB2: every missense variant; the others: no BP1).
+
+**Test on later knowledge:** the variants of items 42 and 45 (classified after January 2025, judged with the ClinVar of January 2025). The rule was committed first.
+
+**Tuning** (odd chromosomes and X; 8,999 P/LP, 8,503 B/LB): the cut is the highest edge up to which every bin has a likelihood ratio of at most 0.4.
+
+| P/LP share in the gene | P/LP | B/LB | Likelihood ratio (95 % interval) |
+|---|---|---|---|
+| 0 | 32 | 725 | 0.04 (0.03–0.06) |
+| up to 0.02 | 10 | 135 | 0.07 (0.04–0.13) |
+| 0.02–0.05 | 29 | 302 | 0.09 (0.06–0.13) |
+| **0.05–0.1** (cut) | 93 | 318 | 0.28 (0.22–0.35) |
+| 0.1–0.2 | 214 | 380 | 0.53 (0.45–0.63) |
+| 0.2–0.3 | 152 | 156 | 0.92 (0.74–1.15) |
+
+**Held out** (even chromosomes, looked at once): **not adopted**, one of seven conditions fails.
+
+| 5,377 P/LP, 6,229 B/LB | Without BP1 | With BP1 | Rule |
+|---|---|---|---|
+| B/LB with BP1 | – | 1,518 (24.4 %) | at least 200 |
+| P/LP with BP1 | – | 151 (2.8 %) | |
+| Likelihood ratio of BP1 (95 % interval) | – | 0.115 (0.098–0.136) | upper limit ≤ 0.48 |
+| The same, ≥ 2 stars / variants without BP4 | – | 0.019 / 0.094 | ≤ 0.48 |
+| **B/LB classified LB/B** | 4,565 (73.3 %) | 4,735 (**76.0 %**) | **at least +3 points (got 2.7)** |
+| P/LP classified LB/B | 55 (1.02 %) | 62 (1.15 %) | at most +0.5 points |
+| P/LP classified P/LP | 2,076 (38.6 %) | 2,076 (38.6 %) | at most −0.5 points |
+| Time, memory | 10 s, 0.82 GB | 10 s, 0.82 GB | |
+
+- **Reliable, but it changes little:** most benign variants with BP1 already have BP4 and are called LB/B without it.
+- **Shown, not scored** (decided after seeing the result): a missense candidate in such a gene carries the counts, for example "only 2 of 45 classified ClinVar
+  missense variants of … are pathogenic: ACMG BP1, benign supporting, could be considered (not scored)". A reviewer can use it.
+- **Caution:** KMT2D (15), COL11A2 (8) and ALMS1 (8) have most of the P/LP variants with BP1: such a gene can still have a disease-causing missense domain.
+- **Bias:** ClinVar submitters use BP1 themselves, and genes keep the kind of submissions they had.
+- **Gene ranking** was not run again: no evidence point changes.
+
+**End to end** (Galaxy, run 261008: the report 0.54.0 rerun on the 12 exomes, against release 0.59; the reports took 36–59 s): the same 4,221
+finding rows. The note is new on 11 candidate variants in 8 people; no code, class, ranking or plain-language summary changed.
+
+Scripts: `tests/acmg_clinvar_eval.py --bp1 … --clinvar-protein …`, `tests/bp1_eval.py`.
+
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
 **Truth**: the genetic ancestry group gnomAD gave each 1000 Genomes genome (v3.1.2; a random forest on the genomes'
