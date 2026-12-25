@@ -64,7 +64,7 @@ if a.pm1:
 if a.pm5:
     R.PM5_STRONG = None if a.pm5 == "moderate" else a.pm5
 if a.bp1 is not None:
-    R.BP1_SHARE = a.bp1 if a.bp1 >= 0 else None
+    R.BP1_SCORED, R.BP1_SHARE = a.bp1 >= 0, abs(a.bp1)  # the test of item 46; the report only shows it
 if a.bp7:
     R.BP7_PAIR = {"synonymous", "intronic"} if a.bp7 == "pair" else set()
 if a.pp2_share is not None:

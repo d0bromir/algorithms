@@ -51,7 +51,7 @@ import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosa
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.53.0"
+VERSION = "0.54.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -1728,13 +1728,15 @@ def pp2(v, gene, constraint):
 
 
 # BP1: missense variants in a gene where loss of function causes the disease and missense variants rarely do (item 46)
-BP1_SHARE = None  # highest P/LP share among the gene's classified ClinVar missense variants; None: BP1 is not given
+# Shown, not scored: on held-out ClinVar B/LB classified LB/B rose by 2.7 points, and the rule fixed beforehand asked for 3
+BP1_SCORED = False
+BP1_SHARE = 0.1  # highest P/LP share among the gene's classified ClinVar missense variants
 BP1_MIN_CLASSIFIED = 10
 
 
 def bp1(v, gene, codes, lof_gene):
     """ACMG BP1. A gene whose expert panel lists BP1 follows the panel: every missense variant (PALB2) or none."""
-    if BP1_SHARE is None or not GENE_MISSENSE or is_lof(v, gene) or (v.sai is not None and v.sai >= 0.2) \
+    if not GENE_MISSENSE or is_lof(v, gene) or (v.sai is not None and v.sai >= 0.2) \
             or {c.split("_")[0] for c in codes} & {"PS1", "PM5", "PM1"}:
         return False
     listed = [sp for sp in VCEP.get(gene, ()) if "BP1" in sp["codes"]]
@@ -1742,6 +1744,17 @@ def bp1(v, gene, codes, lof_gene):
         return any(sp.get("bp1_all_missense") for sp in listed)
     p, b = missense_counts(v, gene)
     return lof_gene and p + b >= BP1_MIN_CLASSIFIED and p / (p + b) <= BP1_SHARE
+
+
+def bp1_text(v, gene, codes, lof_gene):
+    """Why BP1 could be used for this missense variant, in words, or None. Shown, not scored."""
+    if not is_missense(v, gene) or "PP2" in codes or not bp1(v, gene, codes, lof_gene):
+        return None
+    end = "ACMG BP1, benign supporting, could be considered (not scored)"
+    if any("BP1" in sp["codes"] for sp in VCEP.get(gene, ())):
+        return f"the expert panel of {gene} gives BP1 to every missense variant: {end}"
+    p, b = missense_counts(v, gene)
+    return f"{f'only {p}' if p else 'none'} of {p + b} classified ClinVar missense variants of {gene} are pathogenic: {end}"
 
 
 PM5_STRONG = "any"  # PM5_Strong with >= 2 other P/LP changes of the residue (item 45): None, "any", or "no_benign" there
@@ -2500,7 +2513,7 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
         codes += [c] if c else []
     if is_missense(v, gene) and pp2(v, gene, constraint):
         codes.append("PP2")
-    elif is_missense(v, gene) and bp1(v, gene, codes, lof_mechanism(gene, moi, constraint, dosage or {})):
+    elif BP1_SCORED and is_missense(v, gene) and bp1(v, gene, codes, lof_mechanism(gene, moi, constraint, dosage or {})):
         codes.append("BP1")
     if not any(c.startswith("PVS1") for c in codes):  # PP3 is not combined with PVS1
         pc = predictor_codes(v, gene)
@@ -6160,6 +6173,8 @@ def build(args):
         if "PP2" in ev and GENE_MISSENSE:
             n_p, n_b = missense_counts(v, g)
             pn = pn + [f"PP2: {n_p} of {n_p + n_b} classified ClinVar missense variants of {g} are pathogenic"]
+        bt = bp1_text(v, g, ev, lof_mechanism(g, moi, constraint, dosage))
+        pn = pn + ([bt] if bt else [])
         cls, pts = acmg_classify(ev)
         R.acmg[id(v)] = (cls, pts, ev)
         return ev, pn, cls, pts
@@ -7428,7 +7443,8 @@ def build(args):
         "for in-frame changes and stop loss outside repeats (with the AlphaMissense residue table: an in-frame change only "
         "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense in a gene with "
         "&ge; 3 pathogenic ClinVar missense variants that make up &ge; 40 % of its classified ones; without the ClinVar "
-        "residue table missense Z &gt; 3.09); PP3/BP4 "
+        "residue table missense Z &gt; 3.09); BP1 is shown, not scored (missense in a gene where loss of function causes the "
+        "disease and &le; 10 % of at least 10 classified ClinVar missense variants are pathogenic); PP3/BP4 "
         "and BP7 (synonymous, SpliceAI &le; 0.1) from the calibrated predictors; PM3 (ClinGen SVI points; in trans, "
         "phase unknown or homozygous with a ClinVar pathogenic variant), PS2/PM6 and PP4 only when phenotype terms "
         "match the gene; CPIC allele-function and "

@@ -289,8 +289,11 @@ def test_bp1(monkeypatch):
     counts = lambda p, b: {("1", i, "A", "G"): "P" if i < p else "B" for i in range(p + b)}
     ev = lambda moi=("AR",), pc=(): rep.acmg_evidence(v, "G", set(moi), {}, False, 0.01, {}, list(pc))
     monkeypatch.setitem(rep.GENE_MISSENSE, "G", counts(1, 19))
-    monkeypatch.setattr(rep, "BP1_SHARE", None)
-    assert "BP1" not in ev()
+    assert not rep.BP1_SCORED and rep.BP1_SHARE == 0.1 and "BP1" not in ev(), "shown, not scored"
+    text = lambda codes=(), lof=True: rep.bp1_text(v, "G", codes, lof)
+    assert "only 1 of 20 classified" in text() and "not scored" in text()
+    assert text(["PM5"]) is None and text(["PP2"]) is None and text(lof=False) is None
+    monkeypatch.setattr(rep, "BP1_SCORED", True)
     monkeypatch.setattr(rep, "BP1_SHARE", 0.05)
     assert "BP1" in ev() and rep.code_points("BP1") == -1
     assert "BP1" not in ev(moi=("AD",)), "loss of function is not a known mechanism"
@@ -308,8 +311,10 @@ def test_bp1(monkeypatch):
     for allowed, every, want in ((set(), False, False), ({"Supporting"}, False, False), ({"Supporting"}, True, True)):
         monkeypatch.setitem(rep.VCEP, "G", [dict(spec, codes={"BP1": allowed}, bp1_all_missense=every)])
         assert ("BP1" in ev()) == want, (allowed, every)
+        assert bool(text()) == want and (not want or "expert panel" in text())
     monkeypatch.setitem(rep.VCEP, "G", [dict(spec, codes={"PM1": set()})])
     assert "BP1" in ev(), "the panel does not mention BP1"
+    assert "none of 30 classified" in text()
 
 
 def test_pm5_strong(monkeypatch):
