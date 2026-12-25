@@ -12,7 +12,8 @@ SAME = {"stop_gained": ("nonsense", "stop_gained"), "missense_variant": ("missen
         "synonymous_variant": ("synonymous",), "splice_donor_variant": ("splice_donor",), "splice_acceptor_variant": ("splice_acceptor",),
         "start_lost": ("initiat", "start_lost", "missense"), "stop_lost": ("stop_lost",), "splice_region_variant": ("intron", "synonymous", "splice"),
         "inframe_insertion": ("inframe",), "inframe_deletion": ("inframe",), "disruptive_inframe_insertion": ("inframe",),
-        "disruptive_inframe_deletion": ("inframe",), "stop_retained_variant": ("synonymous",),
+        "disruptive_inframe_deletion": ("inframe",), "conservative_inframe_insertion": ("inframe",),
+        "conservative_inframe_deletion": ("inframe",), "stop_retained_variant": ("synonymous",),
         "initiator_codon_variant": ("initiat", "synonymous", "missense")}
 
 
