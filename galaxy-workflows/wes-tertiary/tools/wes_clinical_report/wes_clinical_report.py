@@ -51,7 +51,7 @@ import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosa
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.52.0"
+VERSION = "0.53.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -495,6 +495,12 @@ INTRON_OFFSET = re.compile(r"^[cn]\.[-*]?\d+([+-])(\d+)[ACGT]>[ACGT]$")
 CONSERVATION = re.compile(r"conserv|phylop|phastcons", re.I)
 NO_CONSERVATION = re.compile(r"no conservation|conservation[^.;]{0,60}\bnot\b", re.I)
 VCEP_TEXT_LENGTH = 400  # data/build_vcep.py keeps this much of a panel's text: a longer one may ask for more
+
+
+def pm5_truncating_only(text):
+    """Does a panel give PM5_Strong only to truncating variants (SCID, BRCA1/2), not to missense ones?"""
+    strong = next((x for x in text.split(" | ") if x.startswith("Strong:")), "").lower()
+    return bool(re.search(r"nonsense|termination|truncating", strong)) and "missense" not in strong
 
 
 def asks_conservation(text):
@@ -1063,6 +1069,8 @@ def load_vcep_rules(path):
                 specs[k] = {"spec": r["spec"], "version": r["version"], "panel": r["panel"], "codes": {}, "freq": {}}
                 out[r["gene"]].append(specs[k])
             specs[k]["codes"][r["code"]] = {s for s in r["applicable"].split(";") if s}
+            if r["code"] == "PM5" and pm5_truncating_only(r.get("text", "")):
+                specs[k]["codes"]["PM5"].discard("Strong")
             if r["code"] == "BP7":
                 specs[k]["bp7_conservation"] = asks_conservation(r.get("text", ""))
             if r["value"]:
@@ -1149,7 +1157,7 @@ def vcep_adjust(gene, codes, p, ba1_exception=False):
         else:
             lower = [s for s in STRENGTH_ORDER[:STRENGTH_ORDER.index(st)] if s in allowed] if st in STRENGTH_ORDER else []
             if lower:
-                nc = f"{base}_{SUFFIX_OF[lower[-1]]}"
+                nc = "PM5" if (base, lower[-1]) == ("PM5", "Moderate") else f"{base}_{SUFFIX_OF[lower[-1]]}"
                 final.append(nc)
                 notes.append(f"{c} -> {nc}")
             else:
@@ -1717,6 +1725,7 @@ def pp2(v, gene, constraint):
     return {"z": high_z, "share": share, "either": high_z or share}[PP2_MODE]
 
 
+PM5_STRONG = "any"  # PM5_Strong with >= 2 other P/LP changes of the residue (item 45): None, "any", or "no_benign" there
 PM1_CODE = "PM1"  # Moderate (ROADMAP item 44); "PM1_Supporting" before release 0.58
 PM1_MIN_PATHOGENIC = 3  # pathogenic ClinVar missense variants at other residues within the window for PM1
 PROTEIN_CHANGE = re.compile(r"^p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2})$")
@@ -1747,7 +1756,10 @@ def protein_evidence(v, gene, cvp, window=5):
         notes.append(f"same change p.{ref_aa}{res}{alt_aa} pathogenic in ClinVar (VCV{int(same[0][4]):09d})")
     other = sorted({x[1] for x in here if x[1] != alt_aa and x[2] == "P" and x[3] >= 1})
     if other:
-        codes.append("PM5")
+        benign_here = any(x[2] == "B" and x[3] >= 1 for x in here)
+        strong = len(other) >= 2 and "PS1" not in codes and (
+            PM5_STRONG == "any" or (PM5_STRONG == "no_benign" and not benign_here))
+        codes.append("PM5_Strong" if strong else "PM5")
         notes.append(f"other pathogenic missense at residue {res}: " + ", ".join(f"p.{ref_aa}{res}{x}" for x in other))
     benign_same = [x for x in here if x[1] == alt_aa and x[2] == "B" and x[3] >= 1]
     if benign_same:
@@ -2489,6 +2501,8 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
     if VCEP.get(gene):
         codes, notes = vcep_adjust(gene, codes, p, (gene, a[9]) in BA1_EXCEPTIONS)
         VCEP_NOTES[(v.key(), gene)] = notes
+    if "PM5_Strong" in codes:  # the known variants of one stretch of protein are not counted twice
+        codes = [c for c in codes if not c.startswith("PM1")]
     return codes
 
 
@@ -6162,7 +6176,7 @@ def build(args):
                         or (v.joint_rank >= 2 and is_missense(v, g))  # no score exists for the combined change
                         or splice_candidate(v, g, bool(hpo_match.get(g)))
                         or (utr_candidate(v) and lof_mechanism(g, moi_of(g), constraint, dosage))  # less protein
-                        or {"PS1", "PM5"} & set(protein_evidence(v, g, cvp)[0])):
+                        or {"PS1", "PM5", "PM5_Strong"} & set(protein_evidence(v, g, cvp)[0])):
                     rare_by_gene[g].append(v)
                 break
     for g, vs in rare_by_gene.items():
@@ -6219,7 +6233,7 @@ def build(args):
             score = (2 if hpo_match.get(g) else 0) + (1 if best and best[0][0] >= 0.5 else 0) + \
                 (2 if consistent else 0) + (1 if lof else 0) + \
                 (1 if "PVS1" in ev else 0) + (1 if CODE_RANK.get(next((c for c in ev if c.startswith("PP3")), ""), 0) >= 2 else 0) + \
-                (2 if "PS1" in ev else (1 if "PM5" in ev else 0)) + \
+                (2 if "PS1" in ev else (1 if {"PM5", "PM5_Strong"} & set(ev) else 0)) + \
                 (3 if o == "de novo" and (not moi or {"AD", "XL"} & moi) else (1 if o == "possible de novo" else 0)) - \
                 (1 if v.flags and any("depth" in f or "balance" in f for f in v.flags) else 0)
             cands.append((score, v, g, consistent, why, ev, pnotes, cls, pts))
@@ -7354,10 +7368,9 @@ def build(args):
     if cvp:
         R.h(f"<li>Protein-level ClinVar evidence ({len(cvp):,} residues with pathogenic or benign missense variants, "
             "&ge; 1 star): PS1 when the same amino-acid change by a different nucleotide change is pathogenic and "
-            "SpliceAI is below 0.2; PM5 when another missense change at the residue is pathogenic. Residues are compared "
-            "only where the reference amino acid agrees between SnpEff's and ClinVar's transcripts. The density of "
-            "pathogenic and benign missense variants within 5 residues is shown for orientation, not scored "
-            "(a PM1 hotspot needs a gene-specific definition).</li>")
+            "SpliceAI is below 0.2; PM5 when another missense change at the residue is pathogenic (Strong when at least two "
+            "are). Residues are compared only where the reference amino acid agrees between SnpEff's and ClinVar's "
+            "transcripts. The numbers of pathogenic and benign missense variants within 5 residues are shown.</li>")
     if args.bam:
         R.h("<li>Two heterozygous variants in a recessive gene are phased from the reads where a read or read pair "
             "covers both (within 1 kb; MAPQ &ge; 20; &ge; 4 informative reads, &ge; 90% agreeing). Variants in cis "
@@ -7388,7 +7401,8 @@ def build(args):
         "is predicted and shown, not scored; cryptic splice sites are not modelled); PM2_Supporting (gnomAD &lt; 0.01 % for "
         "dominant-only genes, &lt; 0.1 % otherwise); BA1 &gt; 5 % (ClinGen exception list excepted), BS1 above the "
         "rare-variant cut-off (0.1 % for dominant-only genes); BS2_Supporting for &ge; 2 gnomAD homozygotes in a "
-        "recessive-only autosomal gene; PS1, PM5 and PM1 (Moderate; &ge; 3 pathogenic and no benign ClinVar missense "
+        "recessive-only autosomal gene; PS1, PM5 (Moderate; Strong when at least two other changes of the residue are "
+        "pathogenic, then without PM1; Moderate beside PS1) and PM1 (Moderate; &ge; 3 pathogenic and no benign ClinVar missense "
         "variants at other residues within 5 residues; with PP3 at most 4 points) from the ClinVar residue table; PM4 "
         "for in-frame changes and stop loss outside repeats (with the AlphaMissense residue table: an in-frame change only "
         "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense in a gene with "

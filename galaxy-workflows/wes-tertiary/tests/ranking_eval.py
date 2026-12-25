@@ -400,6 +400,8 @@ def score(a):
             best = (key, p)
     p = best[1]
     print(f"chosen on the tuning half: {p} (report default {rep.RANK})")
+    for part, rs in (("tuning", tune), ("held-out", held)):  # the figures the report quotes and releases are compared by
+        print(f"report's own weights, {part}: {fmt(summary(ranks(rs, rep, 'combined', rep.RANK)))}")
     for part, rs in (("tuning", tune), ("held-out", held)):
         print(f"== {part}: {len(rs)} patients")
         for m in ("combined", "variant", "phenotype", "table"):

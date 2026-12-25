@@ -25,6 +25,7 @@ Release 0.55 (2026-12-23). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.59 | 2026-12-25 | PM5 at Strong where at least two other changes of the residue are pathogenic (report 0.53.0) | PM5 at Strong with two pathogenic changes |
 | release 0.58 | 2026-12-24 | PM1 at Moderate in ClinVar missense hotspots (report 0.52.0); BP7 on top of BP4 tested, not adopted | PM1 at Moderate in missense hotspots |
 | release 0.57 | 2026-12-23 | PP2 only in genes where missense variants are a common cause of disease, from the ClinVar residue table (report 0.51.0) | PP2 only where missense variants cause disease |
 | release 0.56 | 2026-12-23 | PM4 for in-frame insertions and deletions only where AlphaMissense says the protein does not tolerate change (report 0.50.0, `inframe.py`); new input `am_residues.tsv.gz` | In-frame insertions and deletions |
@@ -105,7 +106,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.52.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.53.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.5.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |

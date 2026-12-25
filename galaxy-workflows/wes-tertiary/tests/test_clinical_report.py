@@ -283,6 +283,37 @@ def test_pm1_strength_and_panels(monkeypatch):
         assert rep.vcep_adjust("G", ["PM1"], None)[0] == want, allowed
 
 
+def test_pm5_strong(monkeypatch):
+    v = _var("missense_variant")
+    v.anns[0][10] = "p.Arg50Trp"
+    v.pos, v.ref, v.alt = 100, "C", "T"
+    known = lambda alt, cls="P", stars=1, pos=1: ("Arg", alt, cls, stars, "1", "1", pos, "G", "A")
+    codes = lambda *xs: rep.protein_evidence(v, "G", {("G", 50): list(xs)})[0]
+    two = (known("Gln"), known("Leu", pos=2))
+    assert rep.PM5_STRONG == "any"
+    monkeypatch.setattr(rep, "PM5_STRONG", None)
+    assert codes(*two) == ["PM5"]
+    monkeypatch.setattr(rep, "PM5_STRONG", "any")
+    assert codes(*two) == ["PM5_Strong"] and rep.code_points("PM5_Strong") == 4
+    assert codes(known("Gln"), known("Gln", pos=2)) == ["PM5"], "one amino-acid change by two nucleotide changes"
+    assert codes(known("Gln"), known("Leu", stars=0)) == ["PM5"], "a 0-star entry is not counted"
+    assert codes(known("Gln"), known("Trp", pos=2)) == ["PS1", "PM5"], "the same change is PS1, not PM5"
+    assert codes(*two, known("Trp", pos=3)) == ["PS1", "PM5"], "PM5 stays Moderate beside PS1"
+    assert codes(*two, known("Gly", "B", pos=3)) == ["PM5_Strong"]
+    monkeypatch.setattr(rep, "PM5_STRONG", "no_benign")
+    assert codes(*two) == ["PM5_Strong"] and codes(*two, known("Gly", "B", pos=3)) == ["PM5"]
+    # not together with PM1, unless the panel takes the Strong level away
+    ev = lambda: rep.acmg_evidence(v, "G", {"AD"}, {}, False, 0.01, {}, ["PM5_Strong", "PM1"])
+    assert "PM5_Strong" in ev() and "PM1" not in ev()
+    spec = {"spec": "GN1", "version": "1", "panel": "P", "freq": {}}
+    monkeypatch.setitem(rep.VCEP, "G", [dict(spec, codes={"PM5": {"Moderate", "Supporting"}})])
+    assert {"PM5", "PM1"} <= set(ev()) and "PM5_Strong" not in ev()
+    monkeypatch.setitem(rep.VCEP, "G", [dict(spec, codes={"PM5": set()})])
+    assert "PM1" in ev() and not [c for c in ev() if c.startswith("PM5")]
+    assert rep.pm5_truncating_only("Strong: Protein termination codon (PTC) variant in an exon | Moderate: missense")
+    assert not rep.pm5_truncating_only("Strong: Missense change where 2 others | Supporting: nonsense variants")
+
+
 def test_pharmacogenomics_vcf_only():
     rows, html = run_report()
     pgx = {r["gene"]: (r["genotype"], r["note"]) for r in rows if r["category"] == "pgx"}

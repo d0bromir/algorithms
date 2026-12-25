@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.52.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.53.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -283,7 +283,7 @@ python3 '$__tool_directory__/wes_clinical_report.py'
         <param name="clingen_dosage" type="data" format="tabular,tsv,txt" optional="true" label="ClinGen dosage sensitivity (ClinGen_gene_curation_list_GRCh38.tsv)"
                help="https://ftp.clinicalgenome.org/: haploinsufficiency and triplosensitivity scores; decide whether loss of function is a disease mechanism (PVS1)."/>
         <param name="clinvar_protein" type="data" format="tabular,tsv,txt" optional="true" label="ClinVar missense variants by residue (TSV)"
-               help="Built from ClinVar variant_summary.txt.gz with data/build_clinvar_protein.py in the workflow repository: ACMG PS1 (same amino-acid change pathogenic) and PM5 (another pathogenic change at the residue)."/>
+               help="Built from ClinVar variant_summary.txt.gz with data/build_clinvar_protein.py in the workflow repository: ACMG PS1 (same amino-acid change pathogenic) and PM5 (another pathogenic change at the residue; Strong when at least two are)."/>
         <param name="mother_vcf" type="data" format="vcf,vcf_bgzip" optional="true" label="Mother: variant calls (VCF)"
                help="The mother's calls on the same reference (raw or filtered; multi-allelic and complex records are split). With both parents: de novo variants, parental origin of every finding, compound heterozygotes phased by origin, parentage check."/>
         <param name="father_vcf" type="data" format="vcf,vcf_bgzip" optional="true" label="Father: variant calls (VCF)"/>
@@ -597,7 +597,8 @@ Sections:
    residue with a pathogenic ClinVar missense variant, and rare variants predicted by SpliceAI to alter splicing,
    with an automated ACMG/AMP classification: the evidence codes a VCF supports (PVS1 by the ClinGen SVI decision
    tree as far as SnpEff supports it, and only where ClinGen dosage, inheritance or constraint shows loss of function
-   to be a disease mechanism; PM2, BA1, BS1, BS2 from gnomAD; PS1, PM5 and PM1 from the ClinVar residue table; PM4/BP3;
+   to be a disease mechanism; PM2, BA1, BS1, BS2 from gnomAD; PS1, PM5 (Strong with at least two other
+   pathogenic changes of the residue) and PM1 from the ClinVar residue table; PM4/BP3;
    PP2 in genes where at least 3 and at least 40 % of the classified ClinVar missense variants are pathogenic;
    PP3/BP4/BP7 at the ClinGen-calibrated strengths when the VCF carries INFO/AM_score and INFO/SpliceAI; PM3,
    PS2/PM6 and PP4 with matching phenotype terms) combined by the Bayesian point system (Tavtigian et al. 2020) into
