@@ -51,7 +51,7 @@ import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosa
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.52.0"
+VERSION = "0.53.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -1725,7 +1725,7 @@ def pp2(v, gene, constraint):
     return {"z": high_z, "share": share, "either": high_z or share}[PP2_MODE]
 
 
-PM5_STRONG = None  # PM5_Strong with >= 2 other P/LP changes of the residue (item 45): None, "any", or "no_benign" there
+PM5_STRONG = "any"  # PM5_Strong with >= 2 other P/LP changes of the residue (item 45): None, "any", or "no_benign" there
 PM1_CODE = "PM1"  # Moderate (ROADMAP item 44); "PM1_Supporting" before release 0.58
 PM1_MIN_PATHOGENIC = 3  # pathogenic ClinVar missense variants at other residues within the window for PM1
 PROTEIN_CHANGE = re.compile(r"^p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2})$")
@@ -7368,10 +7368,9 @@ def build(args):
     if cvp:
         R.h(f"<li>Protein-level ClinVar evidence ({len(cvp):,} residues with pathogenic or benign missense variants, "
             "&ge; 1 star): PS1 when the same amino-acid change by a different nucleotide change is pathogenic and "
-            "SpliceAI is below 0.2; PM5 when another missense change at the residue is pathogenic. Residues are compared "
-            "only where the reference amino acid agrees between SnpEff's and ClinVar's transcripts. The density of "
-            "pathogenic and benign missense variants within 5 residues is shown for orientation, not scored "
-            "(a PM1 hotspot needs a gene-specific definition).</li>")
+            "SpliceAI is below 0.2; PM5 when another missense change at the residue is pathogenic (Strong when at least two "
+            "are). Residues are compared only where the reference amino acid agrees between SnpEff's and ClinVar's "
+            "transcripts. The numbers of pathogenic and benign missense variants within 5 residues are shown.</li>")
     if args.bam:
         R.h("<li>Two heterozygous variants in a recessive gene are phased from the reads where a read or read pair "
             "covers both (within 1 kb; MAPQ &ge; 20; &ge; 4 informative reads, &ge; 90% agreeing). Variants in cis "
@@ -7402,7 +7401,8 @@ def build(args):
         "is predicted and shown, not scored; cryptic splice sites are not modelled); PM2_Supporting (gnomAD &lt; 0.01 % for "
         "dominant-only genes, &lt; 0.1 % otherwise); BA1 &gt; 5 % (ClinGen exception list excepted), BS1 above the "
         "rare-variant cut-off (0.1 % for dominant-only genes); BS2_Supporting for &ge; 2 gnomAD homozygotes in a "
-        "recessive-only autosomal gene; PS1, PM5 and PM1 (Moderate; &ge; 3 pathogenic and no benign ClinVar missense "
+        "recessive-only autosomal gene; PS1, PM5 (Moderate; Strong when at least two other changes of the residue are "
+        "pathogenic, then without PM1; Moderate beside PS1) and PM1 (Moderate; &ge; 3 pathogenic and no benign ClinVar missense "
         "variants at other residues within 5 residues; with PP3 at most 4 points) from the ClinVar residue table; PM4 "
         "for in-frame changes and stop loss outside repeats (with the AlphaMissense residue table: an in-frame change only "
         "where the affected residues and two on each side have a mean score &ge; 0.4), BP3 inside repeats; PP2 (missense in a gene with "

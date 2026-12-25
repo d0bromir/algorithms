@@ -290,6 +290,7 @@ def test_pm5_strong(monkeypatch):
     known = lambda alt, cls="P", stars=1, pos=1: ("Arg", alt, cls, stars, "1", "1", pos, "G", "A")
     codes = lambda *xs: rep.protein_evidence(v, "G", {("G", 50): list(xs)})[0]
     two = (known("Gln"), known("Leu", pos=2))
+    assert rep.PM5_STRONG == "any"
     monkeypatch.setattr(rep, "PM5_STRONG", None)
     assert codes(*two) == ["PM5"]
     monkeypatch.setattr(rep, "PM5_STRONG", "any")
