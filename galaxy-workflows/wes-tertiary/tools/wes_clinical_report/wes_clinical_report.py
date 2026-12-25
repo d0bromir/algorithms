@@ -1071,6 +1071,8 @@ def load_vcep_rules(path):
             specs[k]["codes"][r["code"]] = {s for s in r["applicable"].split(";") if s}
             if r["code"] == "PM5" and pm5_truncating_only(r.get("text", "")):
                 specs[k]["codes"]["PM5"].discard("Strong")
+            if r["code"] == "BP1":
+                specs[k]["bp1_all_missense"] = bool(r["applicable"]) and "all missense" in r.get("text", "").lower()
             if r["code"] == "BP7":
                 specs[k]["bp7_conservation"] = asks_conservation(r.get("text", ""))
             if r["value"]:
@@ -1723,6 +1725,23 @@ def pp2(v, gene, constraint):
         return False
     share = p / (p + b) >= PP2_SHARE
     return {"z": high_z, "share": share, "either": high_z or share}[PP2_MODE]
+
+
+# BP1: missense variants in a gene where loss of function causes the disease and missense variants rarely do (item 46)
+BP1_SHARE = None  # highest P/LP share among the gene's classified ClinVar missense variants; None: BP1 is not given
+BP1_MIN_CLASSIFIED = 10
+
+
+def bp1(v, gene, codes, lof_gene):
+    """ACMG BP1. A gene whose expert panel lists BP1 follows the panel: every missense variant (PALB2) or none."""
+    if BP1_SHARE is None or not GENE_MISSENSE or is_lof(v, gene) or (v.sai is not None and v.sai >= 0.2) \
+            or {c.split("_")[0] for c in codes} & {"PS1", "PM5", "PM1"}:
+        return False
+    listed = [sp for sp in VCEP.get(gene, ()) if "BP1" in sp["codes"]]
+    if listed:
+        return any(sp.get("bp1_all_missense") for sp in listed)
+    p, b = missense_counts(v, gene)
+    return lof_gene and p + b >= BP1_MIN_CLASSIFIED and p / (p + b) <= BP1_SHARE
 
 
 PM5_STRONG = "any"  # PM5_Strong with >= 2 other P/LP changes of the residue (item 45): None, "any", or "no_benign" there
@@ -2481,6 +2500,8 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
         codes += [c] if c else []
     if is_missense(v, gene) and pp2(v, gene, constraint):
         codes.append("PP2")
+    elif is_missense(v, gene) and bp1(v, gene, codes, lof_mechanism(gene, moi, constraint, dosage or {})):
+        codes.append("BP1")
     if not any(c.startswith("PVS1") for c in codes):  # PP3 is not combined with PVS1
         pc = predictor_codes(v, gene)
         if pc == ["BP4_Supporting"]:

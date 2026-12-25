@@ -283,6 +283,35 @@ def test_pm1_strength_and_panels(monkeypatch):
         assert rep.vcep_adjust("G", ["PM1"], None)[0] == want, allowed
 
 
+def test_bp1(monkeypatch):
+    v = _var("missense_variant")
+    v.pos, v.ref, v.alt, v.sai = 100, "C", "T", 0.0
+    counts = lambda p, b: {("1", i, "A", "G"): "P" if i < p else "B" for i in range(p + b)}
+    ev = lambda moi=("AR",), pc=(): rep.acmg_evidence(v, "G", set(moi), {}, False, 0.01, {}, list(pc))
+    monkeypatch.setitem(rep.GENE_MISSENSE, "G", counts(1, 19))
+    monkeypatch.setattr(rep, "BP1_SHARE", None)
+    assert "BP1" not in ev()
+    monkeypatch.setattr(rep, "BP1_SHARE", 0.05)
+    assert "BP1" in ev() and rep.code_points("BP1") == -1
+    assert "BP1" not in ev(moi=("AD",)), "loss of function is not a known mechanism"
+    for c in ("PS1", "PM5", "PM5_Strong", "PM1"):
+        assert "BP1" not in ev(pc=[c]), c
+    v.sai = 0.2
+    assert "BP1" not in ev(), "the change may act through splicing"
+    v.sai = 0.0
+    monkeypatch.setitem(rep.GENE_MISSENSE, "G", counts(2, 18))
+    assert "BP1" not in ev(), "10 % pathogenic"
+    monkeypatch.setitem(rep.GENE_MISSENSE, "G", counts(0, 9))
+    assert "BP1" not in ev(), "too few classified variants"
+    monkeypatch.setitem(rep.GENE_MISSENSE, "G", counts(0, 30))
+    spec = {"spec": "GN1", "version": "1", "panel": "P", "freq": {}}
+    for allowed, every, want in ((set(), False, False), ({"Supporting"}, False, False), ({"Supporting"}, True, True)):
+        monkeypatch.setitem(rep.VCEP, "G", [dict(spec, codes={"BP1": allowed}, bp1_all_missense=every)])
+        assert ("BP1" in ev()) == want, (allowed, every)
+    monkeypatch.setitem(rep.VCEP, "G", [dict(spec, codes={"PM1": set()})])
+    assert "BP1" in ev(), "the panel does not mention BP1"
+
+
 def test_pm5_strong(monkeypatch):
     v = _var("missense_variant")
     v.anns[0][10] = "p.Arg50Trp"
