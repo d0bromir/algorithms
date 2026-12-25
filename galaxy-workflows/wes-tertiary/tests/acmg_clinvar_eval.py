@@ -43,6 +43,7 @@ ap.add_argument("--bp7", choices=("old", "pair"), help="item 43: BP7 instead of 
                 "top of BP4 for silent and intronic ones (pair); adds the kind and SpliceAI to --tsv")
 ap.add_argument("--pm1", choices=("supporting", "moderate"), help="item 44: strength of PM1 (default: the report's)")
 ap.add_argument("--pm5", choices=("moderate", "any", "no_benign"), help="item 45: PM5_STRONG (default: the report's)")
+ap.add_argument("--bp1", type=float, help="item 46: BP1_SHARE, negative for no BP1; adds what BP1 looks at to --tsv")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
 t0 = time.time()
@@ -62,6 +63,8 @@ if a.pm1:
     R.PM1_CODE = {"supporting": "PM1_Supporting", "moderate": "PM1"}[a.pm1]
 if a.pm5:
     R.PM5_STRONG = None if a.pm5 == "moderate" else a.pm5
+if a.bp1 is not None:
+    R.BP1_SCORED, R.BP1_SHARE = a.bp1 >= 0, abs(a.bp1)  # the test of item 46; the report only shows it
 if a.bp7:
     R.BP7_PAIR = {"synonymous", "intronic"} if a.bp7 == "pair" else set()
 if a.pp2_share is not None:
@@ -168,6 +171,10 @@ for v in variants:
                      "PP2" in R.vcep_adjust(g, ["PP2"], None)[0]]  # does the gene's panel use PP2?
         if a.pm5:
             cols += ["hotspot" if R.PM1_CODE in pc else "-"]  # before the panels and PM5_Strong take PM1 away
+        if a.bp1 is not None:
+            keep, R.BP1_SHARE = R.BP1_SHARE, 1.0  # could BP1 be given, whatever the share?
+            cols += [*R.missense_counts(v, g), R.is_missense(v, g) and R.bp1(v, g, ev, R.lof_mechanism(g, moi, constraint, dosage))]
+            R.BP1_SHARE = keep
         if a.bp7:
             cols += [R.bp7_kind(ma), v.sai, ma[1], ma[9], R.bp7_needs_conservation(g)]
         out.write("\t".join(map(str, cols)) + "\n")
