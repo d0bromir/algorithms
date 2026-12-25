@@ -577,9 +577,20 @@ def ann_for_gene(v, gene):
     return None
 
 
+# Use MANE Plus Clinical for a variant that does little on MANE Select and more on Plus Clinical (ROADMAP item 47)
+PLUS_CLINICAL = False
+IMPACTS = ("MODIFIER", "LOW", "MODERATE", "HIGH")
+
+
+def plus_clinical_over(select, plus):
+    """Is the Plus Clinical annotation the one to classify on? An exon only Plus Clinical has is an intron of Select."""
+    x, y = (IMPACTS.index(a[2]) if a[2] in IMPACTS else 0 for a in (select, plus))
+    return PLUS_CLINICAL and x < 2 and y > x
+
+
 def main_ann(v, gene):
-    """The gene's annotation on its principal transcript: MANE Select (then MANE Plus Clinical) when the MANE table is
-    loaded, otherwise the longest protein among the transcripts the variant hits (SnpEff field AA.pos/AA.length;
+    """The gene's annotation on its principal transcript: MANE Select when the MANE table is loaded (MANE Plus Clinical
+    where Select is not hit, or is hardly affected and Plus Clinical is: plus_clinical_over), otherwise the longest protein among the transcripts the variant hits (SnpEff field AA.pos/AA.length;
     MANE Select is the longest isoform for most genes). SnpEff lists the most severe consequence first, often on a
     minor isoform; ACMG codes use this one instead. Without protein lengths (intronic and splice-site hits) the most
     severe annotation is kept."""
@@ -587,7 +598,9 @@ def main_ann(v, gene):
         ranked = [(MANE_RANK.get((mane_of(a) or {}).get("status"), 0), -i, a) for i, a in enumerate(v.anns)
                   if a[3] == gene]
         if ranked and max(ranked)[0] > 0:
-            return max(ranked, key=lambda x: x[:2])[2]
+            best = max(ranked, key=lambda x: x[:2])
+            plus = max((x for x in ranked if x[0] == 1), key=lambda x: x[1], default=None)
+            return plus[2] if plus and best[0] == 2 and plus_clinical_over(best[2], plus[2]) else best[2]
     best, best_len = None, 0
     for a in v.anns:
         if a[3] != gene:
@@ -724,6 +737,16 @@ def apply_main_annotation(v):
     v.effect, v.impact, v.feature, v.hgvs_c, v.hgvs_p = a[1], a[2], a[6], a[9], a[10]
     v.mane = (mane_of(a) or {}).get("status", "")
     v.refseq = refseq_names(v, a)
+
+
+def plus_clinical_text(v):
+    """A flag when the variant is classified on MANE Plus Clinical although MANE Select is hit as well."""
+    a = main_ann(v, v.gene) if v.anns else None
+    if not a or (mane_of(a) or {}).get("status") != "MANE Plus Clinical":
+        return ""
+    sel = next((x for x in v.anns if x[3] == v.gene and (mane_of(x) or {}).get("status") == "MANE Select"), None)
+    return (f"classified on the gene's second clinical transcript (MANE Plus Clinical, {a[6]}); "
+            f"{sel[1].split('&')[0]} on MANE Select {sel[6]}") if sel else ""
 
 
 def other_transcript_lof(v):
@@ -5990,9 +6013,7 @@ def build(args):
                    + ([f"upstream start: {utr.describe(v.utr[1])} ({UTR_LR})"] if utr_candidate(v) else [])
                    + [t for t in (skip_text(v), splice_known_text(v), inframe_text(v)) if t])
         if MANE:
-            o = other_transcript_lof(v)
-            if o:
-                v.flags.append(o)
+            v.flags += [t for t in (plus_clinical_text(v), other_transcript_lof(v)) if t]
         v.artefact = artefacts.get((v.chrom, v.pos, v.ref, v.alt))
         if v.artefact:
             n_artefact += 1

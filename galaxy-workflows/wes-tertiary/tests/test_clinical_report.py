@@ -283,6 +283,26 @@ def test_pm1_strength_and_panels(monkeypatch):
         assert rep.vcep_adjust("G", ["PM1"], None)[0] == want, allowed
 
 
+def test_plus_clinical(monkeypatch):
+    for tx, st in (("TS", "MANE Select"), ("TP", "MANE Plus Clinical")):
+        monkeypatch.setitem(rep.MANE, tx, {"enst": tx, "nm": "NM_" + tx, "ensp": "", "np": "", "status": st, "gene": "G"})
+    ann = lambda tx, effect, impact: ["A", effect, impact, "G", "G", "transcript", tx, "protein_coding", "2/9", "c.1A>T", "", "", "", ""]
+    v = _var("missense_variant")
+    v.gene = "G"
+    used = lambda s, p: (setattr(v, "anns", [ann("TX", "stop_gained", "HIGH"), ann("TP", *p), ann("TS", *s)]), rep.main_ann(v, "G")[6])[1]
+    intron, syn = ("intron_variant", "MODIFIER"), ("synonymous_variant", "LOW")
+    mis, stop = ("missense_variant", "MODERATE"), ("stop_gained", "HIGH")
+    monkeypatch.setattr(rep, "PLUS_CLINICAL", False)
+    assert used(intron, stop) == "TS"
+    monkeypatch.setattr(rep, "PLUS_CLINICAL", True)
+    assert used(intron, stop) == used(intron, mis) == used(intron, syn) == used(syn, mis) == "TP"
+    assert "intron_variant" not in rep.plus_clinical_text(v) and "synonymous_variant on MANE Select TS" in rep.plus_clinical_text(v)
+    assert used(mis, stop) == used(stop, mis) == used(syn, syn) == used(syn, intron) == "TS", "Select stays"
+    assert rep.plus_clinical_text(v) == ""
+    v.anns = [ann("TP", *mis)]
+    assert rep.main_ann(v, "G")[6] == "TP" and rep.plus_clinical_text(v) == "", "Select is not hit at all"
+
+
 def test_bp1(monkeypatch):
     v = _var("missense_variant")
     v.pos, v.ref, v.alt, v.sai = 100, "C", "T", 0.0
