@@ -68,3 +68,19 @@ def test_codes(monkeypatch):
         assert rep.truncation_codes(v, "G", M) == [M], "only on the transcript the variant is classified on"
     finally:
         rep.TRUNC_MODE, rep.TRUNC_BENIGN = was
+
+
+def test_report(tmp_path):
+    import subprocess
+    tool = os.path.join(HERE, "..", "tools", "wes_clinical_report"); d = os.path.join(tool, "test-data")
+    P = lambda n: os.path.join(d, n)
+    out = {}
+    for name, extra in (("with", ["--clinvar-truncation", P("clinvar_truncation.tsv")]), ("without", [])):
+        o = str(tmp_path / name)
+        subprocess.run([sys.executable, os.path.join(tool, "wes_clinical_report.py"), "--vcf", P("truncation.vcf"), "--gencc", P("gencc.tsv"),
+                        "--constraint", P("constraint.tsv"), "--utr-models", P("utr_models.tsv"), "--html", o + ".html",
+                        "--tsv", o + ".tsv", "--summary-txt", o + ".txt"] + extra, check=True, env={**os.environ, "PYTHONUTF8": "1"})
+        out[name] = open(o + ".tsv", encoding="utf-8").read()
+    assert "PVS1_Strong,PM5_Supporting" in out["with"] and "2 truncating variants further along are pathogenic" in out["with"]
+    assert "ClinVar 777, 2 stars" in out["with"], "the best-reviewed one is named"
+    assert "PVS1_Moderate" in out["without"] and "PM5" not in out["without"]

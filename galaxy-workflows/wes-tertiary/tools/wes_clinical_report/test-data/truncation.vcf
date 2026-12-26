@@ -1,0 +1,30 @@
+##fileformat=VCFv4.2
+##contig=<ID=1,length=248956422>
+##contig=<ID=10,length=133797422>
+##contig=<ID=12,length=133275309>
+##contig=<ID=13,length=114364328>
+##contig=<ID=17,length=83257441>
+##contig=<ID=X,length=156040895>
+##INFO=<ID=ANN,Number=.,Type=String,Description="Functional annotations: 'Allele|Annotation|Annotation_Impact|Gene_Name|Gene_ID|Feature_Type|Feature_ID|Transcript_BioType|Rank|HGVS.c|HGVS.p|cDNA.pos / cDNA.length|CDS.pos / CDS.length|AA.pos / AA.length|Distance|ERRORS / WARNINGS / INFO' ">
+##INFO=<ID=LOF,Number=.,Type=String,Description="Predicted loss of function effects for this variant">
+##INFO=<ID=NMD,Number=.,Type=String,Description="Predicted nonsense mediated decay effects for this variant">
+##INFO=<ID=gnomAD_AF,Number=A,Type=Float,Description="Population allele frequency">
+##INFO=<ID=gnomAD_AN,Number=1,Type=Integer,Description="gnomAD v4.1 joint allele number">
+##INFO=<ID=gnomAD_nhomalt,Number=A,Type=Integer,Description="gnomAD v4.1 joint homozygote count">
+##INFO=<ID=gnomAD_grpmax,Number=A,Type=String,Description="gnomAD v4.1 group with the highest AF">
+##INFO=<ID=gnomAD_grpmax_AF,Number=A,Type=Float,Description="gnomAD v4.1 highest group AF">
+##INFO=<ID=gnomAD_FAF95,Number=A,Type=Float,Description="gnomAD v4.1 highest group FAF95">
+##INFO=<ID=gnomAD_FAF95_grp,Number=A,Type=String,Description="group of gnomAD_FAF95">
+##INFO=<ID=gnomAD_filter,Number=1,Type=String,Description="gnomAD v4.1 joint FILTER">
+##INFO=<ID=gnomAD_discordance_p,Number=A,Type=Float,Description="gnomAD exome/genome discordance p">
+##INFO=<ID=CLNSIG,Number=.,Type=String,Description="CLNSIG">
+##INFO=<ID=CLNREVSTAT,Number=.,Type=String,Description="CLNREVSTAT">
+##INFO=<ID=CLNDN,Number=.,Type=String,Description="CLNDN">
+##INFO=<ID=RS,Number=.,Type=String,Description="RS">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+##INFO=<ID=AM_score,Number=A,Type=Float,Description="AlphaMissense pathogenicity">
+##INFO=<ID=SpliceAI,Number=.,Type=String,Description="SpliceAI ALLELE|SYMBOL|DS_AG|DS_AL|DS_DG|DS_DL|DP_AG|DP_AL|DP_DG|DP_DL">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	TEST1
+1	510	.	C	T	200	PASS	ANN=T|stop_gained|HIGH|GENEX|GENEX|transcript|TTRUNC|protein_coding|3/3|c.160C>T|p.Gln54*|210/400|160/500|155/166||	GT:DP:AD	0/1:40:20,20

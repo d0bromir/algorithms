@@ -52,7 +52,7 @@ import splice_ps1  # noqa: E402  (PS1 for splicing)
 import truncation  # noqa: E402  (truncations that escape NMD)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.56.0"
+VERSION = "0.57.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -2476,8 +2476,8 @@ PVS1_SPLICE_TREE = False
 # Truncations that escape NMD, by ClinVar's truncations of the same protein end (truncation.py, ROADMAP item 51).
 # "A": Moderate -> Strong with a P/LP one further along and no B/LB one before; "B": and PM5_Supporting where Strong by
 # size; "C": and PM5_Supporting where Moderate by size with two P/LP ones further along; None: shown, not scored
-TRUNC_MODE = None
-TRUNC_BENIGN = False  # no PVS1 where a B/LB truncation removes more of the protein
+TRUNC_MODE = "C"
+TRUNC_BENIGN = True  # no PVS1 where a B/LB truncation removes more of the protein
 
 
 def truncation_evidence(variants, table, models_path):
@@ -7601,7 +7601,7 @@ def build(args):
         "al. 2018, 2020): PVS1 by the Abou Tayoun et al. 2018 decision tree as far as SnpEff supports it, on the principal "
         "transcript (longest protein among those hit; NMD when the stop is before the penultimate exon or SnpEff "
         "predicts it): nonsense/frameshift with NMD, canonical splice sites outside UTR introns and exon loss Very "
-        "strong; NMD-escaping truncation Strong if it removes &gt; 10 % of the protein, else Moderate; start loss "
+        "strong; NMD-escaping truncation Strong if it removes &gt; 10 % of the protein or a truncation further along is known to be pathogenic, else Moderate, none if one that removes more is known to be benign; start loss "
         "Moderate; for a canonical splice site the effect of skipping the neighbouring exon of the MANE Select transcript "
         "is predicted and shown, not scored; cryptic splice sites are not modelled); PM2_Supporting (gnomAD &lt; 0.01 % for "
         "dominant-only genes, &lt; 0.1 % otherwise); BA1 &gt; 5 % (ClinGen exception list excepted), BS1 above the "

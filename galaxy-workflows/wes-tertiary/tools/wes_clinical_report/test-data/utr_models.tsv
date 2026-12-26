@@ -1,0 +1,2 @@
+#transcript	gene	chrom	strand	cds_start	exons	cds_end
+TTRUNC	GENEX	1	+	151	101-200,301-400,501-700	650

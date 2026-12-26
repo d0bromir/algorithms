@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.56.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.57.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -580,6 +580,19 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                 <assert_contents>
                     <has_text_matching expression="\treport_meta\tfingerprint\t"/>
                     <has_text text="NC_000013.11:g.32340301C&gt;T"/>
+                </assert_contents>
+            </output>
+        </test>
+        <test expect_num_outputs="3"><!-- a truncation that escapes NMD, two P/LP ones further along -->
+            <param name="vcf" value="truncation.vcf" ftype="vcf"/>
+            <param name="gencc" value="gencc.tsv" ftype="tabular"/>
+            <param name="constraint" value="constraint.tsv" ftype="tabular"/>
+            <param name="utr_models" value="utr_models.tsv" ftype="tabular"/>
+            <param name="clinvar_truncation" value="clinvar_truncation.tsv" ftype="tabular"/>
+            <output name="findings" ftype="tabular">
+                <assert_contents>
+                    <has_text_matching expression="\tGENEX\t.*PVS1_Strong,PM5_Supporting"/>
+                    <has_text text="2 truncating variants further along are pathogenic"/>
                 </assert_contents>
             </output>
         </test>
