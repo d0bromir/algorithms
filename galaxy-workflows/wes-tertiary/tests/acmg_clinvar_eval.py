@@ -45,6 +45,10 @@ ap.add_argument("--pm1", choices=("supporting", "moderate"), help="item 44: stre
 ap.add_argument("--pm5", choices=("moderate", "any", "no_benign"), help="item 45: PM5_STRONG (default: the report's)")
 ap.add_argument("--bp1", type=float, help="item 46: BP1_SHARE, negative for no BP1; adds what BP1 looks at to --tsv")
 ap.add_argument("--plus-clinical", choices=("off", "on"), help="item 47: PLUS_CLINICAL; adds the transcript and its effect to --tsv")
+ap.add_argument("--truncations", help="data/build_clinvar_truncation.py table (item 51; needs --utr-models); adds to --tsv the "
+                "PVS1 strength by size and ClinVar's P/LP truncations further along and B/LB ones before")
+ap.add_argument("--trunc-mode", choices=("off", "A", "B", "C"), help="TRUNC_MODE (default: the report's)")
+ap.add_argument("--trunc-benign", choices=("off", "on"), help="TRUNC_BENIGN (default: the report's)")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
 t0 = time.time()
@@ -103,6 +107,12 @@ if a.clinvar_splice:
 if a.utr_models:
     print("exon skips of canonical splice sites:", dict(R.splice_skips(
         variants, a.utr_models, f"{a.ref}/GRCh38.ensembl115.primary_assembly.fa", prefix)))
+if a.truncations:
+    R.truncation_evidence(variants, R.truncation.load(a.truncations), a.utr_models)
+if a.trunc_mode:
+    R.TRUNC_MODE = None if a.trunc_mode == "off" else a.trunc_mode
+if a.trunc_benign:
+    R.TRUNC_BENIGN = a.trunc_benign == "on"
 if a.clinvar_splice:
     if a.tolerance is not None:
         R.splice_ps1.TOLERANCE = a.tolerance
@@ -180,6 +190,11 @@ for v in variants:
             R.BP1_SHARE = keep
         if a.plus_clinical:
             cols += [(R.mane_of(ma) or {}).get("status", "-"), ma[1]]
+        if a.truncations:
+            esc = any(e in ma[1] for e in ("stop_gained", "frameshift")) and R.lof_mechanism(g, moi, constraint, dosage) \
+                and not R.pext_low(v, g)
+            here = v.trunc if v.trunc and v.trunc[0] == ma[6].split(".")[0] else ("", [], [])
+            cols += [R.pvs1_code(v, g) if esc else "-", len(here[1]), len(here[2])]
         if a.bp7:
             cols += [R.bp7_kind(ma), v.sai, ma[1], ma[9], R.bp7_needs_conservation(g)]
         out.write("\t".join(map(str, cols)) + "\n")

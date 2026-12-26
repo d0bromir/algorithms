@@ -49,6 +49,7 @@ import codon  # noqa: E402  (variants read together: same codon, frame-restoring
 import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
 import splice_ps1  # noqa: E402  (PS1 for splicing)
+import truncation  # noqa: E402  (truncations that escape NMD)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
 VERSION = "0.56.0"
@@ -242,7 +243,8 @@ class Variant:
                  "zyg", "gene", "effect", "impact", "hgvs_c", "hgvs_p", "feature", "af", "clnsig", "revstat",
                  "clndn", "stars", "rs", "ab", "flags",
                  "an", "nhomalt", "grpmax", "grpmax_af", "faf", "faf_grp", "gfilter", "gdisc", "artefact",
-                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr", "skip", "ps1_splice")
+                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr", "skip", "ps1_splice",
+                 "trunc")
 
     def __init__(self):
         self.repeat = None  # repeat context of an in-frame change (repeat_flag), set when the reference is given
@@ -251,6 +253,7 @@ class Variant:
         self.cadd = None
         self.cov, self.pext = None, {}
         self.joint = ""  # what the variant means together with a neighbour on the same chromosome copy (read_together)
+        self.trunc = None  # (transcript, P/LP truncations further along, B/LB ones before): truncation.py
         self.ps1_splice = None  # (code, comparison row, motif gene): PS1 for splicing (splice_ps1.py)
         self.skip = None  # (kind, share of the protein lost): exon skip of a canonical splice site (splice_skips)
         self.utr = None  # (transcript, utr.annotate result) for a 5'UTR variant of a MANE transcript (upstream_atgs)
@@ -2470,6 +2473,44 @@ def protein_fraction_lost(a):
 PVS1_SPLICE_TREE = False
 
 
+# Truncations that escape NMD, by ClinVar's truncations of the same protein end (truncation.py, ROADMAP item 51).
+# "A": Moderate -> Strong with a P/LP one further along and no B/LB one before; "B": and PM5_Supporting where Strong by
+# size; "C": and PM5_Supporting where Moderate by size with two P/LP ones further along; None: shown, not scored
+TRUNC_MODE = None
+TRUNC_BENIGN = False  # no PVS1 where a B/LB truncation removes more of the protein
+
+
+def truncation_evidence(variants, table, models_path):
+    """Sets v.trunc for truncating variants in the escape region of a MANE Select transcript that ClinVar's table covers."""
+    if not table or not models_path:
+        return
+    todo = [v for v in variants if any(e in a[1] for a in v.anns for e in ("stop_gained", "frameshift"))]
+    names = {a[6].split(".")[0] for v in todo for a in v.anns if len(a) > 6} & set(table)
+    models = {i.split(".")[0]: tx for i, tx in utr.load_models(models_path).items() if i.split(".")[0] in names}
+    for v in todo:
+        a = main_ann(v, v.gene) or v.anns[0]
+        tx = models.get(a[6].split(".")[0])
+        if tx:
+            further, before = truncation.compare(tx, v.pos, v.ref, v.alt, table)
+            v.trunc = (a[6].split(".")[0], further, before) if further or before else None
+
+
+def truncation_codes(v, gene, code):
+    """The codes of a truncation that escapes NMD (code: its PVS1 strength by size), with ClinVar's further truncations."""
+    a = main_ann(v, gene) or v.anns[0]
+    if code not in ("PVS1_Strong", "PVS1_Moderate") or "start_lost" in a[1] or not v.trunc \
+            or v.trunc[0] != a[6].split(".")[0]:
+        return [code]
+    _tx, further, before = v.trunc
+    if before:
+        return [] if TRUNC_BENIGN else [code]
+    if not further or not TRUNC_MODE:
+        return [code]
+    by_size = code == "PVS1_Strong"
+    pm5 = not VCEP.get(gene) and (TRUNC_MODE in ("B", "C") if by_size else TRUNC_MODE == "C" and len(further) >= 2)
+    return ["PVS1_Strong"] + (["PM5_Supporting"] if pm5 else [])
+
+
 def pvs1_code(v, gene):
     """PVS1 strength after the ClinGen SVI decision tree (Abou Tayoun et al., Hum Mutat 2018), the parts that a VCF
     supports: nonsense/frameshift predicted to undergo NMD, exon or transcript loss: Very strong;
@@ -2544,7 +2585,7 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
     utr_splice = "splice_" in a[1] and a[9].startswith(("c.-", "c.*"))  # splice site of an intron in a UTR
     if any(e in a[1] for e in LOF_EFFECTS) and not utr_splice and lof_mechanism(gene, moi, constraint, dosage or {}):
         if not pext_low(v, gene):
-            codes.append(pvs1_code(v, gene))
+            codes += truncation_codes(v, gene, pvs1_code(v, gene))
         elif PEXT_ACTION == "moderate":
             codes.append("PVS1_Moderate")
     p = freq(v)

@@ -18,6 +18,8 @@ exonic ones only when synonymous: every P/LP and 10,000 B/LB at random.
 and not in that of a MANE Select one.
 --couple-conflicts CARRIER_GENES (item 49): recessive genes of the table on the even chromosomes with both kinds: up to 2 P/LP
 variants with >= 2 stars and up to 2 conflicting ones that lean pathogenic (class LEAN in the truth table) per gene.
+--truncating OLD NEW (item 51): two data/build_clinvar_truncation.py tables; the truncating variants that escape NMD and are
+P/LP or B/LB with >= 1 star in NEW and were neither in OLD, and every other B/LB one of NEW.
 
 Run clinvar_set.vcf through the VCF workflow, then tests/acmg_clinvar_eval.py on its annotated VCF."""
 import gzip, random, sys, collections
@@ -30,6 +32,11 @@ if "--missense-since" in sys.argv[4:]:
     old, new = ({tuple(t[7:11]) for t in (l.rstrip("\n").split("\t") for l in gzip.open(f, "rt")) if t[5] != "0" or f == sys.argv[k + 1]}
                 for f in sys.argv[k + 1:k + 3])
     SINCE = new - old
+if "--truncating" in sys.argv[4:]:
+    k = sys.argv.index("--truncating")
+    old, new = ([l.rstrip("\n").split("\t") for l in gzip.open(f, "rt") if l[0] != "#"] for f in sys.argv[k + 1:k + 3])
+    was = {tuple(t[6:10]) for t in old}
+    SINCE = {tuple(t[6:10]) for t in new if t[3] == "B" or tuple(t[6:10]) not in was}
 MOTIF = None
 if "--motif" in sys.argv[4:]:
     import os
@@ -126,7 +133,7 @@ if MOTIF is not None:
 if SINCE is not None:
     every = {s: sorted(x for k in pool if k[0] == s for x in pool[k]) for s in "PB"}
     keep = every["P"] + random.sample(every["B"], min(15000, len(every["B"])))
-    print("newly classified missense SNVs:", {s: len(x) for s, x in every.items()})
+    print("newly classified variants:", {s: len(x) for s, x in every.items()})
 if SILENT:
     every = {s: sorted(x for k in pool if k[0] == s for x in pool[k]) for s in ("Ps", "Pi", "Bs", "Bi")}
     keep = every["Ps"] + every["Pi"] + random.sample(every["Bs"], 4000) + random.sample(every["Bi"], 4000)

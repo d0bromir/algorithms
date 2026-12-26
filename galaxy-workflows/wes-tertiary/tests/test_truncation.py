@@ -1,0 +1,70 @@
+"""Truncations that escape NMD against ClinVar's truncations of the same protein end (truncation.py, ROADMAP item 51)."""
+import gzip, os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, "..", "tools", "wes_clinical_report"), os.path.join(HERE, "..", "data")]
+import build_clinvar_truncation as b
+import truncation as t
+import utr
+import wes_clinical_report as rep
+
+PLUS = utr.Tx("T1.1", "G", "1", "+", [(101, 200), (301, 400), (501, 700)], 151, 650)
+MINUS = utr.Tx("T2", "H", "1", "-", [(101, 300), (401, 500), (601, 700)], 660, 150)
+SINGLE = utr.Tx("T3", "S", "1", "+", [(101, 700)], 151, 650)
+
+
+def test_region():
+    assert t.region(PLUS) == (150, 349), "50 bases before the last junction to the last coding base"
+    assert t.region(MINUS) == (150, 350)
+    assert t.region(SINGLE) == (50, 549), "a single exon: the whole protein"
+    assert t.region(utr.Tx("T4", "G", "1", "+", [(101, 400), (501, 700)], 151, 200)) is None, "protein ends before: always NMD"
+
+
+def test_start_and_compare():
+    assert t.start(PLUS, 510, "C", "T") == 209 and t.start(PLUS, 450, "C", "T") is None
+    assert t.start(PLUS, 510, "CAG", "C") == 210, "the shared base is not changed"
+    assert t.start(MINUS, 200, "G", "A") == 300 and t.start(MINUS, 199, "TGA", "T") == 299
+    row = lambda at, cls, pos: dict(at=at, cls=cls, stars=1, vid="1", chrom="1", pos=pos, ref="C", alt="T")
+    table = {"T1": [row(205, "B", 506), row(209, "P", 510), row(220, "P", 521), row(230, "B", 531)]}
+    further, before = t.compare(PLUS, 510, "C", "T", table)
+    assert [r["at"] for r in further] == [220] and [r["at"] for r in before] == [205], "never the variant itself"
+    assert t.compare(PLUS, 510, "C", "A", table)[0][0]["at"] == 220, "the same base does not count as further along"
+    assert t.compare(PLUS, 450, "C", "T", table) == ([], [])
+
+
+def test_builder(tmp_path, monkeypatch):
+    info = "CLNSIG={};CLNREVSTAT={};MC=SO:0001587|{}"
+    one = "criteria_provided,_single_submitter"
+    with gzip.open(tmp_path / "cv.gz", "wt") as f:
+        for pos, i in ((160, info.format("Pathogenic", one, "nonsense")), (510, info.format("Likely_pathogenic", one, "nonsense")),
+                       (511, info.format("Benign", one, "nonsense")), (512, info.format("Pathogenic", "no_assertion_criteria_provided", "nonsense")),
+                       (513, info.format("Uncertain_significance", one, "nonsense")), (514, info.format("Pathogenic", one, "missense_variant"))):
+            f.write(f"1\t{pos}\t{pos}\tC\tT\t.\t.\t{i}\n")
+    monkeypatch.setattr(b.utr, "load_models", lambda _p: {"T1": PLUS})
+    monkeypatch.setattr(sys, "argv", ["b", str(tmp_path / "cv.gz"), "m", str(tmp_path / "o.gz")])
+    b.main()
+    assert [(r["pos"], r["cls"], r["at"]) for r in t.load(str(tmp_path / "o.gz"))["T1"]] == [(510, "P", 209), (511, "B", 210)]
+
+
+def test_codes(monkeypatch):
+    v = rep.Variant()
+    a = ["T", "stop_gained", "HIGH", "G", "", "", "T1.1", "", "3/3", "c.1C>T", "p.Gln1*", "", "", "150/166", "", ""]
+    monkeypatch.setattr(rep, "main_ann", lambda _v, _g: a)
+    P = dict(cls="P")
+    go = lambda code, f, bef, mode, benign=False: (setattr(v, "trunc", ("T1", [P] * f, [P] * bef)),
+                                                   setattr(rep, "TRUNC_MODE", mode), setattr(rep, "TRUNC_BENIGN", benign),
+                                                   rep.truncation_codes(v, "G", code))[-1]
+    was = rep.TRUNC_MODE, rep.TRUNC_BENIGN
+    try:
+        S, M, Q = "PVS1_Strong", "PVS1_Moderate", "PM5_Supporting"
+        assert go(M, 1, 0, None) == [M] and go(M, 1, 0, "A") == [S] and go(S, 1, 0, "A") == [S]
+        assert go(S, 1, 0, "B") == [S, Q] and go(M, 2, 0, "B") == [S]
+        assert go(M, 1, 0, "C") == [S] and go(M, 2, 0, "C") == [S, Q], "one known variant is not counted twice"
+        assert go(M, 2, 1, "C") == [M] and go(M, 2, 1, "C", True) == [], "a benign truncation that removes more"
+        assert go("PVS1", 2, 0, "C") == ["PVS1"], "NMD predicted: nothing to add"
+        monkeypatch.setitem(rep.VCEP, "G", [{"codes": {}}])
+        assert go(S, 2, 0, "C") == [S], "genes with an expert panel: no PM5 from this rule"
+        v.trunc = ("OTHER", [P], [])
+        assert rep.truncation_codes(v, "G", M) == [M], "only on the transcript the variant is classified on"
+    finally:
+        rep.TRUNC_MODE, rep.TRUNC_BENIGN = was
