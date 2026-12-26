@@ -633,6 +633,28 @@ def is_plp(v):
     return "pathogenic" in s and "conflicting" not in s
 
 
+# ClinVar conflicts that lean pathogenic (ROADMAP item 48): p, u, b = laboratories that say P or LP, uncertain, LB or B
+CONFLICT_RULES = {"A": lambda p, u, b: p > u and not b,
+                  "B": lambda p, u, b: p >= 2 and 3 * p >= 2 * (p + u) and not b,
+                  "C": lambda p, u, b: p >= 3 and 4 * p >= 3 * (p + u) and not b}
+CONFLICT_RULE = ""  # "": not used
+
+
+def conflict_counts(conf):
+    """(P + LP, uncertain, LB + B) submissions of CLNSIGCONF, e.g. Pathogenic(3)|Uncertain_significance(1). Low-penetrance,
+    risk and other terms count as uncertain."""
+    n = [0, 0, 0]
+    for term, k in re.findall(r"([^|()]+?)_?\((\d+)\)", conf or ""):
+        t = term.strip("_, ").lower()
+        n[0 if t in ("pathogenic", "likely_pathogenic") else 2 if t in ("benign", "likely_benign") else 1] += int(k)
+    return tuple(n)
+
+
+def leans_pathogenic(conf, rule=None):
+    rule = CONFLICT_RULE if rule is None else rule
+    return bool(rule and conf) and CONFLICT_RULES[rule](*conflict_counts(conf))
+
+
 def is_low_penetrance_only(v):
     terms = clin_terms(v)
     return terms and all(("low penetrance" in t) or ("risk" in t) or (t in ("other", "association")) for t in terms)
