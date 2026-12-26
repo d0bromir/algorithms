@@ -283,6 +283,47 @@ def test_pm1_strength_and_panels(monkeypatch):
         assert rep.vcep_adjust("G", ["PM1"], None)[0] == want, allowed
 
 
+def test_conflict_counts():
+    n = rep.conflict_counts
+    assert n("Pathogenic_(9)|Likely_pathogenic_(2)|Uncertain_significance_(1)") == (11, 1, 0)
+    assert n("Pathogenic(1)|Likely_benign(2)|Benign(3)") == (1, 0, 5), "ClinVar's 2025 spelling"
+    assert n("Pathogenic,_low_penetrance_(2)|Uncertain_risk_allele_(1)|VUS-high_(1)") == (0, 4, 0)
+    assert n("") == n(None) == (0, 0, 0)
+    lean = rep.leans_pathogenic
+    assert rep.CONFLICT_RULE == "A" and lean("Likely_pathogenic_(2)|Uncertain_significance_(1)")
+    assert not lean("Pathogenic_(1)|Uncertain_significance_(1)"), "a tie"
+    assert not lean("Pathogenic_(9)|Uncertain_significance_(1)|Likely_benign_(1)"), "one laboratory says benign"
+    assert not lean("Pathogenic_(9)|Uncertain_significance_(1)", "") and not lean(None)
+    assert not lean("Pathogenic_(2)|Uncertain_significance_(1)", "C") and lean("Pathogenic_(3)|Uncertain_significance_(1)", "C")
+
+
+def test_clinvar_leans_pathogenic(tmp_path, monkeypatch):
+    """A ClinVar conflict that most laboratories call pathogenic: own table and summary line, never diagnostic."""
+    src = open(os.path.join(DATA, "annotated.vcf")).read().rstrip("\n").split("\n")
+    row = lambda c, p, g, conf, gt="0/1", af="0.0001": "\t".join((
+        c, str(p), ".", "C", "T", "200", "PASS", "CLNSIG=Conflicting_classifications_of_pathogenicity;CLNREVSTAT=criteria_provided,"
+        f"_conflicting_classifications;CLNSIGCONF={conf};gnomAD_AF={af};ANN=T|missense_variant|MODERATE|{g}|{g}|transcript|T{g}|"
+        "protein_coding|1/10|c.7C>T|p.Arg3Cys|||||", "GT:DP:AD", f"{gt}:40:20,20"))
+    most = "Pathogenic_(4)|Likely_pathogenic_(1)|Uncertain_significance_(1)"
+    rows = [row("17", 41900001, "GENED", most), row("12", 102900001, "PAH", most),
+            row("17", 41900002, "GENED", "Pathogenic_(1)|Uncertain_significance_(3)"), row("17", 41900003, "GENED", most, af="0.2")]
+    head = [i for i, l in enumerate(src) if l.startswith("#CHROM")][0]
+    vcf = tmp_path / "in.vcf"
+    vcf.write_text("\n".join(src[:head] + ['##INFO=<ID=CLNSIGCONF,Number=.,Type=String,Description="x">'] + src[head:] + rows) + "\n")
+    txt = tmp_path / "s.txt"
+    out, html = run_report(["--vcf", str(vcf), "--summary-txt", str(txt)])
+    got = {r["pos"]: r for r in out if r["category"] == "clinvar_leans_pathogenic"}
+    assert set(got) == {"41900001", "102900001"}, "not the minority one, not the common one"
+    assert "5 pathogenic or likely pathogenic, 1 uncertain" in got["41900001"]["note"]
+    assert "one allele in a gene with dominant" in got["41900001"]["note"], "GENED has another P variant: beside the point"
+    assert "two alleles of this gene" in got["102900001"]["note"], "PAH is recessive and has a P variant"
+    assert not [r for r in out if r["pos"] in got and r["category"] in ("diagnostic", "pathogenic_review", "carrier")]
+    assert "most say pathogenic (review)" in html
+    text = " ".join(txt.read_text().split())
+    assert "5 of 6 in ClinVar, none calls it harmless" in text
+    assert "most say pathogenic (review)" not in run_report()[1], "no table without such a variant"
+
+
 def test_plus_clinical(monkeypatch):
     for tx, st in (("TS", "MANE Select"), ("TP", "MANE Plus Clinical")):
         monkeypatch.setitem(rep.MANE, tx, {"enst": tx, "nm": "NM_" + tx, "ensp": "", "np": "", "status": st, "gene": "G"})
