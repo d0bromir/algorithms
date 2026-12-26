@@ -79,7 +79,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.65 | Truncations near the end of a gene judged by ClinVar's truncations of the same protein end (items 51 and 52, report 0.57.0) | #151 |
+| 0.65 | Truncations near the end of a gene judged by ClinVar's truncations of the same protein end (items 51 and 52, report 0.57.0) | #152 |
 | 0.64 | One name per gene in all reference tables (item 50) | #150 |
 | 0.63 | ClinVar conflicts that lean pathogenic in the couple screen, as alleles to confirm (item 49, `wes_couple` 0.4.0) | #149 |
 | 0.62 | ClinVar conflicts where most laboratories say pathogenic: own review table and summary line (item 48, report 0.56.0, `wes_primers` 0.1.1) | #148 |
