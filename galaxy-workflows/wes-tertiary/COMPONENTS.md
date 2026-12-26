@@ -25,6 +25,7 @@ Release 0.55 (2026-12-23). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.65 | 2026-12-26 | Truncations near the end of a gene are judged by ClinVar's truncations of the same protein end (report 0.57.0, `truncation.py`; new input `clinvar_truncation.tsv.gz`) | Truncations near the end of a gene |
 | release 0.64 | 2026-12-26 | Every reference table names genes as the annotation does (`data/harmonise_symbols.py`, run by `install.sh data`): diseases, dosage, panels and carrier rates of renamed genes are found; no tool changed | One name per gene |
 | release 0.63 | 2026-12-26 | The couple screen counts ClinVar conflicts that lean pathogenic as alleles to confirm (`wes_couple` 0.4.0) | ClinVar conflicts in the couple screen |
 | release 0.62 | 2026-12-26 | ClinVar conflicts where most laboratories say pathogenic: own review table and summary line (report 0.56.0, `wes_primers` 0.1.1) | ClinVar conflicts where most laboratories say pathogenic |
@@ -111,7 +112,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.56.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.57.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.5.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
@@ -205,6 +206,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `utr_models.tsv.gz` | Ensembl 115 GFF3 × MANE v1.5 Select: exons, protein start and coding end of each transcript (coding end since 0.52); `data/build_utr_models.py` | Ensembl: no restrictions; MANE: public domain | upstream ATGs in 5′UTRs (0.49) | 0.49 |
 | `am_residues.tsv.gz` | AlphaMissense (Zenodo 10813168) × MANE Select v1.5 codons; `data/build_am_residues.py` (needs `--regions`) | CC BY 4.0 | PM4 of in-frame changes | 0.56 |
 | `clinvar_splice.tsv.gz` | ClinVar P/LP SNVs in the splice motifs × SpliceAI 1.3 events; `data/build_clinvar_splice.py` (needs SpliceAI, installed with the `spliceai_score` tool, and `--regions`) | ClinVar: public domain; SpliceAI scores: CC BY-NC 4.0 (non-commercial), so built on site and not shipped | known variants at the same splice site | 0.55 |
+| `clinvar_truncation.tsv.gz` | ClinVar P/LP and B/LB truncating variants that escape NMD × MANE Select exons; `data/build_clinvar_truncation.py` (needs `--regions`) | public domain (ClinVar); Ensembl: no restrictions | evidence for truncations near a protein's end | 0.65 |
 | `carrier_genes.tsv` | ClinVar × gnomAD v4.1 × gene-disease table × ClinGen actionability; `data/build_carrier_genes.py` (needs `--regions`) | as its sources | couple screening; report section 6 (0.47) | 0.13 |
 | `carrier_group_freq.tsv.gz` | gnomAD v4.1 joint allele counts per ancestry group at the ClinVar P/LP alleles gnomAD has; `data/build_group_freq.sh` (read remotely at build time, only the blocks at the sites) | CC0 | source of `group_carrier_freq` in `carrier_genes.tsv` | 0.47 |
 | `hla.dat` | IPD-IMGT/HLA (current release; the file states it, e.g. 3.66.0) | CC BY-ND 4.0 | HLA typing | 0.14 |

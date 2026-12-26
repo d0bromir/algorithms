@@ -386,6 +386,14 @@ inputs:
       SpliceAI event (data/build_clinvar_splice.py): a variant with the same predicted effect at the same splice site is
       marked in the report, not scored.
     position: {left: 0, top: 8200}
+  "ClinVar truncations near the protein end (TSV)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      ClinVar truncating variants that escape nonsense-mediated decay on the MANE Select transcripts
+      (data/build_clinvar_truncation.py): whether the protein end that a truncation removes is known to matter.
+    position: {left: 0, top: 8440}
   "Residue tolerance (AlphaMissense TSV)":
     type: data
     format: [tabular]
@@ -1315,6 +1323,7 @@ steps:
       "Exon expression, pext (runs)": "Exon expression, pext (runs)"
       "MANE transcript exons (TSV)": "MANE transcript exons (TSV)"
       "ClinVar splice-site variants (TSV)": "ClinVar splice-site variants (TSV)"
+      "ClinVar truncations near the protein end (TSV)": "ClinVar truncations near the protein end (TSV)"
       "Residue tolerance (AlphaMissense TSV)": "Residue tolerance (AlphaMissense TSV)"
       "HLA types (wes_hla summary)": hla_typing/summary
       "HLA outside calls (PharmCAT TSV)": hla_typing/outside_calls

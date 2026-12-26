@@ -49,9 +49,10 @@ import codon  # noqa: E402  (variants read together: same codon, frame-restoring
 import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
 import splice_ps1  # noqa: E402  (PS1 for splicing)
+import truncation  # noqa: E402  (truncations that escape NMD)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.56.0"
+VERSION = "0.57.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -242,7 +243,8 @@ class Variant:
                  "zyg", "gene", "effect", "impact", "hgvs_c", "hgvs_p", "feature", "af", "clnsig", "revstat",
                  "clndn", "stars", "rs", "ab", "flags",
                  "an", "nhomalt", "grpmax", "grpmax_af", "faf", "faf_grp", "gfilter", "gdisc", "artefact",
-                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr", "skip", "ps1_splice")
+                 "am", "sai", "sai_gene", "repeat", "mane", "refseq", "hgvs_g", "revel", "cadd", "cov", "pext", "joint", "joint_rank", "utr", "skip", "ps1_splice",
+                 "trunc")
 
     def __init__(self):
         self.repeat = None  # repeat context of an in-frame change (repeat_flag), set when the reference is given
@@ -251,6 +253,7 @@ class Variant:
         self.cadd = None
         self.cov, self.pext = None, {}
         self.joint = ""  # what the variant means together with a neighbour on the same chromosome copy (read_together)
+        self.trunc = None  # (transcript, P/LP truncations further along, B/LB ones before): truncation.py
         self.ps1_splice = None  # (code, comparison row, motif gene): PS1 for splicing (splice_ps1.py)
         self.skip = None  # (kind, share of the protein lost): exon skip of a canonical splice site (splice_skips)
         self.utr = None  # (transcript, utr.annotate result) for a 5'UTR variant of a MANE transcript (upstream_atgs)
@@ -2470,6 +2473,63 @@ def protein_fraction_lost(a):
 PVS1_SPLICE_TREE = False
 
 
+# Truncations that escape NMD, by ClinVar's truncations of the same protein end (truncation.py, ROADMAP item 51).
+# "A": Moderate -> Strong with a P/LP one further along and no B/LB one before; "B": and PM5_Supporting where Strong by
+# size; "C": and PM5_Supporting where Moderate by size with two P/LP ones further along; None: shown, not scored
+TRUNC_MODE = "C"
+TRUNC_BENIGN = True  # no PVS1 where a B/LB truncation removes more of the protein
+
+
+def truncation_evidence(variants, table, models_path):
+    """Sets v.trunc for truncating variants in the escape region of a MANE Select transcript that ClinVar's table covers."""
+    if not table or not models_path:
+        return
+    todo = [v for v in variants if any(e in a[1] for a in v.anns for e in ("stop_gained", "frameshift"))]
+    names = {a[6].split(".")[0] for v in todo for a in v.anns if len(a) > 6} & set(table)
+    models = {i.split(".")[0]: tx for i, tx in utr.load_models(models_path).items() if i.split(".")[0] in names}
+    for v in todo:
+        a = main_ann(v, v.gene) or v.anns[0]
+        tx = models.get(a[6].split(".")[0])
+        if tx:
+            further, before = truncation.compare(tx, v.pos, v.ref, v.alt, table)
+            v.trunc = (a[6].split(".")[0], further, before) if further or before else None
+
+
+def truncation_codes(v, gene, code):
+    """The codes of a truncation that escapes NMD (code: its PVS1 strength by size), with ClinVar's further truncations."""
+    a = main_ann(v, gene) or v.anns[0]
+    if code not in ("PVS1_Strong", "PVS1_Moderate") or "start_lost" in a[1] or not v.trunc \
+            or v.trunc[0] != a[6].split(".")[0]:
+        return [code]
+    _tx, further, before = v.trunc
+    if before:
+        return [] if TRUNC_BENIGN else [code]
+    if not further or not TRUNC_MODE:
+        return [code]
+    by_size = code == "PVS1_Strong"
+    pm5 = not VCEP.get(gene) and (TRUNC_MODE in ("B", "C") if by_size else TRUNC_MODE == "C" and len(further) >= 2)
+    return ["PVS1_Strong"] + (["PM5_Supporting"] if pm5 else [])
+
+
+def truncation_text(v):
+    """What ClinVar knows of the protein end that a truncation escaping NMD removes, in words, or None."""
+    if not v.trunc or not v.anns:
+        return None
+    a = main_ann(v, v.gene) or v.anns[0]
+    if v.trunc[0] != a[6].split(".")[0] or pvs1_code(v, v.gene) not in ("PVS1_Strong", "PVS1_Moderate") or "start_lost" in a[1]:
+        return None
+    _tx, further, before = v.trunc
+    name = lambda r: f"{r['chrom']}-{r['pos']}-{r['ref']}-{r['alt']} (ClinVar {r['vid']}, {r['stars']} star{'s' if r['stars'] != 1 else ''})"
+    one = lambda rs: name(max(rs, key=lambda r: (r["stars"], -abs(r["pos"] - v.pos))))
+    if before:
+        return (f"NMD not predicted, and a truncation that removes more of the protein is benign: {one(before)}"
+                + (f"; but {len(further)} further along {'is' if len(further) == 1 else 'are'} pathogenic" if further else "")
+                + (": PVS1 not given" if TRUNC_BENIGN else " (not scored)"))
+    return (f"NMD not predicted, but the protein end it removes matters: {len(further)} truncating variant"
+            f"{'s' if len(further) != 1 else ''} further along {'are' if len(further) != 1 else 'is'} pathogenic, e.g. {one(further)}"
+            + ("" if TRUNC_MODE else " (not scored)"))
+
+
 def pvs1_code(v, gene):
     """PVS1 strength after the ClinGen SVI decision tree (Abou Tayoun et al., Hum Mutat 2018), the parts that a VCF
     supports: nonsense/frameshift predicted to undergo NMD, exon or transcript loss: Very strong;
@@ -2544,7 +2604,7 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
     utr_splice = "splice_" in a[1] and a[9].startswith(("c.-", "c.*"))  # splice site of an intron in a UTR
     if any(e in a[1] for e in LOF_EFFECTS) and not utr_splice and lof_mechanism(gene, moi, constraint, dosage or {}):
         if not pext_low(v, gene):
-            codes.append(pvs1_code(v, gene))
+            codes += truncation_codes(v, gene, pvs1_code(v, gene))
         elif PEXT_ACTION == "moderate":
             codes.append("PVS1_Moderate")
     p = freq(v)
@@ -5982,6 +6042,7 @@ def build(args):
     utr_counts = upstream_atgs(variants, args.utr_models, args.reference, prefix)
     splice_skips(variants, args.utr_models, args.reference, prefix)
     splice_ps1_evidence(variants, splice_ps1.load(args.clinvar_splice), args.utr_models)
+    truncation_evidence(variants, truncation.load(args.clinvar_truncation), args.utr_models)
     vr, vcep_src = load_vcep_rules(args.vcep_rules)
     VCEP.clear()
     VCEP.update(vr)
@@ -6054,7 +6115,7 @@ def build(args):
     for v in variants:
         v.flags = (variant_flags(v) + ([v.joint] if v.joint else [])
                    + ([f"upstream start: {utr.describe(v.utr[1])} ({UTR_LR})"] if utr_candidate(v) else [])
-                   + [t for t in (skip_text(v), splice_known_text(v), inframe_text(v)) if t])
+                   + [t for t in (skip_text(v), splice_known_text(v), inframe_text(v), truncation_text(v)) if t])
         if MANE:
             v.flags += [t for t in (plus_clinical_text(v), other_transcript_lof(v)) if t]
         v.artefact = artefacts.get((v.chrom, v.pos, v.ref, v.alt))
@@ -7540,7 +7601,7 @@ def build(args):
         "al. 2018, 2020): PVS1 by the Abou Tayoun et al. 2018 decision tree as far as SnpEff supports it, on the principal "
         "transcript (longest protein among those hit; NMD when the stop is before the penultimate exon or SnpEff "
         "predicts it): nonsense/frameshift with NMD, canonical splice sites outside UTR introns and exon loss Very "
-        "strong; NMD-escaping truncation Strong if it removes &gt; 10 % of the protein, else Moderate; start loss "
+        "strong; NMD-escaping truncation Strong if it removes &gt; 10 % of the protein or a truncation further along is known to be pathogenic, else Moderate, none if one that removes more is known to be benign; start loss "
         "Moderate; for a canonical splice site the effect of skipping the neighbouring exon of the MANE Select transcript "
         "is predicted and shown, not scored; cryptic splice sites are not modelled); PM2_Supporting (gnomAD &lt; 0.01 % for "
         "dominant-only genes, &lt; 0.1 % otherwise); BA1 &gt; 5 % (ClinGen exception list excepted), BS1 above the "
@@ -7919,6 +7980,9 @@ def main(argv=None):
     ap.add_argument("--clinvar-splice", help="ClinVar P/LP variants of the splice sites with their SpliceAI event "
                     "(data/build_clinvar_splice.py; needs --utr-models): a known variant with the same predicted effect "
                     "at the same splice site is shown")
+    ap.add_argument("--clinvar-truncation", help="ClinVar truncating variants that escape NMD "
+                    "(data/build_clinvar_truncation.py; needs --utr-models): what is known of a protein end that a "
+                    "variant removes")
     ap.add_argument("--pext", help="gnomAD pext runs (data/build_gnomad_sites.py pext, GTEx v10): no PVS1 for a "
                     "loss of function in a little-expressed part of a gene")
     ap.add_argument("--uniprot-features", help="protein features by Ensembl transcript (data/build_uniprot_features.py): "

@@ -52,7 +52,8 @@ KNOWLEDGE = {"--gencc": "gencc-submissions.tsv", "--constraint": "gnomad.v4.1.co
              "--vcep-rules": "vcep_rules.tsv", "--mave": "mave_evidence.tsv.gz",
              "--gnomad-coverage": "gnomad_exome_coverage.tsv", "--pext": "gnomad_pext.tsv",
              "--uniprot-features": "uniprot_features.tsv.gz", "--collins-dosage":
-             "Collins_rCNV_2022.dosage_sensitivity_scores.tsv.gz"}
+             "Collins_rCNV_2022.dosage_sensitivity_scores.tsv.gz", "--utr-models": "utr_models.tsv.gz",
+             "--clinvar-truncation": "clinvar_truncation.tsv.gz"}
 GRID = {"w": (0.5, 1, 2, 3, 4, 6), "eps": (0.01, 0.03, 0.05, 0.1, 0.2), "misfit": (0.01, 0.03, 0.1, 0.3, 1.0)}
 
 
