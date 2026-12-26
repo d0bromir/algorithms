@@ -4798,7 +4798,8 @@ frequency of at least 1 in 10,000), against 4,000 older P/LP variants. There eve
 | Likelihood ratio, B/LB before (95 % CI) | 0.06 (0.04–0.08) | 0.07 (0.05–0.11) | 0.32 (0.16–0.64) |
 | Time, memory | 8 s, 0.35 GB | 7 s, 0.35 GB | 8 s, 0.35 GB |
 
-@RANK@
+**Gene ranking** (`tests/ranking_eval.py`, 1,434 held-out patients): the disease gene is first in 92.6 % and among the
+first five in 96.0 %, as before; median 26 s and at most 2.1 GB per patient.
 
 **Limits.**
 - This is a second test after a near miss, and should be read as such.
@@ -4808,9 +4809,14 @@ frequency of at least 1 in 10,000), against 4,000 older P/LP variants. There eve
 - On the gnomAD variants the benign part (no PVS1) is weaker than on ClinVar's. Its upper limit there, 0.64, would not
   have met the 0.48 asked of it in the first test; this was not a condition of the second.
 - 25 frequent truncations were left out because ClinVar calls them P/LP; 22 of them have a P/LP truncation further along.
+- In genes with an expert panel PM5 is not given, so a truncation there can stay uncertain however many pathogenic ones lie
+  further along; the note names them.
 - A frameshift is placed where it starts, not where its new stop lies.
 
-@LAB@
+**Laboratory exomes.** In the 12 exomes of run 261008 three of 4,229 findings changed, apart from the gene-ranking rows of
+one sample. A carrier variant that ClinVar calls pathogenic went from uncertain to likely pathogenic; one candidate lost
+PVS1, because a truncation that removes more of the protein is benign; one ClinVar pathogenic variant in an expert-panel
+gene got the note, without new points. No plain-language summary changed.
 
 Scripts: `data/build_clinvar_truncation.py`, `tests/acmg_clinvar_set.py --truncating`, `tests/truncation_gnomad_set.py`,
 `tests/acmg_clinvar_eval.py --truncations`, `tests/truncation_eval.py`.
