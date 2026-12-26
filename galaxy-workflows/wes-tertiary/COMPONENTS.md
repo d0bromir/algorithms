@@ -25,6 +25,7 @@ Release 0.55 (2026-12-23). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.64 | 2026-12-26 | Every reference table names genes as the annotation does (`data/harmonise_symbols.py`, run by `install.sh data`): diseases, dosage, panels and carrier rates of renamed genes are found; no tool changed | One name per gene |
 | release 0.63 | 2026-12-26 | The couple screen counts ClinVar conflicts that lean pathogenic as alleles to confirm (`wes_couple` 0.4.0) | ClinVar conflicts in the couple screen |
 | release 0.62 | 2026-12-26 | ClinVar conflicts where most laboratories say pathogenic: own review table and summary line (report 0.56.0, `wes_primers` 0.1.1) | ClinVar conflicts where most laboratories say pathogenic |
 | release 0.61 | 2026-12-25 | Variants in exons that only the MANE Plus Clinical transcript has are named and classified on it (report 0.55.0); the annotation-logic test runs with every release | Exons that only the MANE Plus Clinical transcript has |
@@ -170,6 +171,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `GRCh38_segdups.bed` | GIAB stratifications v3.6 | public domain | CNV confidence | 0.7 |
 | `MANE.GRCh38.v1.5.summary.txt.gz` | NCBI MANE 1.5 | public domain | MANE naming | 0.11 |
 | `gene_disease.tsv` | ClinGen validity, G2P, Orphanet; `data/build_gene_disease.py` | CC0, CC0, CC BY 4.0 | disease context, inheritance, mechanism | 0.11 |
+| `gene_symbols.tsv` | HGNC complete set and Ensembl 115 gene names (`genes.GRCh38.115.gtf.gz`); `data/harmonise_symbols.py` | CC0; Ensembl: no restrictions | one name per gene in all tables | 0.64 |
 | `vcep_rules.tsv`, `erepo_variants.tsv` | ClinGen CSpec registry, Evidence Repository; `data/build_vcep.py` | ClinGen terms | gene-specific ACMG rules, expert classifications | 0.11 |
 | `Collins_rCNV_2022.dosage_sensitivity_scores.tsv.gz` | Zenodo 6347673 | CC BY 4.0 | pHaplo / pTriplo | 0.11 |
 | `mave_evidence.tsv.gz` | MaveDB bulk download (Zenodo 20840937), `data/build_mavedb.py` | CC0 | PS3 / BS3 | 0.11 |

@@ -415,7 +415,7 @@ Conda environment Galaxy made for `wes_repeats`; `install.sh system --conda` ins
 ```
 ~/wes-venv/bin/python run_dragen.py --run-dir /data/seqruns/<run>/Analysis/1/Data --name <run> \
     --kit-bed twist_exome_2.5.bed --kit-name "Twist Exome 2.5" \
-    --reference-history "WES reference data release-2026-11-28" --reference-history "WES reference data release-2026-11" \
+    --reference-history "WES reference data release-2026-12-26" --reference-history "WES reference data release-2026-11" \
     --hs38dh /data/galaxy/wes-ref/hs38DH/GRCh38_full_analysis_set_plus_decoy_hla.fa \
     --prefix L --exclude 10 --work ~/runs/<run> [--phenotypes hpo.tsv] [--panel-dir DIR | --save-panel DIR]
 ```
@@ -473,8 +473,8 @@ without `--panel-dir`, for the laboratory references.
 ```
 ~/wes-venv/bin/python run_fastq.py --fastq-dir /data/seqruns/<run>/Analysis/1/Data/fastq --name <run> \
     --lab-work ~/runs/<run> --work /data/mybook/scratch/<run>-fastq --galaxy-files /data/mybook/galaxy/datasets \
-    --fasta /data/galaxy/wes-ref/release-2026-11-28/GRCh38.ensembl115.primary_assembly.masked.fa \
-    --reference-history "WES reference data release-2026-11-28" --reference-history "WES reference data release-2026-11" \
+    --fasta /data/galaxy/wes-ref/current/GRCh38.ensembl115.primary_assembly.masked.fa \
+    --reference-history "WES reference data release-2026-12-26" --reference-history "WES reference data release-2026-11" \
     [--wait] [--samples 10,12] [--panel-dir DIR]
 ```
 
@@ -4759,6 +4759,49 @@ benign, gets its own table for review. Low-penetrance and risk terms count as un
 ranking changed. The automated class of these 8 ranges from likely pathogenic to likely benign, so each needs its submissions read. Report time 35 to 50 s per person, as before.
 
 `wes_primers` 0.1.1 designs confirmation primers for these variants too.
+
+### One name per gene (data/harmonise_symbols.py, release 0.64)
+
+ROADMAP item 50. SnpEff names genes as Ensembl 115 does; the disease, dosage, panel and frequency tables use the HGNC names of their own dates. Where they differ (*CCDC65* here, *DRC2* in GenCC),
+the report found no disease, dosage or panel for the gene. `install.sh data` now writes the annotation's name into the gene column of every table when it is built (map: `gene_symbols.tsv`, from
+HGNC and Ensembl). No tool changed. The rule was committed first; all five conditions hold.
+
+**1 and 2. Names right, none missing** (`tests/symbols_check.py`; checked with the gene numbers the tables carry, which the renaming does not use):
+
+| Table | Genes under another name | Rows with a gene number, right | Still missing |
+|---|---|---|---|
+| GenCC | 15 | 33 of 33 | 0 |
+| HPO phenotype to genes | 9 | 1,014 of 1,014 | 0 |
+| ClinGen dosage (*GBA1*, *SKIC3* ...) | 8 | 8 of 8 | 0 |
+| PanelApp (141 of the genes also under the annotation's name) | 161 | 1,523 of 1,523 | 0 |
+| gnomAD constraint | 209 | 1,885 of 1,885 | 0 |
+| PubTator genes | 50 | 50 of 50 | 0 |
+| Curated gene-disease; carrier; ClinVar residues | 14; 11; 49 | no numbers | 0 |
+| Collins dosage; GTEx expression | 1,349; 544 | no numbers | 0 |
+
+*Corrected after the first run:* gnomAD writes "NA" for a missing name, and "NA" was once the name of *XK*; those rows became *XK* (98.55 % right, rule 99.5 %). Missing-value marks are now never
+names. Because this was changed after seeing the result, the renaming was then checked on ClinVar's gene names (symbol and NCBI number), not used before: 216 of 216 right; 50 more cannot be checked,
+mostly records HGNC has merged into another gene.
+
+**3. Effect** (ClinVar >= 2 stars, up to 20 variants per class of each affected gene; 580 P/LP and 1,439 B/LB annotated, 149 genes had any):
+
+| | Before | **Now** | Rule |
+|---|---|---|---|
+| P/LP variants whose gene has its GenCC disease (579) | 563 (97.2 %) | **579 (100 %)** | at least 95 % |
+| ... its curated gene-disease entry (576) | 569 (98.8 %) | **576 (100 %)** | |
+| P/LP classified P/LP | 388 | 392 | |
+| B/LB classified P/LP | 1 | 1 | at most +0.5 points |
+| Time, memory | 7 s, 0.28 GB | 7 s, 0.28 GB | |
+
+The rule for the disease was too easy: it held before the change as well. The gain is the 16 variants without a disease before.
+
+**4. Nothing else moves:** HG001 and HG002: no row changed. The 12 laboratory exomes with the same table versions: 10 of 4,229 rows changed, all of renamed genes and only in the note; no class and no
+plain-language summary. With the tables of the new reference release (three of them newer than those the reports used) 15 rows changed, again only in the note.
+
+**5. Gene ranking** (1,434 held-out patients): 92.6 % first, 96.0 % in the first five, as before; 28 s and 2.1 GB per report.
+
+**Couple screen:** genes split over two names had their carrier alleles split too, or were not matched at all. *CCDC65* has a carrier frequency of 1 in 115 in one group, above the 1 in 200 used for
+screening, and could not be found before. Rates of 14 genes were recomputed; 40 control genes came out identical.
 
 ### ClinVar conflicts in the couple screen (wes_couple 0.4.0, release 0.63)
 
