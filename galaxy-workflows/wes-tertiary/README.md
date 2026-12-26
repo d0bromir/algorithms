@@ -220,7 +220,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **Exon expression, pext (runs)** (optional) | Built with `data/build_gnomad_sites.py pext` from gnomAD's GTEx v10 base-level pext (198 MB streamed, 33 MB out, CC0) | The share of the gene's expression that includes the base (mean over tissues and the highest tissue) next to loss-of-function variants. Not scored (`PEXT_LOW = None`; see section 7). |
 | **MANE transcript exons (TSV)** (optional) | Built with `data/build_utr_models.py` from Ensembl 115's GFF3 (84 MB) and MANE v1.5 (1.8 MB out) | 5′UTR variants that create or remove an upstream ATG reading into the protein's start are marked (section 4cc); the predicted exon skip of canonical splice-site variants (shown, not scored) |
 | **ClinVar splice-site variants (TSV)** (optional) | Built with `data/build_clinvar_splice.py` from ClinVar and SpliceAI (43,476 rows, 0.7 MB; `install.sh data` runs it, over an hour on 128 cores the first time, afterwards only new ClinVar variants are scored) | A variant near a splice site with the same predicted effect as a known pathogenic one at that site gets a note (shown, not scored; needs the MANE transcript exons) |
-| **ClinVar truncations near the protein end (TSV)** (optional) | Built with `data/build_clinvar_truncation.py` from ClinVar and the MANE transcript exons (22,757 variants, 0.4 MB; `install.sh data` runs it, 20 s) | A stop near the end of a gene leaves a shortened protein: whether truncations further along are known to be pathogenic (more evidence) or ones that remove more to be benign (no PVS1). Needs the MANE transcript exons |
+| **ClinVar truncations near the protein end (TSV)** (optional) | Built with `data/build_clinvar_truncation.py` from ClinVar and the MANE transcript exons (22,757 variants, 0.4 MB; `install.sh data` runs it, 20 s) | A stop near the end of a gene leaves a shortened protein: whether truncations further along are known to be pathogenic (more evidence) or ones that remove more to be benign (no PVS1). Since 0.66 also 1,699 changes of start codons. Needs the MANE transcript exons |
 | **Residue tolerance (AlphaMissense TSV)** (optional) | Built with `data/build_am_residues.py` from the AlphaMissense BCF and the MANE transcript exons (8.5 MB, CC BY 4.0; `install.sh data` runs it, 8 s) | An in-frame insertion or deletion gets PM4 only where the affected residues do not tolerate change (mean score ≥ 0.4). Without the table every in-frame change outside a repeat gets PM4. |
 | **Mitochondrial frequencies (gnomAD chrM VCF)** (FASTQ workflow, optional) | `gnomad.genomes.v3.1.sites.chrM.vcf.bgz` (5 MB, CC0) with `chrM` renamed to the reference's name (`install.sh data` does it) | mtDNA frequencies, haplogroup-defining flags and tRNA predictions for `wes_mito`. |
 | **HLA alleles (IPD-IMGT/HLA hla.dat)** (FASTQ workflow, optional) | [`hla.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/imgt/hla/) of the current IPD-IMGT/HLA release (350 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | HLA typing of the reads with T1K (`wes_hla`, section 4c). Without it the HLA genes are not typed. |
@@ -4820,6 +4820,29 @@ gene got the note, without new points. No plain-language summary changed.
 
 Scripts: `data/build_clinvar_truncation.py`, `tests/acmg_clinvar_set.py --truncating`, `tests/truncation_gnomad_set.py`,
 `tests/acmg_clinvar_eval.py --truncations`, `tests/truncation_eval.py`.
+
+### Changes of the start codon (report 0.58.0, release 0.66)
+
+ROADMAP item 53. A variant that changes the ATG gets PVS1_Moderate, because translation may begin at another ATG; with
+PM2_Supporting that is 3 points, uncertain. Every change of the ATG has the same effect, so another known one should tell
+whether the lost start matters. Tested once, with the rule committed beforehand and nothing tuned: evidence from ClinVar of
+January 2025; P/LP variants classified after it; B/LB variants of ClinVar and, by the definition of item 52, of gnomAD.
+
+| Another change of the same start codon | P/LP (n = 342) | B/LB (n = 48) | Likelihood ratio (95 % CI) | Required | Outcome |
+|---|---|---|---|---|---|
+| P/LP, none B/LB: PVS1_Strong + PM5_Supporting | 176 (51.5 %) | 1 (2.1 %) | 24.7 (**3.5**–172) | ≥ 9.0, lower limit ≥ 4.3 | not adopted, shown as a note |
+| B/LB: no PVS1 | 0 | 5 (10.4 %) | 0.01 (0.00–**0.25**) | upper limit ≤ 0.48 | adopted |
+
+Time and memory: 7 s, 0.30 GB for 1,723 variants. The first rule would have recognised 37.3 % instead of 1.6 % of the new P/LP
+variants, with 1 of 97 B/LB variants wrongly likely pathogenic, but 48 benign variants are too few to show that it is reliable:
+only a result without any exception could have passed. All known benign ones are used up, so a new test has to wait for more.
+The report names the other change, its ClinVar number and stars, and says that it is not scored; a reviewer can weigh it.
+
+@RANK@
+
+@LAB@
+
+Scripts: `data/build_clinvar_truncation.py` (classes SP and SB), `tests/start_loss_set.py`, `tests/start_loss_eval.py`.
 
 ### One name per gene (data/harmonise_symbols.py, release 0.64)
 

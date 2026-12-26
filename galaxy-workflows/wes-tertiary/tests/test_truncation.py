@@ -84,3 +84,38 @@ def test_report(tmp_path):
     assert "PVS1_Strong,PM5_Supporting" in out["with"] and "2 truncating variants further along are pathogenic" in out["with"]
     assert "ClinVar 777, 2 stars" in out["with"], "the best-reviewed one is named"
     assert "PVS1_Moderate" in out["without"] and "PM5" not in out["without"]
+
+
+def test_start_codon(tmp_path, monkeypatch):
+    assert list(t.start_codon(PLUS)) == [50, 51, 52] and list(t.start_codon(MINUS)) == [40, 41, 42]
+    row = lambda pos, alt, cls: dict(at=50, cls=cls, stars=1, vid="9", chrom="1", pos=pos, ref="A", alt=alt)
+    table = {"T1": [row(151, "G", "SP"), row(152, "C", "SB"), row(510, "T", "P")]}
+    assert [len(x) for x in t.same_start(PLUS, 151, "A", "G", table)] == [0, 1], "never the variant itself"
+    assert [len(x) for x in t.same_start(PLUS, 151, "A", "C", table)] == [1, 1], "another base change of the same position counts"
+    info = "CLNSIG={};CLNREVSTAT=criteria_provided,_single_submitter;MC=SO:0001582|{}"
+    with gzip.open(tmp_path / "cv.gz", "wt") as f:
+        for pos, ref, alt, sig in ((151, "A", "G", "Pathogenic"), (153, "G", "A", "Benign"), (154, "G", "A", "Pathogenic"), (151, "AT", "A", "Pathogenic")):
+            f.write(f"1\t{pos}\t{pos}\t{ref}\t{alt}\t.\t.\t{info.format(sig, 'initiator_codon_variant')}\n")
+    monkeypatch.setattr(b.utr, "load_models", lambda _p: {"T1": PLUS})
+    monkeypatch.setattr(sys, "argv", ["b", str(tmp_path / "cv.gz"), "m", str(tmp_path / "o.gz")])
+    b.main()
+    assert [(r["pos"], r["cls"]) for r in t.load(str(tmp_path / "o.gz"))["T1"]] == [(151, "SP"), (153, "SB")]
+
+
+def test_start_codes(monkeypatch):
+    v = rep.Variant(); v.gene = "G"
+    a = ["G", "start_lost", "HIGH", "G", "", "", "T1.1", "", "1/3", "c.1A>G", "p.Met1?", "", "", "1/166", "", ""]
+    v.anns = [a]
+    monkeypatch.setattr(rep, "main_ann", lambda _v, _g: a)
+    r = dict(cls="SP", stars=1, vid="9", chrom="1", pos=151, ref="A", alt="G")
+    code = rep.pvs1_code(v, "G"); assert code == "PVS1_Moderate"
+    def go(known, benign, mode, off):
+        v.trunc = ("T1", [r] * known, [r] * benign) if known or benign else None
+        monkeypatch.setattr(rep, "START_MODE", mode); monkeypatch.setattr(rep, "START_BENIGN", off)
+        return rep.truncation_codes(v, "G", code), rep.truncation_text(v)
+    assert go(1, 0, True, True)[0] == ["PVS1_Strong", "PM5_Supporting"]
+    codes, text = go(1, 0, False, True)
+    assert codes == ["PVS1_Moderate"] and "is pathogenic" in text and "(not scored)" in text
+    codes, text = go(2, 1, True, True)
+    assert codes == [] and "is benign" in text and "PVS1 not given" in text
+    assert go(0, 0, True, True) == (["PVS1_Moderate"], None)

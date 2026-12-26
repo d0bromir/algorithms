@@ -4,7 +4,10 @@ along the same protein end (ROADMAP item 51).
 A stop in the last exon, or less than 50 bases before the last exon junction, leaves a shortened protein. If a truncation
 FURTHER ALONG, which removes less of the protein, is known to be pathogenic, the lost end matters (the "critical region"
 of the ClinGen SVI decision tree for PVS1, Abou Tayoun et al. 2018). If one that removes MORE is known to be benign, it
-does not."""
+does not.
+
+The same table lists the SNVs of the start codon (classes SP and SB; ROADMAP item 53). Every change of the ATG has the same
+effect, so another one that is known tells whether the lost start matters."""
 import gzip
 
 ESCAPE = 50  # bases before the last exon junction
@@ -33,6 +36,18 @@ def region(tx):
     last = sum(b - a + 1 for a, b in tx.exons[:-1])  # first base of the last exon; 0 in a single-exon gene
     first = max(cds, last - ESCAPE) if last else cds
     return (first, end) if first <= end else None
+
+
+def start_codon(tx):
+    """Transcript positions (0-based) of the start codon, or an empty range."""
+    a = tx.tpos(tx.cds_start)
+    return range(a, a + 3) if a is not None else range(0)
+
+
+def same_start(tx, pos, ref, alt, table):
+    """(P/LP, B/LB) other SNVs of the start codon."""
+    rows = [r for r in table.get(tx.id.split(".")[0], ()) if (r["pos"], r["ref"], r["alt"]) != (pos, ref, alt)]
+    return [r for r in rows if r["cls"] == "SP"], [r for r in rows if r["cls"] == "SB"]
 
 
 def load(path):

@@ -52,7 +52,7 @@ import splice_ps1  # noqa: E402  (PS1 for splicing)
 import truncation  # noqa: E402  (truncations that escape NMD)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.57.0"
+VERSION = "0.58.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -2484,20 +2484,45 @@ def truncation_evidence(variants, table, models_path):
     """Sets v.trunc for truncating variants in the escape region of a MANE Select transcript that ClinVar's table covers."""
     if not table or not models_path:
         return
-    todo = [v for v in variants if any(e in a[1] for a in v.anns for e in ("stop_gained", "frameshift"))]
+    todo = [v for v in variants if any(e in a[1] for a in v.anns for e in ("stop_gained", "frameshift", "start_lost"))]
     names = {a[6].split(".")[0] for v in todo for a in v.anns if len(a) > 6} & set(table)
     models = {i.split(".")[0]: tx for i, tx in utr.load_models(models_path).items() if i.split(".")[0] in names}
     for v in todo:
         a = main_ann(v, v.gene) or v.anns[0]
         tx = models.get(a[6].split(".")[0])
         if tx:
-            further, before = truncation.compare(tx, v.pos, v.ref, v.alt, table)
+            further, before = (truncation.same_start if "start_lost" in a[1] else truncation.compare)(tx, v.pos, v.ref, v.alt, table)
             v.trunc = (a[6].split(".")[0], further, before) if further or before else None
+
+
+# Start losses by ClinVar's other changes of the same start codon (ROADMAP item 53). START_MODE: with a P/LP one PVS1_Strong
+# and PM5_Supporting; False: shown, not scored: the likelihood ratio's lower limit was 3.5 against the 4.3 required beforehand
+START_MODE = False
+START_BENIGN = True  # a B/LB one: no PVS1
+
+
+def start_codes(v, gene, code):
+    """The codes of a start loss (code: PVS1_Moderate), with ClinVar's other changes of the start codon."""
+    a = main_ann(v, gene) or v.anns[0]
+    if not v.trunc or v.trunc[0] != a[6].split(".")[0]:
+        return [code]
+    _tx, known, benign = v.trunc
+    if benign:
+        return [] if START_BENIGN else [code]
+    if not known or not START_MODE:
+        return [code]
+    return ["PVS1_Strong"] + ([] if VCEP.get(gene) else ["PM5_Supporting"])
+
+
+def start_loss(a):
+    return "start_lost" in a[1] and not any(e in a[1] for e in ("stop_gained", "frameshift", "splice_"))
 
 
 def truncation_codes(v, gene, code):
     """The codes of a truncation that escapes NMD (code: its PVS1 strength by size), with ClinVar's further truncations."""
     a = main_ann(v, gene) or v.anns[0]
+    if start_loss(a):
+        return start_codes(v, gene, code)
     if code not in ("PVS1_Strong", "PVS1_Moderate") or "start_lost" in a[1] or not v.trunc \
             or v.trunc[0] != a[6].split(".")[0]:
         return [code]
@@ -2516,6 +2541,13 @@ def truncation_text(v):
     if not v.trunc or not v.anns:
         return None
     a = main_ann(v, v.gene) or v.anns[0]
+    if start_loss(a) and v.trunc[0] == a[6].split(".")[0]:
+        _tx, known, benign = v.trunc
+        r = max(benign or known, key=lambda r: r["stars"])
+        return (f"another change of the start codon is {'benign' if benign else 'pathogenic'}: {r['chrom']}-{r['pos']}-{r['ref']}-{r['alt']} "
+                f"(ClinVar {r['vid']}, {r['stars']} star{'s' if r['stars'] != 1 else ''})"
+                + ("" if (START_BENIGN if benign else START_MODE) else " (not scored)")
+                + (": PVS1 not given" if benign and START_BENIGN else ""))
     if v.trunc[0] != a[6].split(".")[0] or pvs1_code(v, v.gene) not in ("PVS1_Strong", "PVS1_Moderate") or "start_lost" in a[1]:
         return None
     _tx, further, before = v.trunc
@@ -2546,7 +2578,7 @@ def pvs1_code(v, gene):
         kind, lost = skip
         if kind in ("frameshift", "inframe"):
             return "PVS1_Strong" if lost > 0.10 else "PVS1_Moderate"
-    if "start_lost" in eff and not any(e in eff for e in ("stop_gained", "frameshift", "splice_")):
+    if start_loss(a):
         return "PVS1_Moderate"
     if ("stop_gained" in eff or "frameshift" in eff) and "splice_" not in eff and not nmd_predicted(v, gene) \
             and not nmd_by_exon(a):
@@ -7602,7 +7634,7 @@ def build(args):
         "transcript (longest protein among those hit; NMD when the stop is before the penultimate exon or SnpEff "
         "predicts it): nonsense/frameshift with NMD, canonical splice sites outside UTR introns and exon loss Very "
         "strong; NMD-escaping truncation Strong if it removes &gt; 10 % of the protein or a truncation further along is known to be pathogenic, else Moderate, none if one that removes more is known to be benign; start loss "
-        "Moderate; for a canonical splice site the effect of skipping the neighbouring exon of the MANE Select transcript "
+        "Moderate, none if another change of the start codon is known to be benign; for a canonical splice site the effect of skipping the neighbouring exon of the MANE Select transcript "
         "is predicted and shown, not scored; cryptic splice sites are not modelled); PM2_Supporting (gnomAD &lt; 0.01 % for "
         "dominant-only genes, &lt; 0.1 % otherwise); BA1 &gt; 5 % (ClinGen exception list excepted), BS1 above the "
         "rare-variant cut-off (0.1 % for dominant-only genes); BS2_Supporting for &ge; 2 gnomAD homozygotes in a "
