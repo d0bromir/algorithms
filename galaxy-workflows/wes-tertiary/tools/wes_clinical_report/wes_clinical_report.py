@@ -2511,6 +2511,25 @@ def truncation_codes(v, gene, code):
     return ["PVS1_Strong"] + (["PM5_Supporting"] if pm5 else [])
 
 
+def truncation_text(v):
+    """What ClinVar knows of the protein end that a truncation escaping NMD removes, in words, or None."""
+    if not v.trunc or not v.anns:
+        return None
+    a = main_ann(v, v.gene) or v.anns[0]
+    if v.trunc[0] != a[6].split(".")[0] or pvs1_code(v, v.gene) not in ("PVS1_Strong", "PVS1_Moderate") or "start_lost" in a[1]:
+        return None
+    _tx, further, before = v.trunc
+    name = lambda r: f"{r['chrom']}-{r['pos']}-{r['ref']}-{r['alt']} (ClinVar {r['vid']}, {r['stars']} star{'s' if r['stars'] != 1 else ''})"
+    one = lambda rs: name(max(rs, key=lambda r: (r["stars"], -abs(r["pos"] - v.pos))))
+    if before:
+        return (f"NMD not predicted, and a truncation that removes more of the protein is benign: {one(before)}"
+                + (f"; but {len(further)} further along {'is' if len(further) == 1 else 'are'} pathogenic" if further else "")
+                + (": PVS1 not given" if TRUNC_BENIGN else " (not scored)"))
+    return (f"NMD not predicted, but the protein end it removes matters: {len(further)} truncating variant"
+            f"{'s' if len(further) != 1 else ''} further along {'are' if len(further) != 1 else 'is'} pathogenic, e.g. {one(further)}"
+            + ("" if TRUNC_MODE else " (not scored)"))
+
+
 def pvs1_code(v, gene):
     """PVS1 strength after the ClinGen SVI decision tree (Abou Tayoun et al., Hum Mutat 2018), the parts that a VCF
     supports: nonsense/frameshift predicted to undergo NMD, exon or transcript loss: Very strong;
@@ -6023,6 +6042,7 @@ def build(args):
     utr_counts = upstream_atgs(variants, args.utr_models, args.reference, prefix)
     splice_skips(variants, args.utr_models, args.reference, prefix)
     splice_ps1_evidence(variants, splice_ps1.load(args.clinvar_splice), args.utr_models)
+    truncation_evidence(variants, truncation.load(args.clinvar_truncation), args.utr_models)
     vr, vcep_src = load_vcep_rules(args.vcep_rules)
     VCEP.clear()
     VCEP.update(vr)
@@ -6095,7 +6115,7 @@ def build(args):
     for v in variants:
         v.flags = (variant_flags(v) + ([v.joint] if v.joint else [])
                    + ([f"upstream start: {utr.describe(v.utr[1])} ({UTR_LR})"] if utr_candidate(v) else [])
-                   + [t for t in (skip_text(v), splice_known_text(v), inframe_text(v)) if t])
+                   + [t for t in (skip_text(v), splice_known_text(v), inframe_text(v), truncation_text(v)) if t])
         if MANE:
             v.flags += [t for t in (plus_clinical_text(v), other_transcript_lof(v)) if t]
         v.artefact = artefacts.get((v.chrom, v.pos, v.ref, v.alt))
@@ -7960,6 +7980,9 @@ def main(argv=None):
     ap.add_argument("--clinvar-splice", help="ClinVar P/LP variants of the splice sites with their SpliceAI event "
                     "(data/build_clinvar_splice.py; needs --utr-models): a known variant with the same predicted effect "
                     "at the same splice site is shown")
+    ap.add_argument("--clinvar-truncation", help="ClinVar truncating variants that escape NMD "
+                    "(data/build_clinvar_truncation.py; needs --utr-models): what is known of a protein end that a "
+                    "variant removes")
     ap.add_argument("--pext", help="gnomAD pext runs (data/build_gnomad_sites.py pext, GTEx v10): no PVS1 for a "
                     "loss of function in a little-expressed part of a gene")
     ap.add_argument("--uniprot-features", help="protein features by Ensembl transcript (data/build_uniprot_features.py): "

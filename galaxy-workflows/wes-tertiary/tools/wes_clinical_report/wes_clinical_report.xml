@@ -144,6 +144,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #if $clinvar_splice:
         --clinvar-splice '$clinvar_splice'
     #end if
+    #if $clinvar_truncation:
+        --clinvar-truncation '$clinvar_truncation'
+    #end if
     #if $uniprot_features:
         --uniprot-features '$uniprot_features'
     #end if
@@ -336,6 +339,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="Built with data/build_am_residues.py from AlphaMissense (CC BY 4.0): the mean score of every residue of the MANE Select transcripts. An in-frame insertion or deletion gets PM4 only where the protein does not tolerate change (mean score at least 0.4)."/>
         <param name="clinvar_splice" type="data" format="tabular,tsv,txt" optional="true" label="ClinVar splice-site variants (TSV)"
                help="Built with data/build_clinvar_splice.py from ClinVar and SpliceAI: pathogenic and likely pathogenic variants near the splice sites of the MANE Select transcripts. A variant with the same predicted effect at the same site gets a note (needs the MANE transcript exons; not scored)."/>
+        <param name="clinvar_truncation" type="data" format="tabular,tsv,txt" optional="true" label="ClinVar truncations near the protein end (TSV)"
+               help="Built with data/build_clinvar_truncation.py from ClinVar: truncating variants that escape nonsense-mediated decay, pathogenic and benign. They show whether the protein end that a variant removes matters (needs the MANE transcript exons)."/>
         <param name="uniprot_features" type="data" format="tabular,tsv,txt" optional="true" label="Protein features (UniProt)"
                help="Built with data/build_uniprot_features.py from UniProtKB/Swiss-Prot (CC BY 4.0): the domain, region or site at each variant's residue."/>
         <param name="gnomad_cnv" type="data" format="vcf,vcf_bgzip" optional="true" label="gnomAD v4.1 exome CNVs (VCF)"

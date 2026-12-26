@@ -523,6 +523,11 @@ stage_data() {
         if [[ -s clinvar_splice.tsv.gz ]]; then
             manifest clinvar_splice.tsv.gz tabular "ClinVar and SpliceAI via data/build_clinvar_splice.py"
         fi
+        if [[ ! -s clinvar_truncation.tsv.gz ]]; then
+            echo "  clinvar_truncation.tsv.gz <- ClinVar truncating variants that escape NMD on the MANE Select transcripts (20 s)"
+            python3 "$HERE/data/build_clinvar_truncation.py" clinvar.GRCh38.vcf.gz utr_models.tsv.gz clinvar_truncation.tsv.gz
+        fi
+        manifest clinvar_truncation.tsv.gz tabular "ClinVar via data/build_clinvar_truncation.py"
         if [[ ! -s carrier_genes.tsv ]]; then
             echo "  carrier_genes.tsv <- ClinVar P/LP x gnomAD v4.1 extract, curated genes, ClinGen pediatric actionability"
             fetch "https://actionability.clinicalgenome.org/ac/Pediatric/api/summ?flavor=flat" actionability_pediatric.json
