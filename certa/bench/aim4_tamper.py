@@ -18,7 +18,10 @@ by construction (certa check must reject every one):
               (0 without XH), when it has no XV (unsure otherwise:
               nopairwitness?)
   dist-1      D in both mates' XY set one below the pair's distance (the
-              pair is no longer proper); sure as above (dist-1?)
+              pair is no longer proper); sure as above (dist-1?). The
+              distance is between the certified alignments: a record
+              realigned with --long-gaps shows its realignment at POS and
+              keeps its certified start in OP, which certa check pairs on.
 Faults whose effect on truth is unknown (the checker may accept a claim that
 stays true and provable, or reject one it can no longer prove):
   pos+1       POS moved by one base, AS kept
@@ -109,15 +112,23 @@ def mapq_se(score, sub, L):
 
 def rests_on_xs(f):
     """True if this PR record's XQ exceeds its single-end term q_se (so it
-    rests on XS); None if unknown (XV: its score needs the reference)."""
+    rests on XS); None if unknown (XV, or OP: the score of the single-end or
+    certified alignment needs the reference)."""
     xq = int(f[tag(f, "XQ")][5:])
     if xq <= 0:
         return False
-    if tag(f, "XV") >= 0:
+    if tag(f, "XV") >= 0 or tag(f, "OP") >= 0:
         return None
     h = tag(f, "XH")
     qse = mapq_se(int(f[tag(f, "AS")][5:]), int(f[h][5:]), len(f[9])) if h >= 0 else 0
     return xq > qse
+
+
+def certified_pos(f):
+    """The certified alignment's start: OP for a realigned record (POS
+    shows the realignment), POS otherwise."""
+    i = tag(f, "OP")
+    return int(f[i][5:]) if i >= 0 else int(f[3])
 
 
 def pair_eligible(a, b, fault):
@@ -136,7 +147,8 @@ def pair_apply(a, b, fault):
         for f in (a, b):
             del f[tag(f, "XY")]
     elif fault == "dist-1":
-        dist = abs(int(a[3]) - int(b[3]))  # the reverse mate starts after the forward one
+        fwd, rev = (b, a) if int(a[1]) & 16 else (a, b)
+        dist = certified_pos(rev) - certified_pos(fwd)  # the reverse mate starts after the forward one
         for f in (a, b):
             i = tag(f, "XY")
             rest = f[i][5:].split(";", 1)[1]

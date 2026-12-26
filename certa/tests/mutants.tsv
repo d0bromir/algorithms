@@ -23,7 +23,7 @@ P5	include/certa/pair.h	s/        ny = std::max(ny, Y.ub\[c2\]);/        ny = ny
 P6	include/certa/pair.h	s/    const int up = sx + std::max(fu, thr);/    const int up = sx + std::max(fu, thr) - 3;/	killed	Thm P: anchor bound 3 too low
 P7	include/certa/pair.h	s/      if (!done\[1 - an.mate\]\[near\[k\]\]) ny/      if (false) ny/	killed	Thm P: unfinished chains treated as finished
 P8	include/certa/pair.h	s/std::min(pad, Ltot - relevant - 7))/std::min(pad, Ltot - relevant - 10))/	equivalent	Thm P: narrowed band 3 too narrow (the partner's anchor covers it; THEORY.md)
-P9	include/certa/core.h	s/      const int f = pm - kGapOpen - kGapExt \* b;/      const int f = pm - kGapOpen - kGapExt * b + 1;/	killed	band_score: deletion recurrence off by one
+P9	include/certa/core.h	s/    const int f = pm - kGapOpen - kGapExt \* b;/    const int f = pm - kGapOpen - kGapExt * b + 1;/	killed	band_score: deletion recurrence off by one
 P10	include/certa/pair.h	s/    if (ch.ub <= best) break;/    if (ch.ub <= best + 3) break;/	killed	Thm P: window chain skip off by 3 (family E)
 P11	include/certa/pair.h	s/      S2 = std::max(S2, w.sx + std::max(v, t));/      (void)v; (void)t;/	killed	Thm P, S2: other partners in R1's window ignored
 P12	include/certa/pair.h	s/    if (xo != kNoSub) S2 = std::max(S2, xo + std::max(w.fu, w.thr));/    (void)xo;/	killed	Thm P, S2: mate x elsewhere in R1s chain ignored (family F)
@@ -32,7 +32,7 @@ P14	include/certa/pair.h	s/  const int pad = std::max(0, L \* kMatch - t - 7);/ 
 R1	include/certa/repeat.h	s/  const int Ueff = std::max(U, L \* kMatch - 7 - kPadMax);/  const int Ueff = std::max(U - 3, L * kMatch - 7 - kPadMax);/	killed	tier R: U_eff 3 too low
 R2	include/certa/repeat.h	s/  const int pad = std::max(0, L \* kMatch - Ueff - 7);/  const int pad = std::max(0, L * kMatch - Ueff - 9);/	killed	tier R: band pad 2 too narrow
 R3	include/certa/repeat.h	s/    if (o.first <= std::max(lo, Ueff)) break;/    if (o.first <= std::max(lo, Ueff) + 3) break;/	killed	tier R: chain skip off by 3
-R4	include/certa/repeat.h	s/          while (c + q + R < L \&\& same_base/          while (c + q + R + 1 < L \&\& same_base/	killed	Thm G: hit extension one short (planted j)
+R4	include/certa/repeat.h	s/const int R = c + q < L ? match_run(ix, rd + c + q, h + q, L - c - q) : 0;/const int R = c + q < L ? match_run(ix, rd + c + q, h + q, L - c - q - 1) : 0;/	killed	Thm G: hit extension one short (planted j)
 R5	include/certa/repeat.h	s/        if (cnt(i) == 0) { babs = i + q; break; }/        if (cnt(i) <= 1) { babs = i + q; break; }/	killed	Thm G: rare q-mers treated as absent
 R6	include/certa/repeat.h	s/      if (orient == 0 \&\& start + n > p \&\& p + n > start) continue;  \/\/ overlaps/      if (false) continue;  \/\/ overlaps/	killed	Thm R: overlapping copy counted as a tie
 A1	include/certa/core.h	s/L \* kMatch - d - (d >= 2 ? 5 : 4);/L * kMatch - d - (d >= 2 ? 6 : 4);/	killed	Lemma E: bound 1 too low
@@ -201,6 +201,8 @@ P21	include/certa/pair.h	s/    const int64_t ylo = std::max(w.ulo, ycut + 1);/  
 P22	include/certa/pair.h	s/    ywin(w.ulo, std::min(ylast, ycut));/    ywin(w.ulo, std::min(ylast, ycut - 1));/	killed	Prop. P2, S2: the window search before R1's y ends one before the cut (family L)
 P23	include/certa/pair.h	s/      if (ok) return false;  \/\/ part k occurs in the window/      (void)ok;/	killed	Prop. P2, S2: window_parts_absent finds no part, so the DPs left of R1's mates are skipped (families L, M)
 P24	include/certa/pair.h	s/    auto bound_other = \[&\](int v) { S2 = std::max(S2, std::min(v, db)); };/    auto bound_other = [\&](int v) { S2 = std::max(S2, std::min(v, M[an.mate].ub[an.chain] + M[1 - an.mate].U)); };/	killed	Prop. P2, S2: an evaluated anchor's bound capped at its own chain's bound plus U, ignoring partners in unfinished chains
+P25	include/certa/pair.h	s/  S2 = std::max(S2, S2late);/  (void)S2late;/	killed	Prop. P2, S2: an anchor with none relevant in its band bounds only the band (family R)
+P26	include/certa/pair.h	s/std::min({relevant, db, sw == kNoSub ? floor : sw + Y.L \* kMatch})/std::min(relevant, db)/	killed	Prop. P2, S2: an anchor with none relevant in its band bounds the rest by relevant alone, not by its full band (family R)
 K1	include/certa/core.h	s/  const int nb = (bits + 1) \/ 2;/  const int nb = bits \/ 2;/	killed	v4 lookup: half a base dropped when an odd number of key bits comes from the reference
 K2	include/certa/core.h	s/  const uint8_t\* s = ix.ref + p + ix.q - nb;/  const uint8_t* s = ix.ref + p + ix.q - nb - 1;/	killed	v4 lookup: the key bits read one base too early
 K3	include/certa/core.h	s/      if (ix.keys8\[m\] < k) a = m + 1; else e = m;/      if (ix.keys8[m] <= k) a = m + 1; else e = m;/	killed	v4 lookup: the stored byte's run starts after it (every 8-bit lookup empty)
@@ -224,11 +226,11 @@ W13	include/certa/interval.h	s/iv_mapq(se\[x\], IvMapq::kCert) < local_q/se[x].m
 F1	include/certa/pair.h	s/        found.push_back({R1, {locus(best\[0\], id_strand), locus(best\[1\], 1 - id_strand)}});/        (void)0;/	killed	PR point MAPQ: a realized pair that R1 replaced is not counted as found
 F2	include/certa/pair.h	s/      found.push_back({r, {locus(a1, s1), locus(a2, 1 - s1)}});/      (void)0;/	killed	PR point MAPQ: a pair realized by another anchor is not counted as found
 F3	include/certa/pair.h	s/if (!overlaps(f.m\[0\], r1l\[0\]) || !overlaps(f.m\[1\], r1l\[1\]))/if (true)/	killed	PR point MAPQ: a realized pair overlapping R1's in both mates counts as another pair
-F4	include/certa/pair.h	s/      if (overlaps(locus(yo, ly.strand), ly)) return -1;/      (void)0;/	killed	PR point MAPQ: a shifted copy of R1's y counts as another partner
-F5	include/certa/pair.h	s/      return pairs_with(ax.ref_pos, yo.ref_pos) ? 1 : 0;/      return 1;/	killed	PR point MAPQ: a partner outside R1's x's partner range counts as a pair
-F6	include/certa/pair.h	s/      if (got >= 0) return;/      return;/	killed	PR point MAPQ: no partner searched before R1's y when the best there overlaps it
-F7	include/certa/pair.h	s/      if (overlaps(locus(xr, lx.strand), lx)) return -1;/      (void)0;/	killed	PR point MAPQ: a shifted copy of R1's x counts as another placement of x
-F8	include/certa/pair.h	s/      return pairs_with(xr.ref_pos, ay.ref_pos) ? 1 : 0;/      return 1;/	killed	PR point MAPQ: an x whose partner range misses R1's y counts as a pair
+F4	include/certa/pair.h	s/      if (locate(ry, Y.L, bd, v, a, b, \&yo) \&\& !overlaps(locus(yo, ly.strand), ly) \&\&/      if (locate(ry, Y.L, bd, v, a, b, \&yo) \&\&/	equivalent	PR point MAPQ: the window searches' guard against R1's y (a y they return spans <= L + kPadMax, so none overlaps R1's y; THEORY.md)
+F5	include/certa/pair.h	s/^          pairs_with(ax.ref_pos, yo.ref_pos))/          true)/	killed	PR point MAPQ: a partner outside R1's x's partner range counts as a pair
+F6	include/certa/pair.h	s/    if (ylo <= ylast \&\& !(window_parts_absent(ix, ry/    if (false \&\& ylo <= ylast \&\& !(window_parts_absent(ix, ry/	killed	PR point MAPQ: no partner searched between the cut and R1's y (its shifted copies' range)
+F7	include/certa/pair.h	s/      return locate(rx, X.L, bd, v, a, b, \&xr) \&\& !overlaps(locus(xr, lx.strand), lx) \&\&/      return locate(rx, X.L, bd, v, a, b, \&xr) \&\&/	equivalent	PR point MAPQ: a shifted copy of R1's x counts as another placement of x (it starts before the cut and spans more than L + kPadMax: only the point MAPQ changes, THEORY.md 9a)
+F8	include/certa/pair.h	s/^             pairs_with(xr.ref_pos, ay.ref_pos);/             true;/	killed	PR point MAPQ: an x whose partner range misses R1's y counts as a pair
 F9	include/certa/pair.h	s/  if (S2f <= R1 - pp.mapq_margin) S2f = kNoSub;/  (void)0;/	killed	PR point MAPQ: a pair found a margin or more below R1 is reported
 F10	include/certa/interval.h	s/    const int subo = std::max<int>(r.sub_found, un);/    const int subo = r.sub_found;/	killed	pr_mapq: the unpaired alternative is ignored
 F11	include/certa/interval.h	s/    const int subo = std::max<int>(r.sub_found, un);/    const int subo = std::max<int>(r.sub_score, un);/	killed	pr_mapq: the point estimate takes S2 (the bound) for the best other pair found
