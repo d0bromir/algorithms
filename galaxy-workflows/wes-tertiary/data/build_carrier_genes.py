@@ -3,7 +3,7 @@
 
     bcftools view -i 'INFO/CLNSIG~"athogenic" && INFO/CLNSIG!~"onflicting"' clinvar.vcf.gz \\
       | bcftools annotate -a gnomad.v4.1.joint.bcf -c INFO/gnomAD_AF,INFO/gnomAD_grpmax_AF,INFO/gnomAD_grpmax,INFO/gnomAD_filter \\
-      | build_carrier_genes.py gene_disease.tsv actionability_pediatric.json carrier_genes.tsv [group_freq.tsv.gz]
+      | build_carrier_genes.py gene_disease.tsv actionability_pediatric.json carrier_genes.tsv [group_freq.tsv.gz [gene_symbols.tsv]]
 
 Inputs: ClinVar's pathogenic/likely pathogenic records (>= 1 star, not conflicting) annotated with the gnomAD v4.1
 joint frequencies (the workflow's extract); the curated gene-disease table (data/build_gene_disease.py); ClinGen's
@@ -19,6 +19,9 @@ in any group (tier 3); this table computes that criterion from the current data 
 With group_freq.tsv.gz (data/build_group_freq.sh: allele counts per gnomAD group at these alleles) the column
 group_carrier_freq gives the carrier frequency in each of the eight groups (and carrier_freq_max_group the highest of them), e.g. "asj:0.033;eas:<0.0012": with fewer than five
 carrier alleles seen in a group it is the upper 95 % Poisson bound, marked "<" (a small group that shows none is no proof).
+
+With gene_symbols.tsv (data/harmonise_symbols.py map) every gene counts under the annotation's name, whatever name each input uses:
+an allele listed under one name and a disease under another would otherwise not meet.
 
 Output columns: gene moi carrier_freq carrier_freq_max_group max_group plp_alleles in_gnomad tier3 newborn_screening
 actionability conditions [group_carrier_freq undercounted]
@@ -100,7 +103,11 @@ def undercounted(gene, left_out, counted, top):
     return f"a common allele is not counted ({top[1]})" if left_out >= UNDERCOUNT and left_out > counted else ""
 
 
-def main(gd_path, act_path, out_path, groups_path=None):
+def main(gd_path, act_path, out_path, groups_path=None, symbols_path=None):
+    names = {}
+    if symbols_path:
+        with open(symbols_path, encoding="utf-8") as f:
+            names = dict(line.rstrip("\n").split("\t")[:2] for line in f)
     per_group = read_groups(groups_path) if groups_path else None
     galleles = collections.defaultdict(list)
     moi = collections.defaultdict(set)
@@ -111,6 +118,7 @@ def main(gd_path, act_path, out_path, groups_path=None):
         t = line.rstrip("\n").split("\t")
         if t[0] == "gene" or len(t) < 6:
             continue
+        t[0] = names.get(t[0], t[0])
         valid = (t[1] == "Orphanet" and t[5] == "assessed" and t[7].startswith("Disease-causing germline")) or \
             t[5] in ("definitive", "strong", "moderate")
         mois = t[4].split(",")
@@ -129,7 +137,7 @@ def main(gd_path, act_path, out_path, groups_path=None):
     d = json.load(open(act_path))
     for r in (dict(zip(d["columns"], x)) for x in d["rows"]):
         if r.get("status-overall") == "Released" and r.get("effectiveness"):
-            act[r["geneOrVariant"]].append((r["effectiveness"], r["overall"], r["disease"]))
+            act[names.get(r["geneOrVariant"], r["geneOrVariant"])].append((r["effectiveness"], r["overall"], r["disease"]))
     af = collections.defaultdict(float)
     afmax = collections.defaultdict(float)
     grp = collections.defaultdict(collections.Counter)
@@ -147,6 +155,7 @@ def main(gd_path, act_path, out_path, groups_path=None):
         if not rev or any(x in rev for x in STARS0) or "onflicting" in sig or "athogenic" not in sig:
             continue
         genes = [x.split(":")[0] for x in info.get("GENEINFO", "").split("|") if x]
+        genes = list(dict.fromkeys(names.get(x, x) for x in genes))
         rec = [x for x in genes if {"AR", "XL"} & moi.get(x, set())]
         if len(rec) != 1:
             continue  # no recessive gene, or a record spanning several of them
@@ -199,6 +208,6 @@ def main(gd_path, act_path, out_path, groups_path=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (4, 5):
+    if len(sys.argv) not in (4, 5, 6):
         raise SystemExit(__doc__)
     main(*sys.argv[1:])
