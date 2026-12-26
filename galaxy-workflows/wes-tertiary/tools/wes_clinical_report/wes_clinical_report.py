@@ -637,7 +637,7 @@ def is_plp(v):
 CONFLICT_RULES = {"A": lambda p, u, b: p > u and not b,
                   "B": lambda p, u, b: p >= 2 and 3 * p >= 2 * (p + u) and not b,
                   "C": lambda p, u, b: p >= 3 and 4 * p >= 3 * (p + u) and not b}
-CONFLICT_RULE = ""  # "": not used
+CONFLICT_RULE = "A"  # "": not used
 
 
 def conflict_counts(conf):
