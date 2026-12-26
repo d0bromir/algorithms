@@ -636,6 +636,9 @@ reports (report 0.13.0 or later, which records the genetic sex) for reproductive
 Carrier alleles are ClinVar pathogenic/likely pathogenic (not conflicting, not labelled low penetrance or risk factor)
 or the report's automated P/LP class, plus high-confidence CNV deletions of a recessive gene. Low-confidence calls
 are kept and marked *confirm*: dropping them would hide carriers in paralogous genes such as HBA2, VWF, CHEK2 and NEB.
+Since 0.4.0 (release 0.63) an allele that ClinVar lists as conflicting but most laboratories call pathogenic (the report's
+`clinvar_leans_pathogenic` rows, report 0.56.0 or later) counts too, marked *confirm*: a couple risk that rests on it is listed *to confirm before
+counselling* (TSV `both_carriers_confirm`, `x_linked_confirm`), never as a firm risk, and it does not change a risk that is firm without it.
 The genes come from the **carrier gene table**, built with [`data/build_carrier_genes.py`](data/build_carrier_genes.py)
 (`install.sh data` builds it): 3,025 recessive or X-linked genes (ClinGen, G2P and Orphanet, moderate or stronger),
 each with its carrier frequency computed from the ClinVar P/LP alleles (≥ 1 star) and their gnomAD v4.1 frequencies
@@ -4756,6 +4759,44 @@ benign, gets its own table for review. Low-penetrance and risk terms count as un
 ranking changed. The automated class of these 8 ranges from likely pathogenic to likely benign, so each needs its submissions read. Report time 35 to 50 s per person, as before.
 
 `wes_primers` 0.1.1 designs confirmation primers for these variants too.
+
+### ClinVar conflicts in the couple screen (wes_couple 0.4.0, release 0.63)
+
+ROADMAP item 49. The couple screen ignored a conflicting allele unless its automated class was P/LP, even when most ClinVar laboratories call it pathogenic. It now counts
+as an allele to confirm. Nothing was tuned; the three conditions were committed first, and all hold.
+
+**1. Do these alleles turn out pathogenic in the carrier genes?** (`tests/conflict_eval.py couple`: conflicting on 2025-01-06, state on 2026-11-22, odd chromosomes and X, a period
+not looked at there before; recessive and X-linked genes only.) 2,118 flagged, 671 resolved since:
+
+| | Result | Rule |
+|---|---|---|
+| **Resolved to P/LP** (95 % interval) | **637, 94.9 % (93.0–96.4)** | lower limit at least 90 % |
+| Resolved to VUS; to LB/B | 32 (4.8 %); 2 (0.3 %) | LB/B at most 1 % |
+| Time, memory | 39 s, 0.8 GB | |
+
+**2. Are such couples found?** (`tests/couple_spike_eval.py --mode leaning`: 10 trials of 20 of the 519 recessive genes on even chromosomes that have both kinds; a ClinVar P/LP allele in
+HG001, a leaning one below 1 % in HG002.)
+
+| 200 shared genes | wes_couple 0.3.0 | **wes_couple 0.4.0** | Rule |
+|---|---|---|---|
+| Listed as a firm risk (automated class P/LP) | 82 | 82 | |
+| Listed to confirm | 1 | 115 | |
+| **Listed in all** | 41.5 % | **98.5 %** | at least 95 % |
+| Firm although the allele has no P/LP class | 0 | 0 | 0 |
+| Time, memory | 49 s, 1.5 GB | 49 s, 1.5 GB | |
+
+The three missed: two genes that the annotation still lists under an old name (*CCDC65*, now *DRC2*; *TRAF3IP1*, also *IFT54*), so that the allele and the carrier table do not meet, whatever
+its ClinVar class; one variant that the test counts under a neighbouring gene (*GPHN*, really *RDH12*).
+
+**3. Is the extra work small?** (`tests/couple_pairs_eval.py`; people paired only to test the software.)
+
+| Pairs | Firm risks changed | To confirm | One partner a carrier | Time |
+|---|---|---|---|---|
+| 15 pairs of the six GIAB parents | 0 | 6 → 6 | 118 → 123 | 0.2 s |
+| 66 pairs of the 12 laboratory exomes | 0 | 4 → 4 | 516 → 560 | 0.7 s |
+
+The rule allowed 0.1 more genes to confirm per pair; there were none. **Limits:** laboratories can see earlier submissions, which favours the first test; most conflicts (1,446 of 2,118)
+are still open; the spiked couples are simulated.
 
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
