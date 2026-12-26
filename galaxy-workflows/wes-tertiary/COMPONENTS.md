@@ -25,6 +25,7 @@ Release 0.55 (2026-12-23). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.63 | 2026-12-26 | The couple screen counts ClinVar conflicts that lean pathogenic as alleles to confirm (`wes_couple` 0.4.0) | ClinVar conflicts in the couple screen |
 | release 0.62 | 2026-12-26 | ClinVar conflicts where most laboratories say pathogenic: own review table and summary line (report 0.56.0, `wes_primers` 0.1.1) | ClinVar conflicts where most laboratories say pathogenic |
 | release 0.61 | 2026-12-25 | Variants in exons that only the MANE Plus Clinical transcript has are named and classified on it (report 0.55.0); the annotation-logic test runs with every release | Exons that only the MANE Plus Clinical transcript has |
 | release 0.60 | 2026-12-25 | BP1 in genes where missense variants rarely cause disease: tested, not adopted, shown as a note (report 0.54.0) | BP1 where missense variants rarely cause disease |
@@ -114,7 +115,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.5.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
 | `wes_mito` | 0.2.1 | python 3.12, samtools 1.22, haplogrep3 3.2.2 | HaploGrep3: MIT | 0.11 (haplogroup 0.15, DRAGEN BAMs 0.38) |
-| `wes_couple` | 0.3.0 | python 3.12 | this repository | 0.13 (0.2.0: 0.29, 0.3.0: 0.47) |
+| `wes_couple` | 0.4.0 | python 3.12 | this repository | 0.13 (0.2.0: 0.29, 0.3.0: 0.47) |
 | `wes_hla` | 0.2.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.14 (KIR ligands 0.16) |
 | `wes_yhaplo` | 0.1.0 | yleaf 4.1.7, samtools 1.22, python 3.12 | Yleaf: GPL-3.0 | 0.15 |
 | `wes_kir` | 0.1.0 | t1k 1.0.10, samtools 1.22, python 3.12 | T1K: MIT | 0.16 |

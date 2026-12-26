@@ -16,6 +16,8 @@ exonic ones only when synonymous: every P/LP and 10,000 B/LB at random.
 4,000 B/LB of each kind at random.
 --plus-clinical MANE_SUMMARY MANE_GTF (item 47): every variant with >= 1 star in the CDS +-2 of a MANE Plus Clinical transcript
 and not in that of a MANE Select one.
+--couple-conflicts CARRIER_GENES (item 49): recessive genes of the table on the even chromosomes with both kinds: up to 2 P/LP
+variants with >= 2 stars and up to 2 conflicting ones that lean pathogenic (class LEAN in the truth table) per gene.
 
 Run clinvar_set.vcf through the VCF workflow, then tests/acmg_clinvar_eval.py on its annotated VCF."""
 import gzip, random, sys, collections
@@ -58,6 +60,13 @@ if SINCE is not None or SILENT or PLUS is not None:
     TWO["criteria_provided,_single_submitter"] = 1
 CLS = {"Pathogenic": "P", "Likely_pathogenic": "LP", "Pathogenic/Likely_pathogenic": "P",
        "Benign": "B", "Likely_benign": "LB", "Benign/Likely_benign": "B"}
+COUPLE = None
+if "--couple-conflicts" in sys.argv[4:]:
+    import os
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "wes_clinical_report"))
+    from wes_clinical_report import leans_pathogenic
+    COUPLE = {t[0] for t in (l.split("\t") for l in open(sys.argv[sys.argv.index("--couple-conflicts") + 1], encoding="utf-8"))
+              if "AR" in t[1].split(",")}
 CHR = {str(i) for i in range(1, 23)} | {"X"}
 pool = collections.defaultdict(list)
 for line in gzip.open(cv, "rt"):
@@ -68,6 +77,14 @@ for line in gzip.open(cv, "rt"):
         continue
     info = dict(kv.split("=", 1) for kv in t[7].split(";") if "=" in kv)
     st, sig = TWO.get(info.get("CLNREVSTAT")), CLS.get(info.get("CLNSIG"))
+    if COUPLE is not None:
+        gene = info.get("GENEINFO", "").split(":")[0]
+        if t[0] == "X" or int(t[0]) % 2 or gene not in COUPLE:
+            continue
+        if info.get("CLNSIG", "").startswith("Conflicting") and leans_pathogenic(info.get("CLNSIGCONF"), "A"):
+            st, sig = 1, "LEAN"
+        elif sig not in ("P", "LP") or not st or st < 2:
+            continue
     if not st or not sig or "GENEINFO" not in info:
         continue
     if SINCE is not None and (t[0], t[1], t[3], t[4]) not in SINCE:
@@ -95,6 +112,13 @@ for line in gzip.open(cv, "rt"):
     pool[(side, st >= 3)].append((t[0], int(t[1]), t[2], t[3], t[4], sig, st, info["GENEINFO"].split(":")[0]))
 random.seed(1)
 keep = []
+if COUPLE is not None:
+    by = collections.defaultdict(lambda: ([], []))
+    for x in (x for k in sorted(pool) for x in pool[k]):
+        by[x[7]][x[5] == "LEAN"].append(x)
+    both = {g: v for g, v in sorted(by.items()) if v[0] and v[1]}
+    keep = [x for v in both.values() for w in v for x in random.sample(sorted(w), min(2, len(w)))]
+    print(len(both), "recessive genes with P/LP and leaning variants")
 if MOTIF is not None:
     every = {s: sorted(x for k in pool if k[0] == s for x in pool[k]) for s in "PB"}
     keep = every["P"] + random.sample(every["B"], min(10000, len(every["B"])))
@@ -107,7 +131,7 @@ if SILENT:
     every = {s: sorted(x for k in pool if k[0] == s for x in pool[k]) for s in ("Ps", "Pi", "Bs", "Bi")}
     keep = every["Ps"] + every["Pi"] + random.sample(every["Bs"], 4000) + random.sample(every["Bi"], 4000)
     print("silent (s) and intronic (i) SNVs:", {s: len(x) for s, x in every.items()})
-for side in ("PB" if not SPLICE and not INFRAME and MOTIF is None and SINCE is None and not SILENT and PLUS is None else ""):
+for side in ("PB" if not SPLICE and not INFRAME and MOTIF is None and SINCE is None and not SILENT and PLUS is None and COUPLE is None else ""):
     ex = pool[(side, True)]
     keep += random.sample(ex, min(5000, len(ex)))
     rest = pool[(side, False)]

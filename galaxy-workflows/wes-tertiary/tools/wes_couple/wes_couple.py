@@ -25,7 +25,7 @@ import html
 import re
 import sys
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 PLP_ACMG = ("pathogenic", "likely pathogenic")
 SKIP_CATS = ("report_meta", "pgx", "pgx_pharmcat", "apoe", "low_penetrance", "clinvar_association",
              "clinvar_drug_response", "mito_candidate", "phenotype_match")
@@ -77,6 +77,11 @@ def is_plp(r):
     return clin or auto
 
 
+def leans(r):
+    """A ClinVar conflict that most laboratories call pathogenic (report >= 0.56.0): a carrier allele to confirm."""
+    return r.get("category") == "clinvar_leans_pathogenic"
+
+
 def partner_alleles(path, genes):
     """gene -> [allele dict] for one partner; and the report's meta rows."""
     meta, alleles = {}, {}
@@ -102,7 +107,7 @@ def partner_alleles(path, genes):
                                                           "zyg": "het", "evidence": "CNV " + cat[4:], "key": k})
             continue
         g = r.get("gene", "")
-        if not g or g not in genes or not r.get("pos") or not is_plp(r):
+        if not g or g not in genes or not r.get("pos") or not (is_plp(r) or leans(r)):
             continue
         k = (g, r["chrom"], r["pos"], r["ref"], r["alt"])
         if k in seen:
@@ -113,11 +118,14 @@ def partner_alleles(path, genes):
             ev.append("ClinVar " + r["clinvar"].replace("_", " ") + (f" ({r['clinvar_review']})" if r.get("clinvar_review") else ""))
         if r.get("acmg_class"):
             ev.append(f"automated {r['acmg_class']} ({r.get('acmg_codes', '')})")
+        if leans(r):
+            counts = r.get("note", "").split(" (ClinVar submissions)")[0]
+            ev.append(("CONFIRM: " if not is_plp(r) else "") + "ClinVar laboratories disagree, most say pathogenic (" + counts + ")")
         zyg = "hom" if r.get("genotype", "") in ("1/1", "1|1") else "het"
         if r.get("confidence", "high").startswith("low"):
             ev.append("CONFIRM: " + r["confidence"][5:] + " (low-confidence call)")
         alleles.setdefault(g, []).append({"name": (r.get("hgvs_p") or r.get("hgvs_c") or f"{r['chrom']}:{r['pos']}"),
-                                          "zyg": zyg, "evidence": "; ".join(ev), "key": k,
+                                          "zyg": zyg, "evidence": "; ".join(ev), "key": k, "lean": leans(r) and not is_plp(r),
                                           "refseq": r.get("hgvs_refseq", ""), "gnomad": r.get("gnomad_af", "")})
     return alleles, meta
 
@@ -286,6 +294,10 @@ def main(argv=None):
             sex[p] = ""
     grps = {p: [x for x in m.get("ancestry_groups", "").split(",") if x] for p, m in (("A", ma), ("B", mb))}
     P = {"A": A, "B": B}
+
+    def basis(p, g):
+        """The alleles a result rests on: a disputed one (lean) counts only where the partner has no other."""
+        return [x for x in P[p].get(g, []) if not x.get("lean")] or P[p].get(g, [])
     couple, xl, single = [], [], []
     for g in sorted(set(A) | set(B)):
         gr = genes[g]
@@ -298,7 +310,7 @@ def main(argv=None):
                     xl.append((g, p))
         if "AR" in moi:
             if g in A and g in B:
-                two = any(len(P[p][g]) > 1 or P[p][g][0]["zyg"] == "hom" for p in "AB")
+                two = any(len(basis(p, g)) > 1 or basis(p, g)[0]["zyg"] == "hom" for p in "AB")
                 same = {x["key"] for x in A[g]} & {x["key"] for x in B[g]}
                 rare_same = [k for k in same if (fnum(next(x["gnomad"] for x in A[g] if x["key"] == k)) or 0) < 1e-4]
                 if rare_same:
@@ -320,7 +332,11 @@ def main(argv=None):
     # a couple risk resting on a low-confidence call or on the identical rare allele in both partners is shown
     # separately: confirm it before counselling
     def doubtful(g):
-        return any(("CONFIRM" in x["evidence"] or "CHECK" in x["evidence"]) for p in "AB" for x in P[p].get(g, []))
+        return any(("CONFIRM" in x["evidence"] or "CHECK" in x["evidence"]) for p in "AB" for x in basis(p, g))
+    def leaning_only(g, p):
+        """Does the X-linked result of partner p rest only on ClinVar conflicts that lean pathogenic?"""
+        return all(x.get("lean") for x in P[p][g])
+    xl_confirm = {x for x in xl if leaning_only(*x)}
     confirm = [c for c in couple if doubtful(c[0])]
     couple = [c for c in couple if not doubtful(c[0])]
     CN = {}
@@ -339,12 +355,14 @@ def main(argv=None):
            "@media print{body{max-width:none;font-size:9pt}tr{break-inside:avoid}}</style></head><body>",
            f"<h1>Couple carrier screening</h1><p class='small'>{esc(name['A'])} ({esc(sex['A'] or 'sex unknown')}) and "
            f"{esc(name['B'])} ({esc(sex['B'] or 'sex unknown')}) &middot; {today} &middot; wes_couple {VERSION}</p>"]
-    risky = couple + [x for x in xl if sex[x[1]] == "female"] + cn_risky
+    risky = couple + [x for x in xl if sex[x[1]] == "female" and x not in xl_confirm] + cn_risky
     out.append(f"<div class='box{' alert' if risky else ''}'><b>{len(couple)}</b> autosomal recessive gene(s) where both "
                f"partners carry a pathogenic allele"
-               + (f" (and {len(confirm)} more to confirm first: a low-confidence call or the same rare allele in both)"
-                  if confirm else "") + f"; <b>{len([x for x in xl if sex[x[1]] == 'female'])}</b> X-linked "
-               f"gene(s) carried by the female partner; {len(single)} gene(s) carried by one partner only"
+               + (f" (and {len(confirm)} more to confirm first: a low-confidence call, a disputed ClinVar class or the same rare allele in both)"
+                  if confirm else "") + f"; <b>{len([x for x in xl if sex[x[1]] == 'female' and x not in xl_confirm])}</b> X-linked "
+               f"gene(s) carried by the female partner"
+               + (f" (and {len([x for x in xl_confirm if sex[x[1]] == 'female'])} to confirm first)"
+                  if any(sex[x[1]] == "female" for x in xl_confirm) else "") + f"; {len(single)} gene(s) carried by one partner only"
                + "; <b>" + str(len(cn_risky)) + "</b> risk(s) from gene copy numbers (spinal muscular atrophy, "
                "alpha-thalassaemia).</div>")
 
@@ -363,8 +381,9 @@ def main(argv=None):
     if confirm:
         out.append("<h3>To confirm before counselling</h3><p class='small'>One allele is a low-confidence call "
                    "(paralogous gene, low allele fraction, repeat) or both partners carry the same allele that is absent "
-                   "or very rare in gnomAD, the signature of a recurrent artefact of the assay. Confirm it by an "
-                   "orthogonal method first.</p>")
+                   "or very rare in gnomAD, the signature of a recurrent artefact of the assay: confirm it by an "
+                   "orthogonal method first. Or ClinVar's laboratories disagree on an allele and most call it pathogenic: "
+                   "have its submissions reviewed first.</p>")
         out.append("<table><tr><th>Gene, condition</th><th>" + esc(name["A"]) + "</th><th>" + esc(name["B"])
                    + "</th><th>Risk if confirmed</th><th>Treatable</th></tr>" + "".join(
                        f"<tr><td><b>{esc(g)}</b><br><span class='small'>{esc(genes[g]['conditions'])}</span></td><td>"
@@ -376,6 +395,8 @@ def main(argv=None):
         gr = genes[g]
         risk = ("1 in 2 sons affected, 1 in 2 daughters carriers" if sex[p] == "female" else
                 "the partner is hemizygous (possibly affected); all daughters will be carriers")
+        if (g, p) in xl_confirm:
+            risk = "to confirm first (ClinVar laboratories disagree); if pathogenic: " + risk
         rows.append(f"<tr><td><b>{esc(g)}</b><br><span class='small'>{esc(gr['conditions'])}</span></td><td>"
                     f"{esc(name[p])} ({esc(sex[p])})</td><td>{alle(p, g)}</td><td>{risk}</td><td>{esc(treatable(gr)) or '—'}</td></tr>")
     out.append("<table><tr><th>Gene, condition</th><th>Carrier</th><th>Allele</th><th>Risk</th><th>Treatable</th></tr>"
@@ -431,7 +452,8 @@ def main(argv=None):
     out.append("<h2>5. Methods and limits</h2><ul class='small'>"
                "<li>Carrier alleles: ClinVar pathogenic/likely pathogenic (not conflicting, not low-penetrance or risk "
                "factor) or the report's automated P/LP class, high-confidence calls; high-confidence CNV deletions of a "
-               "recessive gene's exons.</li>"
+               "recessive gene's exons. Alleles that ClinVar lists as conflicting count, marked CONFIRM, when more "
+               "laboratories call them pathogenic than uncertain and none benign (report 0.56.0 or later).</li>"
                "<li>Recessive and X-linked genes: ClinGen, Gene2Phenotype and Orphanet curations (moderate or stronger). "
                "Carrier frequencies: 2 &times; summed gnomAD v4.1 frequency of the gene's ClinVar P/LP alleles "
                "(data/build_carrier_genes.py).</li>"
@@ -454,7 +476,7 @@ def main(argv=None):
             f.write("\t".join(["both_carriers_confirm", g, "A+B", " | ".join(x["name"] for p in "AB" for x in P[p][g]),
                                risk, "", "", treatable(genes[g]), genes[g]["conditions"]]) + "\n")
         for g, p in xl:
-            f.write("\t".join(["x_linked", g, p, " | ".join(x["name"] for x in P[p][g]),
+            f.write("\t".join(["x_linked_confirm" if (g, p) in xl_confirm else "x_linked", g, p, " | ".join(x["name"] for x in P[p][g]),
                                "1 in 2 sons" if sex[p] == "female" else "daughters carriers", "", "",
                                treatable(genes[g]), genes[g]["conditions"]]) + "\n")
         for g, p, cfo, cf, grp, resid, own in single:
