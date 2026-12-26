@@ -10,7 +10,8 @@ heterozygous call with SnpEff, gnomAD, ClinVar, AlphaMissense/REVEL and SpliceAI
 --genes recessive genes (carrier_genes.tsv, AR) with >= 2 ClinVar P/LP (>= 2 stars) benchmark alleles on even
 chromosomes (the held-out half of the ACMG benchmark), adds one allele to partner A's VCF and another (or the same)
 to partner B's, runs the clinical report on both and the couple tool on the two findings tables, and counts the
-spiked genes reported as "both carriers". --mode novel removes the ClinVar annotation (CLN* fields) of the spiked
+spiked genes reported as "both carriers". --mode leaning (ROADMAP item 49; benchmark of tests/acmg_clinvar_set.py
+--couple-conflicts) gives B a ClinVar conflict that most laboratories call pathogenic (gnomAD below 1 %). --mode novel removes the ClinVar annotation (CLN* fields) of the spiked
 records: detection then rests on the report's automated ACMG classification alone, as for a variant not yet in ClinVar.
 Standard library plus the two tools; runs the report jobs in parallel.
 """
@@ -68,7 +69,7 @@ def main():
     ap.add_argument("--couple", required=True)
     ap.add_argument("--trials", type=int, default=10)
     ap.add_argument("--genes", type=int, default=20)
-    ap.add_argument("--mode", choices=("clinvar", "novel"), default="clinvar")
+    ap.add_argument("--mode", choices=("clinvar", "novel", "leaning"), default="clinvar")
     ap.add_argument("--jobs", type=int, default=16)
     ap.add_argument("--seed", type=int, default=7)
     a = ap.parse_args(argv)
@@ -79,13 +80,21 @@ def main():
         truth[(r["chrom"], r["pos"], r["ref"], r["alt"])] = r
     bhead, brecs = read_vcf(a.bench)
     pool = collections.defaultdict(list)
+    lean = collections.defaultdict(list)
     for line in brecs:
         t = line.split("\t", 5)
         r = truth.get((t[0], t[1], t[3], t[4]))
+        if r and r["class"] == "LEAN" and r["gene"] in ar:
+            af = dict(x.split("=", 1) for x in line.split("\t")[7].split(";") if "=" in x)
+            if all(float(0 if af.get(k, ".") == "." else af[k].split(",")[0]) < 0.01
+                   for k in ("gnomAD_AF", "gnomAD_FAF95")):
+                lean[r["gene"]].append(line)
         if r and r["class"] in ("P", "LP") and int(r["stars"]) >= 2 and r["gene"] in ar and t[0].isdigit() \
                 and int(t[0]) % 2 == 0:
             pool[r["gene"]].append(line)
     genes = sorted(g for g, v in pool.items() if len(v) >= 2)
+    if a.mode == "leaning":
+        genes = sorted(g for g in pool if lean.get(g))
     print(f"{len(genes)} recessive genes with >= 2 held-out ClinVar P/LP alleles", file=sys.stderr)
     ahead, arecs = read_vcf(a.a)
     bhead2, brecs2 = read_vcf(a.b)
@@ -95,7 +104,7 @@ def main():
         gs = rnd.sample(genes, a.genes)
         pa, pb = [], []
         for g in gs:
-            x, y = rnd.sample(pool[g], 2)
+            x, y = (rnd.choice(pool[g]), rnd.choice(lean[g])) if a.mode == "leaning" else rnd.sample(pool[g], 2)
             if a.mode == "novel":
                 x, y = strip_clinvar(x), strip_clinvar(y)
             pa.append(x)
@@ -122,11 +131,14 @@ def main():
         for p in "AB":
             rows = list(csv.DictReader(open(os.path.join(d, f"{p}.tsv")), delimiter=TAB))
             rep[p] = {r["gene"] for r in rows if r.get("pos")}
+            if p == "B":  # genes in which B has an allele with a ClinVar or automated P/LP class
+                rep["B_plp"] = {r["gene"] for r in rows if r.get("acmg_class") in ("pathogenic", "likely pathogenic")
+                                or ("athogenic" in r.get("clinvar", "") and "onflicting" not in r["clinvar"])}
         return i, gs, cats, rep
 
     with ThreadPoolExecutor(a.jobs) as ex:
         res = list(ex.map(lambda x: run(*x), trials))
-    n = hit = conf = 0
+    n = hit = conf = wrong = 0
     miss = collections.Counter()
     extra = extra_conf = 0
     for i, gs, cats, rep in res:
@@ -134,6 +146,7 @@ def main():
             n += 1
             if g in cats["both_carriers"]:
                 hit += 1
+                wrong += g not in rep["B_plp"]
             elif g in cats["both_carriers_confirm"]:
                 conf += 1
             else:
@@ -143,6 +156,10 @@ def main():
     print(f"mode {a.mode}: {hit}/{n} spiked couple genes found ({100 * hit / n:.1f} %), {conf} more to confirm "
           f"({100 * (hit + conf) / n:.1f} % in all); missed: {dict(miss)}; other couple genes from the real exomes: "
           f"{extra} found, {extra_conf} to confirm, over {len(res)} trials")
+    if a.mode == "leaning":
+        print(f"listed as a firm risk although B's allele has no P/LP class: {wrong}")
+        for g in sorted({g for _i, gs, cats, _r in res for g in gs if g not in cats["both_carriers"] | cats["both_carriers_confirm"]}):
+            print("  missed:", g)
 
 
 if __name__ == "__main__":

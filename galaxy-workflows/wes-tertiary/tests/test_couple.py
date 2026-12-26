@@ -39,6 +39,41 @@ def test_couple_risks():
     assert "ANNA (female)" in html and "BEN (male)" in html
 
 
+def run_with(rows_a=(), rows_b=()):
+    """The test couple with more rows: (gene, chrom, pos, category, ClinVar class, automated class, genotype)."""
+    d = tempfile.mkdtemp()
+    paths = []
+    for name, rows in (("partnerA.tsv", rows_a), ("partnerB.tsv", rows_b)):
+        txt = open(os.path.join(DATA, name)).read().rstrip("\n")
+        cols = txt.split("\n")[0].split("\t")
+        for g, c, p, cat, cv, auto, gt in rows:
+            r = dict(category=cat, gene=g, chrom=c, pos=str(p), ref="C", alt="T", genotype=gt, hgvs_p=f"p.New{p}", clinvar=cv,
+                     confidence="high", acmg_class=auto, gnomad_af="0.001",
+                     note="5 pathogenic or likely pathogenic, 1 uncertain, 0 benign or likely benign (ClinVar submissions); x")
+            txt += "\n" + "\t".join(r.get(k, "") for k in cols)
+        paths.append(os.path.join(d, name))
+        open(paths[-1], "w", newline="\n").write(txt + "\n")
+    h, t = os.path.join(d, "c.html"), os.path.join(d, "c.tsv")
+    couple.main(["--a", paths[0], "--b", paths[1], "--carrier-genes", os.path.join(DATA, "carrier_genes.tsv"), "--html", h, "--tsv", t])
+    return {(r["category"], r["gene"]): r for r in csv.DictReader(open(t), delimiter="\t")}, open(h).read()
+
+
+def test_clinvar_conflicts_that_lean_pathogenic():
+    L, C = "clinvar_leans_pathogenic", "Conflicting_classifications_of_pathogenicity"
+    by, html = run_with(rows_a=[("PAH", "12", 7, L, C, "uncertain significance", "0/1")])
+    assert by[("both_carriers_confirm", "PAH")]["risk"] == "1 in 4", "B has a PAH deletion"
+    assert ("both_carriers", "PAH") not in by and ("one_carrier", "PAH") not in by
+    assert "CONFIRM: ClinVar laboratories disagree, most say pathogenic (5 pathogenic or likely pathogenic, 1 uncertain" in html
+    by, _ = run_with(rows_a=[("PAH", "12", 7, "candidate", C, "uncertain significance", "0/1")])
+    assert by[("one_carrier", "PAH")]["partner"] == "B", "a conflict that does not lean pathogenic is no carrier allele"
+    by, _ = run_with(rows_a=[("PAH", "12", 7, L, C, "likely pathogenic", "0/1")])
+    assert ("both_carriers", "PAH") in by, "an automated P/LP class counts as before"
+    by, _ = run_with(rows_a=[("CFTR", "7", 7, L, C, "", "0/1")])
+    assert by[("both_carriers", "CFTR")]["risk"] == "1 in 4", "a disputed second allele does not change a firm couple risk"
+    by, _ = run_with(rows_b=[("DMD", "X", 7, L, C, "", "0/1")], rows_a=[("DMD", "X", 8, L, C, "", "0/1")])
+    assert ("x_linked", "DMD") in by and by[("x_linked_confirm", "DMD")]["partner"] == "B", "A has a firm DMD allele"
+
+
 def test_sex_override_and_residual():
     rows, _ = run(["--a-sex", "male", "--miss", "0.2"])
     by = {(r["category"], r["gene"]): r for r in rows}
