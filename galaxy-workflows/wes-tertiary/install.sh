@@ -339,8 +339,10 @@ stage_data() {
     fetch "$GN/constraint/gnomad.v4.1.constraint_metrics.tsv" gnomad.v4.1.constraint_metrics.tsv
     manifest gnomad.v4.1.constraint_metrics.tsv tabular "$GN/constraint/ (CC0)"
     local HPO=https://github.com/obophenotype/human-phenotype-ontology/releases/latest/download
+    local hpo_v=""  # the version of files that are present is the one the manifest names, not today's
+    if [[ -s phenotype.hpoa ]]; then hpo_v="$(awk -F'\t' '$1 == "phenotype.hpoa" {print $3}' $M | grep -o 'v20[0-9-]*' || true)"; fi
+    [[ -n $hpo_v ]] || hpo_v="$(curl -fsI "$HPO/phenotype.hpoa" | grep -io '/download/v[0-9-]*' | head -1 | cut -d/ -f3 || true)"
     fetch "$HPO/phenotype_to_genes.txt" phenotype_to_genes.txt
-    local hpo_v; hpo_v="$(curl -fsI "$HPO/phenotype.hpoa" | grep -io '/download/v[0-9-]*' | head -1 | cut -d/ -f3 || true)"
     manifest phenotype_to_genes.txt tabular "$HPO/ (${hpo_v:-release unknown})"
     fetch "$HPO/phenotype.hpoa" phenotype.hpoa
     manifest phenotype.hpoa tabular "$HPO/ (${hpo_v:-release unknown})"
