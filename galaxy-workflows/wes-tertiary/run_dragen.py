@@ -2,7 +2,7 @@
 """Run the exomes of a DRAGEN sequencing run through the wes-tertiary tools and the VCF workflow in Galaxy.
 
     run_dragen.py --run-dir /data/seqruns/<run>/Analysis/1/Data --name <run> --kit-bed targets.bed \\
-        --kit-name "Twist Exome 2.5" --reference-history "WES reference data release-2026-11-28" \\
+        --kit-name "Twist Exome 2.5" --reference-history "WES reference data release-2026-12-26" \\
         --reference-history "WES reference data release-2026-11" --reference-history "WES validation HG001 ..." \\
         --hs38dh /data/galaxy/wes-ref/hs38DH/GRCh38_full_analysis_set_plus_decoy_hla.fa \\
         --exclude 10 --prefix L --work ~/runs/<run> [prepare] [reads] [panels] [analyse] [collect]

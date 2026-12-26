@@ -339,8 +339,10 @@ stage_data() {
     fetch "$GN/constraint/gnomad.v4.1.constraint_metrics.tsv" gnomad.v4.1.constraint_metrics.tsv
     manifest gnomad.v4.1.constraint_metrics.tsv tabular "$GN/constraint/ (CC0)"
     local HPO=https://github.com/obophenotype/human-phenotype-ontology/releases/latest/download
+    local hpo_v=""  # the version of files that are present is the one the manifest names, not today's
+    if [[ -s phenotype.hpoa ]]; then hpo_v="$(awk -F'\t' '$1 == "phenotype.hpoa" {print $3}' $M | grep -o 'v20[0-9-]*' || true)"; fi
+    [[ -n $hpo_v ]] || hpo_v="$(curl -fsI "$HPO/phenotype.hpoa" | grep -io '/download/v[0-9-]*' | head -1 | cut -d/ -f3 || true)"
     fetch "$HPO/phenotype_to_genes.txt" phenotype_to_genes.txt
-    local hpo_v; hpo_v="$(curl -fsI "$HPO/phenotype.hpoa" | grep -io '/download/v[0-9-]*' | head -1 | cut -d/ -f3 || true)"
     manifest phenotype_to_genes.txt tabular "$HPO/ (${hpo_v:-release unknown})"
     fetch "$HPO/phenotype.hpoa" phenotype.hpoa
     manifest phenotype.hpoa tabular "$HPO/ (${hpo_v:-release unknown})"
@@ -434,6 +436,26 @@ stage_data() {
     manifest gene_organ_expression.tsv.gz tabular "GTEx v10 gene median TPM (GTEx Portal open access) per organ via data/build_expression.py"
     manifest hpo_organs.tsv tabular "HPO hp.obo (${hpo_v:-release unknown}) terms -> GTEx organs via data/build_expression.py"
     manifest gene_disease.tsv tabular "ClinGen gene-disease validity (CC0), G2P (CC0), Orphanet (CC BY 4.0) via data/build_gene_disease.py"
+
+    # One name per gene: the tables above name genes as HGNC did on their own date, the annotation as Ensembl $ENSEMBL does
+    local GENES="genes.GRCh38.$ENSEMBL.gtf.gz" t
+    if [[ ! -s $GENES ]]; then
+        curl -fsL --retry 8 "$ENS/gtf/homo_sapiens/Homo_sapiens.GRCh38.$ENSEMBL.gtf.gz" | gzip -dc | gawk -F'\t' '$3=="gene"' | gzip -9n > "$GENES.tmp" && mv "$GENES.tmp" "$GENES"
+    fi
+    manifest "$GENES" gtf "$ENS/gtf/homo_sapiens/ (gene lines)"
+    if [[ ! -s gene_symbols.tsv ]]; then
+        fetch https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt hgnc_complete_set.txt
+        python3 "$HERE/data/harmonise_symbols.py" map hgnc_complete_set.txt "$GENES" gene_symbols.tsv.tmp && mv gene_symbols.tsv.tmp gene_symbols.tsv
+        rm -f hgnc_complete_set.txt
+    fi
+    manifest gene_symbols.tsv tabular "HGNC (CC0) and Ensembl $ENSEMBL gene names via data/harmonise_symbols.py"
+    for t in gencc-submissions.tsv phenotype_to_genes.txt gene_disease.tsv ClinGen_gene_curation_list_GRCh38.tsv \
+             gnomad.v4.1.constraint_metrics.tsv vcep_rules.tsv erepo_variants.tsv panelapp_panels.tsv clinvar_protein.tsv.gz \
+             Collins_rCNV_2022.dosage_sensitivity_scores.tsv.gz gene_organ_expression.tsv.gz mave_evidence.tsv.gz pubtator_genes.tsv.gz; do
+        [[ -s $t ]] || continue
+        python3 "$HERE/data/harmonise_symbols.py" apply gene_symbols.tsv "$t"
+        manifest "$t" tabular "$(awk -F'\t' -v f="$t" '$1 == f {print $3}' $M)"  # its size may have changed
+    done
     local GS=https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all
     if [[ ! -s GRCh38_segdups.bed ]]; then  # Ensembl names, like the reference
         fetch "$GS/SegmentalDuplications/GRCh38_segdups.bed.gz" GRCh38_segdups.bed.gz
@@ -514,7 +536,7 @@ stage_data() {
             rm -f carrier_group_freq.tsv.gz  # a new ClinVar has new alleles; the old copy may be shared with a former release
             bash "$HERE/data/build_group_freq.sh" carrier_sites.bed carrier_group_freq.tsv.gz
             zcat clinvar_plp.ann.vcf.gz |
-              python3 "$HERE/data/build_carrier_genes.py" gene_disease.tsv actionability_pediatric.json carrier_genes.tsv carrier_group_freq.tsv.gz
+              python3 "$HERE/data/build_carrier_genes.py" gene_disease.tsv actionability_pediatric.json carrier_genes.tsv carrier_group_freq.tsv.gz gene_symbols.tsv
             rm -f clinvar_plp.vcf.gz clinvar_plp.vcf.gz.tbi clinvar_plp.ann.vcf.gz carrier_sites.bed
         fi
         manifest carrier_genes.tsv tabular "ClinVar, gnomAD v4.1, ClinGen/G2P/Orphanet, ClinGen actionability via data/build_carrier_genes.py"
