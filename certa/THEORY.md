@@ -12,7 +12,7 @@ names:
 
 **Review status.** Written, then cross-checked by:
 - whole-reference oracles (4 seeds, ARM and x86);
-- 141 mutants;
+- 271 mutants;
 - exhaustive verification of the finite lemmas.
 
 It has **not yet been reviewed by a second person**. §11 lists what a
@@ -894,6 +894,12 @@ chain of mate x.
   `upb` added when R1 moved on. The dynamic bound leaves out partners in
   finished chains, whose own evaluation bounded those pairs. It sums chain
   bounds, so it holds whatever band an evaluation narrows to.
+  - *An evaluated C narrows x's band to its `relevant`:* a P′ whose x leaves
+    the band scores ≤ relevant. `up` ≥ s_x + need = relevant covers it. When
+    no pair in the band can exceed relevant (s_x + L_y ≤ relevant), C adds
+    s_x + L_y for those and, after the anchor loop, the smaller of relevant,
+    its full band's best + L_y (the full band holds the x of every pair
+    above the floor) and its dynamic bound for the rest.
 - **C is one of R1's anchors** (it realized P*). Then C's `up` ≥ P′, but
   `up` is about R1 itself and is not in S2. A mate that does not overlap
   R1's lies wholly left of it (ending before its start p) or starts at or
@@ -953,6 +959,37 @@ the left with a 1-bp deletion:
 - *Mutants:* P19 and P20 (either DP dropped), P21 and P22 (the cut moved by
   one on either side), P23 (the pre-check never finds a part, so both DPs
   are skipped).
+
+**Bug found (fixed): an anchor with none relevant in its band.** Until
+2026-12-26 such an anchor added only s_x + L_y, a bound on the pairs whose x
+lies in its narrowed band. A pair whose x has a longer gap than the band
+scores ≤ relevant, which S2 reached only through R1's own anchors'
+`relevant`: always, when R1 was known as they were evaluated, but not when R1
+moved to them from a weaker pair, whose lower R1 left their `relevant`
+lower. It needs a chain whose seeds all lie on one side of the gap (else its
+band spans the gap). Before 2026-12-19 the shifted copies above kept S2
+within 12 of R1, mostly 7, and hid this.
+- *How it surfaced:* the paper's checker run on current main rejected 2 of
+  4,000,000 honest HG005 records (XS unproven). The pair (chr16, 151 + 151 =
+  R1 302) has an inverted copy 1 Mb upstream, where mate 2 is exact and mate
+  1 scores 135 with a long gap: another proper pair at 286, against XS 277.
+  A weaker copy (276) held R1 first, so R1's anchors' `relevant` was 266;
+  mate 1's anchor at the inverted copy was then evaluated in a band of ±3
+  (relevant 292), whose best was 125, and it added 125 + 151 = 276.
+- *The fix:* the rest are bounded as in Proposition P2, by the smaller of
+  relevant and the full band's best + L_y. This joins S2 after the anchor
+  loop, as R1's anchors' `relevant` does, so that it cannot trigger the
+  give-up (it is often exactly R1 − 10). Of the 4,000,000 records in each
+  2M-pair set (HG002, HG005), only that pair's two change: XS 277 becomes
+  286, the best other pair's score. MAPQ, XQ and every other field stay.
+- *Test:* threshold family R. Copies C (x with a 34-bp deletion, 260), R1
+  (y with a mismatch, 295) and D (x with a 12-bp deletion after its six
+  searched parts, y with two mismatches, 272) are ordered by their anchors'
+  bounds (300, 295, 290). C is R1 first, and D's x is evaluated once R1 is
+  known, in a band of ±8 around its chain's one diagonal, which the deletion
+  leaves. S2 was 265; it must now be 282 (132 + 150).
+- *Mutants:* P25 (the bound after the loop dropped) and P26 (bounded by
+  relevant alone, not the full band).
 
 **How deep S2 is proven** (`--pair-prove`, `--pair-giveup`,
 `--pair-anchors`). Which anchors are evaluated rather than bounded, and the
@@ -1297,8 +1334,10 @@ guarantees is the interval [XL, XU] at whatever stage it stops.
 
 ## 9a. Mutants that survive by design
 
-A mutant that changes no claim on any input cannot be killed by a test, so
-it must be argued instead. Nine of the 201 survive.
+A mutant that changes no claim on any input cannot be killed by a test of
+claims, so it must be argued instead. Eleven of the 271 survive. One of them,
+F7 (at the end of this section), changes the point MAPQ, which is no claim: a
+test of the point MAPQ could kill it, but none builds its case.
 - **L6** (span start candidates shifted): Lemma S, §4.
 - **B13** (an insertion inside a part not counted by Lemma B): a part of two
   or more bases can be touched by a deletion for go_min instead, which is
@@ -1315,6 +1354,16 @@ it must be argued instead. Nine of the 201 survive.
   file) it is one of the record's four lines, as for the serial scan. So
   the clause is redundant: only empty lines between records need catching,
   and those start a record with '\n' (S1) or '\r' (S3).
+- **F4** (the point MAPQ's window searches lose their guard against R1's
+  y): every y those searches return scores above L − 7 − kPadMax, the window
+  threshold. So it has at most kPadMax deleted bases and spans at most
+  L + kPadMax.
+  - One starting at or before the cut (p − L − kPadMax) ends before R1's y
+    starts at p.
+  - One starting at or after the end of R1's y cannot overlap it.
+  - Between the cut and p, the DP sees only alignments wholly left of p. The
+    guard matters only on the DP's fallback, for mates longer than LMAX,
+    which prepare_mate rejects.
 
 **Proposition P3 (the band edge is covered twice).** Let P = (A_x, A_y)
 score above the floor. Suppose A_x has gap total G_x > pad − 3, the last two
@@ -1356,6 +1405,25 @@ union searches never need the pad.
 t ≥ need = relevant − s_x, so S2 ≥ relevant whenever one of the two start
 ranges is non-empty. One always is: the union window spans ≥ D = 500 start
 positions, more than a mate covers.
+
+**F7** (x_found loses its guard against R1's x): only the point MAPQ
+changes.
+- *The x it lets in:* the guard drops an x of R1's x chain that starts at or
+  before the cut (p − L − kPadMax) and still overlaps R1's x. Such an x
+  spans more than L + kPadMax, so it deletes more than kPadMax bases. Its
+  pair scores at most the floor, so it matters only when R1 is within
+  mapq_margin of the floor. Pair chains (build_chains) have no width limit,
+  so such an x can lie in R1's chain.
+- *What it changes:* counted, it raises S2f, the best other pair found, to
+  some s ≤ S2 (S2f is capped at S2). Only the point MAPQ reads S2f: its
+  q_pe is mapq_margin(R1 − max(S2f, u)), with u the unpaired alternative.
+  S2, and every claim (about OPT, SUB(A) and S2), stay as they were.
+- *XQ stays too.* XQ = min(MAPQ, T), with T = max(q_se′, min(q_pe′,
+  q_se′ + 40)), q_pe′ = mapq_margin(R1 − S2) (0 for a tie) and q_se′ ≤ the
+  point MAPQ's q_se. Where the mutant changes MAPQ (s > u), the point
+  MAPQ's q_pe is ≥ q_pe′, because s ≤ S2 and mapq_margin never decreases.
+  So MAPQ ≥ T with and without the mutant, and XQ = T either way. Under
+  `--mapq pair` or `cal`, MAPQ comes from S2, and S2f is not read.
 
 ## 10. Traceability
 

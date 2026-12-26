@@ -2418,11 +2418,27 @@ int main(int argc, char** argv) {
   const Params configs[] = {{2, 256}, {3, 256}, {5, 256}, {4, 64}, {4, 16}, {3, 4}, {2, 1},
                             {3, 16, 0, 8}, {5, 256, 0, 10}, {2, 4, 0, 6},
                             {5, 2048}, {4, 4096},   // host-only budgets (CPU pass 3)
-                            // {k, budget, reverse, s2, mapq_limit, min_support}: q-gram filter
-                            {3, 256, 0, 0, 0, 2}, {4, 4096, 0, 0, 0, 2}, {2, 16, 0, 0, 0, 2}, {2, 64, 0, 0, 0, 3},
+                            // {k, budget, reverse, s2, mapq_limit, mapq_local, min_support}: q-gram filter
+                            {3, 256, 0, 0, 0, 0, 2}, {4, 4096, 0, 0, 0, 0, 2}, {2, 16, 0, 0, 0, 0, 2},
+                            {2, 64, 0, 0, 0, 0, 3},
                             // {.., min_support, local, local_only}: tier SL
-                            {5, 256, 0, 0, 8, 1, 2}, {5, 4096, 0, 0, 8, 1, 1}, {3, 16, 0, 0, 0, 1, 2},
-                            {5, 256, 0, 0, 8, 1, 2, 1}, {5, 4096, 0, 0, 0, 1, 3, 1}};
+                            {5, 256, 0, 0, 8, 0, 1, 2}, {5, 4096, 0, 0, 8, 0, 1, 1}, {3, 16, 0, 0, 0, 0, 1, 2},
+                            {5, 256, 0, 0, 8, 0, 1, 2, 1}, {5, 4096, 0, 0, 0, 0, 1, 3, 1}};
+  // The lists above are positional: a field added to Params before
+  // local_only shifts them. One was (mapq_local), and from 2026-11-21 these
+  // configurations ran without tier SL or the q-gram filter, still passing.
+  {
+    int n_sl = 0, n_only = 0, n_filter = 0;
+    for (const Params& c : configs) {
+      n_sl += c.local > 0;
+      n_only += c.local_only != 0;
+      n_filter += c.min_support > 1;
+      CHECK(c.mapq_local == 0, "test configs: k=%d budget=%d sets mapq_local", c.k, c.budget);
+    }
+    CHECK(n_sl == 5 && n_only == 2 && n_filter == 4,
+          "test configs: %d tier SL (%d local-only) and %d q-gram filter configurations, not 5 (2) and 4", n_sl,
+          n_only, n_filter);
+  }
   std::vector<int> local_truth(reads.size(), INT32_MIN);
   int local_checked = 0;
   // Interval output of certified reads: [XL, XU] and SUB_hi against the
@@ -3175,6 +3191,8 @@ int main(int argc, char** argv) {
   //  J (110-bp mates): R1's x with two partners without exact parts (180
   //    and 175): only "y elsewhere in R1's window" finds the second.
   // L-N (below): mates reaching into R1's from the left, which S2 leaves out.
+  // O-Q (below): pairs the point MAPQ's other pair leaves out.
+  // R (below): S2 and a mate outside the narrowed band it was bounded in.
   {
     std::mt19937_64 h(seed ^ 0xA5A5A5A5ULL);
     Reference tr;
@@ -3346,6 +3364,79 @@ int main(int argc, char** argv) {
       plant(base + 240, change(yref, {120, 140}));
       fam.push_back({'N', x, rcv(change(yref, F6)), 5});
     }
+    // O-Q: R1 is an exact pair (300) and one alternative scores within the
+    // margin, but is not an other proper pair: counted, it would report a
+    // pair found (the point MAPQ) where none exists. They lie on more
+    // reference, drawn after the families above so that those (and every
+    // result on them) stay as they were.
+    {
+      const std::vector<uint8_t> more = random_seq(h, 12000);
+      T.insert(T.end() - kContigPad, more.begin(), more.end());
+      tr.lengths.back() += 12000;
+    }
+    for (int n = 0; n < 3; ++n, base += 1300) {  // O: a partner beyond R1's x's partner range
+      // y's copy (one mismatch, 145) starts 560 bp after x: inside the union
+      // window of x's chain, whose starts reach pad + 149 past x's, but
+      // beyond x's own partner range (500), so the pair (295) is improper.
+      const std::vector<uint8_t> x = random_seq(h, 150), yref = random_seq(h, 150);
+      plant(base, x);
+      plant(base + 300, yref);
+      plant(base + 560, change(yref, {75}));
+      fam.push_back({'O', x, rcv(yref), 5});
+    }
+    for (int n = 0; n < 3; ++n, base += 1300) {  // P: x elsewhere in R1's chain, R1's y beyond its range
+      // A tandem array (period 20, 360 bp) with mismatches at 5, 160 and 190:
+      // x is exact only at shift 200 (R1, with y 400 bp on). Its copy at
+      // shift 0 (145) starts before the cut (200 - 150 - kPadMax = 3), and
+      // those at 20 and 40 (145) after it, all > 500 bp before y: improper.
+      // Those at 100-180, in range, overlap R1's x.
+      const std::vector<uint8_t> unit = random_seq(h, 20);
+      std::vector<uint8_t> arr;
+      for (int c = 0; c < 18; ++c) arr.insert(arr.end(), unit.begin(), unit.end());
+      plant(base, change(arr, {5, 160, 190}));
+      const std::vector<uint8_t> yref = random_seq(h, 150);
+      plant(base + 600, yref);
+      fam.push_back({'P', sub(arr, 0, 150), rcv(yref), 5});
+    }
+    for (int n = 0; n < 3; ++n, base += 1300) {  // Q: another anchor's pair, overlapping R1's in both mates
+      // Both mates in two-copy tandems (period 100): x at 0 and 100, y at 400
+      // and 500, four exact proper pairs. x's copies form two chains, more
+      // than 2 pad + 1 apart, so the second x anchor realizes a pair that is
+      // not R1's but overlaps it in both mates: a shifted copy of R1's pair.
+      const std::vector<uint8_t> u = random_seq(h, 100), v = random_seq(h, 100);
+      plant(base, cat(cat(u, u), sub(u, 0, 50)));
+      plant(base + 400, cat(cat(v, v), sub(v, 0, 50)));
+      fam.push_back({'Q', cat(u, sub(u, 0, 50)), rcv(cat(v, sub(v, 0, 50))), 5});
+    }
+    // R: S2 and a mate outside the band it was bounded in. Three copies of
+    // the pair, each y about 300 bp after its x: C (x with a 34-bp deletion
+    // at the part boundary 76: 110 + 150 = 260), R1 (y with a mismatch in a
+    // searched part: 150 + 145 = 295) and D (x with a 12-bp deletion at 114,
+    // y with two mismatches: 132 + 140 = 272). x's parts all occur three
+    // times, so parts 0-5 are searched: D's x chain holds seeds only before
+    // its deletion. Their anchors' bounds (C 300, R1 295, D 290) set the
+    // order: the seed and C give R1 = 260, so R1's own anchor is evaluated
+    // with relevant 250, and D's x anchor once R1 is known, in a band of +-8
+    // around its one diagonal (relevant = R1 - 10 = 285), which the deletion
+    // leaves. Bounded by the band's best (114 - 5 for the clip, + 150), S2
+    // stayed at R1's y's bound (145 + U 120 = 265), below D's pair. More
+    // reference, as for O-Q.
+    {
+      const std::vector<uint8_t> more = random_seq(h, 12000);
+      T.insert(T.end() - kContigPad, more.begin(), more.end());
+      tr.lengths.back() += 12000;
+    }
+    for (int n = 0; n < 3; ++n, base += 4000) {
+      const std::vector<uint8_t> x = random_seq(h, 150), yref = random_seq(h, 150);
+      auto deleted = [&](int at, int g) { return cat(cat(sub(x, 0, at), random_seq(h, g)), sub(x, at, 150)); };
+      plant(base, deleted(76, 34));  // C
+      plant(base + 334, yref);
+      plant(base + 1300, x);  // R1
+      plant(base + 1600, change(yref, {28}));
+      plant(base + 2600, deleted(114, 12));  // D
+      plant(base + 2912, change(yref, {66, 104}));
+      fam.push_back({'R', x, rcv(yref), 5});
+    }
     Index tix = Index::build(tr, 14, 4, 4);
     const IndexView tv = tix.view(tr);
     PairParams tp;
@@ -3365,7 +3456,8 @@ int main(int argc, char** argv) {
       const int opt = oracle_pair(T, f.m1, f.m2, tp.max_dist);
       const int expect = f.kind == 'A' ? 260 : f.kind == 'B' ? 248 : f.kind == 'D' ? 180 : f.kind == 'F' ? 270
                          : f.kind == 'G' || f.kind == 'H' ? 300 : f.kind == 'I' ? 270
-                         : f.kind == 'J' || f.kind == 'K' ? 180 : f.kind >= 'L' ? 270 : 290;
+                         : f.kind == 'J' || f.kind == 'K' ? 180 : f.kind == 'R' ? 295 : f.kind >= 'O' ? 300
+                         : f.kind >= 'L' ? 270 : 290;
       const bool designed = opt == expect && (f.kind == 'A' ? !po.certified : po.certified);
       as_designed += designed;
       if (!designed)
@@ -3377,17 +3469,24 @@ int main(int argc, char** argv) {
       const int sub2 = oracle_pair_sub(T, f.m1, f.m2, tp.max_dist, r1, r2);
       CHECK(po.sub >= sub2, "threshold pair %c%zu: S2 %d below the best other pair %d", f.kind, i, po.sub, sub2);
       // L-N: S2 is the best other pair itself (N: not the shifted copy's 263).
-      if (f.kind >= 'L')
+      if (f.kind >= 'L' && f.kind <= 'N')
         CHECK(po.sub == sub2, "threshold pair %c%zu: S2 %d, the best other pair %d", f.kind, i, po.sub, sub2);
+      // R: S2 is D's bound from x's full band (132 + 150), above its pair
+      // (272) and below relevant (285).
+      if (f.kind == 'R')
+        CHECK(po.sub == 282, "threshold pair %c%zu: S2 %d, designed 282 (the best other pair %d)", f.kind, i, po.sub,
+              sub2);
       // The best other pair found, by the path designed: x elsewhere in R1's
       // chain (F: a tie, I; M: wholly left of R1's x), y elsewhere in R1's
       // window (K; L: wholly left of R1's y), another anchor (H); D's and J's
       // other pairs score exactly the window bound, which the search never
       // returns: S2 bounds them, none is found. N's is 10 below R1: found,
-      // and not reported (MAPQ 60 either way).
+      // and not reported (MAPQ 60 either way). O-Q have none: an improper
+      // pair (O, P) or a shifted copy of R1's (Q) is not one. R's (C, 260)
+      // is 35 below R1: not reported.
       const int found = f.kind == 'F' ? 270 : f.kind == 'I' || f.kind == 'L' || f.kind == 'M' ? 265
                         : f.kind == 'K' ? 178 : f.kind == 'H' ? 291
-                        : f.kind == 'D' || f.kind == 'J' || f.kind == 'N' ? kNoSub : INT32_MIN;
+                        : f.kind == 'D' || f.kind == 'J' || f.kind == 'N' || f.kind >= 'O' ? kNoSub : INT32_MIN;
       CHECK(r1.sub_found == r2.sub_found && r1.sub_found <= po.sub, "threshold pair %c%zu: other pair found %d/%d, S2 %d",
             f.kind, i, r1.sub_found, r2.sub_found, po.sub);
       if (found != INT32_MIN)

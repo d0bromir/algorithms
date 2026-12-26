@@ -752,6 +752,7 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
     return a.chain < b.chain;
   });
   int R1 = floor, upb = -BIG, S2 = floor, evaluated = 0;
+  int S2late = floor;  // bounds that join S2 after the anchor loop (see "none relevant")
   // The best other pair actually found (the point MAPQ, as BWA-MEM's best
   // other pair), next to S2, the bound on every other pair (XQ). Like S2's,
   // an other pair has a mate that does not overlap R1's: a shifted copy of
@@ -855,12 +856,28 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
     // Only pairs above `relevant` can change R1, or S2 within the margin.
     // Such a pair loses < Ltot - relevant in total, so each mate's gaps fit
     // in a band of +-apad (narrower than the chains' pad once R1 is known).
+    // The rest, x outside the band among them, score <= relevant: every
+    // bound added below covers them (up >= sx + need = relevant).
     const int relevant = id_strand >= 0 ? std::max(S2, R1 - pp.prove_margin) : S2;
     const int apad = std::max(0, std::min(pad, Ltot - relevant - 7));
     Band bx, bu, be;
     const int sx = chain_best(ix, X.L, cl, apad, *X.ws, &bx.lo, &bx.B);
     const int need = relevant - sx;
-    if (need >= Y.L * kMatch) { bound_other(sx + Y.L * kMatch); continue; }  // none relevant here
+    if (need >= Y.L * kMatch) {  // none relevant here
+      bound_other(sx + Y.L * kMatch);  // x in the band
+      // x outside the band loses >= Ltot - relevant, so scores <= relevant,
+      // but not <= sx + Y.L: an x with a longer gap can score more than the
+      // band's best. The chain's full band holds the x of every pair above
+      // floor, so its best bounds them all, often below relevant. This joins
+      // S2 after the loop, like `relevant` for R1's own anchors, so that it
+      // cannot make the loop give up early (it is often R1 - giveup_margin).
+      if (apad < pad) {
+        Band bw;
+        const int sw = chain_best(ix, X.L, cl, pad, *X.ws, &bw.lo, &bw.B);
+        S2late = std::max(S2late, std::min({relevant, db, sw == kNoSub ? floor : sw + Y.L * kMatch}));
+      }
+      continue;
+    }
     // Union window (any placement of mate x in this chain) -> up.
     int64_t ulo, uhi, elo, ehi;
     partner_range(st, X.slo[an.chain], X.shi[an.chain], &ulo, &uhi);
@@ -909,6 +926,7 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
       found.push_back({r, {locus(a1, s1), locus(a2, 1 - s1)}});
     }
   }
+  S2 = std::max(S2, S2late);  // each <= max(S2, R1 - prove_margin): <= its anchor's `relevant`
   if (id_strand < 0 || !confirmed || R1 <= floor || upb > R1 || S2 > R1) return po;
   const Locus r1l[2] = {locus(best[0], id_strand), locus(best[1], 1 - id_strand)};
   for (const Found& f : found)
