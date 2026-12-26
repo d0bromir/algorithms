@@ -1,4 +1,4 @@
-<tool id="wes_primers" name="Confirmation primers" version="0.1.0+galaxy0" profile="23.0">
+<tool id="wes_primers" name="Confirmation primers" version="0.1.1+galaxy0" profile="23.0">
     <description>Sanger primer pairs for the variants a WES report asks to confirm, checked for specificity in the genome</description>
     <requirements>
         <requirement type="package" version="2.6.1">primer3</requirement>

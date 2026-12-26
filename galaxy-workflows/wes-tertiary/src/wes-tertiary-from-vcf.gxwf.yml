@@ -1029,7 +1029,7 @@ steps:
       Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report;
       install it on the Galaxy server, see README).
     tool_id: wes_clinical_report
-    tool_version: 0.55.0+galaxy0
+    tool_version: 0.56.0+galaxy0
     position: {left: 2380, top: 300}
     in:
       vcf: functional_annotation/snpeff_output
@@ -1117,7 +1117,7 @@ steps:
       genome with the server's cached BWA index of the same reference (local tool tools/wes_primers; install.sh
       bwa-index registers one, README section 4w).
     tool_id: wes_primers
-    tool_version: 0.1.0+galaxy0
+    tool_version: 0.1.1+galaxy0
     position: {left: 2660, top: 300}
     in:
       findings: clinical_report/findings

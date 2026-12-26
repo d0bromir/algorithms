@@ -25,6 +25,7 @@ Release 0.55 (2026-12-23). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.62 | 2026-12-26 | ClinVar conflicts where most laboratories say pathogenic: own review table and summary line (report 0.56.0, `wes_primers` 0.1.1) | ClinVar conflicts where most laboratories say pathogenic |
 | release 0.61 | 2026-12-25 | Variants in exons that only the MANE Plus Clinical transcript has are named and classified on it (report 0.55.0); the annotation-logic test runs with every release | Exons that only the MANE Plus Clinical transcript has |
 | release 0.60 | 2026-12-25 | BP1 in genes where missense variants rarely cause disease: tested, not adopted, shown as a note (report 0.54.0) | BP1 where missense variants rarely cause disease |
 | release 0.59 | 2026-12-25 | PM5 at Strong where at least two other changes of the residue are pathogenic (report 0.53.0) | PM5 at Strong with two pathogenic changes |
@@ -108,7 +109,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.55.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.56.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.5.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
@@ -133,7 +134,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 | `wes_bloodgroup` | 0.2.0 | samtools 1.22, bcftools 1.22, python 3.12 | this repository; ISBT allele tables from bloodAGENT (BSD-2-Clause, Kiel University) | 0.43 (0.2.0: 0.44) |
 | `wes_ancestry` | 0.1.0 | samtools 1.22, bcftools 1.22, python 3.12, numpy 2.2.6 | this repository; site table (2.1 MB, bundled) from the gnomAD v4.1 joint frequencies (CC0) by `data/build_ancestry_sites.py` | 0.45 |
 | `wes_traits` | 0.1.0 | samtools 1.22, bcftools 1.22, python 3.12 | this repository; 26 variants and rules from the cited publications (README section 4z) | 0.46 |
-| `wes_primers` | 0.1.0 | primer3 2.6.1, bwa 0.7.19, samtools 1.22, bcftools 1.22, python 3.12 | this repository; Primer3: GPL-2.0; BWA: GPL-3.0; uses the server's cached BWA index of the reference (`bwa_mem_indexes`) | 0.42 |
+| `wes_primers` | 0.1.1 | primer3 2.6.1, bwa 0.7.19, samtools 1.22, bcftools 1.22, python 3.12 | this repository; Primer3: GPL-2.0; BWA: GPL-3.0; uses the server's cached BWA index of the reference (`bwa_mem_indexes`) | 0.42 |
 
 Tested on aarch64 (Ubuntu, Galaxy 26.2); every requirement also has a bioconda/conda-forge build for x86-64.
 SpliceAI's TensorFlow 2.19 is the only aarch64 build and needs numpy 1.26.

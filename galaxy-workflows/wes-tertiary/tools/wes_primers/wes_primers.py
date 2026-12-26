@@ -30,10 +30,10 @@ import sys
 import tempfile
 import time
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 # report categories whose variants need confirmation before they are reported or acted on
 CONFIRM = ("diagnostic", "acmg_sf_reportable", "acmg_sf_review", "de_novo", "de_novo_possible", "pathogenic_review",
-           "carrier", "candidate", "mosaic_candidate")
+           "clinvar_leans_pathogenic", "carrier", "candidate", "mosaic_candidate")
 FLANK = 500           # template on each side of the variant
 MARGIN = 60           # bases between a primer's 3' end and the variant (the first ~40 bases of a Sanger read are poor)
 MAX_VARIANT = 200     # longer REF or ALT: not a Sanger target

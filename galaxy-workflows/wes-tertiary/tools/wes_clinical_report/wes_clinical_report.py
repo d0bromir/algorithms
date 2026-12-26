@@ -51,7 +51,7 @@ import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosa
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 
-VERSION = "0.55.0"
+VERSION = "0.56.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -631,6 +631,33 @@ def is_plp(v):
     """ClinVar pathogenic or likely pathogenic (any review status), not a conflicting assertion."""
     s = v.clnsig.lower()
     return "pathogenic" in s and "conflicting" not in s
+
+
+# ClinVar conflicts that lean pathogenic (ROADMAP item 48): p, u, b = laboratories that say P or LP, uncertain, LB or B
+CONFLICT_RULES = {"A": lambda p, u, b: p > u and not b,
+                  "B": lambda p, u, b: p >= 2 and 3 * p >= 2 * (p + u) and not b,
+                  "C": lambda p, u, b: p >= 3 and 4 * p >= 3 * (p + u) and not b}
+CONFLICT_RULE = "A"  # "": not used
+
+
+def conflict_counts(conf):
+    """(P + LP, uncertain, LB + B) submissions of CLNSIGCONF, e.g. Pathogenic(3)|Uncertain_significance(1). Low-penetrance,
+    risk and other terms count as uncertain."""
+    n = [0, 0, 0]
+    for term, k in re.findall(r"([^|()]+?)_?\((\d+)\)", conf or ""):
+        t = term.strip("_, ").lower()
+        n[0 if t in ("pathogenic", "likely_pathogenic") else 2 if t in ("benign", "likely_benign") else 1] += int(k)
+    return tuple(n)
+
+
+def leans_pathogenic(conf, rule=None):
+    rule = CONFLICT_RULE if rule is None else rule
+    return bool(rule and conf) and CONFLICT_RULES[rule](*conflict_counts(conf))
+
+
+def conflict_text(v):
+    p, u, b = conflict_counts((v.info or {}).get("CLNSIGCONF"))
+    return f"{p} pathogenic or likely pathogenic, {u} uncertain, {b} benign or likely benign"
 
 
 def is_low_penetrance_only(v):
@@ -2611,6 +2638,7 @@ class Report:
         self.parts = []
         self.rows = []  # machine-readable findings
         self.two_hit = {}  # carrier key -> (second allele, its automated class, phase, low-confidence reasons)
+        self.leaning_fit = set()  # ClinVar conflicts that lean pathogenic and whose genotype fits the inheritance
 
     def h(self, s):
         self.parts.append(s)
@@ -2881,6 +2909,8 @@ def clinvar_cell(v):
     if not v.clnsig:
         return '<span class="small">not in ClinVar</span>' + erepo_cell(v)
     s = esc(v.clnsig.replace("_", " ").replace("|", "; "))
+    if "conflicting" in v.clnsig.lower() and (v.info or {}).get("CLNSIGCONF"):
+        s += f"<br><span class='small'>submissions: {esc(conflict_text(v))}</span>"
     if v.revstat:
         s += f"<br><span class='small'>{stars_txt(v.stars)} {esc(v.revstat.replace('_', ' ').replace('|', ', '))}</span>"
     s += erepo_cell(v)
@@ -4822,11 +4852,12 @@ TSV_COLS = ["sample", "category", "gene", "chrom", "pos", "ref", "alt", "genotyp
 # how much a finding matters when it appears, changes or disappears: 3 reported result, 2 needs review, 1 listed,
 # 0 not compared (low-confidence CNVs are mostly artefacts and change with every panel)
 CHANGE_TIER = {"diagnostic": 3, "acmg_sf_reportable": 3, "de_novo": 3, "upd": 3, "cnv_pathogenic": 3,
-               "cnv_likely_pathogenic": 3, "pathogenic_review": 2, "acmg_sf_review": 2, "acmg_sf_not": 2,
+               "cnv_likely_pathogenic": 3, "pathogenic_review": 2, "clinvar_leans_pathogenic": 2, "acmg_sf_review": 2, "acmg_sf_not": 2,
                "de_novo_possible": 2, "candidate": 2, "carrier": 2, "pgx": 2, "pgx_pharmcat": 2, "apoe": 2,
                "cnv_uncertain_significance": 2, "cnv_low_confidence": 0, "ranked_gene": 0,
                "sv_of_interest": 2, "mei_of_interest": 2}
-CHANGE_LABEL = {"diagnostic": "diagnostic finding", "pathogenic_review": "pathogenic, inheritance fit unclear",
+CHANGE_LABEL = {"diagnostic": "diagnostic finding", "clinvar_leans_pathogenic": "ClinVar conflict, mostly pathogenic",
+                "pathogenic_review": "pathogenic, inheritance fit unclear",
                 "acmg_sf_reportable": "secondary finding", "acmg_sf_review": "secondary-finding gene, review",
                 "acmg_sf_not": "secondary-finding gene, not reportable", "de_novo": "de novo",
                 "de_novo_possible": "possibly de novo", "candidate": "candidate",
@@ -5246,7 +5277,7 @@ def rank_genes(features, p=None):
 # Every finding row of the report (R.rows) that has a clinical or biological meaning becomes a statement here, with
 # its confidence and whether it needs confirmation; a statement without a row behind it is context (what was tested,
 # sample quality, what could not be seen). tests/test_clinical_report.py checks both directions.
-PLAIN_ROWS = ("diagnostic", "pathogenic_review", "low_penetrance", "candidate", "candidate_inheritance_not_met",
+PLAIN_ROWS = ("diagnostic", "pathogenic_review", "clinvar_leans_pathogenic", "low_penetrance", "candidate", "candidate_inheritance_not_met",
               "de_novo", "de_novo_possible", "phenotype_match", "cnv_pathogenic", "cnv_likely_pathogenic",
               "cnv_uncertain_significance", "cnv_likely_benign", "cnv_benign", "upd", "mosaic_candidate", "mito_pathogenic", "mito_candidate",
               "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
@@ -5412,6 +5443,17 @@ def plain_sections(R, F):
         once(s, v, i, lambda: Stmt(f"A variant classified as disease-causing whose relevance is unclear: "
                                    f"{_plain_variant(v, sex)} ({note}).", _plain_conf(v, "moderate"),
                                    "specialist review", [i]), "")
+    for i, v, note in by["clinvar_leans_pathogenic"]:
+        p, u, _b = conflict_counts((v.info or {}).get("CLNSIGCONF"))
+        fits = v.key() in R.leaning_fit
+        once(s, v, i, lambda: Stmt(
+            f"A variant on which laboratories disagree, but most call it disease-causing ({p} of {p + u} in ClinVar, none "
+            f"calls it harmless): {_plain_variant(v, sex)}. " + (
+                "The person's copies fit how the gene's condition is inherited." if fits else
+                "One copy in a gene whose conditions need two would make the person a carrier." if "carrier at most" in note
+                else "Whether this one copy matters depends on the condition."),
+            _plain_conf(v, "moderate"), "yes: expert review of the ClinVar submissions, and independent confirmation "
+            "before use", [i]), f"In ClinVar, {p} of {p + u} laboratories call it disease-causing and none harmless.")
     for cat, what in (("de_novo", "new in the child (absent from both parents)"),
                       ("de_novo_possible", "possibly new in the child (the parents' data were not conclusive)")):
         lst = by[cat]
@@ -5558,7 +5600,8 @@ def plain_sections(R, F):
     for i, v, _note in by["low_penetrance"]:
         s.append(Stmt(f"A variant that raises risk only slightly (low penetrance): {_plain_variant(v, sex)}.",
                       _plain_conf(v), "", [i]))
-    key = (by["diagnostic"] + by["pathogenic_review"] + by["de_novo"] + strong + by["cnv_pathogenic"]
+    key = (by["diagnostic"] + by["pathogenic_review"]
+           + [x for x in by["clinvar_leans_pathogenic"] if x[1].key() in R.leaning_fit] + by["de_novo"] + strong + by["cnv_pathogenic"]
            + by["cnv_likely_pathogenic"] + by["upd"] + by["mito_pathogenic"])
     if not key and not F.get("aneuploidy"):
         s.insert(0, Stmt("No known disease-causing change and no strong new candidate was found"
@@ -6155,6 +6198,38 @@ def build(args):
             review.append((v, "gene with both dominant and recessive disorders: a heterozygote is affected only by "
                               "the dominant one; check which condition the ClinVar assertion refers to"))
 
+    # ClinVar conflicts that lean pathogenic: listed for review with the genotype's fit, never as a diagnostic finding
+    leaning, leaning_fit = [], set()
+    by_gene_lean = collections.defaultdict(list)
+    for v in variants:
+        if "conflicting" in (v.clnsig or "").lower() and (freq(v) is None or freq(v) < args.max_af) \
+                and leans_pathogenic((v.info or {}).get("CLNSIGCONF")):
+            by_gene_lean[v.gene].append(v)
+    for g, vs in by_gene_lean.items():
+        moi = moi_of(g)
+        for v in vs:
+            second, phase_note = second_allele(v, by_gene_plp.get(g, []) + vs)
+            two = v.zyg == "hom" or (second and bool({"AR", "XL"} & set(moi)))
+            male_x = "XL" in moi and v.chrom == "X" and sex == "male"
+            if not moi:
+                fit = "no established mode of inheritance (GenCC)"
+            elif two:
+                fit = "homozygous" if v.zyg == "hom" else ("two alleles of this gene that are pathogenic or lean that way"
+                                                           + (f" ({phase_note})" if phase_note else ""))
+            elif male_x:
+                fit = "X-linked: hemizygous"
+            elif "AD" in moi:
+                fit = "one allele in a gene with dominant disorders" + (" (and recessive ones)" if "AR" in moi else "")
+            elif "AR" in moi:
+                fit = "one allele in a gene of recessive disorders: a carrier at most"
+            else:
+                fit = "one allele; check the gene's inheritance"
+            if two or male_x or (moi and "AR" not in moi and "XL" not in moi):
+                leaning_fit.add(v.key())
+            leaning.append((v, f"{conflict_text(v)} (ClinVar submissions); {fit}"))
+    leaning.sort(key=lambda x: (x[0].key() not in leaning_fit, x[0].gene, x[0].pos))
+    R.leaning_fit = leaning_fit
+
     # ---------------------------------------------------------------- automated ACMG classification
     # repeat context of the rare in-frame changes (PM4 outside repeats, BP3 inside)
     inframe_rare = [v for v in variants if (freq(v) is None or freq(v) <= 0.05)
@@ -6733,6 +6808,17 @@ def build(args):
               disease_cell(v.gene, K), esc(with_origin(v, why))] for v, why in review])
     for v, why in review:
         R.rows.append(("pathogenic_review", v, with_origin(v, why)))
+    if leaning:
+        R.h("<h3>ClinVar laboratories disagree, most say pathogenic (review)</h3><p class='small'>ClinVar lists these as "
+            "conflicting, but more laboratories call them pathogenic or likely pathogenic than uncertain, and none calls "
+            "them benign. Of such variants of January 2025 whose conflict was resolved by November 2026, 473 of 479 "
+            "(98.7 %) became pathogenic or likely pathogenic; 1,217 others are still in conflict. Not a "
+            "diagnostic finding: read the submissions in ClinVar. The counts add nothing to the automated class.</p>")
+        R.table(["Variant", "Genotype", "ClinVar", "gnomAD frequency", "Gene-disease (GenCC)", "Why review"],
+                [[var_cell(v), gt_cell(v), auto_cell(v), freq_cell(v), disease_cell(v.gene, K), esc(with_origin(v, why))]
+                 for v, why in leaning])
+        for v, why in leaning:
+            R.rows.append(("clinvar_leans_pathogenic", v, with_origin(v, why)))
     if lowpen:
         R.h("<h3>Low-penetrance pathogenic alleles</h3>")
         R.table(["Variant", "Genotype", "ClinVar", "gnomAD frequency"],
@@ -7279,7 +7365,7 @@ def build(args):
 
     # ---------------------------------------------------------------- disease context of the reported genes
     R.h("<h2>11. Disease context of the reported genes</h2>")
-    ctx_cats = ("diagnostic", "pathogenic_review", "candidate", "candidate_inheritance_not_met", "de_novo",
+    ctx_cats = ("diagnostic", "pathogenic_review", "clinvar_leans_pathogenic", "candidate", "candidate_inheritance_not_met", "de_novo",
                 "de_novo_possible", "carrier")
     ctx_genes = collections.OrderedDict()
     for cat, v, _n in R.rows:

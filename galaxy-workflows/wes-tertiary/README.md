@@ -550,6 +550,7 @@ laboratory.
 |---|---|
 | Sample and data quality | Ts/Tv, het/hom, het allele-fraction distribution (contamination hint), genetic sex from chrX heterozygosity and chrY coverage, target coverage at 10/20/30×; with `wes_mito` 0.2 and `wes_yhaplo`, the mtDNA (maternal) and Y (paternal) haplogroups, and a warning when a Y haplogroup is called in a genetically female sample or none in a male |
 | Diagnostic findings | ClinVar pathogenic/likely pathogenic (not conflicting) **and** a genotype that fits the gene's mode of inheritance in GenCC: one allele for dominant genes, hemizygous for X-linked genes in males, two alleles for recessive genes. Genes with both dominant and recessive disorders, X-linked heterozygous females and genes without a GenCC entry go to a *review* table. A gene's mode of inheritance is the set of GenCC modes, less a minority mode that has neither a Strong/Definitive submission nor two submitters at Moderate or above when another mode has a Strong/Definitive one (since 0.41: one Ambry Moderate AD entry made NARS2 "dominant"); X-linked genes are never counted as dominant |
+| ClinVar conflicts that lean pathogenic (since 0.62) | ClinVar lists the variant as conflicting, more submissions say pathogenic or likely pathogenic than uncertain, none says benign or likely benign, and the gnomAD frequency is below the cut-off: own table with the counts and the genotype's fit, TSV category `clinvar_leans_pathogenic`, a line in the plain-language summary. Never a diagnostic finding, no ACMG points, not in the gene ranking (section 7) |
 | Candidate variants | Not classified in ClinVar (or VUS/conflicting), gnomAD frequency below the cut-off (default 1 %), in a GenCC gene: predicted loss-of-function; missense with AlphaMissense (and REVEL, when the predictions file has it) ≥ 0.906 (PP3_Moderate or stronger); missense at a residue with a pathogenic ClinVar missense variant (PS1/PM5); predicted splice-altering outside the canonical sites (SpliceAI ≥ 0.5, or ≥ 0.2 in genes matching the HPO terms); missense/in-frame variants in genes matching the HPO terms. An automated ACMG/AMP class (next row), inheritance fit (incl. compound heterozygotes, phased from the reads where possible) and ranking by phenotype match, disease-level phenotype match and evidence |
 | Phenotype match by disease | With HPO terms: for every gene with a finding, the HPO-annotated disease that explains the largest share of the patient's terms, each term weighted by its information content; which terms it explains and which it does not, with the disease's onset, course and inheritance |
 | Automated ACMG/AMP class | For every candidate and de novo variant, and beside the ClinVar class of every P/LP finding (flagged when the automated class is benign): the evidence codes a VCF supports, combined by the Bayesian point system (Tavtigian et al. 2018, 2020; Supporting 1, Moderate 2, Strong 4, Very strong 8 points; pathogenic ≥ 10, likely pathogenic 6–9, uncertain 0–5, likely benign −1 to −6, benign ≤ −7; BA1 alone is benign). **PVS1** by the ClinGen SVI decision tree as far as SnpEff supports it, on the principal transcript (the longest protein the variant hits; SnpEff lists minor isoforms first) (nonsense/frameshift before the penultimate exon or SnpEff-predicted NMD, canonical splice site outside UTR introns, exon loss: Very strong; NMD-escaping truncation removing > 10 % of the protein: Strong, else Moderate; start loss: Moderate), only where loss of function is a disease mechanism. **PM2_Supporting**, **BA1** (> 5 %, except the ClinGen BA1 exception list), **BS1** (above the rare-variant cut-off; 0.1 % for genes with only dominant disorders), **BS2_Supporting** (≥ 2 gnomAD homozygotes, recessive-only autosomal gene). **PS1**, **PM5** and **PM1** (Moderate, Supporting where the gene's expert panel allows no more; ≥ 3 pathogenic and no benign ClinVar missense variants at other residues within 5; PM1 + PP3 ≤ 4 points) from the ClinVar residue table. **PM4** (in-frame indel or stop loss outside a repeat; with the residue table an in-frame indel only where the affected residues do not tolerate change, mean AlphaMissense ≥ 0.4) / **BP3** (in a repeat). **PP2** (missense in a gene with ≥ 3 P/LP ClinVar missense variants that make up ≥ 40 % of its classified ones; without the residue table, missense Z > 3.09). **PP3/BP4** (AlphaMissense, SpliceAI; calibrated strengths) and **BP7** (synonymous, SpliceAI ≤ 0.1). With HPO terms matching the gene: **PP4**, **PM3** (ClinGen SVI points: in trans, phase unknown or homozygous with a ClinVar P/LP variant) and **PS2/PM6** (trio). Not used: functional data, case counts, segregation, VCEP gene-specific rules, literature. A draft for the analyst, validated against ClinVar in section 7 |
@@ -4719,6 +4720,42 @@ with a strong predictor score, a ClinVar lead or a phenotype match, and this rel
 AlphaMissense has no score for 6 of these 7 missense variants; there the report relies on REVEL or CADD.
 
 Scripts: `tests/acmg_clinvar_set.py --plus-clinical`, `tests/acmg_clinvar_eval.py --plus-clinical off|on`, `tests/plus_clinical_eval.py`.
+
+### ClinVar conflicts where most laboratories say pathogenic (report 0.56.0, release 0.62)
+
+ROADMAP item 48. ClinVar calls a variant *conflicting* when its laboratories disagree (184,250 variants in the release used here). Until release 0.61 the report treated
+all of them like uncertain variants, although ClinVar gives the number of submissions per class (CLNSIGCONF): a variant that nine laboratories call pathogenic and one uncertain
+was listed only if it passed the candidate filters. Now a conflicting variant with more pathogenic or likely pathogenic than uncertain submissions, and none benign or likely
+benign, gets its own table for review. Low-penetrance and risk terms count as uncertain.
+
+**Truth:** what the conflict became later, in ClinVar's own releases (`tests/conflict_eval.py`). The rule and three candidates were committed first. Tuning (conflicting on
+2023-01-07, state on 2025-01-06, odd chromosomes and X):
+
+| Candidate (P = pathogenic + likely pathogenic, no benign) | Flagged | Resolved | Became P/LP (95 % interval) | Became LB/B | Share of the 1,705 that became P/LP |
+|---|---|---|---|---|---|
+| **A: P > uncertain (chosen)** | 1,969 | 919 | 898, 97.7 % (96.5–98.5) | 0 | 52.7 % |
+| B: P ≥ 2 and ≥ 2/3 | 1,845 | 892 | 874, 98.0 % (96.8–98.7) | 0 | 51.3 % |
+| C: P ≥ 3 and ≥ 3/4 | 815 | 490 | 484, 98.8 % (97.4–99.4) | 0 | 28.4 % |
+
+**Held out** (conflicting on 2025-01-06, state on 2026-11-22, even chromosomes, looked at once): adopted, every condition holds.
+
+| Candidate A, 54,843 conflicts | Result | Rule |
+|---|---|---|
+| Flagged; resolved since | 1,697; 479 | at least 50 resolved |
+| **Resolved to P/LP** (95 % interval) | **473, 98.7 % (97.3–99.4)** | lower limit at least 90 % |
+| Resolved to LB/B | 1 (0.2 %) | at most 1 % |
+| Share of the 1,069 conflicts that became P/LP | 44.2 % | at least 25 % |
+| Time, memory (reading two ClinVar releases) | 34 s, 1.2 GB | |
+
+- **Most conflicts stay open:** 1,217 of the 1,697 flagged variants were still conflicting in November 2026. The 98.7 % says how the resolved ones ended, not how the open ones will.
+- **Not independent:** a laboratory that submits later can see the earlier submissions, which favours the test.
+- **Frequency:** the report also asks for a gnomAD frequency below its cut-off; the test did not.
+- **Not found:** more than half of the conflicts that became P/LP did not lean that way before.
+
+**Laboratory exomes (run 261008, 12 people):** 8 rows in 4 people (at most 3 each, median 0). They were in the data before, but not in the report. No other row, class or
+ranking changed. The automated class of these 8 ranges from likely pathogenic to likely benign, so each needs its submissions read. Report time 35 to 50 s per person, as before.
+
+`wes_primers` 0.1.1 designs confirmation primers for these variants too.
 
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
