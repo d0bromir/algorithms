@@ -222,7 +222,7 @@ def test_snpsift(cfg, jar):
         ("chr1", 1150, "T", "A", "ANN=" + ann("A", "synonymous_variant", "LOW", "GENEA", "TX1", "c.190T>A", "p.Leu63Leu"), False, "LOW impact, rare"),
         ("chr1", 1150, "T", "C", "ANN=" + ann("C", "missense_variant", "MODERATE", "GENEA", "TX1", "c.190T>C", "p.Leu63Pro") + "," + ann("C", "intron_variant", "MODIFIER", "GENEA", "TX2", "c.50+12T>C"), True, "MODERATE on one of two transcripts, rare"),
         ("chr1", 5320, "C", "G", "ANN=" + ann("G", "splice_region_variant&intron_variant", "LOW", "GENEB", "TX3", "c.300+5C>G"), False, "LOW impact splice region"),
-        ("chr2", 250, "T", "A", "gnomAD_AF=0.001;ANN=" + ann("A", "missense_variant", "MODERATE", "GENEC", "TX4", "c.10T>A", "p.Ser4Thr"), True, "MODERATE, gnomAD 0.1%"),
+        ("chr2", 250, "T", "A", "gnomAD_AF=0.001;AM_score=0.91;ANN=" + ann("A", "missense_variant", "MODERATE", "GENEC", "TX4", "c.10T>A", "p.Ser4Thr"), True, "MODERATE, gnomAD 0.1%"),
         ("chr2", 300, "C", "T", "gnomAD_AF=0.05;ANN=" + ann("T", "missense_variant", "MODERATE", "GENEC", "TX4", "c.60C>T", "p.Ala20Val"), False, "MODERATE but gnomAD 5%"),
         ("chr2", 350, "G", "A", "CLNSIG=Benign;gnomAD_AF=0.3;ANN=" + ann("A", "missense_variant", "MODERATE", "GENEC", "TX4", "c.110G>A", "p.Arg37His"), False, "ClinVar benign, common"),
         ("chr2", 360, "A", "G", "CLNSIG=Conflicting_classifications_of_pathogenicity;gnomAD_AF=0.02;ANN=" + ann("G", "missense_variant", "MODERATE", "GENEC", "TX4", "c.120A>G", "p.Lys40Arg"), True, "ClinVar conflicting, 2%"),
@@ -241,6 +241,8 @@ def test_snpsift(cfg, jar):
               '##INFO=<ID=gnomAD_grpmax_AF,Number=A,Type=Float,Description="gnomAD grpmax allele frequency">',
               '##INFO=<ID=gnomAD_nhomalt,Number=A,Type=Integer,Description="gnomAD homozygote count">'] + [
               f'##INFO=<ID={t},Number=.,Type=String,Description="{t}">' for t in ("CLNSIG", "CLNREVSTAT", "CLNDN", "CLNSIGCONF")] + [
+              '##INFO=<ID=AM_score,Number=A,Type=Float,Description="AlphaMissense score">',
+              '##INFO=<ID=SpliceAI,Number=.,Type=String,Description="SpliceAI delta scores">',
               '##INFO=<ID=ALLELEID,Number=1,Type=Integer,Description="ALLELEID">'] + SNPEFF_HEADER + [
               '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
               '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">',
@@ -277,6 +279,8 @@ def test_snpsift(cfg, jar):
         print("    " + line)
     if {len(l.split("\t")) for l in lines} != {len(cfg["fields"].split())}:
         failures.append("candidate table is ragged")
+    if not any("0.91" in l.split("\t") for l in lines[1:]):
+        failures.append("AlphaMissense score missing from the candidate table")
     if len(lines) - 1 != sum(1 for r in rows if r[5]):
         failures.append("candidate table row count")
     return failures

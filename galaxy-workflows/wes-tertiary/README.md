@@ -554,7 +554,7 @@ laboratory.
 | Phenotype match by disease | With HPO terms: for every gene with a finding, the HPO-annotated disease that explains the largest share of the patient's terms, each term weighted by its information content; which terms it explains and which it does not, with the disease's onset, course and inheritance |
 | Automated ACMG/AMP class | For every candidate and de novo variant, and beside the ClinVar class of every P/LP finding (flagged when the automated class is benign): the evidence codes a VCF supports, combined by the Bayesian point system (Tavtigian et al. 2018, 2020; Supporting 1, Moderate 2, Strong 4, Very strong 8 points; pathogenic ≥ 10, likely pathogenic 6–9, uncertain 0–5, likely benign −1 to −6, benign ≤ −7; BA1 alone is benign). **PVS1** by the ClinGen SVI decision tree as far as SnpEff supports it, on the principal transcript (the longest protein the variant hits; SnpEff lists minor isoforms first) (nonsense/frameshift before the penultimate exon or SnpEff-predicted NMD, canonical splice site outside UTR introns, exon loss: Very strong; NMD-escaping truncation removing > 10 % of the protein: Strong, else Moderate; start loss: Moderate), only where loss of function is a disease mechanism. **PM2_Supporting**, **BA1** (> 5 %, except the ClinGen BA1 exception list), **BS1** (above the rare-variant cut-off; 0.1 % for genes with only dominant disorders), **BS2_Supporting** (≥ 2 gnomAD homozygotes, recessive-only autosomal gene). **PS1**, **PM5** and **PM1** (Moderate, Supporting where the gene's expert panel allows no more; ≥ 3 pathogenic and no benign ClinVar missense variants at other residues within 5; PM1 + PP3 ≤ 4 points) from the ClinVar residue table. **PM4** (in-frame indel or stop loss outside a repeat; with the residue table an in-frame indel only where the affected residues do not tolerate change, mean AlphaMissense ≥ 0.4) / **BP3** (in a repeat). **PP2** (missense in a gene with ≥ 3 P/LP ClinVar missense variants that make up ≥ 40 % of its classified ones; without the residue table, missense Z > 3.09). **PP3/BP4** (AlphaMissense, SpliceAI; calibrated strengths) and **BP7** (synonymous, SpliceAI ≤ 0.1). With HPO terms matching the gene: **PP4**, **PM3** (ClinGen SVI points: in trans, phase unknown or homozygous with a ClinVar P/LP variant) and **PS2/PM6** (trio). Not used: functional data, case counts, segregation, VCEP gene-specific rules, literature. A draft for the analyst, validated against ClinVar in section 7 |
 | Gene knowledge | Next to every gene: GenCC diseases, GenCC disputed/refuted/no-known-relationship assertions, ClinGen haploinsufficiency and triplosensitivity, and (HPO) onset, course and inheritance of its diseases |
-| Transcripts and names (with *MANE transcripts*) | Every variant is named and classified on the MANE Select transcript of its gene (MANE Plus Clinical where that is the only MANE transcript hit), with the paired RefSeq `NM_`/`NP_` name (identical sequence, so the same c./p. numbering; flagged if SnpEff's transcript version differs) and the genomic name on the RefSeq chromosome (`NC_…:g.`, indels 3'-shifted on the reference as HGVS requires). A variant that truncates only a non-MANE isoform is flagged and gets no PVS1 |
+| Transcripts and names (with *MANE transcripts*) | Every variant is named and classified on the MANE Select transcript of its gene (MANE Plus Clinical where that is the only MANE transcript hit, or where the variant does little on Select and more on Plus Clinical, such as in an exon only Plus Clinical has; the variant is then flagged with its effect on Select), with the paired RefSeq `NM_`/`NP_` name (identical sequence, so the same c./p. numbering; flagged if SnpEff's transcript version differs) and the genomic name on the RefSeq chromosome (`NC_…:g.`, indels 3'-shifted on the reference as HGVS requires). A variant that truncates only a non-MANE isoform is flagged and gets no PVS1 |
 | Disease context (with the *Curated gene-disease table*) | For every gene with a finding, each disease that ClinGen, Gene2Phenotype or Orphanet links to it: MONDO/ORPHA id, the curators' validity, inheritance, disease mechanism (loss/gain of function, dominant negative), onset, the patient's HPO terms annotated to that disease, and whether the patient's genotype fits that disease's inheritance (zygosity, sex, a second allele and its phase). Curated inheritance adds to GenCC's; where the curated diseases name only gain-of-function or dominant-negative mechanisms, loss of function gets no PVS1 |
 | ClinGen expert-panel rules (with *ClinGen expert-panel rules (VCEP)*) | For the 129 genes with a released ClinGen VCEP specification: the panel's allele-frequency cut-offs replace the default BA1/BS1/PM2 rules, codes the panel does not use for the gene are removed (e.g. PVS1 for gain-of-function genes, PP2) and codes stronger than the panel allows are reduced; the automated class says what the panel's rules changed. With *ClinGen expert-panel classifications (ERepo)*, the panel's own classification of the variant and its met criteria are shown next to ClinVar |
 | Input provenance | SHA-256 of every input file and a fingerprint over the script and all inputs and parameters, in the report and the TSV (`report_meta` row `fingerprint`): two reports with the same fingerprint were made from the same data by the same rules. The report prints cleanly to PDF (A4, page numbers) from the browser |
@@ -1582,9 +1582,10 @@ The workflows were first checked offline:
   - the quality, depth, FILTER, on/off-target, padding and REF-mismatch rules;
   - multiallelic splitting;
   - allele-specific ClinVar/gnomAD matching;
-  - 12 prioritisation cases, including the exact 1 % boundary.
+  - 14 prioritisation cases, including the exact 1 % boundary;
+  - the candidate table with every field the workflow extracts.
 
-  All pass.
+  All pass (run with every release since 0.61; before that its table step had not kept up with the AlphaMissense and SpliceAI fields).
 
 ```bash
 pip install -r tests/requirements.txt
@@ -4674,6 +4675,50 @@ whose ClinGen panel lists BP1 follows the panel (PALB2: every missense variant; 
 finding rows. The note is new on 11 candidate variants in 8 people; no code, class, ranking or plain-language summary changed.
 
 Scripts: `tests/acmg_clinvar_eval.py --bp1 … --clinvar-protein …`, `tests/bp1_eval.py`.
+
+### Exons that only the MANE Plus Clinical transcript has (report 0.55.0, release 0.61)
+
+ROADMAP item 47. For 73 genes, among them CACNA1C, CDKN2A, LMNA, MECP2, SCN5A and TP63, MANE names a second transcript that is needed
+clinically (Plus Clinical). Until release 0.60 the report used it only when MANE Select was not hit at all. A variant in an exon of Plus Clinical alone
+(24,216 bases in 71 genes, CDS ± 2) was therefore read as intronic: no PVS1, no missense evidence. Now a variant that is not of HIGH or MODERATE impact on
+Select, and of higher impact on Plus Clinical, is named and classified on Plus Clinical, with a flag that gives its effect on Select. Every other variant keeps Select.
+
+**Test set** (`tests/acmg_clinvar_set.py --plus-clinical`): every ClinVar P/LP and B/LB variant with ≥ 1 star in those bases, through the VCF workflow (1,982, of which 1,976 passed
+its filters). Nothing was tuned; the rule was committed first. The odd chromosomes and X (129 P/LP, 417 B/LB) served to find programming errors; there, P/LP
+classified P/LP went from 26.4 to 75.2 %, B/LB classified P/LP from 4 to 5.
+
+**Held out** (even chromosomes, looked at once): adopted, every condition holds.
+
+| 267 P/LP, 1,163 B/LB | MANE Select (0.60) | **With Plus Clinical (0.61)** | Rule |
+|---|---|---|---|
+| **P/LP classified P/LP** | 30 (11.2 %) | **139 (52.1 %)** | at least +10 points |
+| B/LB classified P/LP | 1 (0.1 %) | 1 (0.1 %) | at most +1 point |
+| P/LP classified LB/B | 2 (0.7 %) | 2 (0.7 %) | at most +1 point |
+| B/LB classified LB/B | 186 (16.0 %) | 181 (15.6 %) | at most −5 points |
+| Effect among those ClinVar lists, moved variants | – | 1,265 of 1,276 (99.1 %) | at least 95 % |
+| Time, memory | 6 s, 0.26 GB | 6 s, 0.26 GB | |
+
+**Gene ranking** (section on `tests/ranking_eval.py`; 1,434 held-out published patients, the report's own weights; at most 1 point lower allowed):
+
+| | 0.60 | **0.61** |
+|---|---|---|
+| Disease gene first | 92.6 % | 92.6 % |
+| In the first five | 96.0 % | 96.0 % |
+| Time, memory per report | 25 s, 2.1 GB | 26 s, 2.1 GB |
+
+- **Few genes:** the 109 newly recognised held-out P/LP variants lie in 16 genes; WNK1 (34), DST (22), VPS13B (11) and LAMA3 (10) have most of them. In PCDH15
+  only 2 of its P/LP variants moved to P/LP.
+- **The effects that differ** from ClinVar's are mostly frameshifts that ClinVar lists as nonsense: both truncate the protein.
+- **Not covered:** transcripts outside MANE; mosaic calls, blood groups and the other tools with their own MANE Select models; variants of HIGH or MODERATE impact on both
+  transcripts, which stay on Select.
+- **Seen only if sequenced:** the exome kit must cover the exon.
+
+**Laboratory exomes (run 261008, 12 people):** the rule applies to 21 distinct variants (1 to 12 per person, 100 in all), but no report row, class or plain-language summary
+changed. 13 of the 21 are common; of the 8 rare ones, 7 are missense changes with low REVEL scores (at most 0.17) and one is silent. The report lists a rare missense variant only
+with a strong predictor score, a ClinVar lead or a phenotype match, and this release does not change that selection. So the benefit shows only on ClinVar so far.
+AlphaMissense has no score for 6 of these 7 missense variants; there the report relies on REVEL or CADD.
+
+Scripts: `tests/acmg_clinvar_set.py --plus-clinical`, `tests/acmg_clinvar_eval.py --plus-clinical off|on`, `tests/plus_clinical_eval.py`.
 
 ### Genetic ancestry (wes_ancestry 0.1.0, release 0.45)
 
