@@ -4838,9 +4838,15 @@ variants, with 1 of 97 B/LB variants wrongly likely pathogenic, but 48 benign va
 only a result without any exception could have passed. All known benign ones are used up, so a new test has to wait for more.
 The report names the other change, its ClinVar number and stars, and says that it is not scored; a reviewer can weigh it.
 
-@RANK@
+Gene ranking (`tests/ranking_eval.py`, held-out half, 1,434 patients): right gene first 92.6 %, in the top 5 96.0 %, both as
+before (1,719 s with 50 workers, at most 2.2 GB for one process).
 
-@LAB@
+In Galaxy: 301 unit tests pass (1 skipped), as do the annotation test and the tool tests of the report, CNV, mosaic and couple
+tools. The 12 lab exomes were rerun: none of 4,229 rows changed, and in the summaries only the version line. The rebuilt VCF
+workflow was run on the test set and its PVS1 and PM5 codes compared with the evaluation, both with the released table: 1,632 of
+1,637 variants agree. For four of the other five the two chose different genes of an overlapping pair; for one (CCDC134) the
+report takes the inheritance from HPO's diseases, which the evaluation script does not read, so the evaluation is the stricter
+one. The FASTQ workflow was rebuilt but not run end to end.
 
 Scripts: `data/build_clinvar_truncation.py` (classes SP and SB), `tests/start_loss_set.py`, `tests/start_loss_eval.py`.
 
