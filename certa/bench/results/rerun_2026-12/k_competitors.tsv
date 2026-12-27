@@ -1,8 +1,15 @@
-# Columba 2.0 (edcc7ce, -fsigned-char) best mode, >= 96 % identity, galaxy, 2026-12-27, right after final_galaxy.tsv's session on a quiet galaxy (the 2026-12-20 run: k_competitors_2026-12-20.tsv): Ampere Altra (Neoverse-N1), cores 0-63 (taskset), warmed page cache, 2,000,000 HG002 reads or pairs; three rounds (bench/k_bench.sh). Cores 64-127, logged every 5 s (k_competitors_spare.log), were never more than 0.43 cores busy. DRAGMAP was not re-run: its rows stay in hg002_2026-10/k_competitors.tsv.
+# Columba 2.0 (edcc7ce, -fsigned-char) best mode, >= 96 % identity, and CERTA --full-cert --intervals (CPU, bcb9c86, slow_bench.sh's command), galaxy, 2026-12-27 evening, right after final_galaxy.tsv's session, with nothing watching /dev/null (the morning's run: k_competitors_2026-12-27am.tsv; 12-20's: k_competitors_2026-12-20.tsv): Ampere Altra (Neoverse-N1), cores 0-63 (taskset), warmed page cache, 2,000,000 HG002 reads or pairs; three rounds (Columba: bench/k_bench.sh; CERTA: its rows of bench/slow_bench.sh).
+# Cores 64-127 during Columba's runs, logged every 5 s (k_competitors_spare.log): at most 0.45 busy. CERTA's runs each waited for an idle galaxy; THP fallbacks, compaction stalls and direct-reclaim scans during them: 0 (k_competitors_certa_runs.log). The paper's Columba/CERTA ratios use these CERTA rows; DRAGMAP stays October's (hg002_2026-10/k_competitors.tsv).
 host	mode	pipeline	config	rep	wall_s	user_s	sys_s	max_rss_kb
-galaxy	single-end-2M	columba	best, >= 96 %	1	12.43	160.92	6.90	11563044
-galaxy	paired-2M	columba	best, >= 96 %	1	56.35	718.62	454.28	12108628
-galaxy	single-end-2M	columba	best, >= 96 %	2	12.47	161.10	6.76	11560900
-galaxy	paired-2M	columba	best, >= 96 %	2	60.99	742.75	401.57	12116804
-galaxy	single-end-2M	columba	best, >= 96 %	3	12.25	160.62	6.76	11562928
-galaxy	paired-2M	columba	best, >= 96 %	3	60.07	733.58	426.03	12142300
+galaxy	single-end-2M	columba	best, >= 96 %	1	12.97	161.71	7.39	11565888
+galaxy	paired-2M	columba	best, >= 96 %	1	63.76	748.99	397.77	12132464
+galaxy	single-end-2M	columba	best, >= 96 %	2	13.25	161.92	7.43	11559988
+galaxy	paired-2M	columba	best, >= 96 %	2	56.25	717.04	517.64	12108896
+galaxy	single-end-2M	columba	best, >= 96 %	3	12.99	161.81	7.48	11567104
+galaxy	paired-2M	columba	best, >= 96 %	3	63.86	749.19	403.27	12117212
+galaxy	single-end-2M	certa-cpu	--full-cert --intervals	1	5.27	217.04	3.10	22114328
+galaxy	paired-2M	certa-cpu	--full-cert --intervals	1	12.89	672.11	4.03	22526644
+galaxy	single-end-2M	certa-cpu	--full-cert --intervals	2	5.28	217.14	3.22	22128292
+galaxy	paired-2M	certa-cpu	--full-cert --intervals	2	12.84	671.89	3.84	22526252
+galaxy	single-end-2M	certa-cpu	--full-cert --intervals	3	5.25	217.25	3.19	22124880
+galaxy	paired-2M	certa-cpu	--full-cert --intervals	3	12.81	669.30	3.99	22533428

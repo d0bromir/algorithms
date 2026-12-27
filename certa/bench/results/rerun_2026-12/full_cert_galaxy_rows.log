@@ -1,0 +1,38 @@
+# galaxy, 2026-12-27, the --full-cert session: each row of full_cert_bench.sh's output with the time it ended
+16:59:39	galaxy	single-end	certa-cpu-iv	default	1	18.24	988.44	4.90	22167280
+17:00:42	galaxy	paired	certa-cpu-iv	default	1	62.99	3638.31	10.19	22571040
+17:00:58	galaxy	single-end	certa-gpu-iv	default	1	15.68	692.27	8.10	25244632
+17:01:52	galaxy	paired	certa-gpu-iv	default	1	53.85	3069.33	11.57	26155836
+17:02:14	galaxy	single-end	certa-cpu-iv	--full-cert --adaptive-parts 0	1	22.10	1214.70	5.41	22215956
+17:03:35	galaxy	paired	certa-cpu-iv	--full-cert --adaptive-parts 0	1	81.21	4759.88	10.14	22636656
+17:03:55	galaxy	single-end	certa-gpu-iv	--full-cert --adaptive-parts 0	1	19.34	924.40	8.63	25302480
+17:05:06	galaxy	paired	certa-gpu-iv	--full-cert --adaptive-parts 0	1	71.60	4184.25	11.03	26209692
+17:05:44	galaxy	single-end	certa-cpu-iv	--full-cert	1	38.13	2198.84	5.37	22222492
+17:07:39	galaxy	paired	certa-cpu-iv	--full-cert	1	114.40	6785.12	10.25	22648248
+17:08:14	galaxy	single-end	certa-gpu-iv	--full-cert	1	34.78	1907.68	8.47	25331668
+17:09:57	galaxy	paired	certa-gpu-iv	--full-cert	1	103.59	6214.77	11.02	26176656
+17:10:15	galaxy	single-end	certa-cpu-iv	default	2	18.11	990.34	4.89	22154176
+17:11:18	galaxy	paired	certa-cpu-iv	default	2	63.04	3640.11	10.19	22552760
+17:11:34	galaxy	single-end	certa-gpu-iv	default	2	15.66	692.42	8.14	25245088
+17:12:28	galaxy	paired	certa-gpu-iv	default	2	53.95	3069.17	11.59	26165644
+17:12:50	galaxy	single-end	certa-cpu-iv	--full-cert --adaptive-parts 0	2	22.14	1215.28	5.54	22234084
+17:14:11	galaxy	paired	certa-cpu-iv	--full-cert --adaptive-parts 0	2	81.21	4759.60	10.35	22654428
+17:14:31	galaxy	single-end	certa-gpu-iv	--full-cert --adaptive-parts 0	2	19.37	925.16	8.45	25326396
+17:15:42	galaxy	paired	certa-gpu-iv	--full-cert --adaptive-parts 0	2	71.62	4185.27	11.29	26189388
+17:16:21	galaxy	single-end	certa-cpu-iv	--full-cert	2	38.16	2199.19	5.35	22193040
+17:18:15	galaxy	paired	certa-cpu-iv	--full-cert	2	114.28	6785.02	10.24	22645216
+17:18:50	galaxy	single-end	certa-gpu-iv	--full-cert	2	34.82	1906.94	8.36	25308828
+17:20:33	galaxy	paired	certa-gpu-iv	--full-cert	2	103.54	6214.33	11.34	26194968
+17:20:51	galaxy	single-end	certa-cpu-iv	default	3	18.11	989.52	5.02	22186744
+17:21:54	galaxy	paired	certa-cpu-iv	default	3	63.09	3639.29	10.14	22552036
+17:22:10	galaxy	single-end	certa-gpu-iv	default	3	15.72	692.73	8.59	25300660
+17:23:04	galaxy	paired	certa-gpu-iv	default	3	53.90	3068.82	11.71	26137632
+17:23:26	galaxy	single-end	certa-cpu-iv	--full-cert --adaptive-parts 0	3	22.11	1214.91	5.40	22199532
+17:24:47	galaxy	paired	certa-cpu-iv	--full-cert --adaptive-parts 0	3	81.18	4759.65	10.25	22666608
+17:25:07	galaxy	single-end	certa-gpu-iv	--full-cert --adaptive-parts 0	3	19.32	925.27	8.49	25346388
+17:26:18	galaxy	paired	certa-gpu-iv	--full-cert --adaptive-parts 0	3	71.46	4185.00	11.34	26228988
+17:26:56	galaxy	single-end	certa-cpu-iv	--full-cert	3	38.17	2199.30	5.52	22224932
+17:28:51	galaxy	paired	certa-cpu-iv	--full-cert	3	114.47	6787.31	10.30	22633956
+17:29:26	galaxy	single-end	certa-gpu-iv	--full-cert	3	34.80	1907.25	8.25	25301640
+17:31:09	galaxy	paired	certa-gpu-iv	--full-cert	3	103.66	6215.16	11.26	26223544
+17:31:09	ALL_DONE

@@ -1,0 +1,8 @@
+# galaxy, 2026-12-27 evening, CERTA's 2 M rows of k_competitors.tsv: each run's start, memory free at its start (GiB), and the kernel's THP fallbacks, compaction stalls and direct-reclaim scans during it
+start	mode	rep	mem_free_gib	thp_fallbacks	compact_stalls	direct_scans
+16:55:16	single-end-2M	1	65	0	0	0
+16:55:31	paired-2M	1	65	0	0	0
+16:55:54	single-end-2M	2	65	0	0	0
+16:56:09	paired-2M	2	65	0	0	0
+16:56:32	single-end-2M	3	65	0	0	0
+16:56:48	paired-2M	3	65	0	0	0

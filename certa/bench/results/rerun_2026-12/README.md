@@ -8,64 +8,101 @@ these files; each file's header names its host, date, build and script.
 
 ## Hosts
 
-- **galaxy**, 2026-12-20, six sessions, and 2026-12-27, Table 2's session
-  again and Columba's timing: Ampere Altra (Neoverse-N1, 128 cores), two
-  A100 80GB. Every pipeline ran under `taskset -c 0-63`, and
-  CERTA's GPU runs used A100 1 (an idle model held 40.7 GB of its memory).
-  Versions: `versions_galaxy.txt`.
+- **galaxy**, 2026-12-20, six sessions, and 2026-12-27: Table 2's session,
+  Columba's timing and `--full-cert` at full scale again. Ampere Altra
+  (Neoverse-N1, 128 cores, one NUMA node), two A100 80GB. Every pipeline
+  ran under `taskset -c 0-63`, and CERTA's GPU runs used A100 1 (an idle
+  model held 40.7 GB of its memory). Versions: `versions_galaxy.txt`.
 - **a2**, 2026-12-20 and 2026-12-26: 4 x Xeon Gold 5218 (64 cores in 4 NUMA
   nodes), no GPU. Every pipeline ran under `numactl --interleave=all`.
   Versions: `versions_a2.txt`.
 
-On 2026-12-20, much of galaxy's memory was held: by the WES pipeline's
-jobs, and by 75 GB of this project's own scratch files in its shared
-memory (`/dev/shm/a2`, written 2026-11-21 to 12-05, found and deleted on
-12-26). Against October's session, minibwa took 23 % (single-end) and
-18 % (paired) more wall time and paired BWA-MEM2 7 % more, at the same CPU
-time, whether or not each run first read its files into the page cache
-(`warm()` in `bench/final_bench.sh`). So Table 2's session ran again on
-2026-12-27 on a quiet galaxy, with 206-210 GiB of its 246 GiB available
-(`final_galaxy.tsv`; the 12-20 session is kept as
-`final_galaxy_2026-12-20.tsv`), and Columba's timing right after it
-(`k_competitors.tsv`; 12-20: `k_competitors_2026-12-20.tsv`). Table 2's
-galaxy column and Fig. S1 come from that one session.
+On 2026-12-20, galaxy ran the other aligners slower than in October: at
+the same CPU time, minibwa took 23 % (single-end) and 18 % (paired) more
+wall time and paired BWA-MEM2 7 % more, whether or not each run first read
+its files into the page cache (`warm()` in `bench/final_bench.sh`). Much of
+galaxy's memory was held then, by the WES pipeline's jobs and by 75 GB of
+this project's own scratch files in its shared memory (`/dev/shm/a2`,
+deleted 12-26). So Table 2's session ran again on 2026-12-27 at 07:20 UTC
+with 206-210 GiB of its 246 GiB available
+(`final_galaxy_2026-12-27am.tsv`). minibwa still took 16 % more there
+(33.1 s single-end, against 28.5 s), so a test of its own followed
+(`minibwa_test.txt`, `bench/minibwa_sched_test.sh`).
 
-In it, each run waited until cores 64-127, which no run used, were idle
-(under 1 busy core in a 5-s sample), and a run during which they averaged
-2 or more was repeated, up to three tries (`final_galaxy_runs.log`).
-Another job ran on galaxy from 07:58 to 08:09 UTC. The three runs it
-overlapped ran again after the session; `final_galaxy.tsv`'s header gives
-the details.
+The test found the cause: a forgotten waiting loop, `until ...; do timeout
+60 tail -f /dev/null; done`, which another session had left on galaxy on
+2026-12-11 at 13:12 UTC and which never ended. galaxy's coreutils are
+uutils 0.2.2 (Rust), whose `tail -f` watches its file with inotify, and
+inotify reports every write to /dev/null, where every timed run writes its
+output. So the tail woke thousands of times a second during the runs, on
+their cores: it took 47 % of the times minibwa's threads were switched out
+while runnable, and the frequency governor's per-core sampling took most of
+the rest. The loop was stopped at 10:25 UTC, and `bench/final_bench.sh` now
+stops if any process watches /dev/null. Three minibwa runs at 15:41 UTC
+took 28.9-29.0 s.
 
-The slowdown did not go away. On the quiet galaxy, minibwa still took
-16 % more wall time than in October (single-end 33.1 s against 28.5 s,
-paired 73.1 s against 62.8 s), paired BWA-MEM2 6 % more, and minimap2 and
-strobealign 4-5 % more. Their CPU time was the same, their system time
-higher. CERTA's pipelines with the fallback, whose code also changed
-since October, took 1-3.5 % more, and its certified-only tiers 4-5 %
-more. Interval mode took far more, which the defaults added since October
-explain (`feature_cost_*.tsv`).
+The loop did not slow every pipeline. In the morning's session, against
+the evening's (below), minibwa took 15 % more wall time and minimap2 4 %
+more, the other aligners at most 0.4 % more, and CERTA's pipelines at most
+0.6 % more; CERTA's rows of 12-20 were no slower than the evening's either.
+Columba, Yara, RazerS 3 and the HiFi runs of minimap2 and Winnowmap wrote
+their output to files, not to /dev/null. So the other galaxy timings of
+this re-run, all made while the loop was alive, stand:
+`fix_cost_galaxy.tsv`, `feature_cost_galaxy.tsv` and
+`full_cert_galaxy_2026-12-20.tsv` time CERTA alone, and `slow_galaxy.tsv`
+CERTA and tools that wrote files. Only the minibwa and minimap2 rows of
+`final_galaxy_unwarmed.tsv` are too long.
 
-Memory pressure does not explain what remains: the kernel's reclaim
-counters, logged during the last 33 minutes on galaxy, show no reclaim at
-all, also during the repeated minibwa run, with at least 35 GiB free
-(`final_galaxy_vmstat.log`). The binaries, their libraries and the
-indexes (all dated before October's session) and the kernel (no reboot
-since August) have not changed since October; the binaries' md5s were the
-same before and after the session. The cause is not known. a2 was not
-affected: its December rows of the other aligners are within 1.5 % of
-October's, and its runs without `warm()` within 1.7 % of those with it.
+The next session, from 15:42 UTC, showed a second effect. Only 21 GB of
+galaxy's memory was free: its page cache had grown to 195 GB, and another
+session held 51 GB in /dev/shm. minibwa's index then missed huge pages, and
+the kernel stalled to compact and reclaim memory: its run took 34.5 s and
+5 % more CPU time. That session was stopped after five runs. With the other
+session's files deleted, the next one started with 76 GiB free.
+`bench/final_bench.sh` now stops if less than 40 GiB is free, and repeats
+a run during which the kernel fell back from huge pages, stalled to compact
+memory or reclaimed it directly.
+
+Table 2's galaxy column and Fig. S1 come from that session, 2026-12-27
+15:55-16:51 UTC (`final_galaxy.tsv`). Each run waited until cores 64-127,
+which no run used, were idle (under 1 busy core in a 5-s sample), and was
+to be repeated, up to three tries, if they averaged 2 or more during it or
+if the kernel fell back from huge pages, compacted or reclaimed memory
+meanwhile. No run was: 52 tries for 52 rows, the spare cores at most 0.78
+busy, 76-77 GiB free (`final_galaxy_runs.log`; `final_galaxy_vmstat.log`,
+the kernel's counters every 30 s). Columba's timing followed, then CERTA's
+`--full-cert` on the same 2 M reads and pairs, for the paper's ratio
+between the two (`k_competitors.tsv`), then `--full-cert` at full scale
+(`full_cert_galaxy.tsv`).
+
+Against October, at the same CPU time (within 0.4 %), minibwa took 0.7 %
+(single-end) and 0.9 % (paired) more wall time, minimap2 1.1 % and
+Bowtie 2 0.5 % more, BWA-MEM2 2.1 % and 5.6 % (paired, one run) more and
+strobealign 3.6 % more. CERTA's pipelines with the fallback took 1.2-3.4 %
+more and its certified-only tiers 6-7 % more: single-end at the same CPU
+time as in October, paired with about 3 % more, after the code changes
+since then. Against its own rows of 12-20, the same build, CERTA's took
+0-0.9 s more wall time at the same CPU time. These last differences have
+no known cause. Interval mode took far more than in October, which the
+defaults added since then explain (`feature_cost_*.tsv`).
+
+a2 was not affected: it has GNU coreutils and nothing watching /dev/null.
+Its December rows of the other aligners are within 1.5 % of October's,
+and its runs without `warm()` within 1.7 % of those with it.
 
 ## Files
 
 | File | What | Host |
 |---|---|---|
-| `final_{galaxy,a2}.tsv` | Table 2: 20 M HG002 reads or pairs, every pipeline, three rounds (`bench/final_bench.sh`, with `warm()`); galaxy 2026-12-27 | galaxy, a2 |
-| `final_galaxy_runs.log`, `final_galaxy_vmstat.log` | every try of galaxy's session (start, end, spare cores busy, memory available), and the kernel's reclaim counters | galaxy |
+| `final_{galaxy,a2}.tsv` | Table 2: 20 M HG002 reads or pairs, every pipeline, three rounds (`bench/final_bench.sh`, with `warm()`); galaxy 2026-12-27 evening | galaxy, a2 |
+| `final_galaxy_runs.log`, `final_galaxy_vmstat.log` | every try of galaxy's session (start, end, spare cores busy, memory available and free, and the kernel's huge-page fallbacks, compaction stalls and direct-reclaim scans during it), and the kernel's counters every 30 s | galaxy |
 | `final_galaxy_2026-12-20.tsv` | galaxy's 2026-12-20 session, with much of its memory in use: superseded | galaxy |
+| `final_galaxy_2026-12-27am.tsv`, `final_galaxy_runs_2026-12-27am.log`, `final_galaxy_vmstat_2026-12-27am.log` | galaxy's 2026-12-27 morning session, while the forgotten `tail -f /dev/null` ran: superseded | galaxy |
+| `minibwa_test.txt` | the test that found it: minibwa under `perf sched`, its variants and preemptions (`bench/minibwa_sched_test.sh`, `bench/page_cache_folios.py`) | galaxy |
 | `final_{galaxy,a2}_unwarmed.tsv` | the same protocol without `warm()`, run first (2026-12-20) | galaxy, a2 |
 | `fix_cost_galaxy.tsv`, `fix_cost_galaxy_runs.log` | CERTA's rows of Table 2 with the XS fix's build (`9f2e0c2`), right after the session | galaxy |
-| `full_cert_{galaxy,a2}.tsv`, `full_cert_certified.txt` | `--full-cert` at full scale, and the certified shares | galaxy, a2 |
+| `full_cert_{galaxy,a2}.tsv`, `full_cert_certified.txt` | `--full-cert` at full scale, and the certified shares; galaxy 2026-12-27 evening | galaxy, a2 |
+| `full_cert_galaxy_monitor.log`, `full_cert_galaxy_rows.log`, `full_cert_galaxy_2026-12-20.tsv` | galaxy's spare cores, free memory and kernel events every 5 s during that session, each row's end, and the 12-20 session: superseded | galaxy |
 | `{galaxy,a2}_cpu_tier.stats.json`, `galaxy_gpu_tier.stats.json` | the certified-only tier of Table 2 | galaxy, a2 |
 | `feature_cost_{galaxy,a2}.tsv`, `certified_20M_galaxy.txt`, `feature_cost_certified_a2.txt` | interval mode with and without the four defaults added since October (`bench/feature_cost_bench.sh`) | galaxy, a2 |
 | `certa_se_full.stats.json` | HG002, the whole sample single-end (444,524,794 reads): identical to September's run except the later `sl` key (0) | galaxy |
@@ -75,8 +112,9 @@ October's, and its runs without `warm()` within 1.7 % of those with it.
 | `slow_galaxy.tsv`, `slow_hifi_and_logs.txt`, `slow_reliability.txt` | the fully sensitive mappers (`bench/slow_bench.sh`) and their reliability | galaxy |
 | `slow_certified.tsv` | CERTA's certified share in each configuration of `slow_galaxy.tsv` (`slow_bench.sh` discards CERTA's logs) | a2 |
 | `slow_headroom.txt` | exhaustive search on the reads CERTA leaves uncertified (`bench/headroom_bench.sh`) | galaxy |
-| `k_competitors.{tsv,txt}` | Columba (timing 2026-12-27, reliability 2026-12-20); DRAGMAP stays October's | galaxy |
-| `k_competitors_2026-12-20.tsv`, `k_competitors_spare.log` | Columba's 2026-12-20 timing (superseded), and the spare cores during the 12-27 one | galaxy |
+| `k_competitors.{tsv,txt}` | Columba, timed with CERTA's `--full-cert` on the same reads in one session (2026-12-27 evening; reliability 2026-12-20); DRAGMAP stays October's | galaxy |
+| `k_competitors_spare.log`, `k_competitors_certa_runs.log` | the spare cores during Columba's runs, and the kernel's events during CERTA's | galaxy |
+| `k_competitors_2026-12-20.tsv`, `k_competitors_2026-12-27am.tsv`, `k_competitors_spare_2026-12-27am.log` | Columba's earlier timings: superseded | galaxy |
 | `lr_certify.txt` | the HiFi certificate and the split certificate (`tools/lr_ceiling`) | galaxy |
 | `verify_lemmas.txt` | `tests/verify_lemmas.cpp` | galaxy |
 | `check_hg00{2,5}_2M.log`, `tamper_hg002.tsv` | the checker on 2 M HG002 and HG005 pairs, and tampered records (`bench/aim4_tamper.py`): the build with the XS fix | a2 |
@@ -108,9 +146,9 @@ The checker's numbers come from the fixed build (certa md5
 whole-sample results stay on `bcb9c86`.
 
 Table 2's CERTA rows stay on `bcb9c86` too. The fix's build (`9f2e0c2`),
-timed with the same protocol right after galaxy's 2026-12-27 session
-(`fix_cost_galaxy.tsv`), is within 0.6 % of them paired and 0.5 %
-single-end (the GPU tier, timed once: 2.2 %).
+timed with the same protocol right after galaxy's 2026-12-27 morning
+session (`fix_cost_galaxy.tsv`), was within 0.6 % of that session's rows
+paired and 0.5 % single-end (the GPU tier, timed once: 2.2 %).
 
 The mutant suite ran on the fixed tree (`mutants_fix.log`). It kills 260
 mutants; the other 11 are the equivalent ones. F7's line says

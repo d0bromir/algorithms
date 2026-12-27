@@ -11,20 +11,27 @@
 # turn (paired BWA-MEM2, at over four minutes a run, and the paired fallback
 # with minibwa's default batch: one run each).
 # Each timed run starts with its own index and reads in the page cache
-# (warm()). In December 2026, with much of galaxy's memory in use, minibwa's
-# and BWA-MEM2's runs there took up to 23 % more wall time than in October at
-# the same CPU time, with warm() as without it. On 2026-12-27, with its memory
-# free and nothing else running, minibwa's still took 16 % more, for a reason
-# not known (results/rerun_2026-12/README.md). Time on a host whose memory is
-# free.
+# (warm()). Every run writes its output to /dev/null, so the session stops if
+# a process watches /dev/null with inotify (DEVNULL_OK=1: time anyway): every
+# write to /dev/null wakes such a process. From 2026-12-11 to 12-27 a
+# forgotten `tail -f /dev/null` on galaxy (Ubuntu's Rust coreutils follow a
+# file with inotify) was woken thousands of times a second during the runs,
+# on their cores, and minibwa took 16 % more wall time than in October at the
+# same CPU time (results/rerun_2026-12/README.md). The session also stops if
+# less than MEMFREE_MIN GiB (40) of memory is free (MEMFREE_OK=1: time
+# anyway): with galaxy's memory full of page cache, minibwa's index missed
+# huge pages and stalled on compaction.
 # Other work on galaxy shows on cores 64-127, which no run uses. Before each
 # timed run the session waits until they are idle (under QUIET cores busy, in
 # 5-s samples), and a run during which they averaged QUIET_RUN cores or more
 # is repeated, up to three tries. QUIET_RUN is higher because a run makes
-# some kernel work on those cores itself (minibwa about 1.1-1.5 cores).
-# runs.log: every try's start and end, those cores' busy average and
-# MemAvailable (GiB) at its start. On a2, whose 64 cores all run the
-# pipelines, runs.log records the tries without a check.
+# some kernel work on those cores itself (minibwa about 1.1-1.5 cores). A run
+# is also repeated if, during it, the kernel fell back from huge pages,
+# stalled to compact memory or reclaimed it directly (counted host-wide).
+# runs.log: every try's start and end, those cores' busy average, MemAvailable
+# and MemFree (GiB) at its start, and those three counts. On a2, whose 64
+# cores all run the pipelines, runs.log records the tries and the counts
+# without either check (its December runs needed neither).
 #   final_bench.sh HOST CERTA_BIN OUT_DIR
 # CERTA_ONLY=1 times only CERTA's rows (to re-time a new build against the
 # other aligners' rows of an earlier session on the same host).
@@ -47,6 +54,22 @@ fi
 for f in "$C" "$AWK" $IDX $R1 $R2 "$BIN/minibwa"; do
   [ -e "$f" ] || { echo "final_bench.sh: $f not found" >&2; exit 2; }
 done
+devnull_watchers() {  # processes with an inotify watch on /dev/null (every one's, given sudo)
+  local ino sdev s=
+  ino=$(printf %x "$(stat -c %i /dev/null)"); sdev=$(printf %x "$(stat -c %d /dev/null)")
+  sudo -n true 2>/dev/null && s="sudo -n"
+  $s grep -l "^inotify wd:[0-9a-f]* ino:$ino sdev:$sdev " /proc/[0-9]*/fdinfo/* 2>/dev/null | cut -d/ -f3 | sort -u
+}
+W=$(devnull_watchers)
+if [ -n "$W" ] && [ "${DEVNULL_OK:-0}" != 1 ]; then
+  echo "final_bench.sh: these processes watch /dev/null, and every run's output would wake them:" >&2
+  for p in $W; do echo "  $p: $(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null)" >&2; done
+  exit 2
+fi
+F=$(awk '/^MemFree:/ { printf "%.0f", $2 / 1048576 }' /proc/meminfo)
+if [ "$F" -lt "${MEMFREE_MIN:-40}" ] && [ "${MEMFREE_OK:-0}" != 1 ]; then
+  echo "final_bench.sh: $F GiB of memory free, under ${MEMFREE_MIN:-40}" >&2; exit 2
+fi
 mkdir -p "$O"
 TSV=$O/timings.tsv
 [ -f "$TSV" ] || printf "host\tmode\tpipeline\tconfig\trep\twall_s\tuser_s\tsys_s\tmax_rss_kb\n" > "$TSV"
@@ -73,19 +96,25 @@ quiet() {  # wait until the spare cores are idle
     waited=$((waited + 5))
   done
 }
-[ -f "$O/runs.log" ] || printf "start\tend\tmode\tpipeline\tconfig\trep\ttry\tspare_cores_busy\tmem_avail_gib\n" > "$O/runs.log"
+[ -f "$O/runs.log" ] || printf "start\tend\tmode\tpipeline\tconfig\trep\ttry\tspare_cores_busy\tmem_avail_gib\tmem_free_gib\tthp_fallbacks\tcompact_stalls\tdirect_scans\n" > "$O/runs.log"
+vmc() {  # the kernel's counts of THP fallbacks, compaction stalls and direct-reclaim scans
+  awk '$1 == "thp_fault_fallback" { f = $2 } $1 == "compact_stall" { c = $2 } $1 == "pgscan_direct" { d = $2 }
+    END { print f + 0, c + 0, d + 0 }' /proc/vmstat
+}
 run() {  # mode pipeline config rep command (WARM: the files to cache first)
   local mode=$1 name=$2 cfg=$3 rep=$4; shift 4
-  local try t0 s0 c mem
+  local try t0 s0 c mem free v0 dv
   for try in 1 2 3; do
     quiet
     [ -n "${WARM:-}" ] && warm $WARM
     mem=$(awk '/^MemAvailable:/ { printf "%.0f", $2 / 1048576 }' /proc/meminfo)
-    t0=$(date +%s); s0=$(spare)
+    free=$(awk '/^MemFree:/ { printf "%.0f", $2 / 1048576 }' /proc/meminfo)
+    t0=$(date +%s); s0=$(spare); v0=$(vmc)
     /usr/bin/time -f "%e\t%U\t%S\t%M" -o "$O/time.txt" $PIN bash -c "$*"
     c=$(cores $(($(spare) - s0)) $(($(date +%s) - t0)))
-    printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" "$(date -d @$t0 +%T)" "$(date +%T)" "$mode" "$name" "$cfg" "$rep" $try $c $mem >> "$O/runs.log"
-    below $c $QUIET_RUN && break
+    dv=$(echo "$v0 $(vmc)" | awk '{ printf "%d\t%d\t%d", $4 - $1, $5 - $2, $6 - $3 }')
+    printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" "$(date -d @$t0 +%T)" "$(date +%T)" "$mode" "$name" "$cfg" "$rep" $try $c $mem $free "$dv" >> "$O/runs.log"
+    below $c $QUIET_RUN && { [ -z "$SPARE_LO" ] || [ "$dv" = "$(printf '0\t0\t0')" ]; } && break
   done
   printf "%s\t%s\t%s\t%s\t%s\t%s\n" "$host" "$mode" "$name" "$cfg" "$rep" "$(tail -1 "$O/time.txt")" | tee -a "$TSV"
 }

@@ -1,0 +1,56 @@
+minibwa on galaxy, 2026-12-27, 10:06-10:17 UTC: why it took 16 % more wall time than in
+October at the same CPU time. bench/minibwa_sched_test.sh; the raw data (each thread's
+counters every second, /proc snapshots, the perf trace) stayed on galaxy.
+
+Galaxy was quiet: the WES session's work had ended, the review-chapter session's was
+frozen. Single-end, Table 2's 20,001,073 HG002 reads, SAM to /dev/null, the index and
+reads in the page cache. Four variants, three rounds, the order rotating, then a fourth
+base run traced with perf (sched_switch and sched_wakeup on cores 0-63):
+  base  taskset -c 0-63, -t 64     (Table 2's setting)
+  t63   taskset -c 0-63, -t 63
+  hi    taskset -c 64-127, -t 64
+  free  no taskset (128 cores), -t 64
+
+Wall time (s): median of 3, and the three runs
+  base  33.38   33.38 32.07 34.21   (Table 2's 12-27 session: 33.13; October: 28.52)
+  t63   34.41   34.60 34.22 34.41
+  hi    32.60   31.58 32.60 33.34
+  free  29.87   29.74 29.87 30.24
+CPU time was the same in all (user 1349-1367 s), system time 6.0-9.8 s (October: 4 s),
+peak memory 9.3-9.6 GiB. Involuntary context switches of minibwa's threads, per run:
+base 0.87-1.15 M, t63 1.01-1.30 M, hi 0.73-0.99 M, free 0.56-0.61 M. Within the pinned
+variants, wall time rises with them.
+
+Who took minibwa's cores: in the perf run, its threads were switched out while runnable
+1,044,469 times, for
+  kworker/N:M (per-core workqueue threads)              548,884   52.6 %
+  notify-rs (inotify thread of a `tail -f /dev/null`)    326,490   31.3 %
+  tail (the same process)                               162,723   15.6 %
+  minibwa's own threads                                   3,650    0.3 %
+  everything else (Galaxy's services, postgres, redis, slurmctld, ...): under 0.3 %
+
+- The kworkers ran the ondemand frequency governor's sampling: dbs_work_handler was
+  23,189 of about 23,700 work items on cores 0-63 in a 5-s trace at 10:22. Galaxy has 128
+  per-core cpufreq policies (cppc_cpufreq), all ondemand, which samples a busy core every
+  2 ms. Nothing indicates a change since boot (2026-08-16), so October had them too.
+- The tail came from a detached loop, `until [ "$(grep -cE "ok|FAILED|cached" fetch.log)"
+  -ge 22 ]; do timeout 60 tail -f /dev/null; done`. Another session started it on
+  2026-12-11 at 13:12 UTC, and its log had 21 of the 22 lines, so it never ended.
+- Galaxy's coreutils are uutils 0.2.2 (Rust), whose tail -f watches the file with
+  inotify. inotify reports every write to /dev/null, by any process: 200,000 writes to
+  /dev/null (0.3 s) woke the tail 1,413 times, against 3 times in 2 s without them. Every
+  run of Table 2 writes its SAM to /dev/null.
+- Its owner stopped the loop at 10:25 UTC; no process on galaxy watches /dev/null since.
+- a2 has GNU coreutils 9.4, governor schedutil, and no process watching /dev/null.
+
+Not the cause:
+- memory: no reclaim, no compaction stall and no THP fallback in any run (5,500-5,900 THP
+  faults a run, all allocated); MemAvailable 183 GB.
+- the page cache's folio sizes: the reads were 99 % in 256-KiB folios, the index 41 %
+  (55 % in 4-KiB pages). The index loads in 1.1-1.2 s in every variant.
+- Galaxy's services: they used 0.52-0.56 cores (system.slice) in every variant.
+- minibwa's own extra thread: with -t 63 the runs took longer, not shorter.
+
+After the loop was stopped, three base runs at 15:41 UTC (galaxy quiet, nothing watching
+/dev/null) took 28.88, 28.96 and 29.01 s, with user 1352 s, system 3.7 s and 0.55 M
+involuntary context switches each: October's 28.52 s within 1.5 %.
