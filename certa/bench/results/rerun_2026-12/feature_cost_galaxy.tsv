@@ -1,0 +1,16 @@
+# The cost of the four defaults added after the October build, galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1; CPU, interval mode, 64 threads.
+# "new defaults off" = --iv-vote-top 0 --iv-wide 0 --iv-pair-votes 0 --long-gaps 0 (tier R votes, the wide band, pair votes, two-piece long gaps), as feature_cost_a2.tsv. 20,001,073 HG002 reads (single-end, R1) or pairs; SAM to /dev/null; interleaved, three rounds. Certified shares identical in both (certified_20M_galaxy.txt).
+# build bcb9c86 (main after PR #137; the CERTA code of 3132b6a); script: bench/feature_cost_bench.sh.
+host	mode	pipeline	config	rep	wall_s	user_s	sys_s	max_rss_kb
+galaxy	single-end	certa-cpu-iv	default	1	17.75	988.78	5.45	22172592
+galaxy	single-end	certa-cpu-iv	new defaults off	1	14.65	807.21	5.27	22118304
+galaxy	paired	certa-cpu-iv	default	1	62.58	3634.79	10.85	22579104
+galaxy	paired	certa-cpu-iv	new defaults off	1	37.45	2167.53	9.34	22399288
+galaxy	single-end	certa-cpu-iv	default	2	17.56	989.32	5.18	22172092
+galaxy	single-end	certa-cpu-iv	new defaults off	2	14.66	807.75	5.31	22134076
+galaxy	paired	certa-cpu-iv	default	2	62.51	3634.69	10.73	22581340
+galaxy	paired	certa-cpu-iv	new defaults off	2	37.53	2168.76	9.20	22425216
+galaxy	single-end	certa-cpu-iv	default	3	17.60	990.06	5.47	22172712
+galaxy	single-end	certa-cpu-iv	new defaults off	3	14.67	807.40	5.01	22106576
+galaxy	paired	certa-cpu-iv	default	3	62.55	3635.11	10.92	22553156
+galaxy	paired	certa-cpu-iv	new defaults off	3	37.46	2166.85	9.45	22406784

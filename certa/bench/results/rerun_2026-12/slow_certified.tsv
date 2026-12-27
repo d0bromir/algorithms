@@ -1,0 +1,14 @@
+# Certified share of all reads for the CERTA rows of slow_galaxy.tsv: CERTA's own summary line ("[map] N reads: certified X%"), a2, 2026-12-26: 4 x Xeon Gold 5218, 64 threads, --intervals, SAM to /dev/null; build bcb9c86, the build of slow_galaxy.tsv (slow_bench.sh discards CERTA's logs). Interval mode and the fallback mode certify the same reads, the CPU and the A100 too. Paired: reads of both mates. q15: the second index (certa index -q 15 -s 1), built on a2 by the same build. Galaxy's logs of the same build give the same shares where they exist (single-end default, --full-cert and --index2; paired --full-cert).
+data	config	reads	certified_pct
+single-end	default	2000000	94.46
+single-end	--full-cert --adaptive-parts 0	2000000	95.65
+single-end	--full-cert	2000000	97.63
+single-end	--full-cert --index2 q15	2000000	97.73
+paired	default	4000000	95.42
+paired	--full-cert --adaptive-parts 0	4000000	96.33
+paired	--full-cert	4000000	97.45
+paired	--full-cert --index2 q15	4000000	97.48
+single-end-200000	--full-cert	200000	97.65
+single-end-200000	--full-cert --index2 q15	200000	97.75
+paired-200000	--full-cert	400000	97.48
+paired-200000	--full-cert --index2 q15	400000	97.52

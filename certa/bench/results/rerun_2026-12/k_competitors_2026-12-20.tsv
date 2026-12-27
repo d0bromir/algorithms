@@ -1,0 +1,9 @@
+# Superseded by k_competitors.tsv (2026-12-27, on a quiet galaxy); kept for the record.
+# Columba 2.0 (edcc7ce, -fsigned-char) best mode, >= 96 % identity, galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1, warmed page cache, 2,000,000 HG002 reads or pairs; three rounds (bench/k_bench.sh). DRAGMAP was not re-run: its rows stay in hg002_2026-10/k_competitors.tsv.
+host	mode	pipeline	config	rep	wall_s	user_s	sys_s	max_rss_kb
+galaxy	single-end-2M	columba	best, >= 96 %	1	15.92	161.54	8.33	11561860
+galaxy	paired-2M	columba	best, >= 96 %	1	59.25	733.99	406.12	12131628
+galaxy	single-end-2M	columba	best, >= 96 %	2	13.06	162.56	7.05	11562036
+galaxy	paired-2M	columba	best, >= 96 %	2	61.03	740.11	420.66	12103464
+galaxy	single-end-2M	columba	best, >= 96 %	3	13.06	161.86	7.18	11561008
+galaxy	paired-2M	columba	best, >= 96 %	3	61.73	742.41	427.20	12125332

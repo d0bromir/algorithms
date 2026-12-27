@@ -1,0 +1,12 @@
+# CERTA's summary lines of feature_cost_galaxy.tsv's first round (galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1; build bcb9c86 (main after PR #137; the CERTA code of 3132b6a)).
+# 20,001,073 HG002 reads (single-end, R1) or pairs; CPU, interval mode.
+== single-end default
+[map] 20001073 reads: certified 94.38% (S0 exact 72.44%, S1 <=R edits 20.43%, SR repeat 1.52%, SL local 0.00%), ties 4.79%
+== single-end new defaults off
+[map] 20001073 reads: certified 94.38% (S0 exact 72.44%, S1 <=R edits 20.43%, SR repeat 1.52%, SL local 0.00%), ties 4.79%
+== paired default
+[map] 40002146 reads: certified 95.39% (S0 exact 69.43%, S1 <=R edits 17.77%, SR repeat 1.04%, SL local 0.00%), ties 4.70%
+[map] pairs 20001073: both mates certified 93.56% (proper 92.21%); PR pair certificate 7.16% of reads; pair pass tried 11.90% of pairs
+== paired new defaults off
+[map] 40002146 reads: certified 95.39% (S0 exact 69.43%, S1 <=R edits 17.77%, SR repeat 1.04%, SL local 0.00%), ties 4.70%
+[map] pairs 20001073: both mates certified 93.56% (proper 92.21%); PR pair certificate 7.16% of reads; pair pass tried 11.90% of pairs

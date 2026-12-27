@@ -1,0 +1,26 @@
+# Tampered records against the checker (bench/aim4_tamper.py, as fixed on 2026-12-26: dist-1 uses the certified start OP), a2, 2026-12-26: 4 x Xeon Gold 5218.
+# Input: certa map --intervals --witness on 2,000,000 HG002 pairs, the build with the XS fix (bcb9c86 + include/certa/pair.h's S2late; see README.md); checker: certa check of the same build.
+fault	false_by_construction	injected	rejected	rate	verdicts
+as+1	yes	5816	5816	1.0000	wrong_score 5816
+clip	yes	5483	5483	1.0000	wrong_score 5483
+dist-1	yes	447	447	1.0000	xs_unproven 447
+nopairwitness	yes	471	471	1.0000	xs_unproven 471
+nowitness	yes	1441	1441	1.0000	xu_unproven 1441
+pr-xq+10	yes	201	201	1.0000	wrong_xq 201
+xq+10	yes	4659	4659	1.0000	wrong_xq 4659
+xu<xl	yes	5889	5889	1.0000	wrong_xl 5889
+dist-1?	no	65	59	0.9077	xs_unproven 59
+mate:as+1	no	490	247	0.5041	xs_unproven 247
+mate:clip	no	429	210	0.4895	xs_unproven 210
+mate:nowitness	no	99	35	0.3535	xs_unproven 35
+mate:pos+1	no	527	275	0.5218	xs_unproven 275
+mate:pr-xq+10	no	198	159	0.8030	xs_unproven 159
+mate:probe+1	no	310	68	0.2194	xs_unproven 68
+mate:xh-10	no	145	126	0.8690	xs_unproven 126
+mate:xu<xl	no	532	263	0.4944	xs_unproven 263
+nopairwitness?	no	57	51	0.8947	xs_unproven 51
+pos+1	no	5832	5824	0.9986	wrong_score 5824
+probe+1	no	5587	3390	0.6068	xh_unproven 2489, xu_unproven 901
+xh-10	no	4757	4740	0.9964	xh_unproven 4740
+xs-10	no	744	237	0.3185	xs_unproven 237
+untouched records rejected (false alarms): 0

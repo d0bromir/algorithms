@@ -1,0 +1,11 @@
+# HG002 paired (444,524,794 pairs), F1 on chr20. Same callers and settings as October (bench/sample_accuracy.sh); rtg vcfeval against GIAB v4.2.1, chr20.
+# ourspe: CERTA + minibwa fallback, build bcb9c86 (main after PR #137; the CERTA code of 3132b6a), galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1 (whole sample).
+# bwape: the rows of hg002_2026-10/giab_chr20_vcfeval_pe.tsv, not re-run.
+ourspe	gatk	snps	    6.000              70833          70833        449        529     0.9937       0.9926     0.9931
+ourspe	gatk	indels	    3.000              11175          11176         52         81     0.9954       0.9928     0.9941
+ourspe	bcftools	snps	     None              70829          70829        639        533     0.9911       0.9925     0.9918
+ourspe	bcftools	indels	     None              10409          10409        719        847     0.9354       0.9248     0.9300
+bwape	gatk	snps	    4.000              70993          70993        719        369     0.9900       0.9948     0.9924
+bwape	gatk	indels	    4.000              11180          11181         73         76     0.9935       0.9932     0.9934
+bwape	bcftools	snps	     None              70957          70957        923        405     0.9872       0.9943     0.9907
+bwape	bcftools	indels	     None              10359          10359        767        897     0.9311       0.9203     0.9257

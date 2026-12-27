@@ -1,0 +1,44 @@
+# Reliability against CERTA's certificates with pass V (bench/weaknesses.py), galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1; build bcb9c86 (main after PR #137; the CERTA code of 3132b6a). CERTA --full-cert --intervals.
+# Not re-run: the unmapped reads against each tool's own error rate (within_rate.py) and the recheck of the misses (verify_missed.py); see README.md.
+== single-end, 2,000,000 HG002 reads: CERTA --full-cert --intervals (pass V) vs Yara -e 4 -y full
+[map] 2000000 reads: certified 97.63% (S0 exact 73.89%, S1 <=R edits 22.14%, SR repeat 1.53%, SL local 0.07%), ties 5.89%
+reads 2000000; CERTA-certified 1952519 (97.63%); proven exact multi-copy ties 73244
+tool              missed better locus  of which MAPQ>=20   unmapped (<=R edits exist)    overconfident ties (MAPQ>=20)
+Yara                  247 (0.013%)                139          18358 (0.940%)                2 (0.00% of ties)
+by certificate: end-to-end (S0 S1 SR) 1951185 (proven edits <= 5: 1926770, 6: 6839, >= 7: 17576), local (SL PR) 1334
+tool             e2e: missed better  e2e: elsewhere, NM > XE        e2e: unmapped   local: missed better        local: unmapped
+Yara                   221 (0.011%)               0 (0.000%)        17836 (0.914%)             26 (1.95%)           522 (39.13%)
+end-to-end unmapped by the proven edit count: tool, <= 5, 6, >= 7
+Yara                   60 (0.0031%)            200 (2.92%)        17576 (100.00%)
+== paired, 2,000,000 HG002 pairs: CERTA --full-cert --intervals (pass V) vs Yara -e 4 -y full
+[map] 4000000 reads: certified 97.45% (S0 exact 71.17%, S1 <=R edits 19.79%, SR repeat 0.36%, SL local 0.19%), ties 5.26%
+[map] pairs 2000000: both mates certified 96.18% (proper 94.00%); PR pair certificate 5.95% of reads; pair pass tried 9.92% of pairs
+reads 4000000; CERTA-certified 3894077 (97.35%); proven exact multi-copy ties 19257
+tool              missed better locus  of which MAPQ>=20   unmapped (<=R edits exist)    overconfident ties (MAPQ>=20)
+Yara                 4130 (0.106%)                726          37225 (0.956%)               59 (0.31% of ties)
+by certificate: end-to-end (S0 S1 SR) 3648626 (proven edits <= 5: 3599515, 6: 13175, >= 7: 35936), local (SL PR) 245451
+tool             e2e: missed better  e2e: elsewhere, NM > XE        e2e: unmapped   local: missed better        local: unmapped
+Yara                  3292 (0.090%)            2883 (0.079%)        31209 (0.855%)            838 (0.34%)           6016 (2.45%)
+end-to-end unmapped by the proven edit count: tool, <= 5, 6, >= 7
+Yara                  113 (0.0031%)            318 (2.41%)         30778 (85.65%)
+== single-end, the first 200,000 reads: CERTA --full-cert --intervals (pass V) vs RazerS 3 -i 96 -rr 100 (each read: best record; flagged primary)
+[map] 200000 reads: certified 97.65% (S0 exact 73.82%, S1 <=R edits 22.28%, SR repeat 1.49%, SL local 0.05%), ties 5.82%
+reads 200000; CERTA-certified 195294 (97.65%); proven exact multi-copy ties 7211
+tool              missed better locus  of which MAPQ>=20   unmapped (<=R edits exist)    overconfident ties (MAPQ>=20)
+RazerS3:all            38 (0.019%)                  0           1858 (0.951%)                0 (0.00% of ties)
+RazerS3-primary        13091 (6.703%)                  0           1858 (0.951%)                0 (0.00% of ties)
+by certificate: end-to-end (S0 S1 SR) 195192 (proven edits <= 5: 192714, 6: 691, >= 7: 1787), local (SL PR) 102
+tool             e2e: missed better  e2e: elsewhere, NM > XE        e2e: unmapped   local: missed better        local: unmapped
+RazerS3:all             37 (0.019%)              13 (0.007%)         1811 (0.928%)              1 (0.98%)            47 (46.08%)
+RazerS3-primary         13060 (6.691%)           13059 (6.690%)         1811 (0.928%)            31 (30.39%)            47 (46.08%)
+end-to-end unmapped by the proven edit count: tool, <= 5, 6, >= 7
+RazerS3:all             7 (0.0036%)             17 (2.46%)         1787 (100.00%)
+RazerS3-primary            7 (0.0036%)             17 (2.46%)         1787 (100.00%)
+== HiFi
+minimap2: reads 242534, fit 226253 (93.29 %), with the trimmed path 226330; CIGARs failing the base check 0; tau 16, cmax 4096
+minimap2: certify: OPT proven for 226330 reads (93.32 %), above the best known alignment for 40265; over the cell cap 0
+winnowmap: reads 242534, fit 226291 (93.30 %), with the trimmed path 226311; CIGARs failing the base check 0; tau 16, cmax 4096
+winnowmap: certify: OPT proven for 226311 reads (93.31 %), above the best known alignment for 70653; over the cell cap 0
+minimap2: 251380 primary alignments, 241246 reads with one
+winnowmap: 88.512 s of its run to index the FASTA
+winnowmap: 248111 primary alignments, 242233 reads with one

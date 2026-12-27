@@ -1,0 +1,72 @@
+# CERTA's full certification against the slow but reliable mappers (bench/slow_bench.sh), galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1, 64 threads; build bcb9c86 (main after PR #137; the CERTA code of 3132b6a).
+# Same protocol, data and settings as hg002_2026-10/slow_galaxy.tsv: 2,000,000 HG002 reads or pairs; RazerS 3 on the first 200,000 reads / pairs, CERTA timed on the same (data *-200000); HiFi: 242,534 reads.
+# CERTA rows: medians of three runs; the others one run.
+data	tool	config	rep	wall_s	user_s	sys_s	max_rss_kb	exit
+single-end	certa-cpu	default --intervals	1	2.77	98.79	2.74	22093332	0
+single-end	certa-cpu	--full-cert --adaptive-parts 0 --intervals	1	3.16	119.31	2.71	22126032	0
+single-end	certa-cpu	--full-cert --intervals	1	4.71	216.57	2.70	22130352	0
+single-end	certa-cpu	--full-cert --index2 q15 --intervals	1	7.00	282.63	3.60	43565788	0
+paired	certa-cpu	default --intervals	1	7.27	361.60	3.44	22420960	0
+paired	certa-cpu	--full-cert --adaptive-parts 0 --intervals	1	9.03	470.79	3.55	22526336	0
+paired	certa-cpu	--full-cert --intervals	1	12.29	670.45	3.55	22523556	0
+paired	certa-cpu	--full-cert --index2 q15 --intervals	1	16.21	831.09	4.40	43917400	0
+single-end	certa-gpu	default --intervals	1	4.89	69.99	5.49	23653808	0
+single-end	certa-gpu	--full-cert --adaptive-parts 0 --intervals	1	5.33	91.45	5.70	23673336	0
+single-end	certa-gpu	--full-cert --intervals	1	7.04	189.05	5.40	23669372	0
+single-end	certa-gpu	--full-cert --index2 q15 --intervals	1	8.96	255.15	6.50	45104348	0
+paired	certa-gpu	default --intervals	1	9.05	307.25	7.04	25321244	0
+paired	certa-gpu	--full-cert --adaptive-parts 0 --intervals	1	10.72	415.18	6.76	25587216	0
+paired	certa-gpu	--full-cert --intervals	1	13.96	614.97	6.70	25587612	0
+paired	certa-gpu	--full-cert --index2 q15 --intervals	1	17.58	775.82	7.60	46967996	0
+single-end	certa-cpu	default --intervals	2	2.77	98.54	2.63	22099740	0
+single-end	certa-cpu	--full-cert --adaptive-parts 0 --intervals	2	3.15	119.43	2.68	22142640	0
+single-end	certa-cpu	--full-cert --intervals	2	4.73	216.67	2.73	22139672	0
+single-end	certa-cpu	--full-cert --index2 q15 --intervals	2	6.97	282.57	3.57	43532308	0
+paired	certa-cpu	default --intervals	2	7.27	362.12	3.41	22432396	0
+paired	certa-cpu	--full-cert --adaptive-parts 0 --intervals	2	9.00	470.47	3.46	22513380	0
+paired	certa-cpu	--full-cert --intervals	2	12.28	670.62	3.52	22511216	0
+paired	certa-cpu	--full-cert --index2 q15 --intervals	2	16.23	830.85	4.38	43916336	0
+single-end	certa-gpu	default --intervals	2	4.91	69.75	5.47	23631304	0
+single-end	certa-gpu	--full-cert --adaptive-parts 0 --intervals	2	5.26	91.64	5.38	23677304	0
+single-end	certa-gpu	--full-cert --intervals	2	6.79	188.90	5.47	23676428	0
+single-end	certa-gpu	--full-cert --index2 q15 --intervals	2	9.00	255.29	6.34	45085616	0
+paired	certa-gpu	default --intervals	2	9.15	307.42	7.31	25321088	0
+paired	certa-gpu	--full-cert --adaptive-parts 0 --intervals	2	10.79	415.21	6.85	25577132	0
+paired	certa-gpu	--full-cert --intervals	2	13.90	615.28	6.90	25580156	0
+paired	certa-gpu	--full-cert --index2 q15 --intervals	2	17.53	775.93	7.51	46956220	0
+single-end	certa-cpu	default --intervals	3	2.78	98.89	2.58	22088468	0
+single-end	certa-cpu	--full-cert --adaptive-parts 0 --intervals	3	3.15	119.35	2.68	22133060	0
+single-end	certa-cpu	--full-cert --intervals	3	4.74	216.66	2.50	22128280	0
+single-end	certa-cpu	--full-cert --index2 q15 --intervals	3	6.97	282.59	3.53	43540808	0
+paired	certa-cpu	default --intervals	3	7.30	361.82	3.33	22431504	0
+paired	certa-cpu	--full-cert --adaptive-parts 0 --intervals	3	9.04	470.64	3.56	22506184	0
+paired	certa-cpu	--full-cert --intervals	3	12.31	670.60	3.40	22506232	0
+paired	certa-cpu	--full-cert --index2 q15 --intervals	3	16.23	830.73	4.49	43913604	0
+single-end	certa-gpu	default --intervals	3	5.01	70.03	5.29	23649608	0
+single-end	certa-gpu	--full-cert --adaptive-parts 0 --intervals	3	5.43	91.56	5.59	23697652	0
+single-end	certa-gpu	--full-cert --intervals	3	6.82	188.68	5.63	23681464	0
+single-end	certa-gpu	--full-cert --index2 q15 --intervals	3	9.11	255.19	6.17	45085744	0
+paired	certa-gpu	default --intervals	3	9.04	307.28	7.10	25312692	0
+paired	certa-gpu	--full-cert --adaptive-parts 0 --intervals	3	10.90	415.38	7.08	25605196	0
+paired	certa-gpu	--full-cert --intervals	3	14.04	615.13	6.81	25570952	0
+paired	certa-gpu	--full-cert --index2 q15 --intervals	3	17.53	775.69	7.82	46977656	0
+single-end	yara	-e 4 -y full	1	139.89	1826.25	13.15	5516924	0
+paired	yara	-e 4 -y full	1	213.98	4080.57	38.73	5659480	0
+single-end-200000	razers3	-i 96 -rr 100	1	251.44	12083.65	14.78	5741060	0
+paired-200000	razers3	-i 96 -rr 100 -ll 450 -le 400	1	319.01	18644.27	10.37	1518700	134
+single-end-200000	certa-cpu	--full-cert --intervals	1	1.34	21.71	1.50	21653356	0
+paired-200000	certa-cpu	--full-cert --intervals	1	2.23	66.84	2.15	22083068	0
+single-end-200000	certa-cpu	--full-cert --index2 q15 --intervals	1	2.73	28.73	3.53	42527248	0
+paired-200000	certa-cpu	--full-cert --index2 q15 --intervals	1	3.64	83.36	3.15	43478140	0
+single-end-200000	certa-cpu	--full-cert --intervals	2	1.34	21.60	1.48	21654656	0
+paired-200000	certa-cpu	--full-cert --intervals	2	2.24	66.97	2.27	22077396	0
+single-end-200000	certa-cpu	--full-cert --index2 q15 --intervals	2	2.61	28.74	2.39	43056508	0
+paired-200000	certa-cpu	--full-cert --index2 q15 --intervals	2	3.69	83.48	3.22	43479496	0
+single-end-200000	certa-cpu	--full-cert --intervals	3	1.32	21.60	1.48	21653796	0
+paired-200000	certa-cpu	--full-cert --intervals	3	2.24	66.79	2.24	22090556	0
+single-end-200000	certa-cpu	--full-cert --index2 q15 --intervals	3	2.61	28.78	2.37	43047992	0
+paired-200000	certa-cpu	--full-cert --index2 q15 --intervals	3	3.67	83.28	3.22	43484844	0
+hifi	minimap2	-x map-hifi -c --eqx	1	95.82	4165.88	115.32	34946720	0
+hifi	lr_ceiling	--certify (minimap2 alignments)	1	63.45	3178.63	3.90	25689868	0
+hifi	winnowmap	-x map-pb -W repetitive_k15 -c --eqx (indexes the FASTA)	1	610.13	31760.05	113.36	31085840	0
+hifi	lr_ceiling	--certify (Winnowmap alignments)	1	63.60	3185.93	3.79	25721840	0

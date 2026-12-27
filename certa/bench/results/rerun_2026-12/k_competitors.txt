@@ -1,0 +1,24 @@
+# CERTA --full-cert --intervals against Columba (best, >= 96 %), 2,000,000 HG002 reads / pairs (bench/weaknesses.py), galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1; build bcb9c86 (main after PR #137; the CERTA code of 3132b6a).
+-- se: CERTA --full-cert --intervals against Columba (best, >= 96 %), 2 M
+[map] 2000000 reads: certified 97.63% (S0 exact 73.89%, S1 <=R edits 22.14%, SR repeat 1.53%, SL local 0.07%), ties 5.89%
+reads 2000000; CERTA-certified 1952519 (97.63%); proven exact multi-copy ties 73244
+tool              missed better locus  of which MAPQ>=20   unmapped (<=R edits exist)    overconfident ties (MAPQ>=20)
+Columba:all           477 (0.024%)                170          18353 (0.940%)                0 (0.00% of ties)
+by certificate: end-to-end (S0 S1 SR) 1951185 (proven edits <= 5: 1926770, 6: 6839, >= 7: 17576), local (SL PR) 1334
+tool             e2e: missed better  e2e: elsewhere, NM > XE        e2e: unmapped   local: missed better        local: unmapped
+Columba:all            462 (0.024%)               0 (0.000%)        17832 (0.914%)             15 (1.12%)           521 (39.06%)
+end-to-end unmapped by the proven edit count: tool, <= 5, 6, >= 7
+Columba:all            60 (0.0031%)            200 (2.92%)         17572 (99.98%)
+end-to-end certified 1951185, of which with a proven edit count within 4 % of the length 1933349; unmapped by the tool: 0 within its error rate, 17832 beyond it
+-- pe: CERTA --full-cert --intervals against Columba (best, >= 96 %), 2 M
+[map] 4000000 reads: certified 97.45% (S0 exact 71.17%, S1 <=R edits 19.79%, SR repeat 0.36%, SL local 0.19%), ties 5.26%
+[map] pairs 2000000: both mates certified 96.18% (proper 94.00%); PR pair certificate 5.95% of reads; pair pass tried 9.92% of pairs
+reads 4000000; CERTA-certified 3894077 (97.35%); proven exact multi-copy ties 19257
+tool              missed better locus  of which MAPQ>=20   unmapped (<=R edits exist)    overconfident ties (MAPQ>=20)
+Columba:all         21677 (0.557%)               8214          54613 (1.402%)             2217 (11.51% of ties)
+by certificate: end-to-end (S0 S1 SR) 3648626 (proven edits <= 5: 3599515, 6: 13175, >= 7: 35936), local (SL PR) 245451
+tool             e2e: missed better  e2e: elsewhere, NM > XE        e2e: unmapped   local: missed better        local: unmapped
+Columba:all          20894 (0.573%)           20381 (0.559%)        44235 (1.212%)            783 (0.32%)          10378 (4.23%)
+end-to-end unmapped by the proven edit count: tool, <= 5, 6, >= 7
+Columba:all          7913 (0.2198%)            392 (2.98%)         35930 (99.98%)
+end-to-end certified 3648626, of which with a proven edit count within 4 % of the length 3612189; unmapped by the tool: 7804 within its error rate, 36431 beyond it

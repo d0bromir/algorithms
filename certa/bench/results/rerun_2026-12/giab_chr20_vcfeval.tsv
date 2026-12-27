@@ -1,0 +1,11 @@
+# HG002 single-end (444,524,794 reads), F1 on chr20. Same callers and settings as October (bench/sample_accuracy.sh); rtg vcfeval against GIAB v4.2.1, chr20.
+# ours: CERTA + minibwa fallback, build bcb9c86 (main after PR #137; the CERTA code of 3132b6a), galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1 (whole sample, 2026-12-20).
+# bwa: the BWA-MEM2 rows of hg002_2026-09/giab_chr20_vcfeval.tsv, not re-run (BWA-MEM2, the reads and the callers are unchanged).
+bwa	gatk	snps	    3.000              69775          69775        721       1587     0.9898       0.9778     0.9837
+bwa	gatk	indels	    1.000              10809          10810        163        447     0.9851       0.9603     0.9726
+bwa	bcftools	snps	     None              69778          69778        792       1584     0.9888       0.9778     0.9833
+bwa	bcftools	indels	     None              10271          10269        725        985     0.9341       0.9125     0.9231
+ours	gatk	snps	    3.000              70003          70003        809       1359     0.9886       0.9810     0.9848
+ours	gatk	indels	    1.000              10832          10833        164        424     0.9851       0.9623     0.9736
+ours	bcftools	snps	     None              70001          70001        904       1361     0.9873       0.9809     0.9841
+ours	bcftools	indels	     None              10297          10296        733        959     0.9335       0.9148     0.9241

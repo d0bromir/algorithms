@@ -1,0 +1,35 @@
+# CERTA's rows of Table 2's protocol with the build the paper describes, 9f2e0c2 (the XS fix, PR #151; certa md5 eb7c901986b71d037090cedf2ec85ab7), galaxy, 2026-12-27, right after final_galaxy.tsv's session (bcb9c86), same protocol and spare-core check (CERTA_ONLY=1 bench/final_bench.sh). Every try: fix_cost_galaxy_runs.log.
+host	mode	pipeline	config	rep	wall_s	user_s	sys_s	max_rss_kb
+galaxy	single-end	certa-cpu	64+64	1	17.25	991.66	8.09	22252096
+galaxy	single-end	certa-cpu-iv	64	1	18.11	990.05	6.46	22167844
+galaxy	single-end	certa-gpu	16+48	1	17.62	677.80	9.23	25227520
+galaxy	single-end	certa-gpu	64+64	1	15.02	685.20	12.03	25402808
+galaxy	single-end	certa-gpu-iv	64	1	15.51	691.65	8.95	25160208
+galaxy	single-end	certa-cpu	64+64	2	17.22	990.97	8.46	22252984
+galaxy	single-end	certa-cpu-iv	64	2	18.10	990.00	6.21	22159604
+galaxy	single-end	certa-gpu	16+48	2	17.65	676.28	8.68	25237160
+galaxy	single-end	certa-gpu	64+64	2	15.08	685.75	12.05	25371664
+galaxy	single-end	certa-gpu-iv	64	2	15.70	693.21	9.24	25188612
+galaxy	single-end	certa-cpu	64+64	3	17.32	992.77	8.53	22276980
+galaxy	single-end	certa-cpu-iv	64	3	18.20	991.77	6.27	22193708
+galaxy	single-end	certa-gpu	16+48	3	17.85	678.62	9.26	25223392
+galaxy	single-end	certa-gpu	64+64	3	15.22	684.58	12.42	25371056
+galaxy	single-end	certa-gpu-iv	64	3	15.49	690.05	9.04	25200888
+galaxy	single-end	certa-cpu-tier	64	1	7.44	328.38	5.80	22025684
+galaxy	single-end	certa-gpu-tier	16	1	10.83	27.25	5.51	24939328
+galaxy	paired	certa-cpu	64+64 Kdefault	1	53.43	3028.44	14.17	22379836
+galaxy	paired	certa-cpu	64+64 K10m	1	51.01	3056.26	13.79	22505480
+galaxy	paired	certa-cpu-iv	64	1	63.47	3651.33	12.95	22560248
+galaxy	paired	certa-gpu-iv	64	1	54.20	3080.43	13.05	26102060
+galaxy	paired	certa-gpu	20+44 K10m	1	48.20	2441.93	14.31	25707924
+galaxy	paired	certa-gpu	64+64 K10m	1	44.24	2462.18	17.16	26241888
+galaxy	paired	certa-cpu	64+64 K10m	2	51.05	3058.72	14.24	22529144
+galaxy	paired	certa-cpu-iv	64	2	63.36	3643.37	12.63	22555216
+galaxy	paired	certa-gpu-iv	64	2	54.36	3080.17	13.79	26128920
+galaxy	paired	certa-gpu	20+44 K10m	2	47.98	2442.57	13.91	25674352
+galaxy	paired	certa-gpu	64+64 K10m	2	44.49	2463.47	17.08	26259988
+galaxy	paired	certa-cpu	64+64 K10m	3	50.94	3057.61	13.46	22514892
+galaxy	paired	certa-cpu-iv	64	3	63.45	3651.35	12.67	22542148
+galaxy	paired	certa-gpu-iv	64	3	54.03	3074.36	13.80	26098748
+galaxy	paired	certa-gpu	20+44 K10m	3	47.98	2441.54	13.64	25669272
+galaxy	paired	certa-gpu	64+64 K10m	3	44.12	2462.63	16.38	26313940

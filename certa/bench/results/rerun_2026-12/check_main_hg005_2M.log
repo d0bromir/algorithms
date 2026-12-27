@@ -1,0 +1,15 @@
+# The 2 M HG005 pairs mapped by main (bcb9c86) with --intervals --witness, checked by the same build: galaxy, 2026-12-20, 32 threads.
+# The two rejected records (xs_unproven) are one pair's mates; the XS fix (README.md) raises their XS from 277 to 286, and its output passes (check_hg005_2M.log).
+[check] 4000000 of 4000000 records checked: accepted 99.9999%
+[check]   malformed: 0
+[check]   wrong_score: 0
+[check]   wrong_xl: 0
+[check]   xu_unproven: 0
+[check]   xh_unproven: 0
+[check]   wrong_xq: 0
+[check]   xs_unproven: 2
+[check]   moved: 0
+[check] claims proven from witnesses: XU < L 1163125, XH 3219636; PR mates with XQ > 0 177186, of which 160854 rest on the pair certificate and 160852 have XS proven
+[check] per record: 12.2 probe occurrences, 4.44 DP windows, 22873 DP cells; 245.4 us CPU (31.2 s wall on 32 threads)
+Command exited with non-zero status 2
+34.70 s wall, 981.17 s user

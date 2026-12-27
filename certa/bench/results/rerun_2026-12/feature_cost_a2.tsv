@@ -1,0 +1,16 @@
+# The cost of the four defaults added after the October build, a2 (2026-12-20): 4 x Intel Xeon Gold 5218 (x86-64, Cascade Lake), 64 cores in 4 NUMA nodes, no GPU; every pipeline under numactl --interleave=all: interval mode (--intervals, -t 64) as is (default) and with
+# --iv-vote-top 0 --iv-wide 0 --iv-pair-votes 0 --long-gaps 0 (tier R votes, the wide band, pair votes, two-piece long gaps; new defaults off). Interleaved, three rounds, 20,001,073 HG002 reads or pairs.
+# Certified shares identical in both (feature_cost_certified_a2.txt). Build: bcb9c86 (main after PR #137; the CERTA code of 3132b6a), g++ 13.3.0 -O3 -march=native, certa md5 99e75db8857f4153438ca7f3535e0485. Script: bench/feature_cost_bench.sh.
+host	mode	pipeline	config	rep	wall_s	user_s	sys_s	max_rss_kb
+a2	single-end	certa-cpu-iv	default	1	20.62	1145.21	7.21	22229396
+a2	single-end	certa-cpu-iv	new defaults off	1	17.73	967.47	7.02	22161900
+a2	paired	certa-cpu-iv	default	1	64.23	3731.09	12.31	22611524
+a2	paired	certa-cpu-iv	new defaults off	1	40.18	2299.90	12.20	22442056
+a2	single-end	certa-cpu-iv	default	2	20.64	1149.99	6.86	22208856
+a2	single-end	certa-cpu-iv	new defaults off	2	17.78	968.09	7.20	22186052
+a2	paired	certa-cpu-iv	default	2	64.23	3731.78	12.15	22619616
+a2	paired	certa-cpu-iv	new defaults off	2	40.18	2299.64	11.65	22445632
+a2	single-end	certa-cpu-iv	default	3	20.62	1147.30	7.11	22219388
+a2	single-end	certa-cpu-iv	new defaults off	3	17.75	966.55	6.66	22162728
+a2	paired	certa-cpu-iv	default	3	64.29	3735.02	12.41	22628408
+a2	paired	certa-cpu-iv	new defaults off	3	40.25	2299.87	11.88	22444140

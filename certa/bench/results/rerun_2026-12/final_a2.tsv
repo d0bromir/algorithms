@@ -1,0 +1,38 @@
+# Final timing protocol, a2 (2026-12-20): 4 x Intel Xeon Gold 5218 (x86-64, Cascade Lake), 64 cores in 4 NUMA nodes, no GPU; every pipeline under numactl --interleave=all.
+# 20,001,073 HG002 reads (single-end, R1) or pairs; SAM to /dev/null; one session; three rounds, tools in turn (paired bwa-mem2 and certa-cpu Kdefault: one run); each run starts with its own index and reads in the page cache (warm()). Build: bcb9c86 (main after PR #137; the CERTA code of 3132b6a), g++ 13.3.0 -O3 -march=native, certa md5 99e75db8857f4153438ca7f3535e0485.
+# certa-cpu: CERTA streams its uncertified reads into minibwa, both concurrent (config = CERTA:minibwa threads; single-end minibwa -K 10m; paired: minibwa -K 10m, or its default batch (Kdefault)).
+# certa-cpu-iv: interval mode (--intervals), no fallback. certa-cpu-tier: certified reads only, not a complete mapping. Script: bench/final_bench.sh (with warm()); tool versions: versions_a2.txt.
+host	mode	pipeline	config	rep	wall_s	user_s	sys_s	max_rss_kb
+a2	single-end	bwa-mem2	-	1	109.86	5131.87	64.39	32762252
+a2	single-end	minibwa	-	1	36.63	1529.76	15.81	9731408
+a2	single-end	strobealign	-	1	60.54	942.11	38.50	14000660
+a2	single-end	minimap2	-	1	92.44	3633.87	22.05	13530836
+a2	single-end	bowtie2	-	1	158.86	9896.66	7.57	4111904
+a2	single-end	certa-cpu	64+64	1	20.42	1181.69	16.68	22341436
+a2	single-end	certa-cpu-iv	64	1	20.57	1144.51	6.93	22225208
+a2	single-end	bwa-mem2	-	2	109.72	5132.98	63.96	32786348
+a2	single-end	minibwa	-	2	36.89	1528.89	15.84	9871972
+a2	single-end	strobealign	-	2	61.09	939.20	38.92	13978544
+a2	single-end	minimap2	-	2	94.98	3643.32	21.97	13492440
+a2	single-end	bowtie2	-	2	157.17	9783.40	8.09	4112424
+a2	single-end	certa-cpu	64+64	2	20.48	1179.52	16.82	22338360
+a2	single-end	certa-cpu-iv	64	2	20.57	1143.85	6.66	22215016
+a2	single-end	bwa-mem2	-	3	110.89	5131.93	64.99	32766312
+a2	single-end	minibwa	-	3	36.88	1528.34	15.52	9709036
+a2	single-end	strobealign	-	3	61.07	943.46	38.59	13966572
+a2	single-end	minimap2	-	3	94.99	3640.51	22.63	13479628
+a2	single-end	bowtie2	-	3	159.24	9926.50	7.76	4111432
+a2	single-end	certa-cpu	64+64	3	20.44	1179.25	17.23	22348532
+a2	single-end	certa-cpu-iv	64	3	20.66	1144.42	6.89	22221096
+a2	single-end	certa-cpu-tier	64	1	9.49	449.24	7.02	22072560
+a2	paired	bwa-mem2	-	1	256.48	13791.27	102.91	33595824
+a2	paired	certa-cpu	64+64 Kdefault	1	61.98	3322.34	39.68	22456500
+a2	paired	minibwa	-	1	77.69	3921.85	26.66	10026880
+a2	paired	certa-cpu	64+64 K10m	1	59.04	3358.30	25.20	22478324
+a2	paired	certa-cpu-iv	64	1	64.29	3732.02	12.13	22617540
+a2	paired	minibwa	-	2	78.53	3923.62	27.11	10027076
+a2	paired	certa-cpu	64+64 K10m	2	58.84	3362.27	25.94	22472620
+a2	paired	certa-cpu-iv	64	2	64.19	3729.26	11.94	22593592
+a2	paired	minibwa	-	3	78.22	3924.25	27.17	10002512
+a2	paired	certa-cpu	64+64 K10m	3	59.19	3354.44	26.15	22484008
+a2	paired	certa-cpu-iv	64	3	64.18	3729.12	12.19	22617904
