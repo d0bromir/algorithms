@@ -49,6 +49,8 @@ ap.add_argument("--truncations", help="data/build_clinvar_truncation.py table (i
                 "PVS1 strength by size and ClinVar's P/LP truncations further along and B/LB ones before")
 ap.add_argument("--trunc-mode", choices=("off", "A", "B", "C"), help="TRUNC_MODE (default: the report's)")
 ap.add_argument("--trunc-benign", choices=("off", "on"), help="TRUNC_BENIGN (default: the report's)")
+ap.add_argument("--start-mode", choices=("off", "on"), help="START_MODE (item 53; default: the report's)")
+ap.add_argument("--start-benign", choices=("off", "on"), help="START_BENIGN (default: the report's)")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
 t0 = time.time()
@@ -111,6 +113,10 @@ if a.truncations:
     R.truncation_evidence(variants, R.truncation.load(a.truncations), a.utr_models)
 if a.trunc_mode:
     R.TRUNC_MODE = None if a.trunc_mode == "off" else a.trunc_mode
+if a.start_mode:
+    R.START_MODE = a.start_mode == "on"
+if a.start_benign:
+    R.START_BENIGN = a.start_benign == "on"
 if a.trunc_benign:
     R.TRUNC_BENIGN = a.trunc_benign == "on"
 if a.clinvar_splice:
@@ -191,7 +197,7 @@ for v in variants:
         if a.plus_clinical:
             cols += [(R.mane_of(ma) or {}).get("status", "-"), ma[1]]
         if a.truncations:
-            esc = any(e in ma[1] for e in ("stop_gained", "frameshift")) and R.lof_mechanism(g, moi, constraint, dosage) \
+            esc = any(e in ma[1] for e in ("stop_gained", "frameshift", "start_lost")) and R.lof_mechanism(g, moi, constraint, dosage) \
                 and not R.pext_low(v, g)
             here = v.trunc if v.trunc and v.trunc[0] == ma[6].split(".")[0] else ("", [], [])
             cols += [R.pvs1_code(v, g) if esc else "-", len(here[1]), len(here[2])]

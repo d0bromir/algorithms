@@ -523,8 +523,8 @@ stage_data() {
         if [[ -s clinvar_splice.tsv.gz ]]; then
             manifest clinvar_splice.tsv.gz tabular "ClinVar and SpliceAI via data/build_clinvar_splice.py"
         fi
-        if [[ ! -s clinvar_truncation.tsv.gz ]]; then
-            echo "  clinvar_truncation.tsv.gz <- ClinVar truncating variants that escape NMD on the MANE Select transcripts (20 s)"
+        if [[ ! -s clinvar_truncation.tsv.gz ]] || ! gzip -dc clinvar_truncation.tsv.gz | cut -f4 | grep -x SP > /dev/null; then  # before 0.66 without start codons
+            echo "  clinvar_truncation.tsv.gz <- ClinVar truncating variants that escape NMD and start codons, MANE Select transcripts (20 s)"
             python3 "$HERE/data/build_clinvar_truncation.py" clinvar.GRCh38.vcf.gz utr_models.tsv.gz clinvar_truncation.tsv.gz
         fi
         manifest clinvar_truncation.tsv.gz tabular "ClinVar via data/build_clinvar_truncation.py"
