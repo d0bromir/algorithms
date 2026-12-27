@@ -51,6 +51,7 @@ ap.add_argument("--trunc-mode", choices=("off", "A", "B", "C"), help="TRUNC_MODE
 ap.add_argument("--trunc-benign", choices=("off", "on"), help="TRUNC_BENIGN (default: the report's)")
 ap.add_argument("--start-mode", choices=("off", "on"), help="START_MODE (item 53; default: the report's)")
 ap.add_argument("--start-benign", choices=("off", "on"), help="START_BENIGN (default: the report's)")
+ap.add_argument("--gene-choice", choices=("off", "A", "B"), help="GENE_CHOICE (item 54); adds a column with the disease genes")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
 t0 = time.time()
@@ -94,7 +95,18 @@ def half(c):
 
 
 variants = [v for v in variants if (v.chrom, v.pos, v.ref, v.alt) in truth and (a.split == "all" or half(v.chrom) == a.split)]
+def moi_of(g):
+    m = R.gene_moi(gencc.get(g, [])) | R.curated_moi(g)
+    if not m and g in R.ACMG_SF:
+        m = {"AR"} if R.ACMG_SF[g] in ("biallelic", "hfe") else ({"XL"} if R.ACMG_SF[g] == "xl" else {"AD"})
+    return m
+
+
+if a.gene_choice:
+    R.GENE_CHOICE = None if a.gene_choice == "off" else a.gene_choice
+DISEASE = lambda g: g in gencc or g in R.ACMG_SF or g in R.CURATED
 for v in variants:
+    R.choose_gene(v, DISEASE, lambda g: R.lof_mechanism(g, moi_of(g), constraint, dosage))
     R.apply_main_annotation(v)
 R.load_mave(a.mave, variants)
 R.load_runs(a.gnomad_coverage, variants, "coverage")
@@ -135,13 +147,6 @@ ctx = R.reference_contexts(f"{a.ref}/GRCh38.ensembl115.primary_assembly.fa", pre
 for v in inframe:
     if v.key() in ctx:
         v.repeat = R.repeat_flag(ctx[v.key()][0], ctx[v.key()][1], len(v.ref))
-
-
-def moi_of(g):
-    m = R.gene_moi(gencc.get(g, [])) | R.curated_moi(g)
-    if not m and g in R.ACMG_SF:
-        m = {"AR"} if R.ACMG_SF[g] in ("biallelic", "hfe") else ({"XL"} if R.ACMG_SF[g] == "xl" else {"AD"})
-    return m
 
 
 def kind(v, g):
@@ -188,6 +193,8 @@ for v in variants:
         if a.pp2:
             cols += [constraint.get(g, (None,) * 3)[2], *R.missense_counts(v, g),
                      "PP2" in R.vcep_adjust(g, ["PP2"], None)[0]]  # does the gene's panel use PP2?
+        if a.gene_choice:
+            cols += [";".join(sorted(x for x in gs if DISEASE(x))) or "-"]
         if a.pm5:
             cols += ["hotspot" if R.PM1_CODE in pc else "-"]  # before the panels and PM5_Strong take PM1 away
         if a.bp1 is not None:

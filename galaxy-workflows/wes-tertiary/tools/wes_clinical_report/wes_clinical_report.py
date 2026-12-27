@@ -755,6 +755,33 @@ def protein_features(v):
     return sorted(hits, key=lambda f: (FEATURE_RANK.get(f[2], 9), f[1] - f[0]))
 
 
+# Which of several disease genes a variant is judged in (ROADMAP item 54). None: the first in SnpEff's list; "A": the most
+# severe effect on the principal transcript; "B": the same, but loss of function counts little where it is no mechanism
+GENE_CHOICE = None
+
+
+def choose_gene(v, disease_gene, lof_matters):
+    """Put the annotations of the disease gene that the variant affects most first. disease_gene(g), lof_matters(g):
+    functions. Returns True when the gene changes."""
+    if GENE_CHOICE is None:
+        return False
+    genes = [g for g in genes_of(v) if disease_gene(g) and (not MANE or any(mane_of(a) for a in v.anns if a[3] == g))]
+    if len(genes) < 2:
+        return False
+
+    def severity(g):
+        a = main_ann(v, g)
+        if GENE_CHOICE == "B" and any(e in a[1] for e in LOF_EFFECTS) and not lof_matters(g):
+            return IMPACT_RANK["LOW"]
+        return IMPACT_RANK.get(a[2], 3)
+    best = min(genes, key=severity)  # the first of equals
+    if best == genes[0]:
+        return False
+    v.anns = [a for a in v.anns if a[3] == best] + [a for a in v.anns if a[3] != best]
+    v.gene = best
+    return True
+
+
 def apply_main_annotation(v):
     """Show each variant on its gene's principal transcript (MANE Select where known), not on SnpEff's first one."""
     if not v.anns:
@@ -6068,7 +6095,13 @@ def build(args):
     gd, gd_sources = load_gene_disease(args.gene_disease)
     CURATED.clear()
     CURATED.update(gd)
+
+    def lof_matters(g):
+        moi = gene_moi(gencc.get(g, [])) | curated_moi(g) or {
+            HPO_MOI[x] for d in pheno.gene_all.get(g, ()) for x in hpoa.get(d, {}).get("inheritance", ()) if x in HPO_MOI}
+        return lof_mechanism(g, moi, constraint, dosage)
     for v in variants:
+        choose_gene(v, lambda g: g in gencc or g in ACMG_SF or g in CURATED, lof_matters)
         apply_main_annotation(v)
     joint_rows, joint_counts = read_together(variants, args.reference, prefix, args.bam, bprefix)
     utr_counts = upstream_atgs(variants, args.utr_models, args.reference, prefix)
