@@ -1,0 +1,36 @@
+# The final protocol without warm(), a2, the same build, run first in the same session (2026-12-20, before final_a2.tsv): every row within 1.7 % of final_a2.tsv.
+# Kept to show that a2's page cache held a round's files; the paper quotes final_a2.tsv. Build: bcb9c86 (main after PR #137; the CERTA code of 3132b6a), g++ 13.3.0 -O3 -march=native, certa md5 99e75db8857f4153438ca7f3535e0485.
+host	mode	pipeline	config	rep	wall_s	user_s	sys_s	max_rss_kb
+a2	single-end	bwa-mem2	-	1	110.70	5130.34	64.96	32755300
+a2	single-end	minibwa	-	1	36.55	1532.26	15.99	9703500
+a2	single-end	strobealign	-	1	61.54	949.31	39.59	14005512
+a2	single-end	minimap2	-	1	95.50	3638.36	22.56	13539428
+a2	single-end	bowtie2	-	1	158.96	9912.19	7.89	4110880
+a2	single-end	certa-cpu	64+64	1	20.46	1185.80	17.14	22336804
+a2	single-end	certa-cpu-iv	64	1	20.68	1151.11	6.86	22209052
+a2	single-end	bwa-mem2	-	2	112.34	5134.47	65.91	32797648
+a2	single-end	minibwa	-	2	36.52	1531.88	16.23	9759204
+a2	single-end	strobealign	-	2	61.93	942.49	39.87	14016456
+a2	single-end	minimap2	-	2	93.27	3630.46	22.65	13484592
+a2	single-end	bowtie2	-	2	159.10	9911.47	7.89	4113484
+a2	single-end	certa-cpu	64+64	2	20.56	1191.87	16.70	22334392
+a2	single-end	certa-cpu-iv	64	2	20.61	1151.10	6.69	22214816
+a2	single-end	bwa-mem2	-	3	111.78	5129.13	65.99	32754340
+a2	single-end	minibwa	-	3	36.70	1530.71	16.04	9765552
+a2	single-end	strobealign	-	3	60.83	941.05	39.23	13986576
+a2	single-end	minimap2	-	3	94.78	3630.15	22.94	13487436
+a2	single-end	bowtie2	-	3	159.31	9919.81	8.09	4109380
+a2	single-end	certa-cpu	64+64	3	20.53	1186.69	16.36	22355040
+a2	single-end	certa-cpu-iv	64	3	20.65	1150.38	7.08	22215232
+a2	single-end	certa-cpu-tier	64	1	9.59	453.03	7.02	22078500
+a2	paired	bwa-mem2	-	1	256.71	13796.08	102.88	33591088
+a2	paired	certa-cpu	64+64 Kdefault	1	62.77	3327.92	41.60	22506752
+a2	paired	minibwa	-	1	78.65	3923.87	26.17	10030864
+a2	paired	certa-cpu	64+64 K10m	1	59.24	3366.57	25.20	22475900
+a2	paired	certa-cpu-iv	64	1	64.40	3741.76	12.26	22624200
+a2	paired	minibwa	-	2	78.58	3922.47	26.14	10013088
+a2	paired	certa-cpu	64+64 K10m	2	59.52	3369.92	25.64	22475012
+a2	paired	certa-cpu-iv	64	2	64.39	3740.36	12.22	22627248
+a2	paired	minibwa	-	3	78.87	3922.77	26.78	10022576
+a2	paired	certa-cpu	64+64 K10m	3	59.54	3370.21	26.39	22479068
+a2	paired	certa-cpu-iv	64	3	64.39	3741.69	12.08	22618632

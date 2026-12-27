@@ -1,0 +1,55 @@
+# The final protocol without warm(), galaxy (2026-12-20): Ampere Altra (Neoverse-N1, 128 cores), two A100 80GB (driver 595.71.05); every pipeline under taskset -c 0-63, CERTA's GPU runs on A100 1 (an idle model held 40.7 GB of its memory); the first session of 2026-12-20.
+# minibwa's (single-end +22 %, paired +17 %) and paired BWA-MEM2's (+6 %) wall times rose over October's at the same CPU time: their indexes left the page cache between runs. Hence warm(); the paper quotes final_galaxy.tsv. Build: bcb9c86 (main after PR #137; the CERTA code of 3132b6a), g++ 15.2.0, CUDA 13.1 (arch 80), certa md5 fb2321c7e2dca9ae8777817186b0966b.
+host	mode	pipeline	config	rep	wall_s	user_s	sys_s	max_rss_kb
+galaxy	single-end	bwa-mem2	-	1	101.98	5169.65	32.83	32722188
+galaxy	single-end	minibwa	-	1	33.49	1352.85	9.26	10012616
+galaxy	single-end	strobealign	-	1	39.94	1046.91	25.27	14057940
+galaxy	single-end	minimap2	-	1	73.29	3092.83	16.80	13431664
+galaxy	single-end	bowtie2	-	1	188.53	11850.64	7.63	4096056
+galaxy	single-end	certa-cpu	64+64	1	17.04	990.58	8.10	22232620
+galaxy	single-end	certa-cpu-iv	64	1	17.51	986.36	5.67	22168840
+galaxy	single-end	certa-gpu	16+48	1	17.39	677.39	8.37	25229240
+galaxy	single-end	certa-gpu	64+64	1	14.65	684.82	11.86	25380244
+galaxy	single-end	certa-gpu-iv	64	1	14.99	690.03	8.98	25189524
+galaxy	single-end	bwa-mem2	-	2	101.24	5171.67	31.19	32627668
+galaxy	single-end	minibwa	-	2	34.74	1354.09	9.11	10069752
+galaxy	single-end	strobealign	-	2	39.65	1049.12	25.15	14014596
+galaxy	single-end	minimap2	-	2	73.84	3092.41	19.49	13440504
+galaxy	single-end	bowtie2	-	2	188.58	11854.35	7.47	4093028
+galaxy	single-end	certa-cpu	64+64	2	16.96	991.68	7.74	22222216
+galaxy	single-end	certa-cpu-iv	64	2	17.56	989.20	5.35	22159180
+galaxy	single-end	certa-gpu	16+48	2	17.36	677.20	8.24	25236980
+galaxy	single-end	certa-gpu	64+64	2	14.62	685.15	11.19	25379372
+galaxy	single-end	certa-gpu-iv	64	2	15.01	691.07	8.43	25198636
+galaxy	single-end	bwa-mem2	-	3	101.40	5163.87	31.17	32654160
+galaxy	single-end	minibwa	-	3	34.89	1351.30	9.92	10117960
+galaxy	single-end	strobealign	-	3	38.94	1049.78	25.47	14065240
+galaxy	single-end	minimap2	-	3	73.34	3090.88	16.68	13447292
+galaxy	single-end	bowtie2	-	3	188.17	11828.64	7.45	4094044
+galaxy	single-end	certa-cpu	64+64	3	16.89	989.85	7.38	22212184
+galaxy	single-end	certa-cpu-iv	64	3	17.51	985.75	5.54	22150552
+galaxy	single-end	certa-gpu	16+48	3	17.45	676.89	8.25	25239100
+galaxy	single-end	certa-gpu	64+64	3	14.68	684.57	11.33	25316424
+galaxy	single-end	certa-gpu-iv	64	3	15.05	689.61	8.59	25197888
+galaxy	single-end	certa-cpu-tier	64	1	6.88	327.43	4.97	22026272
+galaxy	single-end	certa-gpu-tier	16	1	9.80	26.39	4.84	24963016
+galaxy	paired	bwa-mem2	-	1	334.66	16824.20	48.41	33399196
+galaxy	paired	certa-cpu	64+64 Kdefault	1	53.01	3016.40	12.49	22359088
+galaxy	paired	minibwa	-	1	75.01	3569.16	18.72	10301204
+galaxy	paired	certa-cpu	64+64 K10m	1	50.54	3043.49	13.02	22511680
+galaxy	paired	certa-cpu-iv	64	1	62.42	3628.04	11.30	22554256
+galaxy	paired	certa-gpu-iv	64	1	53.22	3061.49	12.67	26136048
+galaxy	paired	certa-gpu	20+44 K10m	1	47.53	2430.48	12.20	25737924
+galaxy	paired	certa-gpu	64+64 K10m	1	43.67	2452.61	15.27	26227640
+galaxy	paired	minibwa	-	2	73.67	3569.73	18.34	10291952
+galaxy	paired	certa-cpu	64+64 K10m	2	50.57	3043.95	12.29	22508156
+galaxy	paired	certa-cpu-iv	64	2	62.46	3629.84	11.10	22569200
+galaxy	paired	certa-gpu-iv	64	2	53.07	3061.10	12.20	26129116
+galaxy	paired	certa-gpu	20+44 K10m	2	47.50	2429.93	13.03	25779304
+galaxy	paired	certa-gpu	64+64 K10m	2	43.88	2451.95	15.44	26209028
+galaxy	paired	minibwa	-	3	72.93	3569.55	18.37	10308960
+galaxy	paired	certa-cpu	64+64 K10m	3	50.42	3045.09	12.67	22488204
+galaxy	paired	certa-cpu-iv	64	3	62.42	3628.99	11.03	22574036
+galaxy	paired	certa-gpu-iv	64	3	53.12	3060.54	11.80	26129424
+galaxy	paired	certa-gpu	20+44 K10m	3	47.74	2430.71	13.03	25732996
+galaxy	paired	certa-gpu	64+64 K10m	3	43.86	2452.50	15.46	26236380

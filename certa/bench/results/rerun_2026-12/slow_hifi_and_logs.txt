@@ -1,0 +1,4 @@
+# HiFi counts of slow_galaxy.tsv's runs, galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1; build bcb9c86 (main after PR #137; the CERTA code of 3132b6a).
+minimap2: 251380 primary alignments, 241246 reads with one
+winnowmap: 88.512 s of its run to index the FASTA
+winnowmap: 248111 primary alignments, 242233 reads with one

@@ -1,0 +1,3 @@
+# certa check-index of the main index (q 22, s 1) against the reference: a2, 2026-12-26 11:48, load average 0.29 (no other jobs), the build with the XS fix (certa binary md5 033299555eb3613f83def5759a2ed40e; its index check is main's code), default threads (64, all of a2's cores). The last line is /usr/bin/time's; the index path is shortened.
+[check-index] grch38.s1v3.cidx: q=22 s=1, 2948602603 entries, 194 contigs: valid (40.9 s)
+41.47 s wall, 995.87 s user, 21734328 KB max RSS

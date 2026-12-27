@@ -1,0 +1,41 @@
+# Host and tool versions of the galaxy sessions (written at the first session's start).
+host galaxy, 2026-12-20T07:07:26+00:00, kernel 6.17.0-41-generic
+CPU(s):                                  128
+Model name:                              Neoverse-N1
+CPU(s) scaling MHz:                      35%
+NUMA node(s):                            1
+0, NVIDIA A100 80GB PCIe, 36597 MiB, 0 %
+1, NVIDIA A100 80GB PCIe, 40725 MiB, 0 %
+2139109, /usr/local/lib/ollama/llama-server, 36580 MiB
+2139109, /usr/local/lib/ollama/llama-server, 40708 MiB
+certa: bcb9c86 (CERTA code of 3132b6a), fb2321c7e2dca9ae8777817186b0966b, g++ 15.2.0, nvcc Build cuda_13.1.r13.1/compiler.37061995_0, CUDA arch 80
+minibwa 0.7-r421
+bwa-mem2 2.2.1
+strobealign strobealign 0.18.0
+minimap2 2.31-r1302
+bowtie2 2.5.5
+
+# The 2026-12-27 sessions (final_galaxy.tsv, fix_cost_galaxy.tsv, k_competitors.tsv), written at the first start on 2026-12-26; the binaries' md5s were checked again after the sessions:
+host galaxy, 2026-12-26T19:20:23+00:00, kernel 6.17.0-41-generic
+CPU(s):                                  128
+Model name:                              Neoverse-N1
+CPU(s) scaling MHz:                      35%
+NUMA node(s):                            1
+0, NVIDIA A100 80GB PCIe, 36597 MiB, 0 %
+1, NVIDIA A100 80GB PCIe, 40725 MiB, 0 %
+2139109, /usr/local/lib/ollama/llama-server, 36580 MiB
+2139109, /usr/local/lib/ollama/llama-server, 40708 MiB
+minibwa 0.7-r421
+bwa-mem2 2.2.1
+strobealign strobealign 0.18.0
+minimap2 2.31-r1302
+bowtie2 2.5.5
+md5 of the binaries:
+3654e761b16d4a33e0e06bdea6775e5e  minibwa
+c6fa2864a01c39e0db1796901a30538f  bwa-mem2
+29214542ffa55c98ee5fb3cde2041b1c  strobealign
+d8488264316141f7258e0346a01eb66d  minimap2
+6cee677eded7dd89d48a17f4f702ae85  bowtie2-align-s
+certa: bcb9c86, fb2321c7e2dca9ae8777817186b0966b, g++ 15.2.0, nvcc Build cuda_13.1.r13.1/compiler.37061995_0, CUDA arch 80
+certa: 9f2e0c2, eb7c901986b71d037090cedf2ec85ab7, g++ 15.2.0, nvcc Build cuda_13.1.r13.1/compiler.37061995_0, CUDA arch 80
+After the sessions (2026-12-27, 08:58 UTC): every binary above has the same md5; Columba (build_Vanilla, edcc7ce) d37a0c6612511c69812c5c2654ac7c1f.

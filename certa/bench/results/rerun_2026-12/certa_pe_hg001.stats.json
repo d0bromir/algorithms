@@ -1,0 +1,11 @@
+{
+  "mode": "gpu",
+  "device": "NVIDIA A100 80GB PCIe (sm_80, 81152 MiB)",
+  "threads": 32,
+  "k": 5, "k1": 2, "budget": 16, "budget2": 256, "second_pass": 105932784, "q": 22, "s": 1,
+  "reads": 722285482, "bases": 109065107782, "certified": 671340219, "s0": 464279334, "s1": 147753816, "sr": 6467637, "sl": 0, "s2": 0, "s2_limit": 0, "ties": 31471470,
+  "uncertified": {"bad_length": 0, "radius_negative": 2435552, "not_found": 48237864, "cluster_too_wide": 271550, "cross_contig": 297},
+  "certified_by_d1": [470746971, 97305443, 27352937, 11849151, 7082787, 4163498],
+  "certified_by_radius": [18828648, 26754489, 541561302, 2178808, 3162487, 19547416],
+  "seconds": {"load": 1.128, "upload": 2.086, "read_encode": 720.882, "read_wait": 6.322, "map": 721.554, "output": 681.285, "total": 1244.736}
+}

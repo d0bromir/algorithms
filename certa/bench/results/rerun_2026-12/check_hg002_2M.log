@@ -1,0 +1,13 @@
+# The 2 M HG002 pairs mapped by the build with the XS fix (README.md; certa binary md5 033299555eb3613f83def5759a2ed40e) with --intervals --witness, checked by the same build: a2, 2026-12-26, 32 threads; the last line is /usr/bin/time's.
+[check] 4000000 of 4000000 records checked: accepted 100.0000%
+[check]   malformed: 0
+[check]   wrong_score: 0
+[check]   wrong_xl: 0
+[check]   xu_unproven: 0
+[check]   xh_unproven: 0
+[check]   wrong_xq: 0
+[check]   xs_unproven: 0
+[check]   moved: 0
+[check] claims proven from witnesses: XU < L 920359, XH 3398903; PR mates with XQ > 0 168512, of which 153608 rest on the pair certificate and 153608 have XS proven
+[check] per record: 14.1 probe occurrences, 4.36 DP windows, 20786 DP cells; 198.3 us CPU (25.5 s wall on 32 threads)
+31.37 s wall, 791.01 s user

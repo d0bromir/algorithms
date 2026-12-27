@@ -1,0 +1,12 @@
+# Host and tool versions of the a2 sessions (written at the first session's start).
+host a2, 2026-12-20T07:06:20+00:00, kernel 6.8.0-100-generic
+CPU(s):                                  64
+Model name:                              Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz
+CPU(s) scaling MHz:                      39%
+NUMA node(s):                            4
+certa: bcb9c86 (CERTA code of 3132b6a), 99e75db8857f4153438ca7f3535e0485, g++ 13.3.0, -O3 -march=native
+minibwa 0.7-r421
+bwa-mem2 2.2.1
+strobealign strobealign 0.18.0
+minimap2 2.31-r1302
+bowtie2 2.5.5

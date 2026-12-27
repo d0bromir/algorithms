@@ -1,0 +1,21 @@
+# Provable errors of five mappers on 2,000,000 HG002 reads against CERTA's certificates (bench/weaknesses.py), galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1; build bcb9c86 (main after PR #137; the CERTA code of 3132b6a). Same reads, tools and versions as hg002_2026-09/weaknesses_2M.txt.
+reads 1889110; CERTA-certified 1889110 (100.00%); proven exact multi-copy ties 69893
+tool              missed better locus  of which MAPQ>=20   unmapped (<=R edits exist)    overconfident ties (MAPQ>=20)
+bwa-mem2              177 (0.009%)                 13              0 (0.000%)                0 (0.00% of ties)
+minibwa               420 (0.022%)                 38              0 (0.000%)                0 (0.00% of ties)
+strobealign          4984 (0.264%)                800             11 (0.001%)              704 (1.01% of ties)
+minimap2             2237 (0.118%)                 54            524 (0.028%)                0 (0.00% of ties)
+bowtie2               921 (0.049%)                 61            134 (0.007%)                0 (0.00% of ties)
+by certificate: end-to-end (S0 S1 SR) 1889110 (proven edits <= 5: 1889110, 6: 0, >= 7: 0), local (SL PR) 0
+tool             e2e: missed better  e2e: elsewhere, NM > XE        e2e: unmapped   local: missed better        local: unmapped
+bwa-mem2               177 (0.009%)             245 (0.013%)            0 (0.000%)              0 (0.00%)              0 (0.00%)
+minibwa                420 (0.022%)             602 (0.032%)            0 (0.000%)              0 (0.00%)              0 (0.00%)
+strobealign           4984 (0.264%)            4753 (0.252%)           11 (0.001%)              0 (0.00%)              0 (0.00%)
+minimap2              2237 (0.118%)            2190 (0.116%)          524 (0.028%)              0 (0.00%)              0 (0.00%)
+bowtie2                921 (0.049%)             942 (0.050%)          134 (0.007%)              0 (0.00%)              0 (0.00%)
+end-to-end unmapped by the proven edit count: tool, <= 5, 6, >= 7
+bwa-mem2                0 (0.0000%)              0 (0.00%)              0 (0.00%)
+minibwa                 0 (0.0000%)              0 (0.00%)              0 (0.00%)
+strobealign            11 (0.0006%)              0 (0.00%)              0 (0.00%)
+minimap2              524 (0.0277%)              0 (0.00%)              0 (0.00%)
+bowtie2               134 (0.0071%)              0 (0.00%)              0 (0.00%)

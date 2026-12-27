@@ -1,0 +1,16 @@
+# HiFi certification (tools/lr_ceiling, Corollary L-long and Theorem L-J), galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1, 64 threads; build bcb9c86 (main after PR #137; the CERTA code of 3132b6a).
+# Same sample as aim6_2026-10 (hifi_1x.fa, 242,534 HG002 HiFi reads; minimap2 2.31 -x map-hifi -c --eqx).
+# Times: /usr/bin/time (wall, user, peak RSS); minimap2's own summary line (its CPU is user + sys).
+== certify (tau 16)
+reads 242534, fit 226253 (93.29 %), with the trimmed path 226330; CIGARs failing the base check 0; tau 16, cmax 4096
+certify: OPT proven for 226330 reads (93.32 %), above the best known alignment for 40265; over the cell cap 0
+time: 68.37 s wall, 3203.24 s user, 25660184 KB max RSS
+== split certificate (jump P = 30)
+reads 242534, fit 226253 (93.29 %), with the trimmed path 226330; CIGARs failing the base check 0; tau 16, cmax 4096
+jump P = 30: fit 228925 (94.39 %), of which 2674 do not fit the single-piece objective
+jump-certify P = 30: OPT_J proven for 1551 reads (0.64 %; 1551 of them do not fit the single-piece objective), an interval for 1043, over the cell cap 80 (an interval from the last round)
+time: 1114.72 s wall, 67904.31 s user, 26832412 KB max RSS
+== minimap2 (map + align, the same reads, 64 threads)
+[M::main] Version: 2.31-r1302
+[M::main] CMD: ~/micromamba/envs/certa-bench/bin/minimap2 -x map-hifi -c --eqx -t 64 idx/slow/mm2_hifi.mmi ~/hifi_real/hifi_1x.fa
+[M::main] Real time: 98.285 sec; CPU: 4295.837 sec; Peak RSS: 33.516 GB

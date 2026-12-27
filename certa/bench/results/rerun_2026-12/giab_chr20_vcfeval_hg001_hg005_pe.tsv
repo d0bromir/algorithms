@@ -1,0 +1,19 @@
+# HG001 (722,285,482 reads) and HG005 (725,804,508 reads), paired, F1 on chr20. Same callers and settings as October (bench/sample_accuracy.sh); rtg vcfeval against GIAB v4.2.1, chr20.
+# certa: CERTA + minibwa fallback, build bcb9c86 (main after PR #137; the CERTA code of 3132b6a), galaxy, 2026-12-20: Ampere Altra (Neoverse-N1), cores 0-63 (taskset), CERTA's GPU runs on A100 1 (whole samples).
+# bwa: the BWA-MEM2 rows of hg002_2026-10/giab_chr20_vcfeval_hg001_hg005_pe.tsv, not re-run.
+HG001	bwa	gatk	snps	    1.000              68845          68845        743        357     0.9893       0.9948     0.9921
+HG001	bwa	gatk	indels	    5.000               9894           9893         75         80     0.9925       0.9920     0.9922
+HG001	bwa	bcftools	snps	     None              68786          68786        765        416     0.9890       0.9940     0.9915
+HG001	bwa	bcftools	indels	     None               9374           9374        478        600     0.9515       0.9398     0.9456
+HG001	certa	gatk	snps	    2.000              68672          68672        514        530     0.9926       0.9923     0.9925
+HG001	certa	gatk	indels	    4.000               9882           9881         88         92     0.9912       0.9908     0.9910
+HG001	certa	bcftools	snps	     None              68660          68660        547        542     0.9921       0.9922     0.9921
+HG001	certa	bcftools	indels	     None               9383           9382        457        591     0.9536       0.9407     0.9471
+HG005	bwa	gatk	snps	    1.000              68282          68282        830        310     0.9880       0.9955     0.9917
+HG005	bwa	gatk	indels	    9.000               8388           8388         66         61     0.9922       0.9928     0.9925
+HG005	bwa	bcftools	snps	     None              68234          68234        792        358     0.9885       0.9948     0.9916
+HG005	bwa	bcftools	indels	     None               7937           7937        405        512     0.9515       0.9394     0.9454
+HG005	certa	gatk	snps	    1.000              68146          68146        581        446     0.9915       0.9935     0.9925
+HG005	certa	gatk	indels	    1.000               8392           8392         48         57     0.9943       0.9933     0.9938
+HG005	certa	bcftools	snps	     None              68160          68160        580        432     0.9916       0.9937     0.9926
+HG005	certa	bcftools	indels	     None               7958           7958        388        491     0.9535       0.9419     0.9477
