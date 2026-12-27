@@ -2,12 +2,13 @@
 
     python3 tests/gene_choice_eval.py clinvar_truth.tsv OFF.tsv NEW.tsv [NEW2.tsv]
 
-OFF and NEW: tests/acmg_clinvar_eval.py --gene-choice off|A|B --tsv on tests/gene_choice_set.py's set (last column: the disease genes
+OFF and NEW: tests/acmg_clinvar_eval.py --gene-choice off|A|B --tsv on tests/gene_choice_set.py's set (13th column: the disease genes
 SnpEff annotates). A P/LP variant counts when ClinVar's diseases belong to exactly one of these genes."""
 import math, sys
 rows = lambda p: {tuple(t[:4]): t for t in (l.rstrip("\n").split("\t") for l in open(p))}
 src = {k: set(t[8].split(";")) for k, t in rows(sys.argv[1]).items()}
 off = rows(sys.argv[2])
+GENES = 12  # not the last column: --truncations adds more after it
 
 
 def mcnemar(b, c):
@@ -19,7 +20,7 @@ def mcnemar(b, c):
 def score(new):
     truth = {}
     for k, t in off.items():
-        two = set(t[-1].split(";")) - {"-"}
+        two = set(t[GENES].split(";")) - {"-"}
         if len(two) >= 2 and t[5] in ("P", "LP") and len(two & src[k]) == 1:
             truth[k] = min(two & src[k])
     n = len(truth)
@@ -27,7 +28,7 @@ def score(new):
     gain, loss = len(r1 - r0), len(r0 - r1)
     p = mcnemar(gain, loss)
     call = lambda t, ks: sum(t[k][7] in ("P", "LP") for k in ks)
-    B = [k for k, t in off.items() if t[5] not in ("P", "LP") and ";" in t[-1]]
+    B = [k for k, t in off.items() if t[5] not in ("P", "LP") and ";" in t[GENES]]
     a0, a1, b0, b1 = call(off, truth), call(new, truth), call(off, B), call(new, B)
     pc = lambda x, m: f"{x}/{m} ({100 * x / max(1, m):.2f} %)"
     print(f"  right gene, P/LP: {pc(len(r0), n)} -> {pc(len(r1), n)}; wrong to right {gain}, right to wrong {loss}, p = {p:.2g}")

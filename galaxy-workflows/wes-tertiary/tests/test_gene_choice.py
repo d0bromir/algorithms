@@ -3,6 +3,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..", "tools", "wes_clinical_report"), HERE]
 import gene_choice_set as s
+from gene_choice import choose_gene
 import wes_clinical_report as rep
 
 
@@ -16,8 +17,8 @@ def variant(*anns):
 
 
 def go(monkeypatch, mode, v, disease=("G", "H"), lof=("G", "H"), mane=("TG", "TH", "TN")):
-    monkeypatch.setattr(rep, "GENE_CHOICE", mode); monkeypatch.setattr(rep, "MANE", {t: {"status": "MANE Select"} for t in mane})
-    return rep.choose_gene(v, lambda g: g in disease, lambda g: g in lof), rep.genes_of(v)
+    monkeypatch.setattr(rep, "MANE", {t: {"status": "MANE Select"} for t in mane})
+    return choose_gene(rep, mode, v, lambda g: g in disease, lambda g: g in lof), rep.genes_of(v)
 
 
 def test_choice(monkeypatch):

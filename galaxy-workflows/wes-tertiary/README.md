@@ -4821,6 +4821,29 @@ gene got the note, without new points. No plain-language summary changed.
 Scripts: `data/build_clinvar_truncation.py`, `tests/acmg_clinvar_set.py --truncating`, `tests/truncation_gnomad_set.py`,
 `tests/acmg_clinvar_eval.py --truncations`, `tests/truncation_eval.py`.
 
+### The gene of a variant where two disease genes overlap (tested, not adopted)
+
+ROADMAP item 54. The report judges a variant in the first disease gene of SnpEff's list, which follows the most severe effect on
+any transcript. Tested instead: the disease gene with the most severe effect on its principal (MANE) transcript (A), and the same
+with loss of function counting little where it is no disease mechanism (B). Truth: ClinVar's disease, where gene_disease.tsv or
+GenCC links its number to exactly one of the genes. Rule committed first; A and B tied on the tuning half, so A was taken.
+
+| | Tuning (odd chromosomes, X) | Held out (even), today | Held out, A |
+|---|---|---|---|
+| P/LP variants in the right gene | 1,044 of 1,045 (99.90 %), A and B the same | 811 of 814 (99.63 %) | 811 of 814 (99.63 %) |
+| Wrong to right / right to wrong | 0 / 0 | – | 0 / 0 (required: wrong ones fall by a third, p < 0.05) |
+| P/LP called P/LP | 734 (70.2 %) | 709 (87.1 %) | 709 (87.1 %) |
+| B/LB called P/LP | 1 of 732 (0.14 %) | 3 of 944 (0.32 %) | 3 of 944 (0.32 %) |
+| Time, memory | 11.5 s, 0.79 GB | 10.4 s, 0.79 GB | 10.4 s, 0.79 GB |
+
+The fault that prompted the item is real but rare: four pathogenic variants of 1,859 are judged in the wrong gene (*GALK1*/*ITGB4*,
+*DNM1L*/*YARS2* and two in *MYH11*/*NDE1*), and the severity on the principal transcript does not find them. The rule would only move
+one benign variant of the tuning half and eight of the held-out half to another gene. Limits: variants whose disease fits both genes
+or neither could not be scored, and only genes that SnpEff annotates at the variant count. The first scoring run read the wrong
+column and counted no variant; it was corrected before any result was seen. The report did not change.
+
+Scripts: `tests/gene_choice_set.py`, `tests/gene_choice.py`, `tests/gene_choice_eval.py`.
+
 ### Changes of the start codon (report 0.58.0, release 0.66)
 
 ROADMAP item 53. A variant that changes the ATG gets PVS1_Moderate, because translation may begin at another ATG; with

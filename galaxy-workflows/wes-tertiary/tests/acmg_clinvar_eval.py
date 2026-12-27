@@ -12,6 +12,7 @@ Odd chromosomes (and X) are the tuning half, even chromosomes the held-out half.
 import argparse, collections, os, resource, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "wes_clinical_report"))
 import wes_clinical_report as R
+from gene_choice import choose_gene
 
 ap = argparse.ArgumentParser()
 ap.add_argument("vcf"); ap.add_argument("truth"); ap.add_argument("ref")
@@ -51,7 +52,7 @@ ap.add_argument("--trunc-mode", choices=("off", "A", "B", "C"), help="TRUNC_MODE
 ap.add_argument("--trunc-benign", choices=("off", "on"), help="TRUNC_BENIGN (default: the report's)")
 ap.add_argument("--start-mode", choices=("off", "on"), help="START_MODE (item 53; default: the report's)")
 ap.add_argument("--start-benign", choices=("off", "on"), help="START_BENIGN (default: the report's)")
-ap.add_argument("--gene-choice", choices=("off", "A", "B"), help="GENE_CHOICE (item 54); adds a column with the disease genes")
+ap.add_argument("--gene-choice", choices=("off", "A", "B"), help="tests/gene_choice.py (item 54); adds a column with the disease genes")
 ap.add_argument("--vcep-rules", help="data/build_vcep.py rules: ClinGen expert-panel cut-offs, codes and strengths")
 a = ap.parse_args()
 t0 = time.time()
@@ -102,11 +103,9 @@ def moi_of(g):
     return m
 
 
-if a.gene_choice:
-    R.GENE_CHOICE = None if a.gene_choice == "off" else a.gene_choice
 DISEASE = lambda g: g in gencc or g in R.ACMG_SF or g in R.CURATED
 for v in variants:
-    R.choose_gene(v, DISEASE, lambda g: R.lof_mechanism(g, moi_of(g), constraint, dosage))
+    choose_gene(R, a.gene_choice, v, DISEASE, lambda g: R.lof_mechanism(g, moi_of(g), constraint, dosage))
     R.apply_main_annotation(v)
 R.load_mave(a.mave, variants)
 R.load_runs(a.gnomad_coverage, variants, "coverage")
