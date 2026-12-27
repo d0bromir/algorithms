@@ -4844,6 +4844,32 @@ column and counted no variant; it was corrected before any result was seen. The 
 
 Scripts: `tests/gene_choice_set.py`, `tests/gene_choice.py`, `tests/gene_choice_eval.py`.
 
+### The FASTQ workflow run end to end again (release 0.66)
+
+ROADMAP item 55. The FASTQ workflow had been rebuilt with every release but last ran from start to finish at release 0.49. Two
+laboratory exomes, one shallow (7x) and one of usual depth (50x), were run from their FASTQ files with the released workflow and reference data (masked
+FASTA, DRAGEN-based laboratory references). Conditions committed beforehand, nothing tuned; **all four hold**.
+
+| | L10 (7x) | L12 (50x) | Required |
+|---|---|---|---|
+| Galaxy jobs ok | 51 of 51 | 51 of 51 | all |
+| Reference and data inputs of the report, FASTQ / VCF workflow | 60 / 60, the same | 60 / 60, the same | the same |
+| Raw calls (allele and genotype) as in the 0.49 run | 113,561 of 113,562 (99.999 %) | 237,865 of 237,871 (99.997 %) | ≥ 99.9 % |
+| Variants in this and the DRAGEN-based report with the same genotype: same category, ACMG class and codes | 33 of 33 | 200 of 200 | ≥ 99 % |
+| HLA, blood groups, haplogroups, KIR, PMS2, HBA, pharmacogenes as in the 0.49 run | 33 of 33 rows | 38 of 38 rows | the same |
+| Time, whole workflow (0.49) | 1.52 h (1.31 h) | 2.46 h (2.30 h) | – |
+| Memory | not recorded by Galaxy (64 GB reserved per job) | not recorded | – |
+
+The two exomes ran side by side, those of 0.49 one at a time, so the times are not a comparison of the releases. Slowest steps
+of L12: mapping 80 min, splicing prediction 22 min, duplicate marking 21 min; the report took 55 s. The seven raw calls that
+differ are insertions or deletions with reference alleles of 19-48 bases, called at the same site with another length or genotype; why
+the caller decided differently was not traced, and none of them is a finding in either report. Variants that only one of the two
+reports lists (FASTQ 253, DRAGEN-based 209 for L12) come from the other aligner and caller and were not judged here; the CNV
+limits of section *The FASTQ workflow's reference* still hold. Two exomes of one kit do not cover trios, phenotype terms or
+panels, which were left empty.
+
+Script: `tests/fastq_release_eval.py`.
+
 ### Changes of the start codon (report 0.58.0, release 0.66)
 
 ROADMAP item 53. A variant that changes the ATG gets PVS1_Moderate, because translation may begin at another ATG; with
@@ -4869,7 +4895,8 @@ tools. The 12 lab exomes were rerun: none of 4,229 rows changed, and in the summ
 workflow was run on the test set and its PVS1 and PM5 codes compared with the evaluation, both with the released table: 1,632 of
 1,637 variants agree. For four of the other five the two chose different genes of an overlapping pair; for one (CCDC134) the
 report takes the inheritance from HPO's diseases, which the evaluation script does not read, so the evaluation is the stricter
-one. The FASTQ workflow was rebuilt but not run end to end.
+one. The FASTQ workflow was rebuilt and run end to end
+afterwards (item 55, above).
 
 Scripts: `data/build_clinvar_truncation.py` (classes SP and SB), `tests/start_loss_set.py`, `tests/start_loss_eval.py`.
 
