@@ -36,7 +36,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from run_dragen import WF_PARAMS, WF_REF, Run, log  # noqa: E402
+from run_dragen import WF_PARAMS, WF_REF, Run, log, parents, read_families, relatives  # noqa: E402
 
 WORKFLOW = "WES tertiary analysis from FASTQ (v1)"
 KIT_REF = {
@@ -57,7 +57,6 @@ PARENT_INPUTS = {  # workflow input of the child, without "Mother: " / "Father: 
     "variant calls (VCF)": ("variant_calling", "output_vcf"), "aligned reads (BAM)": ("mark_duplicates", "outFile"),
     "CNV per-target ratios": ("cnv_calling", "targets"),
 }
-AFFECTED = ("unknown", "none", "mother", "father", "both")
 PANEL_FILES = {"mosaic_pon": ("mosaic_pon.vcf", "vcf"), "artefacts": ("artefacts.vcf.gz", "vcf_bgzip")}
 # intermediate step -> the step after which nothing reads it any more
 DROP = {"trimming": "mapping", "mapping": "mark_duplicates"}
@@ -81,49 +80,6 @@ def fastqs(d):
             raise SystemExit(f"no R2 for {p}")
         out[m.group(1)] = (p, r2)
     return out
-
-
-def read_families(path, known):
-    """{child: {"mother": name or None, "father": ..., "affected": ...}} of a --families file; names must be known"""
-    out = {}
-    for n, line in enumerate(open(path), 1):
-        t = [x.strip() for x in line.rstrip("\n").split("\t")]
-        if not t[0] or t[0].startswith("#"):
-            continue
-        if len(t) < 3:
-            raise SystemExit(f"{path} line {n}: child, mother and father expected, separated by tabs")
-        child, mother, father = t[0], *(None if x in ("", "-") else x for x in t[1:3])
-        affected = (t[3] if len(t) > 3 and t[3] else "unknown").lower()
-        if affected not in AFFECTED:
-            raise SystemExit(f"{path} line {n}: affected parents must be one of {', '.join(AFFECTED)}")
-        members = [x for x in (child, mother, father) if x]
-        if len(members) < 2 or len(set(members)) < len(members):
-            raise SystemExit(f"{path} line {n}: a child and one or two other samples as parents expected")
-        missing = [x for x in members if x not in known]
-        if missing:
-            raise SystemExit(f"{path} line {n}: no reads of {', '.join(missing)}")
-        if child in out:
-            raise SystemExit(f"{path} line {n}: {child} is listed twice")
-        out[child] = {"mother": mother, "father": father, "affected": affected}
-    return out
-
-
-def parents(families, name):
-    f = families.get(name, {})
-    return [f[k] for k in ("mother", "father") if f.get(k)]
-
-
-def relatives(families, name):
-    """everyone connected to name through the families, without name"""
-    seen, todo = {name}, [name]
-    while todo:
-        x = todo.pop()
-        for c in families:
-            fam = {c, *parents(families, c)}
-            if x in fam:
-                todo += fam - seen
-                seen |= fam
-    return seen - {name}
 
 
 def batches(todo, families):
@@ -229,6 +185,12 @@ def parent_inputs(R, families, nm, steps_of=None):
     return out
 
 
+def panel_relatives(pdir, kin):
+    """the relatives among the exomes a laboratory reference directory was built from"""
+    p = os.path.join(pdir or "", "panel.json")
+    return sorted(kin & set(json.load(open(p))["exomes"])) if pdir and os.path.exists(p) else []
+
+
 def start(R, lab, sid, pair, pheno, families):
     """history, inputs and invocation of one sample"""
     gi, a = R.gi, R.a
@@ -276,7 +238,12 @@ def start(R, lab, sid, pair, pheno, families):
     for label, role in {**WF_REF, **EXTRA_REF}.items():
         if label in steps:
             x[label] = {"src": "hda", "id": R.ref(role)}
+    shared = panel_relatives(pdir, kin)
     for label, k in KIT_REF.items() if a.panel_dir or a.lab_work else ():
+        if k == "artefacts" and shared:
+            log(nm, f"WARNING: no artefact list: {pdir} was built with {', '.join(shared)}, a relative, whose rare "
+                    "variants would count as artefacts (run_dragen.py --families leaves relatives out)")
+            continue
         x[label] = {"src": "hda", "id": panel_file(R, s, k) if a.panel_dir else old["panel_uploads"][k]}
     for label, v in WF_PARAMS.items():
         if not label.startswith("Quality filter"):  # the workflow's own default, made for FreeBayes' QUAL

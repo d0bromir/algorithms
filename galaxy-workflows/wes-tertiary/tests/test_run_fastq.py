@@ -75,6 +75,25 @@ def test_labels_exist():
     assert {f"{w}: {x}" for w in ("Mother", "Father") for x in rf.PARENT_INPUTS} | {"Affected parents"} <= labels
 
 
+def test_panel_relatives(tmp_path):
+    (tmp_path / "panel.json").write_text(json.dumps({"exomes": ["A", "M"]}))
+    assert rf.panel_relatives(str(tmp_path), {"M", "F"}) == ["M"]
+    assert rf.panel_relatives(str(tmp_path), set()) == [] == rf.panel_relatives(None, {"M"})
+
+
+def test_dragen_members(tmp_path):
+    """relatives stay out of each other's laboratory references"""
+    import run_dragen as rd
+    p = tmp_path / "fam.tsv"
+    p.write_text("L1\tL2\tL3\n")
+    R = object.__new__(rd.Run)
+    R.st = {"samples": {str(i): {"name": f"L{i}"} for i in range(1, 6)}}
+    R.a = types.SimpleNamespace(exclude=["5"], families=str(p))
+    assert R.members("1") == ["4"] and R.members("2") == ["4"] and R.members("4") == ["1", "2", "3"]
+    R.a.families = None
+    assert R.members("1") == ["2", "3", "4"]
+
+
 def test_arguments():
     for bad in ([], ["--lab-work", "a", "--kit-bed", "b"]):
         with pytest.raises(SystemExit) as e:
