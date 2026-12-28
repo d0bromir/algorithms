@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Tests of run_fastq.py's family handling that need no Galaxy."""
+import json
+import os
+import sys
+import types
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import run_fastq as rf  # noqa: E402
+
+FAM = {"C": {"mother": "M", "father": "F", "affected": "none"}}
+
+
+def families(tmp_path, text, known="CMFXYZ"):
+    p = tmp_path / "fam.tsv"
+    p.write_text(text)
+    return rf.read_families(str(p), known)
+
+
+def test_read_families(tmp_path):
+    assert families(tmp_path, "#child\tmother\tfather\taffected\nC\tM\tF\tNone\n\nX\tY\t-\n") == {
+        **FAM, "X": {"mother": "Y", "father": None, "affected": "unknown"}}
+    for bad in ("C\tM\n", "C\t-\t-\n", "C\tM\tM\n", "C\tC\tF\n", "C\tM\tQ\n", "C\tM\tF\tyes\n", "C\tM\tF\nC\tX\tY\n"):
+        with pytest.raises(SystemExit):
+            families(tmp_path, bad)
+
+
+def test_relatives():
+    three = {**FAM, "D": {"mother": "M", "father": "F"}, "G": {"mother": "C", "father": None}}
+    assert rf.relatives(three, "G") == {"C", "M", "F", "D"}
+    assert rf.relatives(three, "X") == set()
+
+
+def test_batches():
+    assert rf.batches(["C"], FAM) == [["M", "F"], ["C"]], "parents are added and run first"
+    assert rf.batches(["X", "M", "C"], FAM) == [["X"], ["M"], ["F"], ["C"]]
+    assert rf.batches(["C"], {**FAM, "M": {"mother": "G", "father": None}}) == [["G"], ["M", "F"], ["C"]]
+    with pytest.raises(SystemExit):
+        rf.batches(["C"], {**FAM, "M": {"mother": "C", "father": None}})
+
+
+def fake(**change):
+    s = {n: {"name": n, "invocation": n, "report_job": "r", "failed_steps": []} for n in "MF"}
+    s["M"].update(change)
+    return types.SimpleNamespace(st={"samples": s}, outputs=lambda j: {
+        "output_vcf": j + ".vcf", "outFile": j + ".bam", "targets": j + ".cnv"})
+
+
+def steps_of(inv):
+    return [(x, {"id": f"{inv}.{x}"}) for x in ("variant_calling", "mark_duplicates", "cnv_calling", "multiqc")]
+
+
+def test_parent_inputs():
+    x = rf.parent_inputs(fake(), FAM, "C", steps_of)
+    assert x.pop("Affected parents") == "none"
+    assert {k: v["id"] for k, v in x.items()} == {
+        "Mother: variant calls (VCF)": "M.variant_calling.vcf", "Father: variant calls (VCF)": "F.variant_calling.vcf",
+        "Mother: aligned reads (BAM)": "M.mark_duplicates.bam", "Father: aligned reads (BAM)": "F.mark_duplicates.bam",
+        "Mother: CNV per-target ratios": "M.cnv_calling.cnv", "Father: CNV per-target ratios": "F.cnv_calling.cnv"}
+    assert rf.parent_inputs(fake(), FAM, "M", steps_of) == {}
+    for bad in ({"report_job": None}, {"failed_steps": ["mapping"]}, {"dropped": ["mark_duplicates"]}):
+        with pytest.raises(SystemExit):
+            rf.parent_inputs(fake(**bad), FAM, "C", steps_of)
+
+
+def test_labels_exist():
+    """the parents' inputs, steps and outputs are those of the FASTQ workflow"""
+    wf = json.load(open(os.path.join(HERE, "..", "wes-tertiary-from-fastq.ga"), encoding="utf8"))["steps"].values()
+    labels = {s["label"] for s in wf if s["type"] != "tool"}
+    outputs = {(s["label"], w["output_name"]) for s in wf for w in s["workflow_outputs"]}
+    assert set(rf.PARENT_INPUTS.values()) <= outputs
+    assert {f"{w}: {x}" for w in ("Mother", "Father") for x in rf.PARENT_INPUTS} | {"Affected parents"} <= labels
+
+
+def test_arguments():
+    for bad in ([], ["--lab-work", "a", "--kit-bed", "b"]):
+        with pytest.raises(SystemExit) as e:
+            rf.main(["--fastq-dir", "d", "--name", "n", "--work", "w", "--reference-history", "h"] + bad)
+        assert e.value.code == 2
