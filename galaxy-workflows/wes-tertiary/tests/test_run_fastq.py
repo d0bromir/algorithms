@@ -94,6 +94,39 @@ def test_dragen_members(tmp_path):
     assert R.members("1") == ["2", "3", "4"]
 
 
+def test_lost_reads(tmp_path):
+    fq = lambda n: f"##FastQC\t0.12.1\nFilename\tx.gz\nTotal Sequences\t{n}\nTotal Bases\t1 Mbp\n"
+    fp = lambda n: json.dumps({"summary": {"before_filtering": {"total_reads": n}}})
+    assert rf.lost_reads([fq(100), fq(100)], fp(200)) is None
+    assert "only 180" in rf.lost_reads([fq(100), fq(100)], fp(180))
+    assert "R2 90" in rf.lost_reads([fq(100), fq(90)], fp(180))
+    assert rf.lost_reads([fq(100)], fp(200))
+
+    class R:
+        gi = saved = None
+        def outputs(self, j): return {"text_file": j, "report_json": j}
+        def file_of(self, x): return str(tmp_path / x)
+        def save(self): self.saved = True
+    for n, t in (("q1", fq(100)), ("q2", fq(100)), ("t", fp(180))):
+        (tmp_path / n).write_text(t)
+    job = lambda i, state="ok": {"id": i, "state": state}
+    by = {"fastqc_raw": [job("q1"), job("q2")], "trimming": [job("t", "running")]}
+    rf.check_reads(R(), s := {"name": "A", "invocation": "i"}, by)
+    assert "reads_checked" not in s, "not before both are done"
+    by["trimming"] = [job("t")]
+    stopped, rf_cancel = [], rf.cancel
+    rf.cancel = lambda gi, inv: stopped.append(inv)
+    try:
+        with pytest.raises(SystemExit):
+            rf.check_reads(R(), s, by)
+    finally:
+        rf.cancel = rf_cancel
+    assert stopped == ["i"]
+    (tmp_path / "t").write_text(fp(200))
+    rf.check_reads(R(), s, by)
+    assert s["reads_checked"]
+
+
 def test_arguments():
     for bad in ([], ["--lab-work", "a", "--kit-bed", "b"]):
         with pytest.raises(SystemExit) as e:

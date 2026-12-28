@@ -74,7 +74,8 @@ def fastqs(d):
         if not m or m.group(1) == "Undetermined":
             continue
         if m.group(1) in out:
-            raise SystemExit(f"sample {m.group(1)} has several lanes: merge them first")
+            raise SystemExit(f"sample {m.group(1)} has several lanes: merge them first (cat, "
+                             "R1 and R2 in the same lane order)")
         r2 = p.replace("_R1_001.fastq.gz", "_R2_001.fastq.gz")
         if not os.path.exists(r2):
             raise SystemExit(f"no R2 for {p}")
@@ -291,6 +292,40 @@ def drop(R, s, label, jobs):
     R.save()
 
 
+def lost_reads(raw, trimming):
+    """what is wrong with the read counts of FastQC (the two raw files) and fastp (its JSON report), or None.
+    fastp 1.4.0 stops without an error where a block-gzipped FASTQ goes on as an ordinary gzip file"""
+    n = [int(m.group(1)) for m in (re.search(r"^Total Sequences\t(\d+)", x, re.M) for x in raw) if m]
+    seen = json.loads(trimming)["summary"]["before_filtering"]["total_reads"]
+    if len(n) != 2:
+        return f"FastQC gave {len(n)} read counts instead of 2"
+    if n[0] != n[1]:
+        return f"R1 has {n[0]:,} reads, R2 {n[1]:,}"
+    return None if seen == sum(n) else f"the FASTQ files hold {sum(n):,} reads, trimming read only {seen:,}"
+
+
+def check_reads(R, s, by):
+    """stop the sample when reads were lost between the FASTQ files and the trimming"""
+    steps = by.get("fastqc_raw", []), by.get("trimming", [])
+    if s.get("reads_checked") or len(steps[0]) < 2 or not steps[1] or any(j["state"] != "ok" for x in steps for j in x):
+        return
+    text = lambda j, k: open(R.file_of(R.outputs(j["id"])[k]), encoding="utf-8").read()
+    bad = lost_reads([text(j, "text_file") for j in steps[0]], text(steps[1][0], "report_json"))
+    if bad:
+        cancel(R.gi, s["invocation"])
+        raise SystemExit(f"{s['name']}: {bad}; workflow cancelled")
+    s["reads_checked"] = True
+    R.save()
+    log(s["name"], "every read of the FASTQ files went into the trimming")
+
+
+def cancel(gi, invocation):
+    gi.invocations.cancel_invocation(invocation)
+    for _l, j in step_jobs(gi, invocation):
+        if j["state"] in ("new", "queued", "running"):
+            gi.jobs.cancel_job(j["id"])
+
+
 def follow(R, s):
     """wait for a sample's workflow; delete intermediates; stop when the disk runs low -> True when all jobs are ok"""
     gi, a, seen, low = R.gi, R.a, {}, free_gb(R.a.galaxy_files)
@@ -304,6 +339,7 @@ def follow(R, s):
                 seen[j["id"]] = j["state"]
                 if j["state"] in ("running", "ok", "error", "deleted", "paused"):
                     log(s["name"], label, j["state"], f"({free_gb(a.galaxy_files):.0f} GB free)")
+        check_reads(R, s, by)
         for x, after in DROP.items():
             if x not in s.get("dropped", []) and by.get(after) and all(j["state"] == "ok" for j in by[after]):
                 drop(R, s, x, by[x])
@@ -312,10 +348,7 @@ def follow(R, s):
         if free < a.stop_gb:
             for x in R.st["samples"].values():  # a family's other parent may run at the same time
                 if "invocation" in x and not x.get("report_job"):
-                    gi.invocations.cancel_invocation(x["invocation"])
-                    for _l, j in step_jobs(gi, x["invocation"]):
-                        if j["state"] in ("new", "queued", "running"):
-                            gi.jobs.cancel_job(j["id"])
+                    cancel(gi, x["invocation"])
             raise SystemExit(f"{s['name']}: only {free:.1f} GB left, workflow cancelled")
         states = [j["state"] for _l, j in sj]
         if inv in ("scheduled", "completed", "failed", "cancelled") and not any(

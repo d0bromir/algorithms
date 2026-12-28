@@ -96,10 +96,11 @@ def main(argv=None):
         for r in b.fetch(until_eof=True):
             m = 1 if r.is_read1 else 2
             mates[r.query_name][m] = changed.get((r.query_name, m)) or original(r.query_sequence, r.qual, r.is_reverse)
-    for m, p in ((1, r1), (2, r2)):  # a gzip file may have several members
+    # block-gzipped as samtools writes: fastp 1.4.0 silently stops where a block-gzipped file goes on as ordinary gzip
+    for m, p in ((1, r1), (2, r2)):
         text = "".join(f"@{n}\n{x[m][0]}\n+\n{x[m][1]}\n" for n, x in sorted(mates.items()) if len(x) == 2)
-        with open(p + ".add", "wb") as f:
-            subprocess.run(["gzip", "-c"], input=text.encode(), stdout=f, check=True)
+        with pysam.BGZFile(p + ".add", "wb") as f:
+            f.write(text.encode())
         with open(p, "ab") as f, open(p + ".add", "rb") as g:
             f.write(g.read())
         os.remove(p + ".add")

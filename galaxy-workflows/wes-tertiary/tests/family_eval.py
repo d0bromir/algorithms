@@ -104,7 +104,7 @@ def main(argv=None):
     if a.fingerprints:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "wes_identity"))
         import wes_identity as wi
-        fp = [wi.read_fingerprint(os.path.join(a.fingerprints, w + ".tsv")) for w in ("MOTHER", "FATHER")]
+        fp = [wi.read_fingerprint(os.path.join(a.fingerprints, w + ".tsv"))[1] for w in ("MOTHER", "FATHER")]
         phi, n = wi.kinship(*fp)
         unrelated = wi.relation(phi) == "unrelated"
         print(f"  mother and father: kinship {phi:.3f} at {n} sites, {wi.relation(phi)}")
