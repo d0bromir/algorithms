@@ -1,0 +1,10 @@
+== 2026-12-28 16:43:00 UTC check; load 3.01 9.51 25.18; MemAvailable 206 GiB
+certa 7c5e3c787131b39851249761bb6ff102 (9f2e0c2's source with the refits' headers)
+7aa86a4c1c8a8e4927f82154f576cb43  bench/truth_mapq_pair.py
+fa89fe2132d67b04400b6f0e36585597  bench/truth_refit.sh
+b863c9407847d5b68bad5192da640383  src/certa/include/certa/mapq_model.h
+35218a9d350167a24c4b9012621f0d2c  src/certa/include/certa/mapq_model_t2t.h
+50d7c9aa1db4dc14b3320934d2589356  src/certa/include/certa/pair_model.h
+== 16:43:00 A: --mapq pair 
+[replay] 19,940,651 mapped mates, 8,155 differ
+== 2026-12-28 16:44:51 UTC rc=1

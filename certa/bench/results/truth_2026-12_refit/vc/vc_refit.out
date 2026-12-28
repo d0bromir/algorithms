@@ -1,0 +1,27 @@
+== 2026-12-28 19:37:24 UTC start; load 2.01 1.23 0.63; MemAvailable 244 GiB; /dev/shm free   17G
+main certa 9f0c9984762f162d7e6ee33df81c9afb (8001bbe); refit certa f2a895a3cb2ad244899463978d4db853 (8001bbe with refit_pair_pairlabels.h, refit_t2t_pairlabels.h)
+992d9aaa02cbfc24b13f0b2bcc5da775  main/certa/include/certa/mapq_model.h
+30e45d7946a17018071b41ae8c181e32  refit/certa/include/certa/mapq_model.h
+7a2a0db2422289322ba130f649a059e6  refit/certa/include/certa/mapq_model_t2t.h
+dd8f694a5787badc4239f573e99f46d3  refit_vc.sh
+6d4096dbf63e4abac5f47f07ac876141  ~/vc/scripts/call.sh
+== 19:37:24 HG002 map S_refit (certa f2a895a3cb2ad244899463978d4db853)
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+== 19:38:44 HG002 S_main
+== 19:41:24 HG002 S_refit
+== 19:50:21 done
+== 19:50:21 HG005 map S_refit (certa f2a895a3cb2ad244899463978d4db853)
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+== 19:51:41 HG005 S_main
+== 19:52:49 HG005 S_refit
+== 19:59:27 done
+== 19:59:27 HG002 cost run 1, S_main
+== 20:00:24 HG002 cost run 1, S_refit
+== 20:01:20 HG002 cost run 2, S_main
+== 20:02:17 HG002 cost run 2, S_refit
+== 20:03:13 HG005 cost run 1, S_main
+== 20:04:06 HG005 cost run 1, S_refit
+== 20:05:00 HG005 cost run 2, S_main
+== 20:05:53 HG005 cost run 2, S_refit
+== 20:06:47 done
+== 2026-12-28 20:06:47 UTC rc=0

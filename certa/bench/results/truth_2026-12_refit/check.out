@@ -1,0 +1,17 @@
+== 2026-12-28 19:27:39 UTC check; load 2.78 8.61 16.29; MemAvailable 207 GiB
+certa 8e7ca8511821f7fee4e67bcc52a146e9 (9f2e0c2's source with the second run's headers: refit_pair_pairlabels.h, refit_t2t_pairlabels.h)
+7aa86a4c1c8a8e4927f82154f576cb43  bench/truth_mapq_pair.py
+731f8c2f1c3b3b9647bf708d91aa24d7  bench/truth_refit.sh
+30e45d7946a17018071b41ae8c181e32  src/certa/include/certa/mapq_model.h
+7a2a0db2422289322ba130f649a059e6  src/certa/include/certa/mapq_model_t2t.h
+50d7c9aa1db4dc14b3320934d2589356  src/certa/include/certa/pair_model.h
+== 19:27:39 A: --mapq pair 
+[replay] 19,940,651 mapped mates, 0 differ
+== 19:29:29 A: --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[replay] 19,940,651 mapped mates, 0 differ
+== 19:32:51 B: --mapq pair 
+[replay] 39,667,804 mapped mates, 0 differ
+== 19:36:17 B: --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[replay] 39,667,804 mapped mates, 0 differ
+== 19:42:35 check finished
+== 2026-12-28 19:42:35 UTC rc=0

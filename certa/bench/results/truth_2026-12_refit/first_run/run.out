@@ -1,0 +1,29 @@
+== 2026-12-28 12:07:45 UTC start; load 3.34 7.68 22.71; MemAvailable 207 GiB
+certa eb7c901986b71d037090cedf2ec85ab7 (9f2e0c2); python 3.13.7 2.4.4
+fa168524e9f62e3e629ed350d6440a34  bench/truth_mapq_pair.py
+1eef51cb5709bb5f25649c4ad96b4a4c  bench/truth_refit.sh
+72ab211caf34022ec1f2d4c9f9182788  include/certa/mapq_model.h
+5e2e82dbde3674937a1711ed543c3203  include/certa/mapq_model_t2t.h
+50d7c9aa1db4dc14b3320934d2589356  include/certa/pair_model.h
+f72b559dfdc42246cd3159b7adf3c9b1  truth/B/truth.npz
+e7d4de224951245f5bdf871204ef2805  truth/H/truth.npz
+0d5e95a19069ce79704910c34d26e245  ~/certa-truth/A/truth.npz
+cf8e2d780a6fcfdac73fb0dff05d6402  ~/certa-truth/B/truth.npz
+e480b0e7fa1fb864119783a2f1083713  ~/certa-truth/H/truth.npz
+== 12:07:51 A: --t2t --feature-tags
+[read_sam] 20000000 primary records
+== 12:13:25 B: --t2t --feature-tags
+[read_sam] 39887166 primary records
+== 12:24:22 B: the pair labels
+[relabel] 32,571,657 mates with a truth, 50,574 of them placed elsewhere
+== 12:24:28 H: --t2t --feature-tags
+[read_sam] 39968164 primary records
+== 12:35:28 H: the pair labels
+[relabel] 30,792,296 mates with a truth, 45,786 of them placed elsewhere
+== 12:35:36 features finished
+== 12:35:36 fits
+== 12:59:54 cross-validation
+== 15:58:55 fit finished
+== 15:58:55 HG005
+== 16:39:53 holdout finished
+== 2026-12-28 16:39:53 UTC rc=0

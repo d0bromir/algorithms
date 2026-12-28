@@ -2955,6 +2955,144 @@ fix).
     against 280.
   - Mutant P24, a cap that ignores partners in unfinished chains, is killed.
 
+## Both pair models refit on the pair labels
+
+*(2026-12-28.)*
+- **Script:** [truth_refit.sh](truth_refit.sh), with three additions to
+  [truth_mapq_pair.py](truth_mapq_pair.py): `relabel`, `eval --src` and
+  `--workers`.
+- **Runs:** [truth_2026-12_refit](results/truth_2026-12_refit/); fits on
+  galaxy (cores 0–63), variant calls on a2.
+
+**Why.** The pair labels ([above](#labels-from-the-pair-certificate)) add
+646 k mates to test B's truth and 674 k to H's. The committed trees were
+fitted on margins that never exceeded 12. So both models were fitted again
+on the current build's records, once on each truth.
+
+**The rules, fixed before the runs.**
+- *Labels:* for each model, the fit on the pair labels replaces the fit on
+  the edit labels if, on test B's odd pairs scored with the pair labels, it
+  misplaces fewer mates per million at two of the three N. It must also be
+  worse by over 5 % at none of them, there or on the edit labels alone.
+- *Holdout:* the refit replaces the committed model unless, on HG005 scored
+  with the pair labels, it misplaces more than 5 % more mates at two or more
+  of the four N.
+
+**The features come from `--long-gaps 0`.**
+- *The first run's check failed.* That run took its features with the
+  default `--long-gaps 1`. CERTA's MAPQ then differed from the replay of the
+  trees on 8,155 of test A's 19.94 M mates. Main's own build with the
+  committed trees differed on 8,651.
+- *Why:* `--long-gaps` writes some records realigned at the certified locus,
+  while `--mapq pair` reads the certified alignment.
+  - So on 8,314 of A's 10 M pairs, the SAM fields that `feat` reads are not
+    the model's inputs: NM, clips, TLEN and AS.
+  - November's check predates `--long-gaps`.
+- *The check:* with features from `--long-gaps 0`, the replay equals
+  CERTA's MAPQ on every mate, for main's trees and for the refit's
+  ([replay_diagnosis.md](results/truth_2026-12_refit/replay_diagnosis.md)).
+- *The fix:* the script now takes its features that way, and the fits were
+  run again.
+- *What changed:* on the first run's features, rule 1 had kept the edit
+  labels for the pair model.
+
+**Rule 1: both models take the pair labels.** Test B's odd pairs; the fits
+use the even pairs of A and B. Each entry is misplaced mates per million
+among each run's N most confident.
+
+| model | fitted on | pair labels: 99.75 % | 99.44 % | 95.58 % | edit labels: 99.75 % | 99.44 % | 95.58 % |
+|---|---|---|---|---|---|---|---|
+| pair | edit labels | 465.4 | 198.4 | 22.8 | **120.7** | **72.1** | 18.1 |
+| pair | pair labels | **446.1** | **192.7** | **22.5** | 123.9 (+2.7 %) | 75.2 (+4.3 %) | 18.1 |
+| T2T | edit labels | 265.0 | 87.8 | 10.6 | **62.1** | **32.1** | 8.8 |
+| T2T | pair labels | **261.3** | **86.1** | **10.2** | 64.5 (+3.9 %) | 32.7 (+1.9 %) | 8.8 |
+
+**Rule 2: both refits replace the committed models.**
+- *Scored on:* HG005's 30,792,296 mates with a pair label, ranked by the
+  model's Phred.
+- *CPU and memory of the pair model:* HG005 on a2
+  ([above](#labels-from-the-pair-certificate)). The refit's trees have the
+  same number and depth, and its cost on the variant-calling subsets is
+  within 0.3 % (below).
+- *With `--t2t`:* this run's HG005 features (`--feature-tags --long-gaps 0`,
+  galaxy).
+- *The other aligners:* their HG005 runs on galaxy.
+
+| run | 99.75 % | 99.29 % | 98.00 % | 95.00 % | CPU | memory |
+|---|---|---|---|---|---|---|
+| pair model, committed | 594.4 | 163.3 | **46.9** | 16.1 | 4,391 s | 25.0 GiB |
+| pair model, refit | **589.3** | **159.4** | 47.9 | **15.4** | 4,391 s | 25.0 GiB |
+| T2T model, committed | 340.2 | 69.4 | **19.2** | 5.5 | 7,422 s | 46.4 GiB |
+| T2T model, refit | **324.8** | **67.0** | 19.4 | **5.3** | 7,422 s | 46.4 GiB |
+| minibwa | 646.8 | 198.1 | 53.2 | 52.7 | **3,741 s** | **10.1 GiB** |
+| BWA-MEM2 | 634.2 | 204.9 | 155.5 | 155.5 | 17,300 s | 32.9 GiB |
+
+- **Each refit is ahead at three of the four N** and at most 2.1 % behind
+  at the fourth.
+- **Against minibwa:** with one index the pair model misplaces 9–71 % fewer
+  mates; with `--t2t`, 50–90 % fewer.
+- **The mates the pair labels add** (673,778; mostly where only the pair
+  certificate places them).
+  - Both refits misplace fewer at every N, by up to 8.9 %: the pair model
+    8,558 per million at 95 % against 9,390.
+  - The pair model is ahead of minibwa at 99.75 and 99.29 %, level at 98 %,
+    and 1.8 % behind at 95 % (minibwa 8,407). The committed model was 11.7 %
+    behind there.
+- **The mates with an edit label rank slightly worse at the looser N.**
+  - The pair model: 67.7 against 62.3 per million at 99.29 % (+8.7 %), but
+    9.3 against 9.9 at 95 %.
+  - The T2T model: 4.3–7.7 % worse at 99.29, 98 and 95 % (2.8 against 2.6
+    at 95 %), and 3.1 % better at 99.75 %.
+  - The fits on the edit labels, which rule 1 did not pick, rank these mates
+    better. On the pair labels they are level with the chosen fits (within
+    3.7 %).
+  - Tables: [holdout_H_*.md](results/truth_2026-12_refit/).
+
+**DeepVariant: level.**
+- *Calls:* DeepVariant 1.10.0 on the variant-calling subsets; errors =
+  FN + FP ([vc_errors.md](results/truth_2026-12_refit/vc_errors.md)).
+- *Runs:* main's build and the refit build, mapped on a2 by
+  [vc/refit_vc.sh](vc/refit_vc.sh) without `--t2t`.
+- *Placements:* every record has the same name, flag, contig, position and
+  CIGAR in both runs.
+- *CPU and memory:* mapping the HG002 subset on a2's 64 threads, two runs
+  each, back to back. minibwa's and BWA-MEM2's are from their 30× runs.
+
+| run | HG002 SNV | HG002 indel | CMRG SNV | CMRG indel | HG005 SNV | HG005 indel | CPU | memory |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| CERTA `--mapq pair`, main | 1,749 | **1,763** | 764 | **270** | 575 | 68 | 3,324 s | 21.6 GiB |
+| CERTA `--mapq pair`, refit | 1,748 | 1,764 | 752 | 282 | 582 | 65 | **3,321 s** | 21.6 GiB |
+| minibwa | **1,745** | 1,775 | 800 | 278 | **543** | **63** | 75,512 s (30×) | **9.5 GiB** |
+| BWA-MEM2 | 1,761 | 1,848 | 805 | 291 | 553 | 73 | 333,333 s (30×) | 34.6 GiB |
+
+- **The totals:**
+  - HG002: 3,512 errors for both;
+  - CMRG: 1,034 for both;
+  - HG005, held out: 647 for the refit against 643.
+- **False SNV calls:** 369 against 374 on HG002, 160 against 166 on CMRG,
+  and 130 against 127 on HG005. minibwa makes 309, 113 and 71.
+- **Segmental duplications:** HG002 726 against 713, HG005 304 against 306
+  (minibwa 784 and 308).
+- **The cost is the same:**
+  - HG002: 3,321 against 3,324 s of CPU;
+  - HG005: 3,133 against 3,142 s;
+  - memory: 21.6 GiB for all.
+- **The T2T model's calls were not run.** They need galaxy's CHM13 index
+  and the subsets built again there.
+
+**Checks.**
+- *CERTA's MAPQ equals the script's replay of the new trees on every mapped
+  mate:* tests A and B (19,940,651 and 39,667,804 mates), with and without
+  `--t2t`.
+- *CI's checks pass with the new headers* (WSL, g++ 13.3, `CERTA_CUDA=OFF`):
+  - the build's bio checks, and ctest;
+  - `test_certa` on seeds 11–15;
+  - `verify_lemmas`, and `test_longread` 1 and 2;
+  - `demo.sh`.
+- *Scoring in 16 processes* (`eval --workers 16`) gives the same MAPQ as one
+  process. The holdout took 41 minutes, against about 70 minutes per test-B
+  evaluation in one process.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3093,12 +3231,21 @@ fix).
          no default one.
        - *The labels* were made before it and stand, because both builds'
          XS are sound bounds.
+   - *Done (2026-12-28):* both `--mapq pair` models refit on the fixed
+     build's records with the pair labels, chosen by rules fixed beforehand
+     ([above](#both-pair-models-refit-on-the-pair-labels)).
+     - On HG005's pair labels each is ahead of the committed model at three
+       of the four N. On the pair-labelled mates the pair model is now level
+       with minibwa at 98 %, where the committed model was 11.7 % behind it.
+     - DeepVariant's errors are level, and the cost is the same.
+     - *Found on the way:* features must come from `--long-gaps 0`. The
+       default writes realigned records whose fields are not the model's
+       inputs.
    - *Next:*
-     - Refit the pair model on the fixed build's records, with these labels
-       in its training data, and score it on H. Its margin input now
-       reaches 40.
-     - minibwa's MAPQ is still 5–10 % better than CERTA's among the
-       pair-labelled mates in segmental duplications.
+     - Score the refit among the pair-labelled mates in segmental
+       duplications. There minibwa's MAPQ was 5–10 % better than the
+       committed model's.
+     - Run the T2T model's variant calls. They need galaxy's CHM13 index.
    - *Open:* XS does not bound a placement shifted within the pair's own
      mate, for example in a tandem repeat. A label can therefore lie up to
      a read length away from an equal placement. That is within "at the
