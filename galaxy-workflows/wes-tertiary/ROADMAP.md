@@ -86,7 +86,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| – (no release) | A whole family from FASTQ files: `run_fastq.py --families`, a kit without a laboratory run, runs that lose reads are stopped (item 56) | (this one) |
+| – (no release) | A whole family from FASTQ files: `run_fastq.py --families`, a kit without a laboratory run, runs that lose reads are stopped (item 56) | #159 |
 | – (no release) | Gene of a variant where two disease genes overlap, tested, not adopted (item 54); FASTQ workflow run end to end on two laboratory exomes (item 55) | #155 |
 | 0.66 | Start-loss variants: other known changes of the same start codon shown; no PVS1 where one is benign (item 53, report 0.58.0) | #153 |
 | 0.65 | Truncations near the end of a gene judged by ClinVar's truncations of the same protein end (items 51 and 52, report 0.57.0) | #152 |
