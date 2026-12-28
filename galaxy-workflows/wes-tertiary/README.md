@@ -484,6 +484,12 @@ without `--panel-dir`, for the laboratory references.
   `--wait` waits for room instead of skipping), the trimmed reads and the first BAM are deleted once read, and a
   workflow is cancelled below `--stop-gb`.
 - Reports, findings and summaries go to `WORK/results`, the time of every step to `WORK/<sample>.steps.tsv`.
+- **Lost reads stop the run.** FastQC and fastp count the reads of the FASTQ files separately, and a run whose counts
+  differ is cancelled. The reason: fastp 1.4.0 stops, without an error, where a block-gzipped file (what bcl2fastq, BCL
+  Convert and samtools usually write) goes on as an ordinary gzip file; the reads after that point would be missing from
+  every result.
+- Several lanes of a sample have to be joined first: `cat` the R1 files, and the R2 files in the same order. Files made by
+  the same program can be joined this way; for mixed ones, decompress and compress again (`zcat ... | bgzip`).
 
 **Families.** `--families FILE` runs a child together with one or both parents (the table is tab-separated, "-" for a
 parent who was not sequenced):
