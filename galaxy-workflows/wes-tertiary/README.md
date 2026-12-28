@@ -4899,6 +4899,54 @@ panels, which were left empty.
 
 Script: `tests/fastq_release_eval.py`.
 
+### A whole family from FASTQ files (run_fastq.py --families)
+
+ROADMAP item 56. The public family HG001 (child), NA12892 (mother) and NA12891 (father) was run from FASTQ files, parents first,
+with four disease variants written into the reads (`tests/plant_variants.py`). Conditions committed beforehand, nothing tuned;
+**all five hold, in the second run**. The first run could not test the planted variants: the planting script had appended them
+in another gzip format, where fastp 1.4.0 stops reading without an error. The script was corrected, `run_fastq.py` now stops a
+run that loses reads, and the same four variants were used again, because nothing about them had been seen.
+
+| | Result | Required |
+|---|---|---|
+| Galaxy jobs ok; parental inputs of the child's report | 51 of 51 for each person; 6 of 6 | all |
+| Planted genotypes right (4 variants, 3 people) | 12 of 12 | 12 |
+| KMT2D p.Gln356* | de novo, confirmed in the parents' reads; pathogenic (draft) | de novo, at least likely pathogenic |
+| CFTR F508del and W1282X | diagnostic, in trans, one from each parent | the same |
+| ACADM c.985A>G | diagnostic, homozygous, both parents carry it | the same |
+| Rank of KMT2D / CFTR / ACADM with the terms of its disease | 1 / 1 / 1 | first 3 |
+| Child's alleles found in the mother / father (homozygous common sites) | 99.8 % / 99.6 % | ≥ 90 % |
+| Kinship to mother / father; between the parents | 0.25 / 0.24; -0.01 | first degree; unrelated |
+| Uniparental disomy; de novo CNVs besides the known one at 22q11.22 | none; none | none |
+
+| | Mother | Father | Child |
+|---|---|---|---|
+| Time, whole workflow | 2.23 h | 2.21 h | 1.84 h |
+| Mapping (including the BWA index, built anew each time) | 76 min | 77 min | 74 min |
+| Splicing prediction / duplicate marking | 17 / 9 min | 17 / 9 min | 10 / 8 min |
+| Clinical report | 90 s | 78 s | 73 s |
+| Memory | not recorded by Galaxy | not recorded | not recorded |
+
+The parents ran side by side and the server was shared with another project, so the times are upper estimates; the first run
+took 1.93, 1.90 and 1.83 h.
+
+*What the parents add.* Without them the same variants are found and KMT2D is still first, but it is not known to be new
+(no PS2), and the report cannot tell whether the two CFTR variants lie on different copies of the gene.
+
+Limits:
+
+- One family and four planted variants show that the workflow works, not how often it is right.
+- The child's report lists 20 further de novo and 17 possible de novo variants, all also present in the first run without
+  planted variants. HG001's DNA comes from a cell line, which gathers mutations in culture; they were not judged.
+- The automated ACMG class of F508del and of ACADM c.985A>G is *uncertain significance*: the rules on frequency and on
+  homozygotes in gnomAD count against them. They are diagnostic findings because of their ClinVar class (item 59).
+- The report calls ACADM c.985A>G "probably mild, late-onset or of reduced penetrance" because of the 19 homozygotes, which
+  is misleading for MCAD deficiency, a treatable disease that can be fatal in infancy (item 59).
+- The plain-language summary takes ClinVar's first condition name, for F508del "Fetal anomalies with a likely genetic
+  cause" instead of cystic fibrosis (item 58).
+
+Scripts: `tests/plant_variants.py` (6 min and 0.42 GB per person), `tests/family_eval.py`.
+
 ### Changes of the start codon (report 0.58.0, release 0.66)
 
 ROADMAP item 53. A variant that changes the ATG gets PVS1_Moderate, because translation may begin at another ATG; with
