@@ -444,7 +444,7 @@ It runs five steps; without arguments it runs all of them in order:
   - the recurrent-artefact list, counted with the run's quality filter.
 
   By default each sample gets panels built from the run's other exomes, leaving out `--exclude` samples
-  (leave-one-out, as validated in section 7). Use `--save-panel DIR` to build the panels from all of the run's
+  (leave-one-out, as validated in section 7) and, with `--families FILE`, its relatives. Use `--save-panel DIR` to build the panels from all of the run's
   exomes, and `--panel-dir DIR` to use them for later runs of the same kit.
 - `analyse`: the kit tools, `wes_sv`, `wes_cnv`, `wes_mosaic`, `wes_mei` and `wes_repeats` with those references
   (a `--panel-dir` without a repeat kit reference: `wes_repeats` without one), then the VCF
@@ -484,6 +484,29 @@ without `--panel-dir`, for the laboratory references.
   `--wait` waits for room instead of skipping), the trimmed reads and the first BAM are deleted once read, and a
   workflow is cancelled below `--stop-gb`.
 - Reports, findings and summaries go to `WORK/results`, the time of every step to `WORK/<sample>.steps.tsv`.
+
+**Families.** `--families FILE` runs a child together with one or both parents (the table is tab-separated, "-" for a
+parent who was not sequenced):
+
+```
+#child	mother	father	affected
+L1	L2	L3	none
+```
+
+- The parents run first, both at a time when the disk has room. The child's run then gets their variant calls, aligned
+  reads and CNV ratios as the *Mother/Father* inputs, and *Affected parents* from the last column (`unknown`, `none`,
+  `mother`, `father` or `both`). Phenotype terms and panels come from `--phenotypes`, as for single exomes.
+- Relatives are left out of each other's CNV panel, where a shared deletion would hide itself. The same holds for the
+  artefact list: a rare disease variant both parents carry would count as a recurrent artefact in their child. Give the
+  same file to `run_dragen.py --families`, so that the laboratory references are built without relatives; `run_fastq.py`
+  leaves the artefact list out, with a warning, when it was built with a relative.
+- `--drop-bam` keeps a parent's reads until every child of that parent is done.
+- Who is whose parent has to be stated. The identity tool finds first-degree relatives in a run, but cannot tell a
+  parent from a sibling, and the report warns when stated parents do not fit the child.
+
+**A kit without a laboratory run.** Without `--lab-work`, `--kit-bed BED` (reference chromosome names) gives the targets
+and `--cnv-panel DIR` the per-target depth (`<sample>.regions.bed`, mosdepth) of at least three other exomes of the kit.
+The kit references stay empty: gene copies of SMN1, HBA, CYP2D6, STRC and others are then not reported or only in part.
 
 **Laboratory references from the FASTQ runs.** The references of `run_dragen.py` come from DRAGEN BAMs and calls.
 `run_dragen.py --from-fastq DIR` builds them from the `run_fastq.py` runs in `DIR` instead (several `--from-fastq`
