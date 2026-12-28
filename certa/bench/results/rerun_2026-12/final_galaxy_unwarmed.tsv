@@ -1,5 +1,6 @@
 # The final protocol without warm(), galaxy (2026-12-20): Ampere Altra (Neoverse-N1, 128 cores), two A100 80GB (driver 595.71.05); every pipeline under taskset -c 0-63, CERTA's GPU runs on A100 1 (an idle model held 40.7 GB of its memory); the first session of 2026-12-20.
 # minibwa's (single-end +22 %, paired +17 %) and paired BWA-MEM2's (+6 %) wall times rose over October's at the same CPU time: their indexes left the page cache between runs. Hence warm(); the paper quotes final_galaxy.tsv. Build: bcb9c86 (main after PR #137; the CERTA code of 3132b6a), g++ 15.2.0, CUDA 13.1 (arch 80), certa md5 fb2321c7e2dca9ae8777817186b0966b.
+# Its galaxy rows of minibwa and minimap2 are too long: they ran while a forgotten `tail -f /dev/null` on galaxy was woken by every write to /dev/null (README.md, Hosts).
 host	mode	pipeline	config	rep	wall_s	user_s	sys_s	max_rss_kb
 galaxy	single-end	bwa-mem2	-	1	101.98	5169.65	32.83	32722188
 galaxy	single-end	minibwa	-	1	33.49	1352.85	9.26	10012616

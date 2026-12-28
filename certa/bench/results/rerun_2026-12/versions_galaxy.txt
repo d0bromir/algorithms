@@ -15,7 +15,7 @@ strobealign strobealign 0.18.0
 minimap2 2.31-r1302
 bowtie2 2.5.5
 
-# The 2026-12-27 sessions (final_galaxy.tsv, fix_cost_galaxy.tsv, k_competitors.tsv), written at the first start on 2026-12-26; the binaries' md5s were checked again after the sessions:
+# The 2026-12-27 sessions (morning: final_galaxy_2026-12-27am.tsv, fix_cost_galaxy.tsv, k_competitors_2026-12-27am.tsv; evening: final_galaxy.tsv, k_competitors.tsv, full_cert_galaxy.tsv), written at the first start on 2026-12-26; the binaries' md5s were checked again after each:
 host galaxy, 2026-12-26T19:20:23+00:00, kernel 6.17.0-41-generic
 CPU(s):                                  128
 Model name:                              Neoverse-N1
@@ -38,4 +38,5 @@ d8488264316141f7258e0346a01eb66d  minimap2
 6cee677eded7dd89d48a17f4f702ae85  bowtie2-align-s
 certa: bcb9c86, fb2321c7e2dca9ae8777817186b0966b, g++ 15.2.0, nvcc Build cuda_13.1.r13.1/compiler.37061995_0, CUDA arch 80
 certa: 9f2e0c2, eb7c901986b71d037090cedf2ec85ab7, g++ 15.2.0, nvcc Build cuda_13.1.r13.1/compiler.37061995_0, CUDA arch 80
-After the sessions (2026-12-27, 08:58 UTC): every binary above has the same md5; Columba (build_Vanilla, edcc7ce) d37a0c6612511c69812c5c2654ac7c1f.
+After the morning's sessions (2026-12-27, 08:58 UTC): every binary above has the same md5; Columba (build_Vanilla, edcc7ce) d37a0c6612511c69812c5c2654ac7c1f.
+After the evening's sessions (2026-12-27, 17:33 UTC): every binary above, the bcb9c86 build and Columba have the same md5 again.
