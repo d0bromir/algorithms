@@ -485,9 +485,9 @@ without `--panel-dir`, for the laboratory references.
   workflow is cancelled below `--stop-gb`.
 - Reports, findings and summaries go to `WORK/results`, the time of every step to `WORK/<sample>.steps.tsv`.
 - **Lost reads stop the run.** FastQC and fastp count the reads of the FASTQ files separately, and a run whose counts
-  differ is cancelled. The reason: fastp 1.4.0 stops, without an error, where a block-gzipped file (what bcl2fastq, BCL
-  Convert and samtools usually write) goes on as an ordinary gzip file; the reads after that point would be missing from
-  every result.
+  differ is cancelled. The reason: fastp 1.4.0 stops, without an error, where a block-gzipped file (as samtools and bgzip
+  write) goes on as an ordinary gzip file; the reads after that point would be missing from every result. The
+  laboratory's files are ordinary gzip throughout and were read in full (L10 and L12 counted directly).
 - Several lanes of a sample have to be joined first: `cat` the R1 files, and the R2 files in the same order. Files made by
   the same program can be joined this way; for mixed ones, decompress and compress again (`zcat ... | bgzip`).
 
