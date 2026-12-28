@@ -395,7 +395,9 @@ protocol are in [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md). A prototype of
 that aligner's certified short-read fast path (C++17 for x86-64/ARM64, plus
 CUDA) is in [certa/](certa/README.md). The proposal for an exact, provably
 optimal aligner that builds on it is in
-[EXACT_ALIGNMENT_PROPOSAL.md](EXACT_ALIGNMENT_PROPOSAL.md).
+[EXACT_ALIGNMENT_PROPOSAL.md](EXACT_ALIGNMENT_PROPOSAL.md). A thesis-level inventory of
+verified findings across all projects and a task plan for the dissertation are in
+[thesis/FINDINGS.md](thesis/FINDINGS.md) and [thesis/PLAN.md](thesis/PLAN.md).
 
 ## Applications
 
