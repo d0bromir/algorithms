@@ -1,0 +1,19 @@
+# Peak memory of Table 2's five CERTA + minibwa pipelines as a whole, galaxy, 2026-12-28 09:53:50-10:03:13 UTC (bench/fallback_rss.sh, three rounds). pipeline_rss.py summed the resident memory (VmRSS) of the pipeline's processes every 0.1 s: peak_sum_kb is the largest sum, peak_at_s when it came, sum_of_peaks_kb the sum of each process's own peak (VmHWM, an upper bound), processes each process's own peak. max_rss_kb is /usr/bin/time's %M, the largest single process (CERTA's), as Table 2's session recorded it.
+# Memory only: these runs did not wait for idle cores (other work ran on cores 0-63 during the later runs), and their wall times are not Table 2's. Free memory at each run's start: mem_free_gib (44-57 GiB), with about 204 GiB available throughout.
+# Build: bcb9c86, Table 2's (certa md5 fb2321c7e2dca9ae8777817186b0966b); minibwa md5 3654e761b16d4a33e0e06bdea6775e5e. 20,001,073 HG002 reads or pairs, as in Table 2; each run after warm() of its index files and reads.
+host	mode	pipeline	config	rep	start	mem_free_gib	wall_s	peak_sum_kb	peak_at_s	sum_of_peaks_kb	samples	max_rss_kb	processes
+galaxy	single-end	certa-cpu	64+64	1	09:53:50	57	17.46	30356704	12.4	30400288	150	22261348	certa:22312068 minibwa:8085048 bash:3172
+galaxy	single-end	certa-gpu	64+64	1	09:54:09	56	15.45	33338192	9.6	33487520	133	25323996	certa:25359120 minibwa:8125240 bash:3160
+galaxy	paired	certa-cpu	64+64 Kdefault	1	09:54:25	55	53.65	38014952	33.7	38046772	460	22384624	certa:22439840 minibwa:15600024 awk:3732 bash:3176
+galaxy	paired	certa-cpu	64+64 K10m	1	09:55:20	50	51.35	30910984	47.4	30985076	438	22510828	certa:22563200 minibwa:8414960 awk:3732 bash:3184
+galaxy	paired	certa-gpu	64+64 K10m	1	09:56:13	44	44.80	34577692	22.9	34675532	380	26236868	certa:26282604 minibwa:8386068 awk:3676 bash:3184
+galaxy	single-end	certa-cpu	64+64	2	09:56:59	46	17.48	30386636	12.9	30406316	148	22246012	certa:22301096 minibwa:8102056 bash:3164
+galaxy	single-end	certa-gpu	64+64	2	09:57:18	49	15.07	33405500	9.6	33496024	128	25322152	certa:25342872 minibwa:8149980 bash:3172
+galaxy	paired	certa-cpu	64+64 Kdefault	2	09:57:34	51	53.14	38014064	33.6	38043620	451	22385960	certa:22432700 minibwa:15604040 awk:3728 bash:3152
+galaxy	paired	certa-cpu	64+64 K10m	2	09:58:29	51	50.60	30822340	38.9	30921824	429	22522100	certa:22574152 minibwa:8340784 awk:3720 bash:3168
+galaxy	paired	certa-gpu	64+64 K10m	2	09:59:21	51	44.25	34550944	22.5	34670920	372	26237732	certa:26295620 minibwa:8368384 awk:3732 bash:3184
+galaxy	single-end	certa-cpu	64+64	3	10:00:06	51	17.30	30356896	12.5	30425036	145	22236028	certa:22290292 minibwa:8131588 bash:3156
+galaxy	single-end	certa-gpu	64+64	3	10:00:24	51	15.18	33306472	9.6	33431964	127	25303692	certa:25303692 minibwa:8125104 bash:3168
+galaxy	paired	certa-cpu	64+64 Kdefault	3	10:00:41	51	53.27	38012384	33.3	38022916	437	22356988	certa:22406244 minibwa:15609808 awk:3716 bash:3148
+galaxy	paired	certa-cpu	64+64 K10m	3	10:01:35	48	50.84	30849252	48.9	30947028	406	22516476	certa:22565136 minibwa:8375004 awk:3716 bash:3172
+galaxy	paired	certa-gpu	64+64 K10m	3	10:02:28	48	44.62	34590512	23.2	34667420	361	26265488	certa:26301408 minibwa:8359096 awk:3732 bash:3184

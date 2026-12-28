@@ -101,6 +101,7 @@ and its runs without `warm()` within 1.7 % of those with it.
 | `minibwa_test.txt` | the test that found it: minibwa under `perf sched`, its variants and preemptions (`bench/minibwa_sched_test.sh`, `bench/page_cache_folios.py`) | galaxy |
 | `final_{galaxy,a2}_unwarmed.tsv` | the same protocol without `warm()`, run first (2026-12-20) | galaxy, a2 |
 | `fix_cost_galaxy.tsv`, `fix_cost_galaxy_runs.log` | CERTA's rows of Table 2 with the XS fix's build (`9f2e0c2`), right after the session | galaxy |
+| `fallback_rss_galaxy.tsv` | the peak memory of Table 2's CERTA + minibwa pipelines as a whole, three runs each (`bench/fallback_rss.sh`, `bench/pipeline_rss.py`; memory only), 2026-12-28 | galaxy |
 | `full_cert_{galaxy,a2}.tsv`, `full_cert_certified.txt` | `--full-cert` at full scale, and the certified shares; galaxy 2026-12-27 evening | galaxy, a2 |
 | `full_cert_galaxy_monitor.log`, `full_cert_galaxy_rows.log`, `full_cert_galaxy_2026-12-20.tsv` | galaxy's spare cores, free memory and kernel events every 5 s during that session, each row's end, and the 12-20 session: superseded | galaxy |
 | `{galaxy,a2}_cpu_tier.stats.json`, `galaxy_gpu_tier.stats.json` | the certified-only tier of Table 2 | galaxy, a2 |
@@ -158,6 +159,29 @@ proved F7 equivalent: it changes only the point MAPQ, never `XQ`.
 `bench/aim4_tamper.py` was fixed too. Its `dist-1` fault measured the
 insert size from POS, not from the certified start (`OP`) of a record that
 `--long-gaps` realigned, so two of its "false" records were true.
+
+## The fallback pipelines' memory
+
+`/usr/bin/time`'s `%M` is the peak of the largest single process. For the
+CERTA + minibwa pipelines, whose two processes run at the same time,
+Table 2's session therefore recorded only CERTA's own peak.
+`fallback_rss_galaxy.tsv` gives the pipelines' peak as a whole
+(2026-12-28, `bench/fallback_rss.sh`). `bench/pipeline_rss.py` summed the
+resident sets of each pipeline's processes every 0.1 s, in three more runs
+of each of Table 2's five fallback configurations (64 + 64 threads; memory
+only, so these runs did not wait for idle cores):
+- **Single-end:** 29.0 GiB on the CPU and 31.8 GiB with the A100. CERTA's
+  own peaks are 21.2 and 24.2 GiB, and minibwa's 7.7 GiB.
+- **Paired, `-K 10m` (Table 2):** 29.4 GiB on the CPU and 33.0 GiB with the
+  A100. CERTA's own peaks are 21.5 and 25.0 GiB, and minibwa's 8.0 GiB.
+- **Paired, minibwa's default batch (Table 4's calls):** 36.3 GiB, with
+  minibwa's own peak at 14.9 GiB.
+
+The values are medians of three runs, which agree within 0.3 %. The two
+processes peak together: the sum of their own peaks is at most 0.45 %
+above the sampled peak. CERTA's own peak matches Table 2's session within
+0.5 %: the largest difference is in the A100 single-end run, 24.15 against
+24.26 GiB, and that session's own three runs range from 24.16 to 24.26 GiB.
 
 ## Not re-run
 
