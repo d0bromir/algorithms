@@ -62,7 +62,7 @@ addition follows:
 | `workflows` | Imports both `.ga` files; with `--update`, adds a new version to workflows already present |
 | `data` | Downloads and builds the section 2 files into `--data-dir`, with a `MANIFEST.tsv` (source, date, size) |
 | `upload` | Uploads the `MANIFEST.tsv` files into a new history and runs *SnpEff download* there |
-| `bwa-index` | Builds the BWA index of the reference FASTA (about 1 h, 5.5 GB; skipped when present) and registers it in Galaxy's `bwa_mem_indexes` table (`bwa_mem_index.loc` in the tool-data directory, `--tool-data` or `tool_data_path` of `galaxy.yml`); `wes_primers` checks primer specificity against it (section 4w). Not part of `all` |
+| `bwa-index` | Builds the BWA indexes of the reference FASTA and of the masked one (about 1 h and 5.5 GB each; skipped when Galaxy already has one of the same FASTA; `--index-dir` puts them on another disk) and registers them in Galaxy's `bwa_mem_indexes` table (`bwa_mem_index.loc` in the tool-data directory, `--tool-data` or `tool_data_path` of `galaxy.yml`); `wes_primers` checks primer specificity against the first (section 4w), `run_fastq.py` aligns to the second. Not part of `all` |
 
 - **API key:** read from `$GALAXY_API_KEY` or `~/.galaxy_admin_key`, and passed to the Python helper ([`install/galaxy_setup.py`](install/galaxy_setup.py)) in its environment, not on a command line.
 - **Galaxy configuration:** changed only with `--configure`, which writes a missing `local_tool_conf.xml` and adds the report tools to the allowlist. Otherwise the script prints what to add, since Galaxy servers managed by Ansible should change it in their templates.
@@ -368,9 +368,11 @@ parents*. The FASTQ workflow passes the same inputs to its embedded v2 run.
 The tables show the genotype columns of the first sample (`GEN[0]`); change them to `GEN[*]` for all samples.
 
 **Compute notes for v1.**
-- BWA-MEM builds the GRCh38 index inside each mapping job: about 1 h and 5–6 GB RAM per sample. If your server
-  has a BWA index installed through a data manager, open the *mapping* step and switch *Reference genome* to
-  the built-in index to skip this.
+- BWA-MEM builds the GRCh38 index inside each mapping job: about 1 h and 5–6 GB RAM per sample. `run_fastq.py` avoids
+  this when `install.sh bwa-index` has registered an index of the same FASTA: it runs a copy of the workflow whose
+  *mapping* step uses that index (`--bwa-index`; an index of another FASTA or an outdated one is refused). When you
+  start the workflow by hand, open the *mapping* step and switch *Reference genome* to the built-in index of exactly the
+  FASTA you give as *Reference genome (FASTA)*.
 - FreeBayes runs in parallel per chromosome using the job's `GALAXY_SLOTS`.
 
 ### Sequencing runs on the laboratory's data disk (DRAGEN output)

@@ -27,6 +27,7 @@ A kit without a run_dragen.py run: --kit-bed (Ensembl names) and, from at least 
 gene-copy results that need them.
 """
 import argparse
+import filecmp
 import glob
 import json
 import os
@@ -192,6 +193,71 @@ def panel_relatives(pdir, kin):
     return sorted(kin & set(json.load(open(p))["exomes"])) if pdir and os.path.exists(p) else []
 
 
+INDEX_FILES = (".amb", ".ann", ".bwt", ".pac", ".sa")
+
+
+def shared_index(rows, fasta, wanted="auto"):
+    """The entry of Galaxy's bwa_mem_indexes table (value, dbkey, name, path) whose index was built from the FASTA of this
+    run: the same content, all index files present and none older than the FASTA. A masked and an unmasked assembly have the
+    same names and lengths, so the content is compared. wanted: "auto", "none" or an entry's value -> (value or None, why)"""
+    if wanted == "none":
+        return None, "not asked for"
+    why = "no index of this FASTA in Galaxy's bwa_mem_indexes table (install.sh bwa-index)"
+    for value, _dbkey, _name, path in (r[:4] for r in rows):
+        if wanted not in ("auto", value):
+            continue
+        if not os.path.exists(path) or not all(os.path.exists(path + e) for e in INDEX_FILES):
+            bad = "its files are not all there"
+        elif min(os.path.getmtime(path + e) for e in INDEX_FILES) < os.path.getmtime(path):
+            bad = "it is older than its FASTA"
+        elif not os.path.samefile(path, fasta) and (os.path.getsize(path) != os.path.getsize(fasta)
+                                                    or not filecmp.cmp(path, fasta, shallow=False)):
+            bad = "it was built from another FASTA"
+        else:
+            return value, path
+        if wanted == value or bad != "it was built from another FASTA":
+            why = f"index {value} is not used: {bad}"
+    return None, why
+
+
+def with_index(wf, value):
+    """an exported workflow whose mapping step uses the server's index `value` instead of building one in the job"""
+    wf = json.loads(json.dumps(wf))
+    st = [x for x in wf["steps"].values() if x.get("label") == "mapping"]
+    if len(st) != 1 or "/bwa_mem/" not in (st[0].get("tool_id") or ""):
+        raise SystemExit("the workflow has no single BWA-MEM step called mapping")
+    state = json.loads(st[0]["tool_state"])
+    state["reference_source"] = {"reference_source_selector": "cached", "__current_case__": 0, "ref_file": value}
+    st[0]["tool_state"] = json.dumps(state)
+    st[0]["input_connections"].pop("reference_source|ref_file")
+    wf["name"] = f"{wf['name']} (BWA index {value})"
+    wf.pop("uuid", None)
+    return wf
+
+
+def workflow_id(R):
+    """the workflow to run: the installed one, or its copy that uses the server's BWA index of this run's reference"""
+    gi, a = R.gi, R.a
+    wf = [w for w in gi.workflows.get_workflows() if w["name"] == WORKFLOW]
+    if not wf:
+        raise SystemExit(f"workflow {WORKFLOW!r} not found")
+    if getattr(R, "index", None) is None:
+        fasta = os.path.realpath(gi.datasets.show_dataset(R.ref("fasta_masked"))["file_name"])
+        R.index = shared_index(gi.tool_data.show_data_table("bwa_mem_indexes")["fields"], fasta, a.bwa_index)
+        if not R.index[0] and a.bwa_index not in ("auto", "none"):
+            raise SystemExit(R.index[1])
+        log("BWA index", f"{R.index[0]} ({R.index[1]})" if R.index[0] else f"built in every mapping job: {R.index[1]}")
+    if not R.index[0]:
+        return wf[0]["id"]
+    full = gi.workflows.export_workflow_dict(wf[0]["id"])
+    key = f"{wf[0]['id']} {full.get('uuid')} {R.index[0]}"
+    ids = R.st.setdefault("index_workflow", {})
+    if key not in ids:
+        ids[key] = gi.workflows.import_workflow_dict(with_index(full, R.index[0]))["id"]
+        R.save()
+    return ids[key]
+
+
 def start(R, lab, sid, pair, pheno, families):
     """history, inputs and invocation of one sample"""
     gi, a = R.gi, R.a
@@ -226,10 +292,8 @@ def start(R, lab, sid, pair, pheno, families):
             s["fingerprints"] = collection(R, s["history"], f"Fingerprints without {nm}", "list", [
                 {"name": k, "src": "hda", "id": v} for k, v in sorted(fp.items())])
             R.save()
-    wf = [w for w in gi.workflows.get_workflows() if w["name"] == WORKFLOW]
-    if not wf:
-        raise SystemExit(f"workflow {WORKFLOW!r} not found")
-    steps = {v["label"]: k for k, v in gi.workflows.show_workflow(wf[0]["id"])["inputs"].items()}
+    wf = workflow_id(R)
+    steps = {v["label"]: k for k, v in gi.workflows.show_workflow(wf)["inputs"].items()}
     x = {"Paired-end reads": {"src": "hdca", "id": s["reads"]},
          "Exome target regions (BED)": {"src": "hda", "id": lab["shared"]["kit"]}}
     for label, k in (("CNV reference panel (per-target depth)", "cnv_panel"),
@@ -260,7 +324,7 @@ def start(R, lab, sid, pair, pheno, families):
         raise SystemExit(f"the workflow in Galaxy has no input(s) {missing}")
     log(nm, "inputs left empty:", ", ".join(sorted(set(steps) - set(x))))
     s["inputs"] = x
-    s["invocation"] = gi.workflows.invoke_workflow(wf[0]["id"], inputs={steps[k]: v for k, v in x.items()},
+    s["invocation"] = gi.workflows.invoke_workflow(wf, inputs={steps[k]: v for k, v in x.items()},
                                                    history_id=s["history"], inputs_by="step_index")["id"]
     s["started"] = time.time()
     R.save()
@@ -405,6 +469,8 @@ def main(argv=None):
     ap.add_argument("--galaxy", default="http://localhost")
     ap.add_argument("--galaxy-files", default="/data/galaxy", help="a path on the disk where Galaxy writes")
     ap.add_argument("--factor", type=float, default=3.0, help="working space per GB of FASTQ (default 3)")
+    ap.add_argument("--bwa-index", default="auto", help="entry of Galaxy's bwa_mem_indexes table for the mapping step; "
+                    "auto: the one built from this run's FASTA, else the index is built in every mapping job; none: always build")
     ap.add_argument("--index-gb", type=float, default=6, help="BWA index built in the mapping job")
     ap.add_argument("--reserve-gb", type=float, default=5)
     ap.add_argument("--stop-gb", type=float, default=3)

@@ -132,3 +132,47 @@ def test_arguments():
         with pytest.raises(SystemExit) as e:
             rf.main(["--fastq-dir", "d", "--name", "n", "--work", "w", "--reference-history", "h"] + bad)
         assert e.value.code == 2
+
+
+def make_index(d, name, text, age=0):
+    fa = d / name
+    fa.write_text(text)
+    for e in rf.INDEX_FILES:
+        (d / (name + e)).write_text("x")
+        t = os.path.getmtime(fa) + 5 - age
+        os.utime(d / (name + e), (t, t))
+    return str(fa)
+
+
+def test_shared_index(tmp_path):
+    plain, masked = make_index(tmp_path, "a.fa", ">1\nACGT\n"), make_index(tmp_path, "m.fa", ">1\nACNN\n")
+    run = tmp_path / "run.fa"  # another file with the masked content
+    run.write_text(">1\nACNN\n")
+    rows = [["plain", "hg38", "n", plain], ["masked", "hg38", "n", masked]]
+    assert rf.shared_index(rows, str(run)) == ("masked", masked)
+    assert rf.shared_index(rows, str(run), "none")[0] is None
+    v, why = rf.shared_index(rows, str(run), "plain")  # same length, other content
+    assert v is None and "another FASTA" in why
+    assert rf.shared_index(rows[:1], str(run))[0] is None and rf.shared_index([], str(run))[0] is None
+    old = make_index(tmp_path, "o.fa", ">1\nACNN\n", age=60)
+    v, why = rf.shared_index([["old", "hg38", "n", old]], str(run))
+    assert v is None and "older" in why
+    os.remove(masked + ".sa")
+    v, why = rf.shared_index(rows, str(run))
+    assert v is None and "not all there" in why
+
+
+def test_with_index():
+    p = os.path.join(HERE, "..", "wes-tertiary-from-fastq.ga")
+    wf = json.load(open(p, encoding="utf-8"))
+    new = rf.with_index(wf, "masked")
+    assert wf == json.load(open(p, encoding="utf-8"))  # the original is left alone
+    diff = [k for k in wf["steps"] if wf["steps"][k] != new["steps"][k]]
+    assert [wf["steps"][k]["label"] for k in diff] == ["mapping"]
+    st = new["steps"][diff[0]]
+    assert list(st["input_connections"]) == ["fastq_input|fastq_input1"]
+    a, b = json.loads(wf["steps"][diff[0]]["tool_state"]), json.loads(st["tool_state"])
+    assert b.pop("reference_source")["ref_file"] == "masked" and a.pop("reference_source") and a == b
+    assert new["name"] != wf["name"]
+    with pytest.raises(SystemExit):
+        rf.with_index({"name": "x", "steps": {}}, "masked")

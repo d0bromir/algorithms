@@ -16,9 +16,9 @@
 #   workflows    import the two .ga workflows (with --update: new version of workflows already present)
 #   data         download and build the reference and knowledge files into --data-dir, with MANIFEST.tsv
 #   upload       upload the --data-dir files into a new Galaxy history and fetch the SnpEff database there
-#   bwa-index    BWA index of the --data-dir reference FASTA (about 1 h, 5.5 GB), registered in Galaxy's bwa_mem_indexes
-#                data table (bwa_mem_index.loc in the tool-data directory); wes_primers checks primer specificity
-#                against it (not part of "all")
+#   bwa-index    BWA indexes of the --data-dir reference FASTA (wes_primers checks primer specificity against it) and
+#                of the masked one (run_fastq.py aligns to it), about 1 h and 5.5 GB each, registered in Galaxy's
+#                bwa_mem_indexes data table (bwa_mem_index.loc in the tool-data directory); not part of "all"
 #
 # Options:
 #   --galaxy URL            Galaxy server (default http://localhost)
@@ -39,6 +39,7 @@
 #                           HTML allowlist; without it the Galaxy configuration is only checked, never changed
 #   --dry-run               print the commands that change something instead of running them
 #   --tool-data DIR         Galaxy's tool-data directory for "bwa-index" (default: tool_data_path of galaxy.yml)
+#   --index-dir DIR         where "bwa-index" keeps the FASTA files and their indexes (default: --data-dir)
 #   --dragen-reference      "data": also download the hg38 analysis set the DRAGEN BAMs are aligned to (1000 Genomes
 #                           GRCh38_full_analysis_set_plus_decoy_hla, 3.3 GB), needed only by Manta on DRAGEN BAMs
 #
@@ -64,6 +65,7 @@ CONFIGURE=0
 DRY=0
 DRAGEN_REF=0
 TOOL_DATA=""
+INDEX_DIR=""
 VENV="${VENV:-$HOME/wes-venv}"
 PREFIX="${PREFIX:-$HOME/wes-env}"
 LOCAL_TOOL_IDS=(wes_clinical_report spliceai_score pharmcat_pgx wes_cnv wes_mito wes_couple wes_hla wes_yhaplo wes_kir wes_mosaic wes_cyp2d6 wes_identity wes_repeats wes_smn wes_hba wes_paralog wes_pms2 wes_strc wes_ncf1 wes_manta wes_sv wes_mei wes_primers wes_bloodgroup wes_ancestry wes_traits)
@@ -93,6 +95,7 @@ while (($#)); do
         --dry-run) DRY=1; shift ;;
         --dragen-reference) DRAGEN_REF=1; shift ;;
         --tool-data) TOOL_DATA="$2"; shift 2 ;;
+        --index-dir) INDEX_DIR="$2"; shift 2 ;;
         -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         all) STAGES+=(system venv tools local-tools workflows data upload); shift ;;
         check|system|venv|tools|local-tools|workflows|data|upload|bwa-index) STAGES+=("$1"); shift ;;
@@ -559,28 +562,43 @@ stage_upload() {
     helper upload "$DATA_DIR" "${HISTORY:-WES reference data $(basename "$DATA_DIR")}" "GRCh38.$ENSEMBL" "$PREV_HISTORY"
 }
 
-stage_bwa_index() {
-    local fa="$DATA_DIR/GRCh38.ensembl$ENSEMBL.primary_assembly.fa" value="GRCh38_ensembl$ENSEMBL" loc
+register_index() {  # FASTA, value, dbkey, description: build its BWA index when missing and add it to Galaxy's table
+    local fa="$1" value="$2" loc="$TOOL_DATA/bwa_mem_index.loc" v d n path
     say "BWA index of $fa"
     [[ -s "$fa" ]] || die "no $fa: run the 'data' stage first"
+    if as_root test -f "$loc" && as_root cut -f4 "$loc" | grep -qxF "$fa"; then echo "  already in $loc"; return; fi
+    while IFS=$'\t' read -r v d n path; do  # rows of every .loc file Galaxy reads, also those of data managers
+        if [[ -s "$path" && -s "$path.sa" ]] && cmp -s "$fa" "$path"; then
+            echo "  Galaxy has an index of the same FASTA: ${v//[[:space:]]/}"; return
+        fi
+    done < <(helper reload-table bwa_mem_indexes)
+    if [[ -s "$fa.bwt" && -s "$fa.sa" && ! "$fa" -nt "$fa.sa" ]]; then echo "  index present"
+    else
+        have bwa || die "bwa missing: run the 'system' stage"
+        echo "  bwa index (about 1 h)"; run bwa index "$fa"
+    fi
+    echo "  adding $value to $loc"
+    if ((! DRY)); then
+        printf '%s\t%s\t%s\t%s\n' "$value" "$3" "$4" "$fa" | as_root tee -a "$loc" >/dev/null
+    fi
+}
+
+stage_bwa_index() {
+    local base="GRCh38.ensembl$ENSEMBL.primary_assembly" dir="${INDEX_DIR:-$DATA_DIR}"
     if [[ -z "$TOOL_DATA" ]]; then
         TOOL_DATA="$(as_root sed -n 's/^ *tool_data_path: *//p' "$GX_CONF/galaxy.yml" 2>/dev/null | tr -d "\"'" | head -1 || true)"
         [[ -n "$TOOL_DATA" ]] || die "tool_data_path not found in $GX_CONF/galaxy.yml: give --tool-data DIR"
     fi
-    loc="$TOOL_DATA/bwa_mem_index.loc"
-    if as_root test -f "$loc" && as_root cut -f4 "$loc" | grep -qxF "$fa"; then echo "  already in $loc"
-    else
-        if [[ -s "$fa.bwt" && -s "$fa.sa" ]]; then echo "  index present"
-        else
-            have bwa || die "bwa missing: run the 'system' stage"
-            echo "  bwa index (about 1 h)"; run bwa index "$fa"
-        fi
-        echo "  adding $value to $loc"
-        if ((! DRY)); then
-            printf '%s\t%s\t%s\t%s\n' "$value" GRCh38 "Human GRCh38 Ensembl $ENSEMBL primary assembly (BWA)" "$fa" |
-              as_root tee -a "$loc" >/dev/null
-        fi
+    if [[ -n "$INDEX_DIR" ]]; then
+        run mkdir -p "$dir"
+        for f in "$base.fa" "$base.masked.fa"; do
+            [[ -s "$DATA_DIR/$f" ]] || die "no $DATA_DIR/$f: run the 'data' stage first"
+            cmp -s "$DATA_DIR/$f" "$dir/$f" || run cp "$DATA_DIR/$f" "$dir/$f"  # a copy: the data directory may move
+        done
     fi
+    register_index "$dir/$base.fa" "GRCh38_ensembl$ENSEMBL" GRCh38 "Human GRCh38 Ensembl $ENSEMBL primary assembly (BWA)"
+    register_index "$dir/$base.masked.fa" "GRCh38_ensembl${ENSEMBL}_masked" hg38 \
+        "Human GRCh38 Ensembl $ENSEMBL primary assembly, second copies masked (BWA, wes-tertiary FASTQ workflow)"
     helper reload-table bwa_mem_indexes
 }
 
