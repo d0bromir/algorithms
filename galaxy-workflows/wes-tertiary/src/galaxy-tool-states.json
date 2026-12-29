@@ -1022,7 +1022,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.58.0+galaxy0"
+    "tool_version": "0.59.0+galaxy0"
   },
   "WES tertiary analysis from FASTQ (v1)/tertiary/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
@@ -1041,7 +1041,7 @@
             "__class__": "ConnectedValue"
           }
         },
-        "columns": "CLNSIG,CLNREVSTAT,CLNDN,CLNSIGCONF,ALLELEID,RS",
+        "columns": "CLNSIG,CLNREVSTAT,CLNDN,CLNDISDB,CLNSIGCONF,ALLELEID,RS",
         "mark_sites": "",
         "min_overlap": "",
         "set_id": ""
@@ -2076,7 +2076,7 @@
         "__class__": "ConnectedValue"
       }
     },
-    "tool_version": "0.58.0+galaxy0"
+    "tool_version": "0.59.0+galaxy0"
   },
   "WES tertiary analysis from VCF (v2)/clinvar_annotation": {
     "tool_id": "toolshed.g2.bx.psu.edu/repos/iuc/bcftools_annotate/bcftools_annotate/1.24+galaxy0",
@@ -2095,7 +2095,7 @@
             "__class__": "ConnectedValue"
           }
         },
-        "columns": "CLNSIG,CLNREVSTAT,CLNDN,CLNSIGCONF,ALLELEID,RS",
+        "columns": "CLNSIG,CLNREVSTAT,CLNDN,CLNDISDB,CLNSIGCONF,ALLELEID,RS",
         "mark_sites": "",
         "min_overlap": "",
         "set_id": ""

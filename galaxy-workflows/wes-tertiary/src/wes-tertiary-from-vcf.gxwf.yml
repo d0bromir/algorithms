@@ -15,7 +15,7 @@ doc: |
      into SNVs/indels, left-align indels and drop records whose REF does not match the reference (bcftools norm).
   2. Keep calls inside the exome target regions, padded by a configurable number of bases so that
      canonical splice sites are retained, and that pass the quality expression (bcftools filter).
-  3. Add ClinVar clinical significance (CLNSIG, CLNREVSTAT, CLNDN, CLNSIGCONF, ALLELEID) and the
+  3. Add ClinVar clinical significance (CLNSIG, CLNREVSTAT, CLNDN, CLNDISDB, CLNSIGCONF, ALLELEID) and the
      gnomAD v4.1 population frequencies (INFO/gnomAD_AF, grpmax AF, filtering AF FAF95, homozygote count, gnomAD
      filter and exome/genome discordance) and the AlphaMissense missense score (INFO/AM_score) with bcftools
      annotate; score the rare variants with SpliceAI (INFO/SpliceAI).
@@ -741,7 +741,7 @@ steps:
       sec_annofile|annofile|annotations: "ClinVar (VCF)"
     state:
       sec_annofile:
-        columns: CLNSIG,CLNREVSTAT,CLNDN,CLNSIGCONF,ALLELEID,RS
+        columns: CLNSIG,CLNREVSTAT,CLNDN,CLNDISDB,CLNSIGCONF,ALLELEID,RS
         annofile:
           anno_fmt: vcf
         mark_sites: ""
@@ -1037,7 +1037,7 @@ steps:
       Human-readable clinical interpretation report and findings table (local tool tools/wes_clinical_report;
       install it on the Galaxy server, see README).
     tool_id: wes_clinical_report
-    tool_version: 0.58.0+galaxy0
+    tool_version: 0.59.0+galaxy0
     position: {left: 2380, top: 300}
     in:
       vcf: functional_annotation/snpeff_output
