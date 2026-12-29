@@ -1,0 +1,13 @@
+HG001, a second held-out genome for variant calling. Fixed before the run, 2026-12-29 19:44:54 UTC.
+- HG001 has never been used for a fit, a threshold or a decision in CERTA's work (the models: HG002; the holdout: HG005).
+- Reads: ENA SRR14724533 (NovaSeq 6000, library HG001.novaseq.wgs_pcr_free; 361,142,741 pairs, 109.1 Gbases),
+  the same series as HG005's SRR14724528, whose whole run was HG005's input. md5-checked against ENA (2026-12-20).
+- Protocol as HG002 and HG005: vc/vc_map.sh (targets: chr20 and the CMRG genes, 1 kb padding), vc/dv_final.sh,
+  DeepVariant 1.10.0 (WGS model), hap.py 0.3.15 vcfeval against GIAB HG001 v4.2.1 on the targets (-T).
+- Runs: CERTA --intervals --iv-pair all --iv-rescue local --mapq pair, the build before the refit (9f2e0c2) and
+  main's (the refit), each without and with --t2t; minibwa and BWA-MEM2 from their 30x target records.
+- Reported as measured: SNV and indel FN and FP in all, segdups, all difficult, not difficult (vc/errors_table.py).
+  No decision depends on it; nothing is re-run or tuned after seeing it.
+Added before any result, 2026-12-29 20:20:09 UTC, after the user approved the download: HG001 is also scored
+against Platinum Pedigree's NA12878 small-variant truth v1.2.1 (GRCh38; high-confidence regions v1.2; chr1-22
+and X; md5s as in its README), as "pp", on the same targets. Reported alongside v4.2.1, as measured.

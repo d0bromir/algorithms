@@ -1,6 +1,7 @@
 #!/bin/bash
 # galaxy: dv_final.sh BUILD_DIR TAG=OPTIONS...: the vc subsets of HG002 and
-# HG005 (dv_map.sh's extraction, done once for every TAG) mapped by
+# HG005, or of GENOMES (dv_map.sh's extraction from vc_map.sh's target
+# records, CRAM or BAM; done once for every TAG) mapped by
 # BUILD_DIR/certa with --intervals --iv-pair all -t 64 and each TAG's
 # OPTIONS; the records overlapping the targets, sorted, as
 # ~/vc/G/S_TAG.cram (+ .crai, .md5; timed into .time) for dv_relay_cram.sh.
@@ -15,12 +16,17 @@ IDX=~/certa-bench/idx/grch38.s1v3.cidx; T=$V/targets.bed
 TV="/usr/bin/time -f %e\t%U\t%S\t%M"
 PINC=${PINC:-0-63}; AUXC=${AUXC:-64-127}; NA=$(taskset -c "$AUXC" nproc)
 step() { echo "== $(date +%T) $*"; }
-for G in HG002 HG005; do
+for G in ${GENOMES:-HG002 HG005}; do
   O=$V/$G; S=$V/subset_$G; mkdir -p $S
   if [ ! -s $S/R2.fq ]; then
     step "$G reads"
-    { $ST view -H $O/minibwa.cram
-      for m in ivcal pair pairt2t minibwa bwa-mem2; do taskset -c $AUXC $ST view -T $REF -F 0x900 $O/$m.cram; done \
+    src=()
+    for m in ivcal pair pairt2t minibwa bwa-mem2; do
+      if [ -s $O/$m.cram ]; then src+=($O/$m.cram); elif [ -s $O/$m.bam ]; then src+=($O/$m.bam); fi
+    done
+    hdr=$O/minibwa.cram; [ -s $hdr ] || hdr=$O/minibwa.bam
+    { $ST view -H $hdr
+      for f in "${src[@]}"; do taskset -c $AUXC $ST view -T $REF -F 0x900 $f; done \
         | awk 'BEGIN{FS=OFS="\t"} { k = $1 "\t" int($2 / 64) % 4; if (!(k in s)) { s[k] = 1; print } }'
     } | taskset -c $AUXC $ST collate -u -O - $S/col | taskset -c $AUXC $ST fastq -n -1 $S/R1.fq -2 $S/R2.fq \
         -s $S/single.fq -0 /dev/null - 2> $S/fastq.log

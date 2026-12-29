@@ -7,8 +7,8 @@ third machine relays the records as CRAM.
 
 1. **a2: tools and truth.**
    - [setup.sh](setup.sh) downloads the GIAB truth sets (HG002 v5.0q and
-     CMRG v1.00, HG005 v4.2.1) and the v3.6 stratifications, and creates
-     hap.py's environment.
+     CMRG v1.00, HG005 and HG001 v4.2.1) and the v3.6 stratifications,
+     and creates hap.py's environment.
      - Its bioconda `deepvariant=1.10.0` environment is not used: the
        package holds only wrapper scripts with unfilled placeholders.
    - DeepVariant comes from its Docker image instead. a2 runs no
@@ -19,10 +19,22 @@ third machine relays the records as CRAM.
        Python ([dv_unzip.py](dv_unzip.py) restores the symlinks of its zips).
    - [truth.sh](truth.sh) renames the truth sets' contigs to the
      reference's, writes hap.py's stratification list and RTG's SDF.
+   - HG001's v4.2.1 truth (VCF, index and BED, GIAB's files of 2026-10-02
+     on galaxy) is copied to `~/vc/dl/truth`. setup.sh also downloads
+     Platinum Pedigree's NA12878 truth v1.2.1 (2026-12-29, md5-checked) to
+     `~/vc/dl/pp_v1.2.1`. call.sh scores HG005 against v4.2.1, and HG001
+     against v4.2.1 (`NAME.v421`) and Platinum Pedigree (`NAME.pp`).
 2. **galaxy: mapping.** [vc_map.sh](vc_map.sh) `GENOME OUT_DIR` streams the
    30× FASTQs once to five mappings ([fanout.py](fanout.py)). Each mapping
    keeps the records overlapping `targets.bed`: chr20 and the CMRG genes,
    padded by 1 kb.
+   - HG005's stream was the whole of ENA's run SRR14724528 (725,804,508
+     reads, about 35×).
+   - HG001 (2026-12-29) reads ENA's SRR14724533, the same library series,
+     from galaxy's copy: `R1=file://… R2=file://…`. `NAMES="pair minibwa
+     bwa-mem2"`: CERTA's three configurations place every read the same
+     (HG005's target records have one md5 of fields 1–4 and 6–9), so one of
+     them gives the same subset. `PINC` and `AUXC` set the cores.
 3. **Relay.** [relay.sh](relay.sh) `GENOME`: CRAM on galaxy, a copy to a2,
    an md5 check, then step 4.
 4. **a2: calling and scoring.** [call.sh](call.sh) `GENOME NAME...` runs
@@ -62,6 +74,11 @@ third machine relays the records as CRAM.
      the T2T-gated MAPQ rules for call.sh. [errors_table.py](errors_table.py)
      `DIR EVAL NAME=LABEL...`: FN and FP per run, in all, segdups and the
      difficult regions.
+   - [fp_cross_truth.sh](fp_cross_truth.sh) `GENOME EVAL_A EVAL_B NAME...`
+     (a2): each run's false SNV calls against one truth, looked up in its
+     scoring against the other (real there, false there too, or outside its
+     regions); HG001's v4.2.1 and Platinum Pedigree
+     ([VALIDATION_RESULTS.md](../VALIDATION_RESULTS.md#hg001-a-second-held-out-genome)).
    - [lost_run.sh](lost_run.sh) (a2): the reads minibwa places with MAPQ
      ≥ 20 that CERTA puts elsewhere, re-mapped with `--feature-tags
      --witness`; [lost_diag.py](lost_diag.py) re-scores minibwa's alignment
@@ -82,8 +99,11 @@ third machine relays the records as CRAM.
      the cores of certa and of samtools on a shared host; `KEEP_SUBSETS=1`
      keeps the reads for a second build's run (the T2T model's refit,
      [truth_2026-12_refit](../results/truth_2026-12_refit/README.md#the-t2t-model-in-variant-calling-2026-12-29));
+     `GENOMES` (e.g. `HG001`) replaces HG002 and HG005, and the reads come
+     from vc_map.sh's target records as CRAM or BAM.
      [dv_relay_cram.sh](dv_relay_cram.sh) `TAG...` (the relay machine)
-     copies them to a2, checks their md5 and starts call.sh there.
+     copies them to a2, checks their md5 and starts call.sh there; it takes
+     `GENOMES` too, and `=NAME` relays `NAME.cram` itself (e.g. `=minibwa`).
    - Error sites, read by read (a2; the sites as TSV from hap.py's VCFs):
      - [site_reads.py](site_reads.py): the reads over indel sites per run,
        with the indel or clipped near it

@@ -3,7 +3,8 @@
 # ~/vc/GENOME/NAME.cram (or .bam) over the target regions, the commands run_deepvariant
 # runs (64 make_examples shards, call_variants, postprocess_variants), then
 # hap.py 0.3.15 (vcfeval engine) against the GIAB truth: HG002 against v5.0q
-# and CMRG v1.00, HG005 against v4.2.1; stratified (segdups, low mappability,
+# and CMRG v1.00, HG005 against v4.2.1, HG001 against v4.2.1 and Platinum
+# Pedigree's NA12878 v1.2.1 (NAME.pp); stratified (segdups, low mappability,
 # all difficult, CMRG genes, chr20), PASS calls. SCRATCH (default: the output
 # folder) takes DeepVariant's examples and hap.py's temporary files, e.g.
 # /dev/shm/... when the disk is short of space.
@@ -35,11 +36,16 @@ for n in "$@"; do
     [ -e $O/$n.vcf.gz.tmp.vcf.gz.tbi ] && mv $O/$n.vcf.gz.tmp.vcf.gz.tbi $O/$n.vcf.gz.tbi
     rm -rf $X
   fi
-  if [ $G = HG002 ]; then
-    happy $T/HG002_GRCh38_v5.0q_smvar.vcf.gz $T/HG002_v5.0q.bed $O/$n.v5q -T $TG
-    happy $T/HG002_GRCh38_CMRG_smallvar_v1.00.vcf.gz $T/HG002_CMRG_v1.00.bed $O/$n.cmrg
-  else
-    happy $T/HG005_GRCh38_1_22_v4.2.1_benchmark.vcf.gz $T/HG005_v4.2.1.bed $O/$n.v421 -T $TG
-  fi
+  case $G in
+    HG002)
+      happy $T/HG002_GRCh38_v5.0q_smvar.vcf.gz $T/HG002_v5.0q.bed $O/$n.v5q -T $TG
+      happy $T/HG002_GRCh38_CMRG_smallvar_v1.00.vcf.gz $T/HG002_CMRG_v1.00.bed $O/$n.cmrg ;;
+    HG001)
+      happy $T/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz $T/HG001_v4.2.1.bed $O/$n.v421 -T $TG
+      happy $T/HG001_PP_v1.2.1.vcf.gz $T/HG001_PP_v1.2.bed $O/$n.pp -T $TG ;;
+    HG005)
+      happy $T/HG005_GRCh38_1_22_v4.2.1_benchmark.vcf.gz $T/HG005_v4.2.1.bed $O/$n.v421 -T $TG ;;
+    *) echo "no truth set for $G" >&2; exit 1 ;;
+  esac
 done
 echo "== $(date +%T) done"
