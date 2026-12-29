@@ -38,7 +38,8 @@
 #   --configure             "local-tools": write a missing local_tool_conf.xml and add the report tools to the
 #                           HTML allowlist; without it the Galaxy configuration is only checked, never changed
 #   --dry-run               print the commands that change something instead of running them
-#   --tool-data DIR         Galaxy's tool-data directory for "bwa-index" (default: tool_data_path of galaxy.yml)
+#   --tool-data DIR         Galaxy's tool-data directory for "bwa-index" (default: the .loc file that
+#                           Galaxy's *tool_data_table_conf.xml name for the BWA tool)
 #   --index-dir DIR         where "bwa-index" keeps the FASTA files and their indexes (default: --data-dir)
 #   --dragen-reference      "data": also download the hg38 analysis set the DRAGEN BAMs are aligned to (1000 Genomes
 #                           GRCh38_full_analysis_set_plus_decoy_hla, 3.3 GB), needed only by Manta on DRAGEN BAMs
@@ -74,6 +75,7 @@ die() { echo "install.sh: $*" >&2; exit 1; }
 say() { printf '\n== %s\n' "$*"; }
 run() { if ((DRY)); then printf '[dry-run] %s\n' "$*"; else "$@"; fi; }
 have() { command -v "$1" >/dev/null 2>&1; }
+read_as_root() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }  # changes nothing: also in a dry run
 as_root() { if [[ $EUID -eq 0 ]]; then run "$@"; else run sudo "$@"; fi; }
 
 STAGES=()
@@ -562,44 +564,52 @@ stage_upload() {
     helper upload "$DATA_DIR" "${HISTORY:-WES reference data $(basename "$DATA_DIR")}" "GRCh38.$ENSEMBL" "$PREV_HISTORY"
 }
 
+same_sequences() {  # two FASTA files with the same names and sequences (what follows a name may differ)
+    [[ "$1" -ef "$2" ]] || cmp -s <(sed 's/^\(>[^ ]*\).*/\1/' "$1") <(sed 's/^\(>[^ ]*\).*/\1/' "$2")
+}
+
+index_loc() {  # the .loc file of the BWA tool that Galaxy reads
+    local f
+    if [[ -n "$TOOL_DATA" ]]; then echo "$TOOL_DATA/bwa_mem_index.loc"; return; fi
+    f="$(read_as_root sh -c "cat '$GX_CONF'/*tool_data_table_conf.xml" 2>/dev/null | grep -o 'path="[^"]*bwa_mem_index\.loc"' |
+         cut -d'"' -f2 | sort -u | awk '/devteam\/bwa\//{print; d=1; exit} {x=$0} END{if (!d && x) print x}' || true)"
+    [[ -n "$f" ]] || die "no bwa_mem_index.loc in $GX_CONF/*tool_data_table_conf.xml (is the BWA tool installed?): give --tool-data DIR"
+    echo "$f"
+}
+
 register_index() {  # FASTA, value, dbkey, description: build its BWA index when missing and add it to Galaxy's table
-    local fa="$1" value="$2" loc="$TOOL_DATA/bwa_mem_index.loc" v d n path
-    say "BWA index of $fa"
-    [[ -s "$fa" ]] || die "no $fa: run the 'data' stage first"
-    if as_root test -f "$loc" && as_root cut -f4 "$loc" | grep -qxF "$fa"; then echo "  already in $loc"; return; fi
-    while IFS=$'\t' read -r v d n path; do  # rows of every .loc file Galaxy reads, also those of data managers
-        if [[ -s "$path" && -s "$path.sa" ]] && cmp -s "$fa" "$path"; then
-            echo "  Galaxy has an index of the same FASTA: ${v//[[:space:]]/}"; return
+    local src="$1" value="$2" fa v d n path rows
+    say "BWA index of $src"
+    [[ -s "$src" ]] || die "no $src: run the 'data' stage first"
+    rows="$( ( DRY=0; helper reload-table bwa_mem_indexes ) )"  # of every .loc file Galaxy reads; changes nothing
+    while IFS=$'\t' read -r v d n path; do
+        v="${v//[[:space:]]/}"
+        if [[ -s "$path" && -s "$path.sa" && ! "$path" -nt "$path.sa" ]] && same_sequences "$src" "$path"; then
+            echo "  Galaxy already has one: $v ($path)"; return
         fi
-    done < <(helper reload-table bwa_mem_indexes)
+        [[ "$v" != "$value" ]] || die "Galaxy's entry $value ($path) is of another or newer FASTA: remove it from its .loc file"
+    done <<< "$rows"
+    fa="${INDEX_DIR:-$DATA_DIR}/$(basename "$src")"
+    if [[ ! "$src" -ef "$fa" ]] && ! cmp -s "$src" "$fa"; then  # a copy: the data directory may move
+        run mkdir -p "$INDEX_DIR"; run cp "$src" "$fa"
+    fi
     if [[ -s "$fa.bwt" && -s "$fa.sa" && ! "$fa" -nt "$fa.sa" ]]; then echo "  index present"
     else
-        have bwa || die "bwa missing: run the 'system' stage"
+        have bwa || ((DRY)) || die "bwa missing: run the 'system' stage"
         echo "  bwa index (about 1 h)"; run bwa index "$fa"
     fi
-    echo "  adding $value to $loc"
-    if ((! DRY)); then
-        printf '%s\t%s\t%s\t%s\n' "$value" "$3" "$4" "$fa" | as_root tee -a "$loc" >/dev/null
-    fi
+    echo "  adding $value to $LOC"
+    ((DRY)) && return
+    printf '%s\t%s\t%s\t%s\n' "$value" "$3" "$4" "$fa" | as_root tee -a "$LOC" >/dev/null
+    helper reload-table bwa_mem_indexes | grep -F "$value" || die "Galaxy does not list $value: does it read $LOC?"
 }
 
 stage_bwa_index() {
-    local base="GRCh38.ensembl$ENSEMBL.primary_assembly" dir="${INDEX_DIR:-$DATA_DIR}"
-    if [[ -z "$TOOL_DATA" ]]; then
-        TOOL_DATA="$(as_root sed -n 's/^ *tool_data_path: *//p' "$GX_CONF/galaxy.yml" 2>/dev/null | tr -d "\"'" | head -1 || true)"
-        [[ -n "$TOOL_DATA" ]] || die "tool_data_path not found in $GX_CONF/galaxy.yml: give --tool-data DIR"
-    fi
-    if [[ -n "$INDEX_DIR" ]]; then
-        run mkdir -p "$dir"
-        for f in "$base.fa" "$base.masked.fa"; do
-            [[ -s "$DATA_DIR/$f" ]] || die "no $DATA_DIR/$f: run the 'data' stage first"
-            cmp -s "$DATA_DIR/$f" "$dir/$f" || run cp "$DATA_DIR/$f" "$dir/$f"  # a copy: the data directory may move
-        done
-    fi
-    register_index "$dir/$base.fa" "GRCh38_ensembl$ENSEMBL" GRCh38 "Human GRCh38 Ensembl $ENSEMBL primary assembly (BWA)"
-    register_index "$dir/$base.masked.fa" "GRCh38_ensembl${ENSEMBL}_masked" hg38 \
+    local base="$DATA_DIR/GRCh38.ensembl$ENSEMBL.primary_assembly"
+    LOC="$(index_loc)"
+    register_index "$base.fa" "GRCh38_ensembl$ENSEMBL" GRCh38 "Human GRCh38 Ensembl $ENSEMBL primary assembly (BWA)"
+    register_index "$base.masked.fa" "GRCh38_ensembl${ENSEMBL}_masked" hg38 \
         "Human GRCh38 Ensembl $ENSEMBL primary assembly, second copies masked (BWA, wes-tertiary FASTQ workflow)"
-    helper reload-table bwa_mem_indexes
 }
 
 for s in "${STAGES[@]}"; do "stage_${s//-/_}"; done
