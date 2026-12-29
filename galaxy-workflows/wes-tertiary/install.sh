@@ -565,7 +565,7 @@ stage_upload() {
 }
 
 same_sequences() {  # two FASTA files with the same names and sequences (what follows a name may differ)
-    [[ "$1" -ef "$2" ]] || cmp -s <(sed 's/^\(>[^ ]*\).*/\1/' "$1") <(sed 's/^\(>[^ ]*\).*/\1/' "$2")
+    [[ "$1" -ef "$2" ]] || cmp -s <(sed 's/^\(>[^ ]*\).*/\1/' "$1" 2>/dev/null) <(sed 's/^\(>[^ ]*\).*/\1/' "$2" 2>/dev/null)
 }
 
 index_loc() {  # the .loc file of the BWA tool that Galaxy reads
@@ -601,7 +601,7 @@ register_index() {  # FASTA, value, dbkey, description: build its BWA index when
     echo "  adding $value to $LOC"
     ((DRY)) && return
     printf '%s\t%s\t%s\t%s\n' "$value" "$3" "$4" "$fa" | as_root tee -a "$LOC" >/dev/null
-    helper reload-table bwa_mem_indexes | grep -F "$value" || die "Galaxy does not list $value: does it read $LOC?"
+    helper reload-table bwa_mem_indexes "$value" | grep -F "$value" || die "Galaxy does not list $value: does it read $LOC?"
 }
 
 stage_bwa_index() {
