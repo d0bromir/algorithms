@@ -7,7 +7,7 @@ import csv
 import gzip
 import re
 
-MODE = "E"
+MODE = ""  # "": ClinVar's order; the ranking missed the bar fixed beforehand
 PLACEHOLDERS = {"not provided", "not specified", "see cases", "inborn genetic diseases", ""}
 DRUG_RESPONSE = re.compile(r" response( - |$)", re.I)
 RANK = {"Definitive": 4, "Strong": 3, "Moderate": 2, "Supportive": 1}
@@ -49,7 +49,9 @@ def load_gencc(path, without=()):
 
 def choose(conditions, known=None, counts=None, mode=None):
     """The conditions, best first. known: {MONDO: (validity, submitters, ClinGen)} and counts: {MONDO: P/LP variants} of the gene."""
-    mode, known, counts = mode or MODE, known or {}, counts or {}
+    mode, known, counts = MODE if mode is None else mode, known or {}, counts or {}
+    if not mode:
+        return list(conditions)
 
     def key(x):
         m = mondo(x[1])

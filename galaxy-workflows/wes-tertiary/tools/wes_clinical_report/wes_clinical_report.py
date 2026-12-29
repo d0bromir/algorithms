@@ -51,6 +51,7 @@ import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosa
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import truncation  # noqa: E402  (truncations that escape NMD)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
+import conditions  # noqa: E402  (which of ClinVar's condition names a variant is reported with)
 
 VERSION = "0.58.0"
 
@@ -2627,8 +2628,7 @@ def inframe_text(v):
             f"{x:.2f} of the affected and neighbouring residues{': PM4 not given' if ok else ''})")
 
 
-BS_EXCEPTION = True  # ROADMAP item 59
-BS_WAIVED = {}  # (variant key, gene) -> BS1/BS2 codes that the exception removed (filled by acmg_evidence)
+BS_EXCEPTION = False  # no BS1/BS2 for established recessive variants: tested, not adopted (ROADMAP item 59)
 
 
 def established_recessive(v, moi):
@@ -2687,9 +2687,8 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
     if VCEP.get(gene):
         codes, notes = vcep_adjust(gene, codes, p, (gene, a[9]) in BA1_EXCEPTIONS)
         VCEP_NOTES[(v.key(), gene)] = notes
-    waived = [c for c in codes if c.startswith(("BS1", "BS2"))] if BS_EXCEPTION and established_recessive(v, moi) else []
-    BS_WAIVED[(v.key(), gene)] = waived
-    codes = [c for c in codes if c not in waived]
+    if BS_EXCEPTION and established_recessive(v, moi):
+        codes = [c for c in codes if not c.startswith(("BS1", "BS2"))]
     if "PM5_Strong" in codes:  # the known variants of one stretch of protein are not counted twice
         codes = [c for c in codes if not c.startswith("PM1")]
     return codes
@@ -3020,7 +3019,7 @@ def clinvar_cell(v):
         s += f"<br><span class='small'>{stars_txt(v.stars)} {esc(v.revstat.replace('_', ' ').replace('|', ', '))}</span>"
     s += erepo_cell(v)
     if v.clndn:
-        dn = [d for d in v.clndn.split("|") if d and d not in ("not provided", "not specified")]
+        dn = condition_names(v)
         if dn:
             s += f"<br><span class='small'>{esc('; '.join(dn[:4]))}{' ...' if len(dn) > 4 else ''}</span>"
     return s
@@ -5422,10 +5421,19 @@ def _plain_variant(v, sex):
     return f"{v.gene} {name}, {copies}" + (f", described in {n} article{'s' if n != 1 else ''} (PubTator3)" if n else "")
 
 
+GENE_CONDITIONS = {}  # gene -> {MONDO number: (validity, submitters, ClinGen)}; set by build() from --gencc
+
+
+def condition_names(v):
+    """ClinVar's condition names of a variant without placeholders, best first (conditions.py)."""
+    ids = (v.info or {}).get("CLNDISDB")
+    return [n for n, _i in conditions.choose(conditions.parse(v.clndn, ids if isinstance(ids, str) else ""),
+                                             GENE_CONDITIONS.get(v.gene))]
+
+
 def _plain_condition(v):
     """The ClinVar condition of a variant, readable, or ''."""
-    names = [x.replace("_", " ") for x in re.split(r"[|,]", v.clndn or "") if x]
-    names = [x for x in names if x.lower() not in ("not provided", "not specified", "see cases")]
+    names = condition_names(v)
     return names[0] + (f" (and {len(names) - 1} more)" if len(names) > 1 else "") if names else ""
 
 
@@ -6081,6 +6089,8 @@ def build(args):
     gd, gd_sources = load_gene_disease(args.gene_disease)
     CURATED.clear()
     CURATED.update(gd)
+    GENE_CONDITIONS.clear()
+    GENE_CONDITIONS.update(conditions.load_gencc(args.gencc) if conditions.MODE else {})
     for v in variants:
         apply_main_annotation(v)
     joint_rows, joint_counts = read_together(variants, args.reference, prefix, args.bam, bprefix)
@@ -6269,8 +6279,9 @@ def build(args):
                "two P/LP alleles in this gene (possible compound heterozygote" + (f", {phase_note}" if phase_note else "")
                + ")")
         if v.zyg == "hom" and v.nhomalt and v.nhomalt >= 2:
-            two += (f" ({int(v.nhomalt)} homozygotes in gnomAD: the condition is probably mild, late-onset or of "
-                    "reduced penetrance)")
+            two += (f" ({int(v.nhomalt)} homozygotes in gnomAD, whose participants are not screened for every disease: the "
+                    "condition may be mild, begin late, not affect everyone or show only under stress, such as fasting or "
+                    "infection; this does not make it harmless)")
         dominant_only = bool(moi) and not ({"AR", "XL"} & moi)  # X-linked genes take the recessive cut-off
         if is_low_penetrance_only(v):
             lowpen.append(v)

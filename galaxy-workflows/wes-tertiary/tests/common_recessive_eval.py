@@ -10,7 +10,7 @@ import wes_clinical_report as W
 
 t0 = time.time()
 old, new, R = sys.argv[1:4]
-_s, _c, V, _p = W.read_vcf(old)
+V = W.parse_vcf(old)[2]
 gencc = W.load_gencc(R + "/gencc-submissions.tsv")
 W.CURATED.update(W.load_gene_disease(R + "/gene_disease.tsv")[0])
 W.VCEP.update(W.load_vcep_rules(R + "/vcep_rules.tsv")[0])
@@ -38,7 +38,7 @@ def wilson(k, n, z=1.96):
 
 groups, panel, codes_n, bad = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter), collections.Counter(), []
 for v in V:
-    v.gene = (v.info.get("GENEINFO") or ":").split(":")[0]
+    v.gene = ((v.info or {}).get("GENEINFO") or ":").split(":")[0]
     moi = W.gene_moi(gencc.get(v.gene, [])) | W.curated_moi(v.gene)
     if "AR" not in moi:
         continue
