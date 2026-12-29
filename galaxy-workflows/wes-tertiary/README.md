@@ -4901,6 +4901,55 @@ panels, which were left empty.
 
 Script: `tests/fastq_release_eval.py`.
 
+### The disease a finding is named after, and common recessive variants (report 0.59.0, release 0.67)
+
+ROADMAP items 58 and 59, both rules committed before any result. The test family of item 56 had shown the faults: CFTR F508del was
+"linked to Fetal anomalies with a likely genetic cause", and ACADM c.985A>G was "probably mild".
+
+**1. The name.** ClinVar lists every condition any laboratory gave, in no order of importance, and the summary took the first.
+The conditions are now ranked by the GenCC validity of the disease for this gene (same MONDO number), ties by the disease that
+ClinGen curated, then conditions with a disease number before the others. Truth: the disease for which a ClinGen expert panel
+classified the same variant; P/LP variants with at least two names, the panel's among them.
+
+| Ranking | Tuning (odd chromosomes, X): variants / mean over genes | **Held out** (even): variants / mean over genes |
+|---|---|---|
+| ClinVar's first name (until 0.66) | 38.2 % / 30.3 % | 32.4 % / 27.0 % |
+| A: conditions with a disease number first | 53.4 % / 48.8 % | – |
+| B: highest GenCC validity | 75.9 % / 65.7 % | – |
+| C: B, ties by number of submitters | 56.0 % / 53.3 % | – |
+| D: C, ties by P/LP variants of the gene | 51.4 % / 51.7 % | – |
+| **E: B, ties by ClinGen's curation** | 89.5 % / 77.6 % | **79.9 % / 74.7 %** (required: 80 % for both) |
+| E without ClinGen's data in GenCC | 47.1 % / 48.9 % | 39.6 % / 40.8 % |
+| Variants / genes | 2,414 / 91 | 1,178 / 40 |
+
+Time and memory: 14 s, 0.04 GB for all of ClinVar. **E missed the bar fixed beforehand on both measures and is used all the same,
+by a decision taken after the result**, because it is right more than twice as often as the first name and the name only
+labels a finding: which variants are reported, and their class, do not depend on it. E was added after the tuning results of A-D
+and before the held-out half was looked at.
+
+- Many misses are other names of the same disease or a broader group (CDH1: 109 of the 237), but not all: for 14 MYH7 variants
+  *skeletal myopathy* is named where the panel judged hypertrophic cardiomyopathy. The other names stay in the findings table.
+- The gain comes mostly from ClinGen's own gene curations, which are related to the panels that serve as truth. For genes
+  without one, expect the lower row.
+- Two plain faults were corrected as well: names with a comma were cut in two, and placeholders (*Inborn genetic diseases*, drug
+  responses) were taken for diseases.
+- The workflow now also copies ClinVar's `CLNDISDB`. A VCF annotated without it keeps ClinVar's order.
+
+**2. Common recessive variants.** Tested: no BS1 and BS2 for a variant of a recessive gene that ClinVar calls P/LP with two stars
+or more. **Not adopted**, because frequency is a warning even there:
+
+| P/LP, two stars or more, in January 2025 | Variants | Still P/LP in November 2026 (lower 95 % limit) | Conflicting | B/LB |
+|---|---|---|---|---|
+| With BS1 or BS2 | 167 | **89.2 %** (83.6 %); required 95 % (90 %) | 18 | 0 |
+| With neither | 54,407 | 97.6 % (97.5 %) | 1,247 | 0 |
+
+Time and memory: 15 s, 0.42 GB. F508del and ACADM c.985A>G therefore keep the automated class *uncertain significance*; ClinVar's class puts
+them among the diagnostic findings. Only the wording changed: homozygotes in gnomAD no longer make a condition "probably mild".
+The report says that it may be mild, begin late, not affect everyone or show only under stress, and that this does not make
+the variant harmless.
+
+Scripts: `tests/condition_eval.py`, `tests/common_recessive_eval.py`.
+
 ### One BWA index for all runs (run_fastq.py --bwa-index)
 
 ROADMAP item 57. The family of item 56 was run again from the same FASTQ files, with the index built once by
@@ -4981,9 +5030,9 @@ Limits:
 - The automated ACMG class of F508del and of ACADM c.985A>G is *uncertain significance*: the rules on frequency and on
   homozygotes in gnomAD count against them. They are diagnostic findings because of their ClinVar class (item 59).
 - The report calls ACADM c.985A>G "probably mild, late-onset or of reduced penetrance" because of the 19 homozygotes, which
-  is misleading for MCAD deficiency, a treatable disease that can be fatal in infancy (item 59).
+  is misleading for MCAD deficiency, a treatable disease that can be fatal in infancy (corrected in 0.67, item 59).
 - The plain-language summary takes ClinVar's first condition name, for F508del "Fetal anomalies with a likely genetic
-  cause" instead of cystic fibrosis (item 58).
+  cause" instead of cystic fibrosis (corrected in 0.67, item 58).
 
 Scripts: `tests/plant_variants.py` (6 min and 0.42 GB per person), `tests/family_eval.py`.
 
