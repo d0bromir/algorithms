@@ -61,7 +61,7 @@ import numpy as np
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
 from truth_eval import read_sam  # noqa: E402
-from truth_lift import CLS_TRUTH, Ref  # noqa: E402
+from truth_lift import CLS_TRUTH, STRATA, Ref  # noqa: E402
 
 TIERS = ("S0", "S1", "SR", "S2", "SL", "PR", "R", "IV", "MR")
 PR = TIERS.index("PR")
@@ -454,7 +454,8 @@ def mapq_of(z, m, T, t2t, xm, mask=None, skip=-1, workers=1):
 
 def cmd_eval(a):
     """Misplaced per million at matched N: the models on FEAT.npz (--half: odd pairs only), the run's own
-    MAPQ, and other runs (truth_t2t.py place npz files) on the same mates."""
+    MAPQ, and other runs (truth_t2t.py place npz files) on the same mates. --src and --stratum score a subset;
+    --ref adds the N of truth_pair_labels.py: that run's mates with MAPQ >= 40 in the set."""
     z = np.load(a.npz)
     n = z["truth"].shape[0]
     half = (np.arange(n) % 2 == 1)[:, None] if a.half else np.ones((n, 1), bool)
@@ -466,6 +467,11 @@ def cmd_eval(a):
         if "src" not in t.files:
             raise SystemExit(f"{a.truth} has no label sources (truth_label.py before 2026-12-19)")
         truth &= t["src"] == a.src
+    if a.stratum is not None:
+        names = [name for name, _, _ in STRATA]
+        if a.stratum not in names:
+            raise SystemExit(f"--stratum {a.stratum}: not one of {', '.join(names)}")
+        truth &= ((t["st"] >> names.index(a.stratum)) & 1).astype(bool)
     nt = int(truth.sum())
     runs = {"the run's MAPQ": (z["mapq"].astype(np.int64), z["placed"], z["ok"])}
     for path in a.model:
@@ -479,13 +485,23 @@ def cmd_eval(a):
             (np.abs(r["left"].astype(np.int64) - (t["tp"].astype(np.int64) - 1)) <= 150)
         runs[name] = (r["mapq"].astype(np.int64), r["placed"], ok)
     shares = [float(s) for s in a.shares.split(",")]
-    print("| run | " + " | ".join(f"{100 * s:.2f} %" for s in shares) + " | MAPQ >= 40 |")
-    print("|---|" + "---|" * (len(shares) + 1))
+    ns = [int(round(s * nt)) for s in shares]
+    head = [f"{100 * s:.2f} %" for s in shares]
+    if a.ref is not None:
+        if a.ref not in runs:
+            raise SystemExit(f"--ref {a.ref}: no such run")
+        mq, pl, _ = runs[a.ref]
+        ns.append(int((pl & truth & (mq >= 40)).sum()))
+        head.append(f"{a.ref}'s MAPQ >= 40 ({100 * ns[-1] / max(nt, 1):.2f} %)")
+    print("| run | " + " | ".join(head) + " | MAPQ >= 40 |")
+    print("|---|" + "---|" * (len(ns) + 1))
     for name, (mq, pl, ok) in runs.items():
         sel = pl & truth
-        row = [at_n(mq[sel], ~ok[sel], int(round(s * nt))) / int(round(s * nt)) * 1e6 for s in shares]
+        row = [at_n(mq[sel], ~ok[sel], k) / k * 1e6 if k else 0.0 for k in ns]
         print(f"| {name} | " + " | ".join(f"{v:,.1f}" for v in row) + f" | {100 * np.mean(mq[sel] >= 40):.2f} % |")
     of = f" labelled from source {a.src}" if a.src is not None else ""
+    if a.stratum is not None:
+        of += f" in the {a.stratum} stratum"
     print(f"\n{nt:,} mates with a truth{of}; misplaced per million among each run's N most confident.")
 
 
@@ -547,6 +563,10 @@ def main():
     p.add_argument("--half", action="store_true")
     p.add_argument("--src", type=int, default=None, help="only the mates labelled from this source (truth_label.py "
                    "src: 1 the mate's own edit certificate, 2 the pair's)")
+    p.add_argument("--stratum", default=None, help="only the mates in this GIAB stratum (truth_lift.py STRATA, "
+                   "e.g. segdup)")
+    p.add_argument("--ref", default=None, help="also at N = this run's mates with MAPQ >= 40 in the set "
+                   "(truth_pair_labels.py's N), e.g. minibwa")
     p.add_argument("--shares", default="0.9975,0.9929,0.98,0.95")
     p.add_argument("--model", action="append", default=[])
     p.add_argument("--workers", type=int, default=1, help="processes scoring the mates (Linux: fork); "

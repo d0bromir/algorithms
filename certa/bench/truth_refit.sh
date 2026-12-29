@@ -8,6 +8,7 @@
 #   truth_refit.sh fit OUT_DIR PAIR_TRUTH_DIR
 #   truth_refit.sh holdout OUT_DIR PAIR_TRUTH_DIR H_PLACE_DIR
 #   truth_refit.sh check BUILD_DIR HS1_CIDX CHAIN OUT_DIR
+#   truth_refit.sh segdup OUT_DIR PAIR_TRUTH_DIR H_PLACE_DIR B_PLACE_DIR
 # PAIR_TRUTH_DIR holds B/truth.npz and H/truth.npz: truth_label.py's truths of
 # tests B and H with the pair labels. Test A has none, so its edit labels
 # serve both fits. HS1_CIDX, CHAIN and H_PLACE_DIR are those of truth_pair.sh.
@@ -33,6 +34,16 @@
 #   script's replay of the trees on the features (--long-gaps 0) of the same
 #   placements (X.check_{pair,t2t}.replay). The mapping and the replay run one
 #   after the other, each alone: memory.
+# - segdup (2026-12-29, after the rules had picked): the mates in GIAB's
+#   segmental duplications, where minibwa's MAPQ had ranked the pair-labelled
+#   mates 5-10 % better than the committed models (VALIDATION_RESULTS.md,
+#   "Labels from the pair certificate"). HG005 with the committed models and
+#   the refits (segdup_H_*.md); test B's odd pairs with the cross-validation
+#   fits (segdup_B_*.md: the refits were fitted on all of B, the committed
+#   models on all of B's edit labels). Those pair-labelled (src2) and all
+#   labelled (all), at the shares of N and at minibwa's count of mates with
+#   MAPQ >= 40 there, that section's N. B_PLACE_DIR: test B's placements by
+#   the other aligners (truth_t2t.py place files, X.npz).
 # The rules, fixed before the runs (2026-12-28):
 # - labels: for each model, the fit on the pair labels replaces the fit on the
 #   edit labels if, on test B's odd pairs scored with the pair labels, it
@@ -122,6 +133,25 @@ holdout)
   waitall $p1 $p2
   $P eval --workers 16 --src 1 $S $M $PT/H/truth.npz $O/H.pair.npz "${R[@]}" > $O/holdout_H_src1.md & p1=$!
   $P eval --workers 16 --src 2 $S $M $PT/H/truth.npz $O/H.pair.npz "${R[@]}" > $O/holdout_H_src2.md & p2=$!
+  waitall $p1 $p2 ;;
+segdup)
+  O=$(cd "$1" && pwd); PT=$(cd "$2" && pwd); HP=$(cd "$3" && pwd); BP=$(cd "$4" && pwd)
+  E="$P eval --workers 16 --stratum segdup --ref minibwa"
+  M="--model $O/committed_pair.h --model $O/refit_pair_editlabels.h --model $O/refit_pair_pairlabels.h"
+  M="$M --model $O/committed_t2t.h --model $O/refit_t2t_editlabels.h --model $O/refit_t2t_pairlabels.h"
+  R=(minibwa=$HP/minibwa.npz bwa-mem2=$HP/bwa-mem2.npz strobealign=$HP/strobealign.npz minimap2=$HP/minimap2.npz)
+  S="--shares 0.9975,0.9929,0.98,0.95"
+  echo "== $(date +%T) HG005"
+  $E --src 2 $S $M $PT/H/truth.npz $O/H.pair.npz "${R[@]}" > $O/segdup_H_src2.md & p1=$!
+  $E $S $M $PT/H/truth.npz $O/H.pair.npz "${R[@]}" > $O/segdup_H_all.md & p2=$!
+  waitall $p1 $p2
+  echo "== $(date +%T) test B, odd pairs"
+  M="--model $O/cv_pair_editlabels.h --model $O/cv_pair_pairlabels.h --model $O/cv_t2t_editlabels.h"
+  M="$M --model $O/cv_t2t_pairlabels.h --model $O/committed_pair.h --model $O/committed_t2t.h"
+  R=(minibwa=$BP/minibwa.npz bwa-mem2=$BP/bwa-mem2.npz strobealign=$BP/strobealign.npz minimap2=$BP/minimap2.npz)
+  S="--half --shares 0.9975,0.9944,0.9558"
+  $E --src 2 $S $M $PT/B/truth.npz $O/B.pair.npz "${R[@]}" > $O/segdup_B_src2.md & p1=$!
+  $E $S $M $PT/B/truth.npz $O/B.pair.npz "${R[@]}" > $O/segdup_B_all.md & p2=$!
   waitall $p1 $p2 ;;
 check)
   C=$1/certa; HI=$(cd "$1/../include/certa" && pwd); T2T="--t2t $2 --t2t-chain $3"; O=$(cd "$4" && pwd)

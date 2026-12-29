@@ -1,0 +1,27 @@
+== 2026-12-29 16:01:59 UTC; scripts:
+01af69eaff4e7968c3945098c2e4e871  /data/mybook/scratch/certa/refit_2026-12/segdup/bench/truth_refit.sh
+20f3d4ff7ee6044db3126ffc3d451c60  /data/mybook/scratch/certa/refit_2026-12/segdup/bench/truth_mapq_pair.py
+291a5dd28291afbc24e2f54b464a9e54  /data/mybook/scratch/certa/refit_2026-12/segdup/bench/vc/dv_final.sh
+builds: pre eb7c901986b71d037090cedf2ec85ab7, refit 8e7ca8511821f7fee4e67bcc52a146e9
+== 16:01:59 HG005
+== 16:04:03 test B, odd pairs
+== 16:05:51 segdup finished
+segdup exit 0
+== 16:05:51 HG002 reads
+== 16:14:43 HG002 map S_t2tpre: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 8 in-memory blocks...
+100.32	5907.44	14.14	44944672
+== 16:16:47 HG005 reads
+== 16:26:32 HG005 map S_t2tpre: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 8 in-memory blocks...
+109.67	6328.59	39.82	44892268
+== 16:28:48 done
+dv pre exit 0
+== 16:28:48 HG002 map S_t2trefit: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 8 in-memory blocks...
+110.56	6438.80	22.16	44900456
+== 16:31:04 HG005 map S_t2trefit: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 8 in-memory blocks...
+107.96	6302.23	19.12	44929084
+== 16:33:19 done
+dv refit exit 0
