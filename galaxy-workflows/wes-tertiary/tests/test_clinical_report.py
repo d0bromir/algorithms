@@ -894,6 +894,28 @@ def test_reanalysis_changes():
     assert len([k for k in ch if k[1] not in ("PLN", "BRCA2", "CYP2C9", "GENEZ", "GENEX")]) == 0
 
 
+def test_plain_changes():
+    """the plain-language summary names every changed result and finding to review"""
+    def ch(kind, tier, name, why=""):
+        return {"kind": kind, "tier": tier, "name": name, "before": "candidate", "now": "diagnostic finding", "why": why}
+    ok = {"same_sample": True, "found": 30, "sites": 30}
+    t = [x.text for x in rep.plain_changes([ch("new", 3, "GENEA p.X"), ch("changed", 3, "GENEB p.Y", "ClinVar changed"),
+                                            ch("removed", 2, "GENEC p.Z", "no longer called"), ch("new", 1, "GENED")],
+                                           ok, {"date": "2026-11-01"})]
+    assert t[0] == "New result: GENEA p.X: diagnostic finding."
+    assert t[1] == "Changed result: GENEB p.Y. Before: candidate. Now: diagnostic finding. Why: ClinVar changed."
+    assert t[2].startswith("No longer reported (finding to review): GENEC p.Z. Before: candidate.")
+    assert t[3].startswith("1 other listed variant changed") and len(t) == 4
+    many = rep.plain_changes([ch("new", 3, f"G{i}") for i in range(40)] + [ch("new", 2, f"H{i}") for i in range(30)], ok, {})
+    assert len([x for x in many if x.text.startswith("New result")]) == 40  # results are never cut
+    assert "5 more findings to review" in many[-1].text
+    assert "Nothing changed since the previous report of 2026-11-01" in rep.plain_changes([], ok, {"date": "2026-11-01"})[0].text
+    other = rep.plain_changes([ch("new", 3, "GENEA")], {"same_sample": False, "found": 5, "sites": 30}, {})
+    assert len(other) == 1 and "another person" in other[0].text and "GENEA" not in other[0].text
+    for c in ("repeat_expansion", "smn_absent", "mito_pathogenic", "hba_disease"):
+        assert rep.change_tier(c) == 3
+
+
 def test_reanalysis_other_sample():
     rows, _ = run_report()
     tmp = tempfile.mkdtemp()
