@@ -5,7 +5,7 @@
     galaxy_setup.py tools TOOLS_YML                 install the Tool Shed repositories (Ephemeris shed-tools)
     galaxy_setup.py local-deps TOOL_ID...           install the Conda dependencies of local tools that lack them
     galaxy_setup.py workflows [--update] GA...      import workflows (or update those with the same name)
-    galaxy_setup.py reload-table NAME             reload a tool data table (e.g. bwa_mem_indexes) and list it
+    galaxy_setup.py reload-table NAME [VALUE]     reload a tool data table (e.g. bwa_mem_indexes), wait for the entry, list it
     galaxy_setup.py upload DATA_DIR HISTORY SNPEFF [PREVIOUS_HISTORY]
                                                 upload the MANIFEST.tsv files to a new history, fetch SnpEff db;
                                                 files unchanged since PREVIOUS_HISTORY are copied from it
@@ -190,10 +190,16 @@ def upload(data_dir, history, snpeff_db, previous=""):
     wait(ids, f"{len(ids)} datasets")
 
 
-def reload_table(name):
-    """Reload a tool data table from its .loc files and list its entries."""
+def reload_table(name, expected=""):
+    """Reload a tool data table from its .loc files and list its entries; wait for an expected entry, as every Galaxy
+    process reloads the table on its own, a moment after the request."""
     gi.tool_data.reload_data_table(name)
-    for row in gi.tool_data.show_data_table(name)["fields"]:
+    for _ in range(30):
+        rows = gi.tool_data.show_data_table(name)["fields"]
+        if not expected or expected in (r[0] for r in rows):
+            break
+        time.sleep(2)
+    for row in rows:
         print("  " + "\t".join(row))
 
 
