@@ -2627,6 +2627,16 @@ def inframe_text(v):
             f"{x:.2f} of the affected and neighbouring residues{': PM4 not given' if ok else ''})")
 
 
+BS_EXCEPTION = True  # ROADMAP item 59
+BS_WAIVED = {}  # (variant key, gene) -> BS1/BS2 codes that the exception removed (filled by acmg_evidence)
+
+
+def established_recessive(v, moi):
+    """A variant of a recessive gene that ClinVar calls P/LP with two stars or more and without conflict: common carriers
+    and homozygotes in gnomAD are expected for it (CFTR F508del), as for the ClinGen exceptions from BA1."""
+    return "AR" in moi and is_plp(v) and (v.stars or 0) >= 2
+
+
 def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protein_codes=()):
     """Automated ACMG/AMP 2015 evidence codes with the ClinGen SVI strength modifications, the subset a single VCF
     with population, predictor and ClinVar-residue data supports (no functional, segregation or case-count evidence).
@@ -2677,6 +2687,9 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
     if VCEP.get(gene):
         codes, notes = vcep_adjust(gene, codes, p, (gene, a[9]) in BA1_EXCEPTIONS)
         VCEP_NOTES[(v.key(), gene)] = notes
+    waived = [c for c in codes if c.startswith(("BS1", "BS2"))] if BS_EXCEPTION and established_recessive(v, moi) else []
+    BS_WAIVED[(v.key(), gene)] = waived
+    codes = [c for c in codes if c not in waived]
     if "PM5_Strong" in codes:  # the known variants of one stretch of protein are not counted twice
         codes = [c for c in codes if not c.startswith("PM1")]
     return codes
