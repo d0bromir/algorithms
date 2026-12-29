@@ -87,7 +87,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.68 | Reanalysis of reported exomes with a new knowledge release: `reanalyse.py`; changes named in the plain-language summary (item 60; report 0.60.0) | #PRNUM |
+| 0.68 | Reanalysis of reported exomes with a new knowledge release: `reanalyse.py`; changes named in the plain-language summary (item 60; report 0.60.0) | #164 |
 | 0.67 | The disease a finding is named after (item 58); BS1/BS2 exception for common recessive variants tested, not adopted, wording on homozygotes (item 59; report 0.59.0) | #163 |
 | – (no release) | One BWA index for all runs: `install.sh bwa-index` also for the masked reference, `run_fastq.py --bwa-index` (item 57) | #161 |
 | – (no release) | A whole family from FASTQ files: `run_fastq.py --families`, a kit without a laboratory run, runs that lose reads are stopped (item 56) | #159 |
