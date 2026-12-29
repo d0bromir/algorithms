@@ -1,0 +1,12 @@
+== 2026-12-28 17:06:59 UTC diag2
+== 17:06:59 A: features, --long-gaps 0 (no --t2t)
+[read_sam] 20000000 primary records
+-- the refit's pair model, the default check run:
+[replay] 19,940,651 mapped mates, 0 differ
+-- the committed pair model, main's default run:
+[replay] 19,940,651 mapped mates, 0 differ
+== 17:13:55 A: features, --long-gaps 0 --t2t
+[read_sam] 20000000 primary records
+-- the refit's T2T model, the default --t2t check run:
+[replay] 19,940,651 mapped mates, 0 differ
+== 2026-12-28 17:21:35 UTC end

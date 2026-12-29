@@ -1,0 +1,10 @@
+[fit] 3,409,969 rows, 227,673 misplaced; inputs: 27 (XM: no); not split on: none; t2t-skip: none
+[fit] round 0: log loss 0.050712
+[fit] round 50: log loss 0.009158
+[fit] round 100: log loss 0.008851
+[fit] round 150: log loss 0.008707
+[fit] round 200: log loss 0.008594
+[fit] round 250: log loss 0.008503
+[fit] round 300: log loss 0.008438
+[fit] round 350: log loss 0.008390
+[fit] round 399: log loss 0.008348

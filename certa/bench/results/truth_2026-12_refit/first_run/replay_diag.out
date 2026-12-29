@@ -1,0 +1,9 @@
+== 2026-12-28 16:47:08 UTC diag; MemAvailable 206 GiB
+== 16:47:08 A: new build, --mapq pair --t2t
+[replay] 19,940,651 mapped mates, 6,033 differ
+== 16:50:29 A: new build, --mapq pair --feature-tags (no --t2t)
+[read_sam] 20000000 primary records
+[replay] 19,940,651 mapped mates, 7,246,668 differ
+== 16:56:22 A: main build, --mapq pair (no --t2t)
+[replay] 19,940,651 mapped mates, 8,651 differ
+== 2026-12-28 16:58:12 UTC end

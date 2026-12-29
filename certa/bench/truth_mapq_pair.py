@@ -7,15 +7,24 @@ include/certa/mapq_model.h.
   samtools view RUN.bam | truth_mapq_pair.py feat truth.npz REF.fai OUT.npz
   truth_mapq_pair.py fit [--cv] [--xm] OUT.npz ... > include/certa/mapq_model.h
   truth_mapq_pair.py fit --t2t [--xm] OUT.npz ... > include/certa/mapq_model_t2t.h
-  truth_mapq_pair.py eval [--half] --model MODEL.h ... truth.npz OUT.npz NAME=RUN.npz ...
-  samtools view PAIR.bam | truth_mapq_pair.py replay [--bwa PAIR_MODEL_H] MODEL.h FEAT.npz
+  truth_mapq_pair.py relabel OUT.npz truth.npz RELABELLED.npz
+  truth_mapq_pair.py eval [--half] [--src S] [--workers N] --model MODEL.h ... truth.npz OUT.npz NAME=RUN.npz ...
+  samtools view PAIR.bam | truth_mapq_pair.py replay [--bwa PAIR_MODEL_H] [--workers N] MODEL.h FEAT.npz
 
 RUN is paired interval mode with --iv-mapq cert, --iv-pair all,
---mapq-limit 10 and --feature-tags. `feat` keeps per mate the SAM fields the
+--mapq-limit 10, --feature-tags and --long-gaps 0: --mapq pair reads each
+mate's certified alignment, which --long-gaps 1 (the default) may write
+realigned, with other fields. `feat` keeps per mate the SAM fields the
 model reads (flag, MAPQ, |TLEN|, soft clips, XT, XE, XD, XO, XN, XB, XQ, AS,
 NM, XS, XM; -1 when absent and for an unmapped record; with --t2t also XC,
 the mate's placement on T2T-CHM13), whether it is placed with a truth, and
-whether it is at the locus (truth_eval.py's rule at 150 bp).
+whether it is at the locus (truth_eval.py's rule at 150 bp). It also keeps
+the placement itself (contig, unclipped leftmost position, strand), so that
+`relabel` labels the same records against another truth of the read set (for
+example truth_label.py's labels from the pair certificate) without mapping
+again. `eval` takes the truth the features were labelled with; --src S counts
+only the mates whose label came from source S (truth_label.py's src: 1 the
+mate's own edit certificate, 2 the pair's).
 
 The model's inputs (`features`, mirrored by pair_model_features in
 certa/interval.h) are, per mate, its own record's
@@ -108,10 +117,31 @@ def cmd_feat(a):
             yield line
     r = read_sam(tee(), n, ref.index)
     ref.par_to_x(r["rc"], r["left"])
-    truth = t["cls"] == CLS_TRUTH
-    ok = r["placed"] & truth & (r["rc"] == t["tc"]) & (r["strand"] == t["ts"]) & (np.abs(r["left"] + 1 - t["tp"]) <= 150)
+    truth, ok = labels(r, t)
     np.savez(a.out, truth=truth, placed=r["placed"], ok=ok, mapq=mq, tier=tier, flag=flag2, clip=clip, tlen=tlen,
-             **f)
+             rc=r["rc"].astype(np.int32), left=r["left"], strand=r["strand"], **f)
+
+
+def labels(z, t):
+    """Which mates have a truth, and which of them are placed at the locus (feat's rule)."""
+    truth = t["cls"] == CLS_TRUTH
+    ok = z["placed"] & truth & (z["rc"] == t["tc"]) & (z["strand"] == t["ts"]) & \
+        (np.abs(z["left"] + 1 - t["tp"].astype(np.int64)) <= 150)
+    return truth, ok
+
+
+def cmd_relabel(a):
+    """OUT.npz of feat, labelled against another truth of the same read set; every other array is copied."""
+    z = dict(np.load(a.npz))
+    if "rc" not in z:
+        raise SystemExit(f"{a.npz} has no placements (feat before 2026-12-28): map again")
+    t = np.load(a.truth)
+    if t["cls"].shape != z["truth"].shape:
+        raise SystemExit(f"{a.truth} is of another read set ({t['cls'].shape[0]:,} pairs, not {z['truth'].shape[0]:,})")
+    z["truth"], z["ok"] = labels(z, t)
+    np.savez(a.out, **z)
+    print(f"[relabel] {int(z['truth'].sum()):,} mates with a truth, {int((z['placed'] & z['truth'] & ~z['ok']).sum()):,} "
+          f"of them placed elsewhere", file=sys.stderr)
 
 
 def log2i(v):
@@ -273,6 +303,32 @@ def fit(X, y, w, base, depth=DEPTH, rounds=ROUNDS, log=sys.stderr, workers=1):
     return Trees(base, feat, thr, leaf, depth)
 
 
+# eval --workers N: N forked processes score blocks of the mates, from inputs
+# they share with this process. Each mate's sum runs over the trees in the same
+# order, so the MAPQ are those of the serial score, bit for bit.
+_ROWS = {}
+
+
+def _score_block(job):
+    lo, hi = job
+    return _ROWS["m"].score(_ROWS["X"][lo:hi])
+
+
+def score_rows(m, X, workers=1):
+    """m.score(X), in `workers` forked processes (Linux) when the rows are many enough."""
+    n = X.shape[0]
+    if workers <= 1 or n < 1000 * workers:
+        return m.score(X)
+    import multiprocessing as mp
+    step = -(-n // workers)
+    _ROWS.update(m=m, X=X)
+    try:
+        with mp.get_context("fork").Pool(workers) as pool:
+            return np.concatenate(pool.map(_score_block, [(lo, min(lo + step, n)) for lo in range(0, n, step)]))
+    finally:
+        _ROWS.clear()
+
+
 def q_thresholds():
     """MAPQ q >= 1 when the log odds are <= T[q]: -10 log10 p >= q - 0.5."""
     p = 10.0 ** (-(np.arange(1, 61) - 0.5) / 10)
@@ -385,14 +441,14 @@ def cmd_fit(a):
     write_header(m, a.npz, a.t2t, a.xm, skip=a.t2t_skip)
 
 
-def mapq_of(z, m, T, t2t, xm, mask=None, skip=-1):
+def mapq_of(z, m, T, t2t, xm, mask=None, skip=-1, workers=1):
     """The model's MAPQ of every mapped mate (of the mates in mask, if given; 0 elsewhere)."""
     F = features(z, t2t, xm, skip)
     sel = (z["flag"] & 4) == 0
     if mask is not None:
         sel = sel & mask
     q = np.zeros(z["flag"].shape, np.int64)
-    q[sel] = to_mapq(m.score(F[sel]), T)
+    q[sel] = to_mapq(score_rows(m, F[sel], workers), T)
     return q
 
 
@@ -403,12 +459,18 @@ def cmd_eval(a):
     n = z["truth"].shape[0]
     half = (np.arange(n) % 2 == 1)[:, None] if a.half else np.ones((n, 1), bool)
     t = np.load(a.truth)
+    if not np.array_equal(z["truth"], t["cls"] == CLS_TRUTH):
+        raise SystemExit(f"{a.npz} was labelled with another truth than {a.truth}: relabel it")
     truth = (t["cls"] == CLS_TRUTH) & half
+    if a.src is not None:
+        if "src" not in t.files:
+            raise SystemExit(f"{a.truth} has no label sources (truth_label.py before 2026-12-19)")
+        truth &= t["src"] == a.src
     nt = int(truth.sum())
     runs = {"the run's MAPQ": (z["mapq"].astype(np.int64), z["placed"], z["ok"])}
     for path in a.model:
         m, T, t2t, xm, skip = read_header(path)
-        runs[f"--mapq pair ({path.rsplit('/', 1)[-1]})"] = (mapq_of(z, m, T, t2t, xm, z["placed"] & truth, skip),
+        runs[f"--mapq pair ({path.rsplit('/', 1)[-1]})"] = (mapq_of(z, m, T, t2t, xm, z["placed"] & truth, skip, a.workers),
                                                            z["placed"], z["ok"])
     for spec in a.runs:
         name, p = spec.split("=", 1)
@@ -423,7 +485,8 @@ def cmd_eval(a):
         sel = pl & truth
         row = [at_n(mq[sel], ~ok[sel], int(round(s * nt))) / int(round(s * nt)) * 1e6 for s in shares]
         print(f"| {name} | " + " | ".join(f"{v:,.1f}" for v in row) + f" | {100 * np.mean(mq[sel] >= 40):.2f} % |")
-    print(f"\n{nt:,} mates with a truth; misplaced per million among each run's N most confident.")
+    of = f" labelled from source {a.src}" if a.src is not None else ""
+    print(f"\n{nt:,} mates with a truth{of}; misplaced per million among each run's N most confident.")
 
 
 def bwa_scale(path):
@@ -438,7 +501,7 @@ def cmd_replay(a):
     features, from --feature-tags). --bwa: CERTA wrote it on BWA-MEM's scale (--mapq-scale bwa, the default)."""
     m, T, t2t, xm, skip = read_header(a.model)
     z = np.load(a.npz)
-    want = mapq_of(z, m, T, t2t, xm, skip=skip)
+    want = mapq_of(z, m, T, t2t, xm, skip=skip, workers=a.workers)
     if a.bwa:
         sc = bwa_scale(a.bwa)
         want = sc[np.minimum(want, len(sc) - 1)]
@@ -478,16 +541,24 @@ def main():
                    "are both S0/S1 with gap >= this have no T2T lookup (class 4); recorded in the header for eval "
                    "and replay")
     p.add_argument("npz", nargs="+")
+    p = sp.add_parser("relabel")
+    p.add_argument("npz"), p.add_argument("truth"), p.add_argument("out")
     p = sp.add_parser("eval")
     p.add_argument("--half", action="store_true")
+    p.add_argument("--src", type=int, default=None, help="only the mates labelled from this source (truth_label.py "
+                   "src: 1 the mate's own edit certificate, 2 the pair's)")
     p.add_argument("--shares", default="0.9975,0.9929,0.98,0.95")
     p.add_argument("--model", action="append", default=[])
+    p.add_argument("--workers", type=int, default=1, help="processes scoring the mates (Linux: fork); "
+                   "the same MAPQ as one")
     p.add_argument("truth"), p.add_argument("npz"), p.add_argument("runs", nargs="*")
     p = sp.add_parser("replay")
     p.add_argument("--bwa", help="certa/pair_model.h: the records' MAPQ is on BWA-MEM's scale")
+    p.add_argument("--workers", type=int, default=1, help="processes scoring the mates (Linux: fork); "
+                   "the same MAPQ as one")
     p.add_argument("model"), p.add_argument("npz")
     a = ap.parse_args()
-    {"feat": cmd_feat, "fit": cmd_fit, "eval": cmd_eval, "replay": cmd_replay}[a.cmd](a)
+    {"feat": cmd_feat, "relabel": cmd_relabel, "fit": cmd_fit, "eval": cmd_eval, "replay": cmd_replay}[a.cmd](a)
 
 
 if __name__ == "__main__":
