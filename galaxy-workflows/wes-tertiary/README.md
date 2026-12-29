@@ -107,9 +107,16 @@ meant to run unattended:
   ```
   30 2 * * 2  /opt/wes-tertiary/update.sh --regions /data/galaxy/wes-ref/kits.bed --upload --keep 4
   ```
-- **After an update** new analyses should use the datasets of the new history. To see what the new knowledge changes
-  for a patient analysed before, run the report again with the earlier *findings TSV* as *Previous report* (section
-  4a, reanalysis): it lists what is new, changed or no longer reported.
+- **After an update** new analyses should use the datasets of the new history. For patients analysed before,
+  [`reanalyse.py`](reanalyse.py) refreshes their reports and lists what is new, changed or no longer reported:
+  ```bash
+  ~/wes-venv/bin/python reanalyse.py --reference-history "WES reference data release-2026-12-26" --work ~/run1 --out ~/run1/reanalysis
+  ```
+  `--work` takes all reports of a `run_dragen.py` or `run_fastq.py` run (for FASTQ runs the directory whose `state.json` has the reports); `--history NAME` or
+  `--report NAME=JOB` takes a single one. It works for any exome whose report is in this Galaxy. Reports already on the
+  release are skipped. `changes.tsv` lists the changes of all samples, and each plain-language summary names them.
+  Only knowledge is refreshed (ClinVar, gene-disease, dosage, panels, literature); reads and calls are not analysed again, and
+  gnomAD, AlphaMissense, SpliceAI and SnpEff stay as they were.
 
 The manual steps follow.
 
@@ -5332,6 +5339,49 @@ loss of chromosome Y (ratio 0.94-1.03) and no unflagged mosaic call lies in a cl
 finding changed: the new rows are the traits and the version and input lines. 1.2-4.8 s for the tool, 15-19 s per Galaxy
 job; 0.48 GB peak, measured on a GIAB exome. The new step of the FASTQ workflow was imported without
 upgrade messages but not yet run from FASTQ files in this release (disk space).
+
+### Reanalysis with a new knowledge release (`reanalyse.py`, report 0.60.0, release 0.68)
+
+ClinVar changes every week, and a report shows only what was known on its day. `reanalyse.py` replaces the ClinVar fields of the
+report's annotated VCF, runs the report with the current knowledge tables and the sample's own unchanged inputs, and compares it with the earlier
+one. ClinVar filters nothing before the report, so a variant classified only now is still there.
+
+**Test.** Nine public GIAB exomes, with the rule committed before any result: refreshed back to the ClinVar of 2024-11-03 (A), forward to that of
+2026-11-22 (B), and once more to the same release (C). A and B differ only in ClinVar.
+[`tests/reanalyse_eval.py`](tests/reanalyse_eval.py) checks them without the tool's own code.
+
+| Condition | Result (9 exomes) |
+|---|---|
+| 1. ClinVar fields as added by two separate bcftools calls to a file without them; rest of the VCF unchanged | **0** of 496,698 records differ |
+| 2. Findings whose category, ClinVar class or ACMG class differs are listed, and no others | **187 / 187**; 0 missed, 0 extra |
+| 3. Same release again: changes listed | **0** |
+| 4. The sample's own inputs are the same datasets | 9 / 9 |
+| 5. Changed results named in the plain-language summary | 5 / 5 |
+
+| Step, per exome (host shared with a mapping job on 120 cores) | Time |
+|---|---|
+| Old ClinVar fields off | 9-12 s |
+| New ClinVar fields on | 29-48 s |
+| Report | 45-61 s |
+| Nine exomes together | about 5 min |
+
+Memory was not recorded by Galaxy for these jobs; the report needed 1.7 GiB when it was measured before (report 0.10.0).
+
+In two years five results changed: for example, *SPEN* p.Arg758* in NA12891 went from candidate to diagnostic finding.
+
+**Changed after seeing results:** three faults of the script, found by checking the refreshed files, were corrected before the runs above:
+Galaxy ignored the ClinVar settings without an error; removing and adding the same field in one bcftools call lost its header line, so that a second
+refresh failed; a paused job was waited for without end. The script now refuses a refresh whose job did not get the ClinVar file, or whose VCF does not declare the
+fields. The evaluation first looked up gene-level findings under the wrong key (3 of 187) and was corrected.
+
+**The 12 laboratory exomes**, reported with a ClinVar of early November 2026 and refreshed to that of 22 November: none of the 3,479 listed findings changed.
+
+**The report** (0.60.0) names every changed result and up to 25 findings to review in the plain-language summary, which gave only their number.
+Repeat expansions, SMN1 loss, pathogenic mitochondrial variants, alpha-thalassaemia disease and similar results now count as results when they change; they were
+listed among the other variants.
+
+**Limits.** A sample whose inputs were deleted from Galaxy is not reanalysed, and the script says so. After an update of the report tool alone, use
+`--force`. A change can then also come from the tool's rules, not only from new knowledge.
 
 ## 8. Scope and limitations
 

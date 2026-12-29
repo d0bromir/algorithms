@@ -20,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -27,6 +28,11 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 from reanalysis_eval import LOW, clnsig, key  # noqa: E402
 
 NOT_COMPARED = LOW | {"ranked_gene"}
+
+
+def by_gene(k):
+    """a change row does not keep the category of a gene-level finding: those are compared by gene"""
+    return ("gene", k[2]) if k[0] == "gene" else k
 
 
 def rows(path):
@@ -46,15 +52,12 @@ def findings(path):
 def content(vcf, columns, drop):
     """multiset of records; INFO order and the number format of QUAL do not count"""
     out = collections.Counter()
-    p = subprocess.Popen(vcf, stdout=subprocess.PIPE, text=True, shell=True) if " " in vcf else None
-    for line in (p.stdout if p else open(vcf)):
+    for line in open(vcf):
         if line[0] != "#":
             t = line.rstrip("\n").split("\t")
             t[5] = t[5] if t[5] == "." else str(float(t[5]))
             t[7] = ";".join(sorted(x for x in t[7].split(";") if not (drop and x.split("=")[0] in columns)))
             out["\t".join(t)] += 1
-    if p and p.wait():
-        raise SystemExit("bcftools failed")
     return out
 
 
@@ -68,8 +71,9 @@ def check(job):
     exp = {k for k in keys if ca.get(k, set()) != cb.get(k, set())
            or (k in ca and k in cb and aa[k] != ab[k])
            or (k[0] == "var" and sa.get(k[1:], "") != sb.get(k[1:], ""))}
+    exp = {by_gene(k) for k in exp}
     diff = [r for r in rows(f"{b}/{name}.tsv") if r["category"].startswith("change_")]
-    got = {key(r) for r in diff}
+    got = {by_gene(key(r)) for r in diff}
     bad = 0
     for r in diff:
         m = re.findall(r"ClinVar ([^;()]+?) \(was ([^;()]+?)\)", r["note"])
@@ -78,7 +82,11 @@ def check(job):
             bad += (x, y) != (sb.get(key(r)[1:], ""), sa.get(key(r)[1:], ""))
     cols = columns.split(",")
     rm = ",".join("INFO/" + x for x in cols)
-    fresh = content(f"{bcftools} annotate -x {rm} {orig} 2>/dev/null | {bcftools} annotate -a {now} -c {columns} -", cols, False)
+    with tempfile.TemporaryDirectory(dir=b) as d:
+        subprocess.run(f"{bcftools} annotate -x {rm} -Oz -o {d}/x.vcf.gz {orig} && {bcftools} index {d}/x.vcf.gz && "
+                       f"{bcftools} annotate -a {now} -c {columns} -o {d}/y.vcf {d}/x.vcf.gz", shell=True, check=True,
+                       stderr=subprocess.DEVNULL)
+        fresh = content(f"{d}/y.vcf", cols, False)
     new = content(vb, cols, False)
     rest = content(orig, cols, True) == content(vb, cols, True)
     txt = re.sub(r"\s+", "", open(f"{b}/{name}.txt").read())

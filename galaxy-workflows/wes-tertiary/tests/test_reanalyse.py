@@ -83,3 +83,41 @@ def test_same_release_is_skipped():
     r.clinvar_of = lambda v: "c"
     r.start("S", "j", {"gencc": "gencc"}, {"clinvar": "c", "gencc": "g"}, ("t", "CLNSIG"))
     assert r.st == {}
+
+
+def test_clinvar_really_refreshed():
+    """Galaxy ignored settings sent in the wrong form and copied the VCF with its old ClinVar: must be noticed.
+    Old fields come off in a step of their own (together, bcftools loses their header lines)"""
+    x, y = ra.clinvar_inputs("v", "c", "CLNSIG,CLNDN"), ra.remove_inputs("v", "INFO/CLNSIG")
+    assert x["sec_annofile"]["annofile"]["annotations"]["id"] == "c" and not [k for k in x if "|" in k]
+    assert "sec_annotate" not in x and "sec_annofile" not in y
+    r = object.__new__(ra.Reanalysis)
+    good = {"inputs": {"a": {"id": "v"}, "x|annotations": {"id": "unpacked"}},
+            "params": {"sec_annofile": '{"columns": "CLNSIG,CLNDN"}'}}
+    r.source = lambda d: {"unpacked": "c"}.get(d, d)
+    r.job = lambda j: good
+    r.check_step("j", {"v", "c"}, "CLNSIG,CLNDN")
+    for bad in (dict(good, inputs={"a": {"id": "v"}}), dict(good, params={"sec_annofile": "{}"})):
+        r.job = lambda j, bad=bad: bad
+        with pytest.raises(SystemExit):
+            r.check_step("j", {"v", "c"}, "CLNSIG,CLNDN")
+
+
+def test_paused_job_ends_the_wait():
+    """a report whose ClinVar step failed is paused by Galaxy, not failed: do not wait for ever"""
+    r = object.__new__(ra.Reanalysis)
+    r.st = {"S": {"running": "j", "clinvar_job": "c"}}
+    r.gi = types.SimpleNamespace(jobs=types.SimpleNamespace(show_job=lambda j: {"state": "paused"}))
+    r.job = lambda j: {"state": "error", "stderr": "no"}
+    r.save = lambda: None
+    r.finish("S")
+    assert "ClinVar step error" in r.st["S"]["problem"] and "running" not in r.st["S"]
+
+
+def test_source_of_an_unpacked_copy():
+    r = object.__new__(ra.Reanalysis)
+    r.gi = types.SimpleNamespace(datasets=types.SimpleNamespace(
+        show_dataset=lambda d: {"creating_job": {"copy": "j1", "made": "j2"}.get(d)}))
+    r.job = lambda j: {"j1": {"tool_id": "CONVERTER_gz_to_uncompressed", "inputs": {"i": {"id": "c"}}},
+                       "j2": {"tool_id": "upload1", "inputs": {}}}[j]
+    assert [r.source(x) for x in ("copy", "made", "up")] == ["c", "made", "up"]

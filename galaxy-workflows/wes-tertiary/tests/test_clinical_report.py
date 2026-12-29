@@ -910,6 +910,8 @@ def test_plain_changes():
     assert len([x for x in many if x.text.startswith("New result")]) == 40  # results are never cut
     assert "5 more findings to review" in many[-1].text
     assert "Nothing changed since the previous report of 2026-11-01" in rep.plain_changes([], ok, {"date": "2026-11-01"})[0].text
+    hom = dict(ch("changed", 3, "GENEB"), before="candidate; 0/1", now="carrier; 1/1")
+    assert "Before: candidate; one copy. Now: carrier; two copies." in rep.plain_changes([hom], ok, {})[0].text
     other = rep.plain_changes([ch("new", 3, "GENEA")], {"same_sample": False, "found": 5, "sites": 30}, {})
     assert len(other) == 1 and "another person" in other[0].text and "GENEA" not in other[0].text
     for c in ("repeat_expansion", "smn_absent", "mito_pathogenic", "hba_disease"):

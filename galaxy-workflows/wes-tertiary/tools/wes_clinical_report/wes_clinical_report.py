@@ -5473,16 +5473,21 @@ def plain_changes(changes, check, prev_meta):
                      "check against the sample records")]
     if not changes:
         return [Stmt(f"Nothing changed since the previous report{when}: no finding is new, different or gone.")]
+    def words(state):
+        """genotypes in words"""
+        return "; ".join({"0/1": "one copy", "1/0": "one copy", "0|1": "one copy", "1|0": "one copy", "1/1": "two copies",
+                          "1|1": "two copies"}.get(x, x) for x in state.split("; "))
+
     s = []
     for tier, what in ((3, "result"), (2, "finding to review")):
         sel = [c for c in changes if c["tier"] == tier]
         for c in sel if tier == 3 else sel[:PLAIN_CHANGES]:
             if c["kind"] == "new":
-                t = f"New {what}: {c['name']}: {c['now']}"
+                t = f"New {what}: {c['name']}: {words(c['now'])}"
             elif c["kind"] == "removed":
-                t = f"No longer reported ({what}): {c['name']}. Before: {c['before']}"
+                t = f"No longer reported ({what}): {c['name']}. Before: {words(c['before'])}"
             else:
-                t = f"Changed {what}: {c['name']}. Before: {c['before']}. Now: {c['now']}"
+                t = f"Changed {what}: {c['name']}. Before: {words(c['before'])}. Now: {words(c['now'])}"
             s.append(Stmt(t + (f". Why: {c['why']}" if c["why"] and c["kind"] != "new" else "") + "."))
         if tier == 2 and len(sel) > PLAIN_CHANGES:
             s.append(Stmt(f"{len(sel) - PLAIN_CHANGES} more findings to review changed; the report lists them."))

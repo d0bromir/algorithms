@@ -23,12 +23,14 @@ import json
 import os
 import shutil
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import run_dragen as rd  # noqa: E402
 
 REPORT = "wes_clinical_report"
+ENDED = ("ok", "error", "deleted", "failed", "paused", "stopped")  # paused: a job it depends on failed
 NOT_KNOWLEDGE = {"reference"}  # the genome the sample was analysed with
 CHANGE_COLS = ["sample", "tier", "change", "gene", "variant", "hgvs", "what"]
 
@@ -90,6 +92,20 @@ def stale_fields(vcf, columns):
             if line.startswith("##INFO=<ID="):
                 have.add(line[len("##INFO=<ID="):].split(",", 1)[0])
     return [c for c in want if c in have]
+
+
+def remove_inputs(vcf, remove):
+    """bcftools annotate that only takes the old ClinVar fields off. A step of its own: one call that removes and adds
+    the same field writes its values but drops its header line, and bcftools refuses the file the next time"""
+    return {"input_file": {"src": "hda", "id": vcf}, "sec_annotate": {"remove": remove}, "output_type": "v"}
+
+
+def clinvar_inputs(vcf, clinvar, columns):
+    """bcftools annotate as in the workflow, nested as Galaxy's input format 21.01 wants it: names it does not know
+    ("sec_annofile|columns") are ignored without an error, and the VCF would get no ClinVar"""
+    return {"input_file": {"src": "hda", "id": vcf}, "output_type": "v",
+            "sec_annofile": {"annofile": {"anno_fmt": "vcf", "annotations": {"src": "hda", "id": clinvar}},
+                             "columns": columns}}
 
 
 def changes_of(path, sample):
@@ -165,13 +181,21 @@ class Reanalysis:
                 out[role] = None
         return out
 
+    def source(self, d):
+        """the dataset that Galaxy unpacked to make d (a converter job), or d itself"""
+        c = self.gi.datasets.show_dataset(d).get("creating_job")
+        y = self.job(c) if c else {"tool_id": ""}
+        if y["tool_id"].startswith("CONVERTER_") and len(y["inputs"]) == 1:
+            return next(iter(y["inputs"].values()))["id"]
+        return d
+
     def clinvar_of(self, vcf):
         """the ClinVar dataset a VCF was refreshed with, if this script made it"""
         c = self.gi.datasets.show_dataset(vcf).get("creating_job")
         y = self.job(c) if c else {"tool_id": ""}
         if tool_name(y["tool_id"]) != "bcftools_annotate":
             return None
-        return next((v["id"] for k, v in y["inputs"].items() if "annotations" in k), None)
+        return next((self.source(v["id"]) for k, v in y["inputs"].items() if "annotations" in k), None)
 
     def submit(self, history, tool_id, inputs):
         r = self.gi.make_post_request(self.gi.url + "/tools", payload={"history_id": history, "tool_id": tool_id,
@@ -184,6 +208,14 @@ class Reanalysis:
         bad = sorted(k for k in set(got) | set(want) if got.get(k) != want.get(k))
         if bad:
             raise SystemExit(f"job {job}: inputs {bad} are not the ones asked for")
+
+    def check_step(self, job, want, setting):
+        """a bcftools step must have got its files and its setting (columns to add, or fields to take off)"""
+        y = self.job(job)
+        got = {self.source(v["id"]) if "annotations" in k else v["id"] for k, v in y["inputs"].items()}
+        text = json.dumps(y["params"])
+        if got != set(want) or setting not in text:
+            raise SystemExit(f"job {job}: ClinVar was not refreshed (inputs {sorted(got)}): nothing is reported")
 
     def start(self, name, job, roles, refs, step):
         y = self.job(job)
@@ -211,32 +243,41 @@ class Reanalysis:
         hist = self.gi.jobs.show_job(job).get("history_id") or self.gi.datasets.show_dataset(prev)["history_id"]
         tool, columns = step
         path = self.gi.datasets.show_dataset(old["vcf"])["file_name"]
-        cv = self.submit(hist, tool, {
-            "input_file": {"src": "hda", "id": old["vcf"]},
-            "sec_annofile|annofile|anno_fmt": "vcf", "sec_annofile|columns": columns,
-            "sec_annofile|annofile|annotations": {"src": "hda", "id": refs["clinvar"]},
-            "sec_annotate|remove": ",".join("INFO/" + c for c in stale_fields(path, columns)), "output_type": "v"})
+        remove = ",".join("INFO/" + c for c in stale_fields(path, columns))
+        rm, base = None, old["vcf"]
+        if remove:
+            rm = self.submit(hist, tool, remove_inputs(base, remove))
+            self.check_step(rm, {base}, remove)
+            base = next(iter(self.R.outputs(rm).values()))
+        cv = self.submit(hist, tool, clinvar_inputs(base, refs["clinvar"], columns))
+        self.check_step(cv, {base, refs["clinvar"]}, columns)
         vcf = next(iter(self.R.outputs(cv).values()))
         want = dict(data, vcf=vcf, previous_tsv=prev)
         new = self.submit(hist, REPORT, dict(params, **{k: {"src": "hda", "id": v} for k, v in want.items()}))
         s = self.st.setdefault(name, {})
         s.pop("problem", None)
-        s.update(running=new, clinvar_job=cv, vcf=vcf, previous=job, inputs=want, sample_inputs=sorted(
+        s.update(running=new, remove_job=rm, clinvar_job=cv, columns=columns, vcf=vcf, previous=job, inputs=want, sample_inputs=sorted(
             k for k in data if k not in roles or old.get(k) == data[k]))
         self.save()
         rd.log(name, "started")
 
     def finish(self, name):
         s = self.st[name]
-        state = self.R.wait_job(s["running"])
+        while (state := self.gi.jobs.show_job(s["running"])["state"]) not in ENDED:
+            time.sleep(5)
         if state != "ok":
             y = self.job(s["running"])
-            s["problem"] = f"report {state}"
+            cv = self.job(s["clinvar_job"])
+            y = cv if cv["state"] != "ok" else y
+            s["problem"] = f"report {state}" + (f", ClinVar step {cv['state']}" if cv["state"] != "ok" else "")
             rd.log(name, "report", state, (y.get("stderr") or "")[-400:])
             s.pop("running")
             self.save()
             return
         self.check_inputs(s["running"], s["inputs"])
+        missing = set(s["columns"].split(",")) - set(stale_fields(self.R.file_of(s["vcf"]), s["columns"]))
+        if missing:
+            raise SystemExit(f"{name}: the refreshed VCF does not declare {sorted(missing)}: nothing is reported")
         o = self.R.outputs(s["running"])
         for k, ext in (("summary_txt", "txt"), ("findings", "tsv"), ("report", "html")):
             shutil.copyfile(self.R.file_of(o[k]), os.path.join(self.out, f"{name}.{ext}"))
