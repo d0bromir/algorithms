@@ -5380,7 +5380,8 @@ fields. The evaluation first looked up gene-level findings under the wrong key (
 Repeat expansions, SMN1 loss, pathogenic mitochondrial variants, alpha-thalassaemia disease and similar results now count as results when they change; they were
 listed among the other variants.
 
-**Limits.** A sample whose inputs were deleted from Galaxy is not reanalysed, and the script says so. After an update of the report tool alone, use
+**Limits.** A sample whose inputs were deleted from Galaxy is not reanalysed, and the script says so. This includes the aligned reads, so exomes run
+with `run_fastq.py --drop-bam` cannot be reanalysed this way. FASTQ runs were checked with `--dry-run` only (12 of 12 exomes of a run that kept its reads can be). After an update of the report tool alone, use
 `--force`. A change can then also come from the tool's rules, not only from new knowledge.
 
 ## 8. Scope and limitations
