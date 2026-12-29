@@ -78,7 +78,10 @@ third machine relays the records as CRAM.
      scale ([VALIDATION_RESULTS.md](../VALIDATION_RESULTS.md#the-fitted-mapq-on-bwas-scale)).
    - [dv_final.sh](dv_final.sh) `BUILD_DIR TAG=OPTIONS...` (galaxy): the
      subsets mapped with several option sets, the reads extracted once, as
-     CRAM (a third of the BAM, for the 3 MB/s relay);
+     CRAM (a third of the BAM, for the 3 MB/s relay). `PINC` and `AUXC` set
+     the cores of certa and of samtools on a shared host; `KEEP_SUBSETS=1`
+     keeps the reads for a second build's run (the T2T model's refit,
+     [truth_2026-12_refit](../results/truth_2026-12_refit/README.md#the-t2t-model-in-variant-calling-2026-12-29));
      [dv_relay_cram.sh](dv_relay_cram.sh) `TAG...` (the relay machine)
      copies them to a2, checks their md5 and starts call.sh there.
    - Error sites, read by read (a2; the sites as TSV from hap.py's VCFs):

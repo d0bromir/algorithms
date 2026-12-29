@@ -110,6 +110,48 @@ misplaces 9–71 % fewer than minibwa; with `--t2t`, 50–90 % fewer.
     3.7 %);
   - on the edit labels alone, they are better (pair model 63.5 at 99.29 %).
 
+## Segmental duplications (2026-12-29)
+
+In segmental duplications, minibwa had misplaced 5–10 % fewer of the N most
+confident pair-labelled mates than the committed `--mapq pair`
+([VALIDATION_RESULTS.md](../../VALIDATION_RESULTS.md#labels-from-the-pair-certificate)).
+`truth_refit.sh segdup` scores the same features in GIAB's segmental
+duplications (`eval --stratum segdup`), at the shares of N and at that
+section's N, minibwa's mates with MAPQ ≥ 40 in the set (`--ref minibwa`).
+- *HG005:* the committed models and the refits
+  ([segdup_H_src2.md](segdup_H_src2.md): the pair-labelled mates;
+  [segdup_H_all.md](segdup_H_all.md): every labelled mate).
+- *Test B's odd pairs:* the cross-validation fits, since the refits were
+  fitted on all of B ([segdup_B_src2.md](segdup_B_src2.md),
+  [segdup_B_all.md](segdup_B_all.md)).
+- *Run:* galaxy, cores 0–63, 2026-12-29 16:02–16:06 UTC
+  ([run_2026-12-29.out](run_2026-12-29.out) has the scripts' md5).
+
+Misplaced mates per million among the N most confident, HG005's 108,761
+pair-labelled mates in segmental duplications:
+
+| run | minibwa's N (74.81 %) | 99.75 % | 99.29 % | 98.00 % | 95.00 % |
+|---|---|---|---|---|---|
+| pair model, committed | 51,605.8 | 131,207.5 | 129,147.8 | 123,359.1 | 109,766.3 |
+| pair model, refit | 46,748.6 | 131,194.1 | 128,813.9 | 122,505.2 | 108,010.2 |
+| T2T model, committed | 29,951.8 | 131,149.3 | 128,261.3 | 120,254.3 | 101,300.6 |
+| T2T model, refit | **27,151.6** | **131,026.1** | **127,895.8** | **119,368.0** | **98,652.7** |
+| minibwa | 46,590.2 | 135,901.2 | 133,639.5 | 127,179.6 | 111,477.2 |
+| BWA-MEM2 | 52,349.0 | 134,533.2 | 132,336.8 | 126,063.5 | 110,814.7 |
+
+- **The pair model is level with minibwa at minibwa's N** (3,804 of 81,369
+  mates against 3,791), where the committed model misplaced 4,199. At every
+  share it is 3.1–3.7 % ahead.
+- **The T2T model's refit** misplaces 9.3 % fewer than the committed one.
+- **Every labelled mate in segmental duplications** (923,011): at
+  minibwa's N (93.29 %), the pair model 9,723.4 per million against the
+  committed 10,244.4 and minibwa's 9,932.6.
+- **Test B's odd pairs** (66,286 pair-labelled mates there): at minibwa's N
+  (74.32 %), the fit on the pair labels 44,834.9, on the edit labels
+  47,296.6, minibwa 46,421.5. T2T: 24,421.6 against 27,055.7.
+- CPU and memory: the runs of the holdout above; the scores replay the
+  trees on the features.
+
 ## Variant calling and cost
 
 **Setup** ([vc_errors.md](vc_errors.md) has the strata).
@@ -145,9 +187,48 @@ misplaces 9–71 % fewer than minibwa; with `--t2t`, 50–90 % fewer.
 - HG005: 3,133 against 3,142 s, 53.4 against 53.6 s.
 - Memory: 21.6 GiB for all.
 
-**Not tested here: the T2T model in variant calling.** Mapping the subsets
-with `--t2t` needs galaxy's CHM13 index, and the reads there would have to
-be built again.
+## The T2T model in variant calling (2026-12-29)
+
+**Setup** ([vc_errors_t2t.md](vc_errors_t2t.md) has the strata).
+- *Mappings:* galaxy, by [vc/dv_final.sh](../../vc/dv_final.sh) with
+  `--iv-rescue local --mapq pair --t2t hs1.cidx --t2t-chain
+  hs1ToHg38.over.chain`. Two builds: 9f2e0c2 (main's C++ with the committed
+  trees; certa md5 `eb7c9019…`) and the same source with the refit headers
+  (`8e7ca851…`). The CRAMs were copied to a2 with an md5 check by
+  [vc/dv_relay_cram.sh](../../vc/dv_relay_cram.sh), then called by call.sh.
+- *Reads:* built again on galaxy from its five target CRAMs; R1 and R2 are
+  md5-identical to a2's for both genomes, so these calls and the ones
+  without `--t2t` above come from the same reads.
+- *Placements:* every record has the same name, flag, contig, position,
+  CIGAR and mate fields in both runs (HG002 19,332,310 records, HG005
+  19,645,350). MAPQ differs on 9.6 % and 9.1 % of them.
+- *Shared host:* another session's job ran on galaxy's cores 72–127 from
+  16:19:19 to 16:47:32 UTC. Three of the four mappings ran beside it
+  ([run_2026-12-29.out](run_2026-12-29.out)); only HG002's before the refit
+  ran alone.
+
+| run | HG002 SNV | HG002 indel | CMRG SNV | CMRG indel | HG005 SNV | HG005 indel |
+|---|---:|---:|---:|---:|---:|---:|
+| `--t2t`, before the refit | 1,568 | **1,750** | 674 | **263** | 505 | 68 |
+| `--t2t`, refit | **1,539** | 1,751 | **653** | 264 | **491** | 70 |
+| no `--t2t`, refit | 1,748 | 1,764 | 752 | 282 | 582 | 65 |
+| minibwa | 1,745 | 1,775 | 800 | 278 | 543 | **63** |
+
+- **Totals:** HG002 3,318 → 3,290, CMRG 937 → 917, HG005 573 → 561
+  (minibwa 3,520, 1,078 and 606).
+- **Segmental duplications:** HG002 636 → 613, HG005 304 → 296 (minibwa 784
+  and 308).
+
+**Cost** (`*.map.time` in [vc/](vc/): wall, user and system seconds, peak
+KiB; galaxy, certa on cores 0–63):
+
+| run | HG002 wall | HG002 CPU | HG002 memory | HG005 wall | HG005 CPU | HG005 memory |
+|---|---:|---:|---:|---:|---:|---:|
+| `--t2t`, before the refit | 100.3 s | 5,922 s | 42.9 GiB | 109.7 s (shared) | 6,368 s (shared) | 42.8 GiB |
+| `--t2t`, refit | 110.6 s (shared) | 6,461 s (shared) | 42.8 GiB | 108.0 s (shared) | 6,321 s (shared) | 42.8 GiB |
+
+- On HG005, where both mappings ran beside the other job, the refit used
+  0.7 % less CPU. The trees have the same number and depth.
 
 ## Checks
 
@@ -170,6 +251,7 @@ be built again.
   - `refit_t2t_pairlabels.h` is now `include/certa/mapq_model_t2t.h`
     (`7a2a0db2…`);
   - the other fits are listed by md5 and not kept.
-- *Tables:* `cv_*.md` and `holdout_H_*.md`.
+- *Tables:* `cv_*.md`, `holdout_H_*.md`, `segdup_*.md`, `vc_errors.md` and
+  `vc_errors_t2t.md`.
 - *Logs:* `*.log` (fits and mappings) and `*.time` (`/usr/bin/time`: wall,
   user, system seconds, peak KiB).
