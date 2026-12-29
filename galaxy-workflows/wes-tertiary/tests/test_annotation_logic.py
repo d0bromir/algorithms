@@ -127,11 +127,11 @@ def test_bcftools(cfg, work):
     r1050, r1100, r250 = ref("chr1", 1050), ref("chr1", 1100), ref("chr2", 250)
     with open("clinvar.vcf", "w") as f:
         f.write("##fileformat=VCFv4.1\n##contig=<ID=chr1>\n##contig=<ID=chr2>\n")
-        for tag, typ, num in [("ALLELEID", "Integer", "1"), ("CLNDN", "String", "."), ("CLNREVSTAT", "String", "."),
+        for tag, typ, num in [("ALLELEID", "Integer", "1"), ("CLNDN", "String", "."), ("CLNDISDB", "String", "."), ("CLNREVSTAT", "String", "."),
                               ("CLNSIG", "String", "."), ("CLNSIGCONF", "String", "."), ("RS", "String", ".")]:
             f.write(f'##INFO=<ID={tag},Number={num},Type={typ},Description="{tag}">\n')
         f.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n")
-        f.write(f"chr1\t1050\t1\t{r1050}\t{alt_base(r1050)}\t.\t.\tALLELEID=1;CLNDN=Disease_A;"
+        f.write(f"chr1\t1050\t1\t{r1050}\t{alt_base(r1050)}\t.\t.\tALLELEID=1;CLNDN=Disease_A;CLNDISDB=MONDO:MONDO:0000001,OMIM:1;"
                 "CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Pathogenic;RS=12345\n")
         f.write(f"chr1\t1100\t2\t{r1100}\t{alt_base(alt_base(r1100))}\t.\t.\tALLELEID=2;CLNDN=Disease_B;"
                 "CLNREVSTAT=criteria_provided,_single_submitter;CLNSIG=Likely_pathogenic\n")
@@ -240,7 +240,7 @@ def test_snpsift(cfg, jar):
               # SnpSift extractFields fails on fields missing from the header; the gnomAD file's header supplies them
               '##INFO=<ID=gnomAD_grpmax_AF,Number=A,Type=Float,Description="gnomAD grpmax allele frequency">',
               '##INFO=<ID=gnomAD_nhomalt,Number=A,Type=Integer,Description="gnomAD homozygote count">'] + [
-              f'##INFO=<ID={t},Number=.,Type=String,Description="{t}">' for t in ("CLNSIG", "CLNREVSTAT", "CLNDN", "CLNSIGCONF")] + [
+              f'##INFO=<ID={t},Number=.,Type=String,Description="{t}">' for t in ("CLNSIG", "CLNREVSTAT", "CLNDN", "CLNDISDB", "CLNSIGCONF")] + [
               '##INFO=<ID=AM_score,Number=A,Type=Float,Description="AlphaMissense score">',
               '##INFO=<ID=SpliceAI,Number=.,Type=String,Description="SpliceAI delta scores">',
               '##INFO=<ID=ALLELEID,Number=1,Type=Integer,Description="ALLELEID">'] + SNPEFF_HEADER + [
