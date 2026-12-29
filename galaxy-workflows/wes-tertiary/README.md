@@ -4935,6 +4935,11 @@ and before the held-out half was looked at.
   responses) were taken for diseases.
 - The workflow now also copies ClinVar's `CLNDISDB`. A VCF annotated without it keeps ClinVar's order.
 
+*On real reports.* The 12 laboratory exomes were rerun (39-56 s per report): no finding, class or rank changed, only names in the
+plain-language summary, mostly from "*gene*-related disorder" to the disease. Their files were given `CLNDISDB` from the ClinVar
+release they had been annotated with (2026-11-01). The current one (2026-11-22) would not change any P/LP call in them. The rebuilt workflow ran
+completely on the child of item 56: both CFTR variants are linked to cystic fibrosis. Gene ranking: unchanged (92.6 % first).
+
 **2. Common recessive variants.** Tested: no BS1 and BS2 for a variant of a recessive gene that ClinVar calls P/LP with two stars
 or more. **Not adopted**, because frequency is a warning even there:
 
