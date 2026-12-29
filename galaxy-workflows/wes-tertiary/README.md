@@ -444,7 +444,7 @@ It runs five steps; without arguments it runs all of them in order:
   - the recurrent-artefact list, counted with the run's quality filter.
 
   By default each sample gets panels built from the run's other exomes, leaving out `--exclude` samples
-  (leave-one-out, as validated in section 7). Use `--save-panel DIR` to build the panels from all of the run's
+  (leave-one-out, as validated in section 7) and, with `--families FILE`, its relatives. Use `--save-panel DIR` to build the panels from all of the run's
   exomes, and `--panel-dir DIR` to use them for later runs of the same kit.
 - `analyse`: the kit tools, `wes_sv`, `wes_cnv`, `wes_mosaic`, `wes_mei` and `wes_repeats` with those references
   (a `--panel-dir` without a repeat kit reference: `wes_repeats` without one), then the VCF
@@ -484,6 +484,35 @@ without `--panel-dir`, for the laboratory references.
   `--wait` waits for room instead of skipping), the trimmed reads and the first BAM are deleted once read, and a
   workflow is cancelled below `--stop-gb`.
 - Reports, findings and summaries go to `WORK/results`, the time of every step to `WORK/<sample>.steps.tsv`.
+- **Lost reads stop the run.** FastQC and fastp count the reads of the FASTQ files separately, and a run whose counts
+  differ is cancelled. The reason: fastp 1.4.0 stops, without an error, where a block-gzipped file (as samtools and bgzip
+  write) goes on as an ordinary gzip file; the reads after that point would be missing from every result. The
+  laboratory's files are ordinary gzip throughout and were read in full (L10 and L12 counted directly).
+- Several lanes of a sample have to be joined first: `cat` the R1 files, and the R2 files in the same order. Files made by
+  the same program can be joined this way; for mixed ones, decompress and compress again (`zcat ... | bgzip`).
+
+**Families.** `--families FILE` runs a child together with one or both parents (the table is tab-separated, "-" for a
+parent who was not sequenced):
+
+```
+#child	mother	father	affected
+L1	L2	L3	none
+```
+
+- The parents run first, both at a time when the disk has room. The child's run then gets their variant calls, aligned
+  reads and CNV ratios as the *Mother/Father* inputs, and *Affected parents* from the last column (`unknown`, `none`,
+  `mother`, `father` or `both`). Phenotype terms and panels come from `--phenotypes`, as for single exomes.
+- Relatives are left out of each other's CNV panel, where a shared deletion would hide itself. The same holds for the
+  artefact list: a rare disease variant both parents carry would count as a recurrent artefact in their child. Give the
+  same file to `run_dragen.py --families`, so that the laboratory references are built without relatives; `run_fastq.py`
+  leaves the artefact list out, with a warning, when it was built with a relative.
+- `--drop-bam` keeps a parent's reads until every child of that parent is done.
+- Who is whose parent has to be stated. The identity tool finds first-degree relatives in a run, but cannot tell a
+  parent from a sibling, and the report warns when stated parents do not fit the child.
+
+**A kit without a laboratory run.** Without `--lab-work`, `--kit-bed BED` (reference chromosome names) gives the targets
+and `--cnv-panel DIR` the per-target depth (`<sample>.regions.bed`, mosdepth) of at least three other exomes of the kit.
+The kit references stay empty: gene copies of SMN1, HBA, CYP2D6, STRC and others are then not reported or only in part.
 
 **Laboratory references from the FASTQ runs.** The references of `run_dragen.py` come from DRAGEN BAMs and calls.
 `run_dragen.py --from-fastq DIR` builds them from the `run_fastq.py` runs in `DIR` instead (several `--from-fastq`
@@ -4869,6 +4898,54 @@ limits of section *The FASTQ workflow's reference* still hold. Two exomes of one
 panels, which were left empty.
 
 Script: `tests/fastq_release_eval.py`.
+
+### A whole family from FASTQ files (run_fastq.py --families)
+
+ROADMAP item 56. The public family HG001 (child), NA12892 (mother) and NA12891 (father) was run from FASTQ files, parents first,
+with four disease variants written into the reads (`tests/plant_variants.py`). Conditions committed beforehand, nothing tuned;
+**all five hold, in the second run**. The first run could not test the planted variants: the planting script had appended them
+in another gzip format, where fastp 1.4.0 stops reading without an error. The script was corrected, `run_fastq.py` now stops a
+run that loses reads, and the same four variants were used again, because nothing about them had been seen.
+
+| | Result | Required |
+|---|---|---|
+| Galaxy jobs ok; parental inputs of the child's report | 51 of 51 for each person; 6 of 6 | all |
+| Planted genotypes right (4 variants, 3 people) | 12 of 12 | 12 |
+| KMT2D p.Gln356* | de novo, confirmed in the parents' reads; pathogenic (draft) | de novo, at least likely pathogenic |
+| CFTR F508del and W1282X | diagnostic, in trans, one from each parent | the same |
+| ACADM c.985A>G | diagnostic, homozygous, both parents carry it | the same |
+| Rank of KMT2D / CFTR / ACADM with the terms of its disease | 1 / 1 / 1 | first 3 |
+| Child's alleles found in the mother / father (homozygous common sites) | 99.8 % / 99.6 % | ≥ 90 % |
+| Kinship to mother / father; between the parents | 0.25 / 0.24; -0.01 | first degree; unrelated |
+| Uniparental disomy; de novo CNVs besides the known one at 22q11.22 | none; none | none |
+
+| | Mother | Father | Child |
+|---|---|---|---|
+| Time, whole workflow | 2.23 h | 2.21 h | 1.84 h |
+| Mapping (including the BWA index, built anew each time) | 76 min | 77 min | 74 min |
+| Splicing prediction / duplicate marking | 17 / 9 min | 17 / 9 min | 10 / 8 min |
+| Clinical report | 90 s | 78 s | 73 s |
+| Memory | not recorded by Galaxy | not recorded | not recorded |
+
+The parents ran side by side and the server was shared with another project, so the times are upper estimates; the first run
+took 1.93, 1.90 and 1.83 h.
+
+*What the parents add.* Without them the same variants are found and KMT2D is still first, but it is not known to be new
+(no PS2), and the report cannot tell whether the two CFTR variants lie on different copies of the gene.
+
+Limits:
+
+- One family and four planted variants show that the workflow works, not how often it is right.
+- The child's report lists 20 further de novo and 17 possible de novo variants, all also present in the first run without
+  planted variants. HG001's DNA comes from a cell line, which gathers mutations in culture; they were not judged.
+- The automated ACMG class of F508del and of ACADM c.985A>G is *uncertain significance*: the rules on frequency and on
+  homozygotes in gnomAD count against them. They are diagnostic findings because of their ClinVar class (item 59).
+- The report calls ACADM c.985A>G "probably mild, late-onset or of reduced penetrance" because of the 19 homozygotes, which
+  is misleading for MCAD deficiency, a treatable disease that can be fatal in infancy (item 59).
+- The plain-language summary takes ClinVar's first condition name, for F508del "Fetal anomalies with a likely genetic
+  cause" instead of cystic fibrosis (item 58).
+
+Scripts: `tests/plant_variants.py` (6 min and 0.42 GB per person), `tests/family_eval.py`.
 
 ### Changes of the start codon (report 0.58.0, release 0.66)
 

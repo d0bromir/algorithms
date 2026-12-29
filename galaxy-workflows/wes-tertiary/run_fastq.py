@@ -17,6 +17,14 @@ FASTQ files, so this script
     again by a rerun), and
   * cancels the workflow when less than --stop-gb is left, as the disk is shared.
 Reports, findings and plain-language summaries go to WORK/results, the time of every step to WORK/<sample>.steps.tsv.
+
+Families (--families TSV: child, mother, father, affected parents; "-" for a parent without reads): the parents run
+before the child, both at a time when the disk has room, and the child's run gets their variant calls, aligned reads
+and CNV ratios. Relatives are left out of each other's CNV panel, as a CNV they share would hide in it.
+
+A kit without a run_dragen.py run: --kit-bed (Ensembl names) and, from at least 3 other exomes of the kit, --cnv-panel
+(their mosdepth *.regions.bed) replace --lab-work. The kit references then stay empty, so the report leaves out the
+gene-copy results that need them.
 """
 import argparse
 import glob
@@ -28,7 +36,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from run_dragen import WF_PARAMS, WF_REF, Run, log  # noqa: E402
+from run_dragen import WF_PARAMS, WF_REF, Run, log, parents, read_families, relatives  # noqa: E402
 
 WORKFLOW = "WES tertiary analysis from FASTQ (v1)"
 KIT_REF = {
@@ -44,6 +52,10 @@ EXTRA_REF = {
     "HLA alleles (IPD-IMGT/HLA hla.dat)": "hla_dat", "KIR alleles (IPD-KIR kir.dat)": "kir_dat",
     "Reference genome (FASTA)": "fasta_masked", "Coding regions (BED)": "cds", "ClinVar (VCF)": "clinvar",
     "Population allele frequencies (VCF)": "gnomad", "SnpEff database": "snpeff",
+}
+PARENT_INPUTS = {  # workflow input of the child, without "Mother: " / "Father: " -> step and output of the parent's run
+    "variant calls (VCF)": ("variant_calling", "output_vcf"), "aligned reads (BAM)": ("mark_duplicates", "outFile"),
+    "CNV per-target ratios": ("cnv_calling", "targets"),
 }
 PANEL_FILES = {"mosaic_pon": ("mosaic_pon.vcf", "vcf"), "artefacts": ("artefacts.vcf.gz", "vcf_bgzip")}
 # intermediate step -> the step after which nothing reads it any more
@@ -62,11 +74,31 @@ def fastqs(d):
         if not m or m.group(1) == "Undetermined":
             continue
         if m.group(1) in out:
-            raise SystemExit(f"sample {m.group(1)} has several lanes: merge them first")
+            raise SystemExit(f"sample {m.group(1)} has several lanes: merge them first (cat, "
+                             "R1 and R2 in the same lane order)")
         r2 = p.replace("_R1_001.fastq.gz", "_R2_001.fastq.gz")
         if not os.path.exists(r2):
             raise SystemExit(f"no R2 for {p}")
         out[m.group(1)] = (p, r2)
+    return out
+
+
+def batches(todo, families):
+    """the samples to run, in groups that do not need each other's results: parents are added and come first"""
+    out, done = [], set()
+
+    def add(names, path=()):
+        names = [x for x in names if x not in done]
+        for x in names:
+            if x in path:
+                raise SystemExit(f"{x} is its own ancestor in the families file")
+            add(parents(families, x), path + (x,))
+        names = [x for x in dict.fromkeys(names) if x not in done]
+        if names:
+            out.append(names)
+            done.update(names)
+    for x in todo:
+        add([x])
     return out
 
 
@@ -130,7 +162,37 @@ def panel_file(R, s, k):
     return up[k]
 
 
-def start(R, lab, sid, pair, pheno):
+def parent_inputs(R, families, nm, steps_of=None):
+    """the child's inputs from its parents' finished runs"""
+    steps_of = steps_of or (lambda inv: step_jobs(R.gi, inv))
+    out, by_name = {}, {s["name"]: s for s in R.st["samples"].values()}
+    for who in ("mother", "father"):
+        p = families.get(nm, {}).get(who)
+        if not p:
+            continue
+        s = by_name.get(p, {})
+        if not s.get("report_job") or s.get("failed_steps") or "mark_duplicates" in s.get("dropped", []):
+            raise SystemExit(f"{nm}: the run of the {who} {p} is not finished, or its reads were deleted")
+        jobs = {}
+        for label, j in steps_of(s["invocation"]):
+            jobs.setdefault(label, []).append(j["id"])
+        for label, (step, output) in PARENT_INPUTS.items():
+            ids = [R.outputs(j).get(output) for j in jobs.get(step, [])]
+            if len(ids) != 1 or not ids[0]:
+                raise SystemExit(f"{nm}: {output} of step {step} not found once in the run of {p}")
+            out[f"{who.capitalize()}: {label}"] = {"src": "hda", "id": ids[0]}
+    if out:
+        out["Affected parents"] = families[nm]["affected"]
+    return out
+
+
+def panel_relatives(pdir, kin):
+    """the relatives among the exomes a laboratory reference directory was built from"""
+    p = os.path.join(pdir or "", "panel.json")
+    return sorted(kin & set(json.load(open(p))["exomes"])) if pdir and os.path.exists(p) else []
+
+
+def start(R, lab, sid, pair, pheno, families):
     """history, inputs and invocation of one sample"""
     gi, a = R.gi, R.a
     old = lab["samples"][sid]
@@ -142,35 +204,52 @@ def start(R, lab, sid, pair, pheno):
         s["history"] = gi.histories.create_history(f"{a.name} {nm} from FASTQ")["id"]
         R.save()
     link_reads(R, s, nm, pair)
-    pdir = a.panel_dir or old["panel_dir"]
+    kin = relatives(families, nm)
+    pdir = a.panel_dir or old.get("panel_dir")
     if "cnv_panel" not in s:
-        files = [p for p in sorted(glob.glob(os.path.join(pdir, "cnv", "*.regions.bed")))
-                 if os.path.basename(p) != f"{nm}.regions.bed"]
+        files = [p for p in sorted(glob.glob(os.path.join(a.cnv_panel or os.path.join(pdir, "cnv"), "*.regions.bed")))
+                 if os.path.basename(p)[:-len(".regions.bed")] not in kin | {nm}] if a.cnv_panel or pdir else []
+        log(nm, f"CNV panel of {len(files)} exomes", f"(relatives left out: {', '.join(sorted(kin))})" if kin else "")
+    if "cnv_panel" not in s and files:
         s["cnv_panel"] = collection(R, s["history"], f"CNV panel without {nm}", "list", [
             {"name": os.path.basename(p)[:-len(".regions.bed")], "src": "hda",
              "id": R.shared_upload(p, f"{os.path.basename(p)[:-len('.regions.bed')]} per-target depth")} for p in files])
         R.save()
     if "fingerprints" not in s:
-        s["fingerprints"] = collection(R, s["history"], f"Fingerprints without {nm}", "list", [
-            {"name": o["name"], "src": "hda", "id": R.outputs(o["jobs"]["wes_identity"])["fingerprint"]}
-            for k, o in sorted(lab["samples"].items()) if k != sid])
-        R.save()
+        fp = {o["name"]: R.outputs(o["jobs"]["wes_identity"])["fingerprint"]
+              for k, o in sorted(lab["samples"].items()) if k != sid and "jobs" in o}
+        for k, o in sorted(R.st["samples"].items()):  # without a laboratory run: the samples this script has finished
+            if k != sid and o["name"] not in fp and o.get("report_job"):
+                fp.update({o["name"]: R.outputs(j["id"])["fingerprint"] for x, j in step_jobs(gi, o["invocation"])
+                           if x == "sample_identity" and j["state"] == "ok"})
+        if fp:
+            s["fingerprints"] = collection(R, s["history"], f"Fingerprints without {nm}", "list", [
+                {"name": k, "src": "hda", "id": v} for k, v in sorted(fp.items())])
+            R.save()
     wf = [w for w in gi.workflows.get_workflows() if w["name"] == WORKFLOW]
     if not wf:
         raise SystemExit(f"workflow {WORKFLOW!r} not found")
     steps = {v["label"]: k for k, v in gi.workflows.show_workflow(wf[0]["id"])["inputs"].items()}
     x = {"Paired-end reads": {"src": "hdca", "id": s["reads"]},
-         "Exome target regions (BED)": {"src": "hda", "id": lab["shared"]["kit"]},
-         "CNV reference panel (per-target depth)": {"src": "hdca", "id": s["cnv_panel"]},
-         "Fingerprints of other samples (wes_identity)": {"src": "hdca", "id": s["fingerprints"]}}
+         "Exome target regions (BED)": {"src": "hda", "id": lab["shared"]["kit"]}}
+    for label, k in (("CNV reference panel (per-target depth)", "cnv_panel"),
+                     ("Fingerprints of other samples (wes_identity)", "fingerprints")):
+        if k in s:
+            x[label] = {"src": "hdca", "id": s[k]}
     for label, role in {**WF_REF, **EXTRA_REF}.items():
         if label in steps:
             x[label] = {"src": "hda", "id": R.ref(role)}
-    for label, k in KIT_REF.items():
+    shared = panel_relatives(pdir, kin)
+    for label, k in KIT_REF.items() if a.panel_dir or a.lab_work else ():
+        if k == "artefacts" and shared:
+            log(nm, f"WARNING: no artefact list: {pdir} was built with {', '.join(shared)}, a relative, whose rare "
+                    "variants would count as artefacts (run_dragen.py --families leaves relatives out)")
+            continue
         x[label] = {"src": "hda", "id": panel_file(R, s, k) if a.panel_dir else old["panel_uploads"][k]}
     for label, v in WF_PARAMS.items():
         if not label.startswith("Quality filter"):  # the workflow's own default, made for FreeBayes' QUAL
             x[label] = v
+    x.update(parent_inputs(R, families, nm))
     hpo, pan = pheno.get(nm, ("", ""))
     if hpo:
         x["Patient phenotype (HPO terms)"] = hpo
@@ -180,6 +259,7 @@ def start(R, lab, sid, pair, pheno):
     if missing:
         raise SystemExit(f"the workflow in Galaxy has no input(s) {missing}")
     log(nm, "inputs left empty:", ", ".join(sorted(set(steps) - set(x))))
+    s["inputs"] = x
     s["invocation"] = gi.workflows.invoke_workflow(wf[0]["id"], inputs={steps[k]: v for k, v in x.items()},
                                                    history_id=s["history"], inputs_by="step_index")["id"]
     s["started"] = time.time()
@@ -212,6 +292,40 @@ def drop(R, s, label, jobs):
     R.save()
 
 
+def lost_reads(raw, trimming):
+    """what is wrong with the read counts of FastQC (the two raw files) and fastp (its JSON report), or None.
+    fastp 1.4.0 stops without an error where a block-gzipped FASTQ goes on as an ordinary gzip file"""
+    n = [int(m.group(1)) for m in (re.search(r"^Total Sequences\t(\d+)", x, re.M) for x in raw) if m]
+    seen = json.loads(trimming)["summary"]["before_filtering"]["total_reads"]
+    if len(n) != 2:
+        return f"FastQC gave {len(n)} read counts instead of 2"
+    if n[0] != n[1]:
+        return f"R1 has {n[0]:,} reads, R2 {n[1]:,}"
+    return None if seen == sum(n) else f"the FASTQ files hold {sum(n):,} reads, trimming read only {seen:,}"
+
+
+def check_reads(R, s, by):
+    """stop the sample when reads were lost between the FASTQ files and the trimming"""
+    steps = by.get("fastqc_raw", []), by.get("trimming", [])
+    if s.get("reads_checked") or len(steps[0]) < 2 or not steps[1] or any(j["state"] != "ok" for x in steps for j in x):
+        return
+    text = lambda j, k: open(R.file_of(R.outputs(j["id"])[k]), encoding="utf-8").read()
+    bad = lost_reads([text(j, "text_file") for j in steps[0]], text(steps[1][0], "report_json"))
+    if bad:
+        cancel(R.gi, s["invocation"])
+        raise SystemExit(f"{s['name']}: {bad}; workflow cancelled")
+    s["reads_checked"] = True
+    R.save()
+    log(s["name"], "every read of the FASTQ files went into the trimming")
+
+
+def cancel(gi, invocation):
+    gi.invocations.cancel_invocation(invocation)
+    for _l, j in step_jobs(gi, invocation):
+        if j["state"] in ("new", "queued", "running"):
+            gi.jobs.cancel_job(j["id"])
+
+
 def follow(R, s):
     """wait for a sample's workflow; delete intermediates; stop when the disk runs low -> True when all jobs are ok"""
     gi, a, seen, low = R.gi, R.a, {}, free_gb(R.a.galaxy_files)
@@ -225,16 +339,16 @@ def follow(R, s):
                 seen[j["id"]] = j["state"]
                 if j["state"] in ("running", "ok", "error", "deleted", "paused"):
                     log(s["name"], label, j["state"], f"({free_gb(a.galaxy_files):.0f} GB free)")
+        check_reads(R, s, by)
         for x, after in DROP.items():
             if x not in s.get("dropped", []) and by.get(after) and all(j["state"] == "ok" for j in by[after]):
                 drop(R, s, x, by[x])
         free = free_gb(a.galaxy_files)
         low = min(low, free)
         if free < a.stop_gb:
-            gi.invocations.cancel_invocation(s["invocation"])
-            for _l, j in sj:
-                if j["state"] in ("new", "queued", "running"):
-                    gi.jobs.cancel_job(j["id"])
+            for x in R.st["samples"].values():  # a family's other parent may run at the same time
+                if "invocation" in x and not x.get("report_job"):
+                    cancel(gi, x["invocation"])
             raise SystemExit(f"{s['name']}: only {free:.1f} GB left, workflow cancelled")
         states = [j["state"] for _l, j in sj]
         if inv in ("scheduled", "completed", "failed", "cancelled") and not any(
@@ -274,7 +388,12 @@ def main(argv=None):
                                  epilog="\n".join(__doc__.splitlines()[1:]))
     ap.add_argument("--fastq-dir", required=True)
     ap.add_argument("--name", required=True, help="name of the run in Galaxy")
-    ap.add_argument("--lab-work", required=True, help="working directory of run_dragen.py for this run (its panels)")
+    ap.add_argument("--lab-work", help="working directory of run_dragen.py for this run (its panels)")
+    ap.add_argument("--kit-bed", help="without --lab-work: the kit's target BED, in the reference's chromosome names")
+    ap.add_argument("--cnv-panel", help="directory with the per-target depth (<sample>.regions.bed) of at least 3 other "
+                                        "exomes of the kit, instead of the laboratory references' one")
+    ap.add_argument("--families", help="TSV: child, mother, father, affected parents (unknown, none, mother, father, "
+                                       "both); the parents run first and the child's run gets their results")
     ap.add_argument("--panel-dir", help="laboratory references built from earlier FASTQ runs (run_dragen.py "
                                         "--from-fastq --save-panel) instead of the DRAGEN-based ones of --lab-work")
     ap.add_argument("--work", required=True)
@@ -295,15 +414,31 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="show which samples fit on the disk, start nothing")
     a = ap.parse_args(argv)
     a.bin, a.ref = None, {}
+    if bool(a.lab_work) == bool(a.kit_bed):
+        ap.error("give either --lab-work or --kit-bed")
     if a.panel_dir:
         a.panel_dir = os.path.abspath(os.path.expanduser(a.panel_dir))
         if not os.path.exists(os.path.join(a.panel_dir, "DONE")):
             ap.error(f"{a.panel_dir} is not a finished panel directory (no DONE)")
     R = Run(a)
-    lab = json.load(open(os.path.join(os.path.expanduser(a.lab_work), "state.json")))
-    if "shared" not in R.st:
-        R.st["shared"] = {"history": lab["shared"]["history"]}
-    fq = {k: v for k, v in fastqs(a.fastq_dir).items() if k in lab["samples"]}
+    if a.lab_work:
+        lab = json.load(open(os.path.join(os.path.expanduser(a.lab_work), "state.json")))
+        if "shared" not in R.st:
+            R.st["shared"] = {"history": lab["shared"]["history"]}
+        fq = {k: v for k, v in fastqs(a.fastq_dir).items() if k in lab["samples"]}
+    else:
+        fq = fastqs(a.fastq_dir)
+        sh = R.st.setdefault("shared", {})
+        if not a.dry_run:
+            if "history" not in sh:
+                sh["history"] = R.gi.histories.create_history(f"{a.name}: shared inputs")["id"]
+                R.save()
+            if "kit" not in sh:
+                sh["kit"] = R.upload(a.kit_bed, sh["history"], os.path.basename(a.kit_bed), "bed")
+                R.save()
+        lab = {"samples": {k: {"name": k} for k in fq}, "shared": sh}
+    sid_of = {lab["samples"][k]["name"]: k for k in fq}
+    families = read_families(a.families, sid_of) if a.families else {}
     size = {k: sum(os.path.getsize(p) for p in v) / 1e9 for k, v in fq.items()}
     todo = [x for x in a.samples.split(",") if x] or sorted(fq, key=size.get)
     pheno = {}
@@ -315,30 +450,52 @@ def main(argv=None):
     if a.fasta and not a.dry_run:
         link_reference(R, os.path.abspath(a.fasta))
     waiting = []
-    for sid in todo:
-        nm = lab["samples"][sid]["name"]
-        s = R.st["samples"].get(sid, {})
-        if s.get("report_job"):
-            log(nm, "done before")
-            continue
-        need, free = a.factor * size[sid] + a.index_gb + a.reserve_gb, free_gb(a.galaxy_files)
-        if a.wait and not a.dry_run and "invocation" not in s and need > free:
-            log(nm, f"needs {need:.0f} GB, {free:.0f} GB free: waiting for space")
-            while free_gb(a.galaxy_files) < need:
-                time.sleep(120)
-            free = free_gb(a.galaxy_files)
-        if a.dry_run or ("invocation" not in s and need > free):
-            log(nm, f"{size[sid]:.1f} GB of FASTQ needs {need:.0f} GB, {free:.0f} GB free:",
-                "fits" if need <= free else "does NOT fit")
-            waiting += [nm] * (need > free)
-            continue
-        s = start(R, lab, sid, fq[sid], pheno)
+
+    def finish(sid):
+        s = R.st["samples"][sid]
         ok = follow(R, s)
         collect(R, s)
-        if ok and a.drop_bam and s.get("report_job"):
-            drop(R, s, "mark_duplicates", [j for x, j in step_jobs(R.gi, s["invocation"]) if x == "mark_duplicates"])
         if not ok:
-            raise SystemExit(f"{nm}: stopped, see {R.work}/{nm}.steps.tsv")
+            raise SystemExit(f"{s['name']}: stopped, see {R.work}/{s['name']}.steps.tsv")
+        for x in [s] + [R.st["samples"][sid_of[p]] for p in parents(families, s["name"])]:
+            if a.drop_bam and x.get("report_job") and "mark_duplicates" not in x.get("dropped", []) and all(
+                    R.st["samples"].get(sid_of[c], {}).get("report_job")  # a parent's reads until its children are done
+                    for c in families if x["name"] in parents(families, c)):
+                drop(R, x, "mark_duplicates", [j for y, j in step_jobs(R.gi, x["invocation"]) if y == "mark_duplicates"])
+
+    for batch in batches([lab["samples"][x]["name"] for x in todo], families):
+        running = []
+        for nm in batch:
+            sid = sid_of[nm]
+            s = R.st["samples"].get(sid, {})
+            if s.get("report_job"):
+                log(nm, "done before")
+                continue
+            lacking = [p for p in parents(families, nm) if p in waiting]
+            if lacking:
+                log(nm, "not run: no result of", ", ".join(lacking))
+                waiting.append(nm)
+                continue
+            need, free = a.factor * size[sid] + a.index_gb + a.reserve_gb, free_gb(a.galaxy_files)
+            free -= sum(a.factor * size[x] + a.index_gb for x in running)  # what the runs started just now will take
+            if running and need > free:  # the other parent alone first
+                while running:
+                    finish(running.pop(0))
+                free = free_gb(a.galaxy_files)
+            if a.wait and not a.dry_run and "invocation" not in s and need > free:
+                log(nm, f"needs {need:.0f} GB, {free:.0f} GB free: waiting for space")
+                while free_gb(a.galaxy_files) < need:
+                    time.sleep(120)
+                free = free_gb(a.galaxy_files)
+            if a.dry_run or ("invocation" not in s and need > free):
+                log(nm, f"{size[sid]:.1f} GB of FASTQ needs {need:.0f} GB, {free:.0f} GB free:",
+                    "fits" if need <= free else "does NOT fit")
+                waiting += [nm] * (need > free)
+                continue
+            start(R, lab, sid, fq[sid], pheno, families)
+            running.append(sid)
+        for sid in running:
+            finish(sid)
     if waiting:
         log("not run for lack of disk space:", ", ".join(waiting))
 

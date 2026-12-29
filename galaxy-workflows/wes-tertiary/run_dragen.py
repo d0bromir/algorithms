@@ -106,6 +106,52 @@ WF_PARAMS = {
 }
 
 
+AFFECTED = ("unknown", "none", "mother", "father", "both")
+
+
+def read_families(path, known):
+    """{child: {"mother": name or None, "father": ..., "affected": ...}} of a --families file; names must be known"""
+    out = {}
+    for n, line in enumerate(open(path), 1):
+        t = [x.strip() for x in line.rstrip("\n").split("\t")]
+        if not t[0] or t[0].startswith("#"):
+            continue
+        if len(t) < 3:
+            raise SystemExit(f"{path} line {n}: child, mother and father expected, separated by tabs")
+        child, mother, father = t[0], *(None if x in ("", "-") else x for x in t[1:3])
+        affected = (t[3] if len(t) > 3 and t[3] else "unknown").lower()
+        if affected not in AFFECTED:
+            raise SystemExit(f"{path} line {n}: affected parents must be one of {', '.join(AFFECTED)}")
+        members = [x for x in (child, mother, father) if x]
+        if len(members) < 2 or len(set(members)) < len(members):
+            raise SystemExit(f"{path} line {n}: a child and one or two other samples as parents expected")
+        missing = [x for x in members if x not in known]
+        if missing:
+            raise SystemExit(f"{path} line {n}: no reads of {', '.join(missing)}")
+        if child in out:
+            raise SystemExit(f"{path} line {n}: {child} is listed twice")
+        out[child] = {"mother": mother, "father": father, "affected": affected}
+    return out
+
+
+def parents(families, name):
+    f = families.get(name, {})
+    return [f[k] for k in ("mother", "father") if f.get(k)]
+
+
+def relatives(families, name):
+    """everyone connected to name through the families, without name"""
+    seen, todo = {name}, [name]
+    while todo:
+        x = todo.pop()
+        for c in families:
+            fam = {c, *parents(families, c)}
+            if x in fam:
+                todo += fam - seen
+                seen |= fam
+    return seen - {name}
+
+
 def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
@@ -255,7 +301,14 @@ class Run:
     def members(self, sid):
         """exomes whose data may enter the panels of sample sid"""
         ex = set(self.a.exclude)
-        return [x for x in self.samples() if x != sid and x not in ex]
+        kin = relatives(self.families(), self.st["samples"][sid]["name"]) if self.a.families else ()
+        return [x for x in self.samples() if x != sid and x not in ex and self.st["samples"][x]["name"] not in kin]
+
+    def families(self):
+        """the --families file: relatives share rare variants and CNVs, so they stay out of each other's panels"""
+        if not hasattr(self, "_families"):
+            self._families = read_families(self.a.families, {s["name"] for s in self.st["samples"].values()})
+        return self._families
 
     def selected(self):
         """the samples to analyse (--samples)"""
@@ -680,6 +733,13 @@ def panels(R):
         R.save()
         return
     everyone = [x for x in R.samples() if x not in a.exclude]
+    for sid in R.selected() if a.families else ():
+        s = st["samples"][sid]
+        p = os.path.join(s.get("panel_dir", ""), "panel.json")
+        kin = relatives(R.families(), s["name"]) & set(json.load(open(p))["exomes"]) if os.path.exists(p) else ()
+        if kin:
+            raise SystemExit(f"{s['name']}: its panels were built with {', '.join(sorted(kin))}, a relative: "
+                             "use a new --work directory with --families")
     mosaic_scans(R, everyone)
     repeat_scans(R, everyone)
     for role in ("fasta", "gnomad", "giab_pon"):  # resolved and indexed once, before the builds run in parallel
@@ -901,6 +961,8 @@ def main(argv=None):
     ap.add_argument("--hs38dh", help="the hg38 analysis set FASTA the DRAGEN BAMs are aligned to (Manta)")
     ap.add_argument("--work", required=True, help="working directory (state, renamed VCFs, panels, results)")
     ap.add_argument("--prefix", default="", help="prefix of the sample names in the reports (e.g. L: sample 3 -> L3)")
+    ap.add_argument("--families", help="TSV: child, mother, father (sample names as in the reports): relatives are left "
+                                       "out of each other's leave-one-out panels; not for --panel-dir")
     ap.add_argument("--exclude", default="", help="samples (DRAGEN ids, comma separated) kept out of every panel "
                                                   "(failed QC, relatives of others); they are still analysed")
     ap.add_argument("--samples", default="", help="analyse only these samples (comma separated)")
