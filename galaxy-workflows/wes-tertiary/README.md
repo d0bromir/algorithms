@@ -4901,6 +4901,44 @@ panels, which were left empty.
 
 Script: `tests/fastq_release_eval.py`.
 
+### One BWA index for all runs (run_fastq.py --bwa-index)
+
+ROADMAP item 57. The family of item 56 was run again from the same FASTQ files, with the index built once by
+`install.sh bwa-index` instead of anew in every mapping job. Conditions committed beforehand, nothing tuned. **Four of the five
+hold. The third holds for the reports but not for the raw calls**: 17 of 744,281 records differ, which was traced to FreeBayes
+and not to the index (below).
+
+| | Mother | Father | Child | Required |
+|---|---|---|---|---|
+| Galaxy jobs ok | 51 of 51 | 51 of 51 | 51 of 51 | all |
+| Alignment records, every field, in order | 40,565,800 identical | 41,890,814 identical | 36,503,184 identical | identical |
+| Raw calls that differ | **4** of 252,559 | **3** of 254,642 | **10** of 237,080 | 0 |
+| Findings table | identical but for date and fingerprint | the same | the same | identical |
+| Mapping, before → after | 76 → 10 min | 77 → 10 min | 74 → 8 min | at least 50 min less |
+| Whole workflow, before → after | 2.23 → 0.99 h | 2.21 → 0.94 h | 1.84 → 0.67 h | reported |
+
+| Outside Galaxy | Time | Peak memory |
+|---|---|---|
+| `bwa index`, once per reference genome (1 core) | 54 min | 4.5 GB |
+| `bwa mem`, the child (16 threads) | 7 min | 6.8 GB |
+
+An index of another FASTA is refused (tried on the server with the unmasked genome's), and so is one older than its FASTA
+(unit test). The server was shared with other work during the earlier run, so not all of the time saved outside the mapping
+step (splicing prediction took 2 to 6 min less) comes from this change.
+
+*Why raw calls differ.* The alignments are identical; only the BAM headers differ, in the paths of the recorded commands.
+FreeBayes 1.3.10 gives the same calls each time for the same file under the same name, but the choice between candidates that
+fit (almost) equally well depends on circumstances without meaning. The child's BAM, called again without any change except a
+longer file name, gave 10 other records out of 235,217 (`tests/freebayes_repeat_eval.sh`, chromosomes 1-22, X, Y, 3.3 min);
+one comment line added to the header also changes some. Any two runs of this workflow can therefore differ in a few raw calls,
+with or without the shared index. Nearly all are lengths of single-base repeats, where calls are uncertain anyway, and none
+reached a report here. This is not corrected: it is a property of the caller, older than this item. The first explanation,
+that FreeBayes varies from run to run, was tested and was wrong.
+
+Limits: one family, one kit; a run started by hand in Galaxy still builds its own index.
+
+Scripts: `tests/index_eval.py`, `tests/freebayes_repeat_eval.sh`.
+
 ### A whole family from FASTQ files (run_fastq.py --families)
 
 ROADMAP item 56. The public family HG001 (child), NA12892 (mother) and NA12891 (father) was run from FASTQ files, parents first,
