@@ -1,4 +1,5 @@
-"""Known disease variants at positions the exome could not read (ROADMAP item 62).
+"""Known disease variants at positions the exome could not read (ROADMAP item 62), and those a few reads show although
+the call list lacks them (item 64).
 
 Table: data/build_clinvar_sites.py. A position with fewer than MIN_READS usable reads is unread: on GIAB exomes no truth
 variant below 10 reads was found, and 98 % at or above it (README, section 7)."""
@@ -10,6 +11,7 @@ import subprocess
 import tempfile
 
 MIN_READS = 10
+SEEN_READS, SEEN_SHARE = 2, 0.2  # reads with exactly the known allele: chosen on HG003 and HG004 (tests/known_reads_eval.py)
 FAR = 20  # bases from the exon from which a position is outside what an exome is built to read
 Site = collections.namedtuple("Site", "chrom pos stars vid name")
 
@@ -19,15 +21,19 @@ def load(path, genes):
     out = collections.defaultdict(list)
     if not path:
         return {}
+    for t in _rows(path):
+        if t[0] in genes:
+            out[t[0]].append(Site(t[1], int(t[2]), int(t[3]), t[4], t[5]))
+    return dict(out)
+
+
+def _rows(path):
     with open(path, "rb") as f:
         gz = f.read(2) == b"\x1f\x8b"
     with (gzip.open(path, "rt", encoding="utf-8") if gz else open(path, encoding="utf-8")) as f:
         for line in f:
-            g, _, rest = line.partition("\t")
-            if g in genes:
-                c, p, s, v, n = rest.rstrip("\n").split("\t")
-                out[g].append(Site(c, int(p), int(s), v, n))
-    return dict(out)
+            if line[0] != "#":
+                yield line.rstrip("\n").split("\t")
 
 
 def far_from_exon(name):
@@ -96,45 +102,70 @@ def pileup_alleles(bases):
 
 def allele_reads(bam, alleles, prefix, threads=4):
     """{(chrom, pos, ref, alt): (fragments with exactly this allele, fragments)}; MAPQ and base quality >= 20, no duplicates"""
-    want = {(c, p + i) for c, p, r, a in alleles for i in (range(len(r)) if len(r) == len(a) else (0,))}
+    at = collections.defaultdict(list)  # position -> [(allele, what the pileup shows there if a read has it)]
+    for x in alleles:
+        c, p, r, a = x
+        if len(r) == len(a):
+            for i in range(len(r)):
+                if r[i] != a[i]:
+                    at[(c, p + i)].append((x, a[i]))
+        elif r[0] == a[0] and min(len(r), len(a)) == 1:  # else a block of bases is replaced: callers write it in several ways
+            at[(c, p)].append((x, ("+", a[1:]) if len(a) > 1 else ("-", "N" * (len(r) - 1))))
     out = {x: (0, 0) for x in alleles}
-    if not want:
+    if not at:
         return out
     fd, bed = tempfile.mkstemp(suffix=".bed")
-    seen = {}
+    got = {}
     try:
         with os.fdopen(fd, "w") as f:
-            f.writelines(f"{prefix}{c}\t{p - 1}\t{p}\n" for c, p in sorted(want))
-        view = subprocess.Popen(["samtools", "view", "-u", "-@", str(threads), "-M", "-L", bed, "-q", "20", "-F", "3844", bam], stdout=subprocess.PIPE)
-        pile = subprocess.Popen(["samtools", "mpileup", "-B", "-A", "-q", "20", "-Q", "20", "-l", bed, "-"], stdin=view.stdout,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        view.stdout.close()
-        for line in pile.stdout:
-            t = line.split("\t")
-            if t[3] != "0":
-                seen[(t[0][len(prefix):], int(t[1]))] = pileup_alleles(t[4])
-        err = pile.stderr.read()
-        if pile.wait() or view.wait():
-            raise SystemExit(f"samtools mpileup at known variants failed: {err.strip()[:300]}")
+            f.writelines(f"{prefix}{c}\t{p - 1}\t{p}\n" for c, p in sorted(at))
+        view = subprocess.Popen(["samtools", "view", "-u", "-@", str(threads), "-M", "-L", bed, "-q", "20", "-F", "3844", bam],
+                                stdout=subprocess.PIPE)
+        with tempfile.TemporaryFile("w+") as err:
+            pile = subprocess.Popen(["samtools", "mpileup", "-B", "-A", "-q", "20", "-Q", "20", "-l", bed, "-"], stdin=view.stdout,
+                                    stdout=subprocess.PIPE, stderr=err, text=True)
+            view.stdout.close()
+            for line in pile.stdout:
+                t = line.split("\t")
+                k = (t[0][len(prefix):], int(t[1]))
+                if t[3] == "0" or k not in at:
+                    continue
+                n = pileup_alleles(t[4])
+                d = sum(m for b, m in n.items() if isinstance(b, str))
+                for x, b in at[k]:  # several changed bases: the one with the fewest reads counts
+                    got[x] = min(got.get(x, (n[b], d)), (n[b], d))
+            if pile.wait() or view.wait():
+                err.seek(0)
+                raise SystemExit(f"samtools mpileup at known variants failed: {err.read().strip()[:300]}")
     finally:
         os.remove(bed)
-    total = {k: sum(n for b, n in v.items() if isinstance(b, str)) for k, v in seen.items()}
-    for x in out:
-        c, p, r, a = x
-        if (c, p) not in seen:
-            continue
-        if len(r) == len(a):
-            n = min(seen.get((c, p + i), {}).get(a[i], 0) for i in range(len(r)) if r[i] != a[i])
-        elif r[0] != a[0]:
-            continue  # bases replaced by a block of another length: callers write it in several ways
-        elif len(r) > len(a) == 1:
-            n = sum(v for b, v in seen[(c, p)].items() if b[0] == "-" and len(b[1]) == len(r) - 1)  # the deleted bases are N without a reference
-        elif len(a) > len(r) == 1:
-            n = seen[(c, p)].get(("+", a[1:]), 0)
-        else:
-            continue
-        out[x] = (n, total[(c, p)])
+    out.update(got)
     return out
+
+
+def load_alleles(path):
+    """{(chrom, pos, ref, alt) as in a VCF: ([genes], stars, variation id, name)}; empty for a table without alleles (before 0.71)"""
+    out = {}
+    if not path:
+        return out
+    for t in _rows(path):
+        if len(t) < 8 or " " in t[0]:
+            continue
+        g, c, p, stars, vid, name, ref, alt = t[:8]
+        x = (c, int(p) - (len(ref) != len(alt) and ref[0] == alt[0]), ref, alt)
+        if x in out:
+            if g not in out[x][0]:
+                out[x][0].append(g)
+        else:
+            out[x] = ([g], int(stars), vid, name)
+    return out
+
+
+def uncalled(alleles, called, bam, prefix):
+    """[(allele, reads with it, reads)]: known alleles the reads show and no call covers. called: [(chrom, pos, ref, alt)]"""
+    cover = {(c, q) for c, p, r, a in called for q in changed(p, r, a)}
+    n = allele_reads(bam, [x for x in alleles if not any((x[0], q) in cover for q in changed(*x[1:]))], prefix)
+    return [(x, k, d) for x, (k, d) in n.items() if k >= SEEN_READS and k >= SEEN_SHARE * d]
 
 
 def summary(sites, depth):

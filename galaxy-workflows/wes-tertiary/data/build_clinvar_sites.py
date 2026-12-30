@@ -4,7 +4,8 @@
     build_clinvar_sites.py variant_summary.txt.gz clinvar_sites.tsv.gz
 
 One row per GRCh38 variant that is pathogenic or likely pathogenic (not conflicting) with at least one star and at most
-50 bp: gene, chrom, pos (the first changed base), stars, variation id, name (c. and p. as ClinVar writes them).
+50 bp: gene, chrom, pos (the first changed base), stars, variation id, name (c. and p. as ClinVar writes them), ref, alt
+(as in a VCF; an indel with its anchor base, which lies one before pos).
 Standard library only; about a minute."""
 import gzip
 import re
@@ -35,14 +36,14 @@ def rows(f):
             k = (g, t[ix["VariationID"]])
             if g and g != "-" and k not in seen:
                 seen.add(k)
-                yield g, chrom, p, stars, k[1], name
+                yield g, chrom, p, stars, k[1], name, ref, alt
 
 
 def main(src, dst):
     with gzip.open(src, "rt", encoding="utf-8", errors="replace") as f:
         out = sorted(rows(f))
     with gzip.open(dst, "wt", encoding="utf-8") as o:
-        o.write("#gene\tchrom\tpos\tstars\tvariation_id\tname\n")
+        o.write("#gene\tchrom\tpos\tstars\tvariation_id\tname\tref\talt\n")
         o.writelines("\t".join(map(str, r)) + "\n" for r in out)
     print(f"{len(out):,} variants in {len({r[0] for r in out}):,} genes")
 

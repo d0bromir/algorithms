@@ -1,2 +1,2 @@
-#gene	chrom	pos	stars	variation_id	name
-BRCA2	13	32340301	3	9325	c.5946del (p.Ser1982fs)
+#gene	chrom	pos	stars	variation_id	name	ref	alt
+BRCA2	13	32340301	3	9325	c.5946del (p.Ser1982fs)	GT	G
