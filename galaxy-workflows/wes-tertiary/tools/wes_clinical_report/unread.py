@@ -60,6 +60,83 @@ def depths(bam, positions, prefix):
     return out
 
 
+def changed(pos, ref, alt):
+    """positions of the bases an allele changes (for an insertion the base before it)"""
+    if len(ref) == len(alt):
+        return [pos + i for i in range(len(ref)) if ref[i] != alt[i]]
+    return list(range(pos + 1, pos + len(ref))) if len(ref) > len(alt) and ref[0] == alt[0] else list(range(pos, pos + len(ref)))
+
+
+def chr_prefix(bam):
+    head = subprocess.run(["samtools", "view", "-H", bam], capture_output=True, text=True, check=True).stdout
+    return "chr" if "\tSN:chr1\t" in head else ""
+
+
+def pileup_alleles(bases):
+    """Counter of the bases column of samtools mpileup without a reference: A C G T, "*" and ("+"|"-", inserted or deleted bases)"""
+    n, i = collections.Counter(), 0
+    s = bases.upper()
+    while i < len(s):
+        c = s[i]
+        if c == "^":
+            i += 2
+        elif c in "+-":
+            j = i + 1
+            while s[j].isdigit():
+                j += 1
+            k = j + int(s[i + 1:j])
+            n[(c, s[j:k])] += 1
+            i = k
+        else:
+            if c != "$":
+                n[c] += 1
+            i += 1
+    return n
+
+
+def allele_reads(bam, alleles, prefix, threads=4):
+    """{(chrom, pos, ref, alt): (fragments with exactly this allele, fragments)}; MAPQ and base quality >= 20, no duplicates"""
+    want = {(c, p + i) for c, p, r, a in alleles for i in (range(len(r)) if len(r) == len(a) else (0,))}
+    out = {x: (0, 0) for x in alleles}
+    if not want:
+        return out
+    fd, bed = tempfile.mkstemp(suffix=".bed")
+    seen = {}
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.writelines(f"{prefix}{c}\t{p - 1}\t{p}\n" for c, p in sorted(want))
+        view = subprocess.Popen(["samtools", "view", "-u", "-@", str(threads), "-M", "-L", bed, "-q", "20", "-F", "3844", bam], stdout=subprocess.PIPE)
+        pile = subprocess.Popen(["samtools", "mpileup", "-B", "-A", "-q", "20", "-Q", "20", "-l", bed, "-"], stdin=view.stdout,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        view.stdout.close()
+        for line in pile.stdout:
+            t = line.split("\t")
+            if t[3] != "0":
+                seen[(t[0][len(prefix):], int(t[1]))] = pileup_alleles(t[4])
+        err = pile.stderr.read()
+        if pile.wait() or view.wait():
+            raise SystemExit(f"samtools mpileup at known variants failed: {err.strip()[:300]}")
+    finally:
+        os.remove(bed)
+    total = {k: sum(n for b, n in v.items() if isinstance(b, str)) for k, v in seen.items()}
+    for x in out:
+        c, p, r, a = x
+        if (c, p) not in seen:
+            continue
+        if len(r) == len(a):
+            n = min(seen.get((c, p + i), {}).get(a[i], 0) for i in range(len(r)) if r[i] != a[i])
+        elif r[0] != a[0]:
+            continue  # bases replaced by a block of another length: callers write it in several ways
+        elif len(r) > len(a) == 1:
+            n = sum(v for b, v in seen[(c, p)].items() if b[0] == "-" and len(b[1]) == len(r) - 1)  # the deleted bases are N without a reference
+        elif len(a) > len(r) == 1:
+            n = seen[(c, p)].get(("+", a[1:]), 0)
+        else:
+            continue
+        out[x] = (n, total[(c, p)])
+    return out
+
+
 def summary(sites, depth):
     """[(gene, known, unread, far from the exons, [unread Sites, best established first])], worst gene first"""
     rows = []
