@@ -1,0 +1,44 @@
+Which copy is better for HG002's extra low-map false-allele reads: each read scored at CERTA's and at
+minibwa's locus with one scoring. Plan fixed 2026-12-30 16:58 UTC, before any GRCh38 sequence at these loci was read.
+
+Question. At the 55 CERTA-only false SNV sites in hard-to-map sequence outside the segmental duplications,
+the --t2t refit (S_t2trefit) counts 156 false-allele reads that minibwa does not count
+(results/truth_2026-12_fp_ends). minibwa puts 69 of them at another copy on the same contig: 36 at another
+locus, and 33 at the same stretch but aligned 21 bp or more from the site. Scored the same way, is CERTA's
+copy or minibwa's better for those reads, or do they tie?
+
+Scoring. BWA-MEM's defaults: match +1, mismatch -4, a gap of k bases -(6 + k), -5 for each clipped read end,
+-1 for a base N on either side. The score of a locus is the larger of:
+- the score of the aligner's own CIGAR there;
+- the best alignment of the read within 16 diagonals of the aligner's start before clipping, over GRCh38
+  from 40 bp before the record's start to 40 bp after its end (clips included), free to start and end
+  anywhere in that window.
+The read's sequence comes from the haplotype SAMs of results/truth_2026-12_fp_reads, turned to each record's
+strand. The GRCh38 windows come from samtools faidx of a2's reference (the one the variant calls used), for
+every record of the 156 reads in the four runs.
+
+Checks, before any reading. NM recomputed from the read, the window and the CIGAR must equal each record's NM
+tag for at least 99 % of the records, and BWA-MEM2's AS must equal its CIGAR's recomputed score (no clip
+penalty) for at least 95 % of its records. Otherwise the windows, the strands or the scoring are wrong, and
+nothing is judged until they are fixed.
+
+Measure. D = the score at CERTA's locus minus the score at minibwa's, per read:
+- equal: |D| <= 4, less than one mismatch (BWA-MEM's MAPQ for a 151-base read is about 5 at D = 5);
+- CERTA's better: D >= 5;
+- minibwa's better: D <= -5.
+
+Reading rule.
+1. Primary: the class that holds at least half of the 69 reads.
+   - Equal: the copies tie, and CERTA's MAPQ >= 5 on these reads claims more than a tie allows. Next: why
+     CERTA's tiers do not see the other copy (XO from the --feature-tags run, the search windows), and a fix
+     that lowers MAPQ when an equal copy lies near, tested on HG002's DeepVariant errors and held out on
+     HG001 and HG005.
+   - minibwa's better: CERTA's tiers miss a better copy nearby. Next: why the search misses it, and a fix.
+   - CERTA's better: minibwa is the one that is off there, and the false alleles come from reads best placed
+     where CERTA puts them. Next: those reads on HG002's own genome (a copy GRCh38 lacks, or the truth at
+     the site).
+   - No class holds half: no single cause. The counts are reported, and the next step follows the largest
+     class.
+2. Reported, not judged: D's distribution; the same comparison for BWA-MEM2's loci where they differ from
+   CERTA's; BWA-MEM2's AS - XS (its own second copy) for the 51 reads minibwa leaves at the site below MAPQ 5
+   and for all 156. The 33 reads outside minibwa's targets have no known minibwa locus here and are left out.
