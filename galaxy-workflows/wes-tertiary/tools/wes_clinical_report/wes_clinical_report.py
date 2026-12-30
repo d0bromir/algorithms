@@ -53,7 +53,7 @@ import truncation  # noqa: E402  (truncations that escape NMD)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 import conditions  # noqa: E402  (which of ClinVar's condition names a variant is reported with)
 
-VERSION = "0.60.0"
+VERSION = "0.61.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -2213,6 +2213,31 @@ def upstream_atgs(variants, models_path, fasta, prefix):
     return counts
 
 
+# The other copy of a gene with one pathogenic recessive allele (ROADMAP item 61): what may lie on it
+OTHER_COPY_RULE = "A"  # "A": every rare protein, splice-region or start change; "B": without missense that scores BP4 >= Moderate
+OTHER_COPY_EFFECTS = LOF_EFFECTS + ("missense_variant", "inframe_insertion", "inframe_deletion", "protein_altering_variant",
+                                    "initiator_codon_variant", "start_lost", "stop_lost", "splice_region_variant",
+                                    "5_prime_UTR_premature_start_codon_gain_variant")
+OTHER_COPY_COVERED = 0.95  # below this share of the coding bases at 20x the summary names the unread part
+
+
+def may_hit_other_copy(v, gene, max_af):
+    """A rare variant of the gene that could be a second disease allele; benign in ClinVar is out, uncertain stays."""
+    a = ann_for_gene(v, gene)
+    if a is None or (freq(v) is not None and freq(v) >= max_af):
+        return False
+    c = (v.clnsig or "").lower()
+    if "benign" in c and "conflicting" not in c:
+        return False
+    if not (any(e in a[1] for e in OTHER_COPY_EFFECTS) or utr_candidate(v)
+            or (v.sai is not None and v.sai >= 0.2 and (not v.sai_gene or v.sai_gene == gene))):
+        return False
+    if OTHER_COPY_RULE == "B" and "missense_variant" in a[1] and "splice" not in a[1] \
+            and BP4_RANK.get(missense_code(v, gene=gene), 0) >= 2 and not (v.sai is not None and v.sai >= 0.2):
+        return False
+    return True
+
+
 def utr_candidate(v):
     return bool(v.utr and v.utr[1]["marked"])
 
@@ -2962,6 +2987,35 @@ def var_cell(v):
     s += lit_html(v)
     s += "</span>"
     return s
+
+
+def other_copy_section(R, other_copy, var_cell, gt_cell, auto_cell, freq_cell, with_cov):
+    """The rare variants and unread bases of a gene with one pathogenic recessive allele, one table row per allele."""
+    if not other_copy:
+        return
+    R.h("<h3>The other copy of these genes</h3><p class='small'>A recessive condition needs both copies of the gene. For "
+        "each gene with one pathogenic allele (also those under review in section 1) this lists what else could affect "
+        "the other copy: rare variants that change the protein, a splice region or the start, not benign in ClinVar and "
+        "not on the same copy as the first; and the share of the coding bases read fewer than 20 times. Most such variants are "
+        "harmless: they matter if the person has signs of the condition. An exome also misses deletions of one or two "
+        "exons and changes deep in introns.</p>")
+    rows = []
+    for v, found, cov in other_copy:
+        rows.append([f"<b>{esc(v.gene)}</b> {esc(v.hgvs_p or v.hgvs_c)}",
+                     "<br>".join(f"{esc(x.hgvs_c)}" + (f" {esc(x.hgvs_p)}" if x.hgvs_p else "")
+                                 + f" <span class='small'>({esc(ph)}; gnomAD {esc(fmt_af(freq(x)))}"
+                                 + (f"; {esc(predictor_text(x))}" if predictor_text(x) else "")
+                                 + (f"; ClinVar {esc(x.clnsig.replace('_', ' '))}" if x.clnsig else "")
+                                 + ("; also listed as a finding above" if listed else "")
+                                 + ("; low confidence" if low_confidence(x) else "") + ")</span>"
+                                 for x, ph, listed in found) or "none found"]
+                    + ([f"{100 * (1 - cov[1] / cov[0]):.1f} % ({cov[0] - cov[1]:,} of {cov[0]:,} bases)" if cov else "&mdash;"]
+                       if with_cov else []))
+        for x, ph, listed in found:
+            if not listed:
+                R.rows.append(("carrier_second_allele", x, f"{v.gene}: with {v.key()} {v.hgvs_p or v.hgvs_c} (pathogenic, "
+                                                           f"recessive); {ph}; effect not established"))
+    R.table(["Pathogenic allele", "Other rare variants in the gene"] + (["Coding bases read &lt; 20 times"] if with_cov else []), rows)
 
 
 def low_confidence(v):
@@ -4970,6 +5024,7 @@ CHANGE_LABEL = {"diagnostic": "diagnostic finding", "clinvar_leans_pathogenic": 
                 "acmg_sf_not": "secondary-finding gene, not reportable", "de_novo": "de novo",
                 "de_novo_possible": "possibly de novo", "candidate": "candidate",
                 "candidate_inheritance_not_met": "candidate, inheritance not met", "carrier": "carrier",
+                "carrier_second_allele": "rare variant beside a recessive allele",
                 "low_penetrance": "low-penetrance allele", "pgx": "pharmacogenomic genotype",
                 "pgx_pharmcat": "PharmCAT diplotype", "clinvar_drug_response": "ClinVar drug response",
                 "risk_allele": "risk allele", "apoe": "APOE genotype", "clinvar_association": "ClinVar association",
@@ -5388,7 +5443,7 @@ def rank_genes(features, p=None):
 PLAIN_ROWS = ("diagnostic", "pathogenic_review", "clinvar_leans_pathogenic", "low_penetrance", "candidate", "candidate_inheritance_not_met",
               "de_novo", "de_novo_possible", "phenotype_match", "cnv_pathogenic", "cnv_likely_pathogenic",
               "cnv_uncertain_significance", "cnv_likely_benign", "cnv_benign", "upd", "mosaic_candidate", "mito_pathogenic", "mito_candidate",
-              "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "pgx", "pgx_pharmcat",
+              "acmg_sf_reportable", "acmg_sf_review", "acmg_sf_not", "carrier", "carrier_second_allele", "pgx", "pgx_pharmcat",
               "clinvar_drug_response", "risk_allele", "apoe", "clinvar_association", "hla_association", "hla_type",
               "kir_genotype", "blood_group", "haplogroup", "ancestry", "trait", "age_change", "panel_applied", "panel_suggested", "ranked_gene", "sample_contamination",
               "sample_relative", "repeat_expansion", "repeat_possible", "smn_absent", "smn_carrier",
@@ -5841,6 +5896,26 @@ def plain_sections(R, F):
                       "variant in the same gene." + (f" {pc}." if (pc := getattr(R, "partner", {}).get(v.key(), ("", ""))[1]) else "")
                       + (f" ({note})" if note else ""), _plain_conf(v),
                       "before family-planning decisions", [i]))
+    idx = {x.key(): i for i, x, _n in by["carrier_second_allele"]}
+    for v, found, cov in getattr(R, "other_copy", []):
+        low = cov and cov[1] / cov[0] < OTHER_COPY_COVERED
+        found = [y for y in found if not (y[2] and low_confidence(y[0]))]  # a doubtful call has its statement elsewhere
+        if not found and not low:
+            continue
+        txt = [f"{v.gene}, the other copy: besides {v.hgvs_p or v.hgvs_c}"]
+        if found:
+            txt.append(f" the exome found {'another rare variant' if len(found) == 1 else str(len(found)) + ' other rare variants'} "
+                       "in this gene (" + "; ".join((x.hgvs_p or x.hgvs_c) + (", a low-confidence call" if low_confidence(x) else "") for x, _p, _l in found[:3])
+                       + (f"; {len(found) - 3} more in the report" if len(found) > 3 else "") + "), whose effect is not established")
+        if low:
+            txt.append((" and" if found else "") + f" {100 * (1 - cov[1] / cov[0]):.0f} % of the gene was not read well enough "
+                       "to see a variant there")
+        s.append(Stmt("".join(txt) + ". Usually this means nothing and the person is a healthy carrier. If the person has "
+                      f"signs of the recessive condition{' (' + c + ')' if (c := _plain_condition(v)) else ''}, both copies may be affected.",
+                      "low", "only if the person has signs of the condition: " + (
+                          "the parents' DNA (are the variants on different copies?)" if found else "sequencing of the unread part")
+                      + " and a test for small deletions of the gene",
+                      sorted({idx[x.key()] for x, _p, listed in found if not listed and x.key() in idx})))
     for i, _v, note in by["strc_carrier"]:
         s.append(Stmt(f"Carrier of STRC-related hearing loss (DFNB16): one intact copy of the STRC gene ({note[1]}; "
                       "most people have two). Carriers hear normally; a child is at risk (1 in 4) only if the partner "
@@ -7220,6 +7295,26 @@ def build(args):
                 + "</div>")
     pms2_done = pms2_section(R, load_hla(args.pms2))
 
+    # what may lie on the other copy of a gene with one pathogenic recessive allele
+    other_copy = []  # (first allele, [(variant, phase, listed elsewhere?)], [coding bases, read >= 20 times] or None)
+    elsewhere = {x.key() for x in [c[1] for c in cands] + [x[0] for x in leaning] + [d[1] for d in denovo] + plp}
+    for v in [x[0] for x in review] + carrier + [x[0] for x in diag]:
+        g = v.gene
+        if v.zyg != "het" or v.chrom in ("X", "Y", "MT") or "AR" not in moi_of(g) or v.key() in R.two_hit \
+                or second_allele(v, by_gene_plp[g])[0]:
+            continue
+        found = []
+        for x in variants:
+            if x is v or is_plp(x) or not may_hit_other_copy(x, g, args.max_af) or combined(v, x) or combined(x, v):
+                continue
+            trans, ph = second_allele(v, [x])
+            if trans:
+                found.append((x, "homozygous: on both copies" if x.zyg == "hom" else ph or "phase unknown",
+                              x.key() in elsewhere))
+        found.sort(key=lambda y: (bool(low_confidence(y[0])), not y[2], y[0].pos))
+        other_copy.append((v, found, gene_cov[g][:2] if g in gene_cov and gene_cov[g][0] else None))
+    R.other_copy = other_copy
+
     # carriers
     R.h("<h2>6. Carrier status for recessive conditions</h2><p class='small'>One pathogenic/likely pathogenic "
         "allele in a gene associated with autosomal recessive disease. Carriers are usually unaffected; the result "
@@ -7239,6 +7334,7 @@ def build(args):
              for v in carrier])
     for v in carrier:
         R.rows.append(("carrier", v, with_origin(v, carrier_note.get(v.key(), ""))))
+    other_copy_section(R, other_copy, var_cell, gt_cell, auto_cell, freq_cell, bool(gene_cov))
     smn_done = smn_section(R, load_hla(args.smn))
     hba_done = hba_section(R, load_hla(args.hba))
     paralog_done = paralog_section(R, load_hla(args.paralog))
