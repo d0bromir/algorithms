@@ -3472,6 +3472,43 @@ mismatch (|D| <= 4) the copies tie.
   AS check was wrong about what BWA-MEM's AS is, and its clarification
   was committed before any D was computed.
 
+## Nearby copies in MAPQ: `--near-copies cap`
+
+*(2026-12-30; [results/truth_2026-12_near/](results/truth_2026-12_near/README.md).)*
+CERTA's second bests left out copies that overlap the record or lie
+beside it in the partner's window, so such a copy never lowered MAPQ.
+`--near-copies cap` aligns each mapped record again near its locus, away
+from its own diagonals. It then caps MAPQ at BWA-MEM's formula with the
+best such copy as the second best. A rule fixed beforehand
+([PLAN.txt](results/truth_2026-12_near/PLAN.txt)) asked, for each
+configuration:
+1. Do HG002's errors against v5.0q fall?
+2. Do the held-out errors (HG005 v4.2.1, HG001 v4.2.1 and Platinum
+   Pedigree) fall, with none rising by more than 1 %?
+3. Does CPU rise by at most 5 % and memory by at most 1 % on each subset?
+
+| configuration | HG002 v5.0q errors | held out | CPU (HG002, HG005, HG001) | memory | rule |
+|---|---|---|---|---|---|
+| without `--t2t` | 3,512 → **3,496** | 4,271 → **4,248** | +7.39 %, +6.95 %, +6.71 % | −0.07 % to +0.01 % | fails on CPU |
+| with `--t2t` | 3,290 → **3,269** | 3,931 → **3,903** | +2.33 %, +2.58 %, +2.69 % | −0.02 % to +0.13 % | **holds** |
+
+- **An option, off by default:** the rule holds only with `--t2t`. There
+  it removes 21 errors on HG002 and 28 held out, and adds none on any
+  truth. minibwa makes 3,520 and 4,275.
+- **Where:** mostly false SNV calls (HG002 with `--t2t`, 351 → 339), and
+  not in segmental duplications. Of the 55 CERTA-only low-map false SNV
+  calls on HG002, 11 are gone and 3 new ones appear.
+- **The records:** the cap lowers MAPQ on 0.07 % of them, and 37–41 % of
+  the copies tie. The search costs 10–13 µs a read without `--t2t` and
+  7–8 µs with it.
+- **A lead:** for 141 of HG002's records without `--t2t`, an alignment 8 or
+  more diagonals away scores above the one CERTA writes (tiers IV, MR and
+  S1).
+- **Checks:** with the option off, every genome's records are S_refit's
+  and S_t2trefit's. With it on, only MAPQ, XQ, XP and XK change. Three
+  pairs that ran beside another session's jobs were timed again, as agreed
+  beforehand.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3609,10 +3646,14 @@ mismatch (|D| <= 4) the copies tie.
        the 69 reads at another copy, the copies tie within one mismatch,
        and 34 of those lie within 500 bp of each other. CERTA still gives 41
        of the 44 MAPQ 20-59.
-     - *Next:* count a tied copy shifted by less than a read length (on
-       another diagonal) as a second copy in the point MAPQ and the
-       `--mapq pair` features. Score it on HG002's DeepVariant errors, and
-       hold it out on HG001 and HG005.
+     - *Done (2026-12-30):* such a copy, or one beside the record, as a
+       second best: `--near-copies cap`
+       ([above](#nearby-copies-in-mapq---near-copies-cap)). With `--t2t`,
+       21 fewer errors on HG002 and 28 fewer held out, for 2.3–2.7 % more
+       CPU. Without it the search costs 6.7–7.4 %, over the 5 % allowed,
+       so it is an option. 44 of the 55 low-map sites remain.
+     - *Next:* a search cheap enough to make it the default without
+       `--t2t`. The 141 records whose nearby alignment outscores CERTA's.
    - The truth labels of tests B and H are certified unique on one
      haplotype, which under-samples segmental duplications (item 6); a
      model fitted on them may rank those mates less well.

@@ -1,0 +1,26 @@
+== 20:47:08 HG005 map S_t2tnearoff2: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+99.40	5758.36	22.25	44934880
+== 20:49:09 HG005 map S_t2tnear2: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain --near-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+100.59	5915.07	14.86	44964872
+== 20:51:11 done
+== 20:51:11 HG001 map S_nearoff2: --iv-rescue local --mapq pair
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+52.69	3074.60	13.46	22428284
+== 20:52:26 HG001 map S_near2: --iv-rescue local --mapq pair --near-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+55.95	3282.21	13.17	22411588
+== 20:53:43 HG001 map S_t2tnearoff2: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+99.03	5793.77	19.43	44805896
+== 20:55:44 HG001 map S_t2tnear2: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain --near-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+101.17	5954.48	15.16	44796552
+== 20:57:49 done
+== 2026-12-30 20:57:49 UTC the repeats' records against the first runs'
+HG005/S_t2tnearoff: 91ffbef6fda1a340e12dccfa2ca32c42, repeat 91ffbef6fda1a340e12dccfa2ca32c42: same
+HG005/S_t2tnear: 83c7594c4febc1e2b173a4081fda6507, repeat 83c7594c4febc1e2b173a4081fda6507: same
+HG001/S_nearoff: b722c0a39209cc53d6d983aa95461ce0, repeat b722c0a39209cc53d6d983aa95461ce0: same
+HG001/S_near: 085467f4c37a2590ca34fae4e1414719, repeat 085467f4c37a2590ca34fae4e1414719: same
+HG001/S_t2tnearoff: c0edb65bc4d3cf17f3a4585350a75400, repeat c0edb65bc4d3cf17f3a4585350a75400: same

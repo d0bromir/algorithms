@@ -1,0 +1,65 @@
+== 2026-12-30 19:35:49 UTC build
+b46b5cd5016fabe4946e21b1bd46a44a  /data/mybook/scratch/certa/near_2026-12/build/certa
+== 19:36:36 HG002 map S_nearoff: --iv-rescue local --mapq pair
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+65.91	3376.69	18.94	22620116
+== 19:38:05 HG002 map S_near: --iv-rescue local --mapq pair --near-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+62.10	3626.45	20.28	22609316
+== 19:39:29 HG002 map S_t2tnearoff: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+106.48	5916.32	31.27	44962056
+== 19:41:37 HG002 map S_t2tnear: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain --near-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+103.37	6063.95	22.03	45021428
+== 19:43:42 HG005 reads
+== 19:52:44 HG005 map S_nearoff: --iv-rescue local --mapq pair
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+55.78	3191.76	24.30	22544772
+== 19:54:02 HG005 map S_near: --iv-rescue local --mapq pair --near-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+58.78	3419.29	20.40	22546652
+== 19:55:23 HG005 map S_t2tnearoff: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+100.11	5773.69	26.34	44943664
+== 19:57:24 HG005 map S_t2tnear: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain --near-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+101.19	5939.52	15.30	44940468
+== 19:59:27 HG001 reads
+== 20:05:24 HG001 map S_nearoff: --iv-rescue local --mapq pair
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+53.46	3090.92	17.04	22414088
+== 20:06:40 HG001 map S_near: --iv-rescue local --mapq pair --near-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+56.46	3301.33	14.29	22431372
+== 20:07:58 HG001 map S_t2tnearoff: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+100.03	5846.44	19.98	44808364
+== 20:10:00 HG001 map S_t2tnear: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain --near-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+101.94	5980.26	18.63	44798128
+== 20:12:05 done
+== 2026-12-30 20:12:05 UTC checks
+[E::hts_open_format] Failed to open file "~/vc/HG002/S_refit.cram" : No such file or directory
+samtools view: failed to open "~/vc/HG002/S_refit.cram" for reading: No such file or directory
+samtools view: writing to standard output failed: Broken pipe
+samtools view: error reading file "~/vc/HG002/S_nearoff.cram": Broken pipe
+samtools view: error closing standard output: -1
+HG002 S_nearoff against S_refit: record counts differ after 0
+HG002 S_near against S_nearoff: records 19,332,310, mapped 19,214,635: a nearby copy (XK) on 19,692 (0.102 %), MAPQ lowered on 14,423 (0.075 %); nothing else changed
+HG002 S_t2tnearoff against S_t2trefit: same_records: 19,332,310 records; MAPQ differs: none; XQ differs: none
+HG002 S_t2tnear against S_t2tnearoff: records 19,332,310, mapped 19,214,635: a nearby copy (XK) on 17,213 (0.090 %), MAPQ lowered on 13,303 (0.069 %); nothing else changed
+[E::hts_open_format] Failed to open file "~/vc/HG005/S_refit.cram" : No such file or directory
+samtools view: failed to open "~/vc/HG005/S_refit.cram" for reading: No such file or directory
+samtools view: writing to standard output failed: Broken pipe
+samtools view: error reading file "~/vc/HG005/S_nearoff.cram": Broken pipe
+samtools view: error closing standard output: -1
+HG005 S_nearoff against S_refit: record counts differ after 0
+HG005 S_near against S_nearoff: records 19,645,350, mapped 19,531,538: a nearby copy (XK) on 19,832 (0.102 %), MAPQ lowered on 14,266 (0.073 %); nothing else changed
+HG005 S_t2tnearoff against S_t2trefit: same_records: 19,645,350 records; MAPQ differs: none; XQ differs: none
+HG005 S_t2tnear against S_t2tnearoff: records 19,645,350, mapped 19,531,538: a nearby copy (XK) on 17,220 (0.088 %), MAPQ lowered on 13,385 (0.069 %); nothing else changed
+HG001 S_nearoff against S_refit: same_records: 19,592,251 records; MAPQ differs: none; XQ differs: none
+HG001 S_near against S_nearoff: records 19,592,251, mapped 19,475,538: a nearby copy (XK) on 20,477 (0.105 %), MAPQ lowered on 14,289 (0.073 %); nothing else changed
+HG001 S_t2tnearoff against S_t2trefit: same_records: 19,592,251 records; MAPQ differs: none; XQ differs: none
+HG001 S_t2tnear against S_t2tnearoff: records 19,592,251, mapped 19,475,538: a nearby copy (XK) on 17,105 (0.088 %), MAPQ lowered on 13,175 (0.068 %); nothing else changed
+== 2026-12-30 20:41:40 UTC done

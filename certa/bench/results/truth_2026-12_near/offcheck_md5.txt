@@ -1,0 +1,10 @@
+# vc/near_md5.sh on each host, 2026-12-30: md5 of the decoded records with TLEN's sign dropped, then as decoded.
+# a2: S_refit was mapped there; S_near was copied there with an md5 check.
+66c3b3280f6eab2a4d3e0fd34de54f23 |TLEN|, 19356689d4789ebcab18f85583c261f6 as decoded: ~/vc/HG002/S_refit.cram (samtools 1.24)
+4bf14fce9ffaadc4734a9be7be717f72 |TLEN|, 55f64862c3fb206068b0f5e0e14d2d6e as decoded: ~/vc/HG005/S_refit.cram (samtools 1.24)
+1ff2cb1ca366d9e4133573ed732c2a53 |TLEN|, f9acb572cfe4a6a83623ebe5bef690a5 as decoded: ~/vc/HG002/S_near.cram (samtools 1.24)
+1ff2cb1ca366d9e4133573ed732c2a53 |TLEN|, 8bb6e6abb80d5c5fcc5c7634a67360c4 as decoded: ~/vc/HG002/S_near.cram (samtools 1.18)
+# galaxy: the new build's runs.
+66c3b3280f6eab2a4d3e0fd34de54f23 |TLEN|, 19356689d4789ebcab18f85583c261f6 as decoded: ~/vc/HG002/S_nearoff.cram (samtools 1.24)
+4bf14fce9ffaadc4734a9be7be717f72 |TLEN|, 55f64862c3fb206068b0f5e0e14d2d6e as decoded: ~/vc/HG005/S_nearoff.cram (samtools 1.24)
+1ff2cb1ca366d9e4133573ed732c2a53 |TLEN|, f9acb572cfe4a6a83623ebe5bef690a5 as decoded: ~/vc/HG002/S_near.cram (samtools 1.24)

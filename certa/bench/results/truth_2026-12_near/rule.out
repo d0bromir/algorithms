@@ -1,0 +1,26 @@
+
+without --t2t: S_near against S_refit
+  (1) HG002 v5.0q errors 3,512 -> 3,496 (-16): holds
+      HG005 v421: 647 -> 647 (+0, +0.00 %)
+      HG001 v421: 699 -> 697 (-2, -0.29 %)
+      HG001 pp: 2,925 -> 2,904 (-21, -0.72 %)
+  (2) held out, summed: 4,271 -> 4,248 (-23); largest rise +0.00 %: holds
+      HG002: CPU 3,396 -> 3,647 s (+7.39 %), memory 21.57 -> 21.56 GiB (-0.05 %)
+      HG005: CPU 3,216 -> 3,440 s (+6.95 %), memory 21.50 -> 21.50 GiB (+0.01 %)
+      HG001: CPU 3,088 -> 3,295 s (+6.71 %), memory 21.39 -> 21.37 GiB (-0.07 %)
+  (3) cost: fails
+  all three: do not all hold
+
+with --t2t: S_t2tnear against S_t2trefit
+  (1) HG002 v5.0q errors 3,290 -> 3,269 (-21): holds
+      HG005 v421: 561 -> 560 (-1, -0.18 %)
+      HG001 v421: 634 -> 634 (+0, +0.00 %)
+      HG001 pp: 2,736 -> 2,709 (-27, -0.99 %)
+  (2) held out, summed: 3,931 -> 3,903 (-28); largest rise +0.00 %: holds
+      HG002: CPU 5,948 -> 6,086 s (+2.33 %), memory 42.88 -> 42.94 GiB (+0.13 %)
+      HG005: CPU 5,781 -> 5,930 s (+2.58 %), memory 42.85 -> 42.88 GiB (+0.07 %)
+      HG001: CPU 5,813 -> 5,970 s (+2.69 %), memory 42.73 -> 42.72 GiB (-0.02 %)
+  (3) cost: holds
+  all three: hold
+
+verdict: --near-copies cap stays an option (rule holds for one configuration)
