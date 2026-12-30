@@ -5580,6 +5580,60 @@ delay comes from that disk. Without `clinvar_sites.tsv.gz` the search does not r
 **Limits.** Only the exact changes in ClinVar are searched; block replacements are not. An artefact on both strands would pass; the laboratory should look at any allele that returns in several people.
 About three quarters of the variants the workflow misses stay missed.
 
+### Age of the knowledge behind a report (report 0.64.0, release 0.72)
+
+A classification is only as current as the files behind it, and files of different dates can contradict each other: a variant can be pathogenic in one ClinVar file and
+uncertain in another. The report now reads the manifest of the knowledge release (`MANIFEST.tsv`), lists the date of every file, and **warns, also in the plain-language
+summary**, if the ClinVar files are more than 14 days apart, if ClinVar is more than 90 days older than the report, or if a file is not the one the manifest names (line count).
+No finding or class changes. Code: [`knowledge.py`](tools/wes_clinical_report/knowledge.py).
+
+The release in use until now was such a mixture: its ClinVar VCF was of 2026-11-22, its other ClinVar tables of 2026-12-23 to 2026-12-30. Between the VCFs of 2026-11-22 and
+2026-12-28, 3,906 variants became newly pathogenic or likely pathogenic.
+
+The rule was committed before the results ([ROADMAP](ROADMAP.md), item 65).
+
+| Exomes, same knowledge files | Findings unchanged, 0.71 / 0.72 | Mixed dates reported | Time of a report, 0.71 / 0.72 | Peak memory, 0.71 / 0.72 |
+|---|---|---|---|---|
+| HG001 | all | yes | 55.1 / 55.9 s | 1.5-2.0 GB in all seven, |
+| HG002 | all | yes | 76.6 / 76.6 s | the same within 2 MB |
+| HG003 | all | yes | 23.4 / 23.5 s | |
+| HG004 | all | yes | 23.3 / 23.6 s | |
+| HG005 | all | yes | 76.7 / 76.7 s | |
+| HG006 | all | yes | 23.8 / 23.8 s | |
+| HG007 | all | yes | 23.7 / 23.7 s | |
+| 12 laboratory exomes | all, 12 of 12 | yes, 12 of 12 | not compared | not compared |
+
+**A complete refresh** (`update.sh`) took 2 h 47 min and at most 3.9 GB; most of it is waiting for downloads. All ClinVar files are now of 2026-12-28. Reports with the old
+files against reports with the new ones:
+
+| Exomes | Warning, before / after | Findings changed | Traced to a changed knowledge record |
+|---|---|---|---|
+| 7 public | 7 / 0 | 8 | 6; **2 are a fault of the pipeline** (below) |
+| 12 laboratory | 12 / 0 | 14; 10 of them one variant, already marked as a recurrent artefact of the laboratory, in a gene new in HPO | 14 of 14 |
+
+| Condition | Result |
+|---|---|
+| Mixed release warns, complete refresh does not | met, 19 of 19 |
+| Same knowledge: every finding unchanged | met, 19 of 19 |
+| All ClinVar files within 14 days; every change traces to a knowledge record | dates met; **tracing missed** in one public exome (HG001, 2 changes) |
+| At most 5 s and 0.1 GB more per report | met: at most +0.8 s, +2 MB |
+
+**The missed condition.** A call file can hold the same allele twice, once next to a `*` (an overlapping deletion). The `*` record often lacks the gnomAD and ClinVar fields, and the
+report's result can depend on which record comes first; annotating again swapped them (*VIPAS39*, HG001). The fault is older than this release: 209-224 alleles per public exome
+are listed twice, and 450-519 records have a `*`. It is the next item of the [ROADMAP](ROADMAP.md) (66). Until it is fixed, "not in ClinVar" or "absent from gnomAD" next to a `*` can be wrong.
+
+**A second old fault, fixed here.** Tracing also showed that the rules of ClinGen expert panels were missing for eight genes: *MLH1*, *MSH2*, *MSH6*, *PMS2*, *KCNQ1*, *VWF*,
+*SERPINC1* and, since this refresh, *FOXG1*. The reader looked at the state of the panel's *next* version and dropped the released rules as soon as a new version was begun. The table now
+covers 140 genes instead of 133, and `update.sh` warns when a gene loses its rules. Reports made with 0.71 or older judged variants in the first seven genes by the general ACMG rules:
+run them again (`reanalyse.py`). The table above is of the corrected files.
+
+**Changed after seeing results, not part of the rule.** Besides the panel rules, four refresh attempts stopped or were stopped before this one, and the live release was not touched by any of them:
+
+- a date lookup ended the script; servers that refuse a connection now and then are asked again;
+- Orphanet changed its file format on 2026-12-14 and the old reader found no rows in it. The reader knows both formats now, and a source without rows is an error;
+- the ClinGen registry refuses Python's own download client, so it is read with `curl` like the other sources;
+- a source that cannot be read no longer stops the update: its previous file stays, with a warning. ClinVar is the exception.
+
 ## 8. Scope and limitations
 
 Germline SNVs and short indels in the exome targets, and CNVs of several exons from read depth (section 7).
