@@ -91,7 +91,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.71 | Known disease variants the reads show but the call list lacks (item 64; report 0.63.0) | #PRNUM |
+| 0.71 | Known disease variants the reads show but the call list lacks (item 64; report 0.63.0) | #172 |
 | - | Release 0.70 from FASTQ to report on two public exomes, against the first validation (item 63) | #170 |
 | 0.70 | Known disease variants at positions the exome could not read (item 62; report 0.62.0) | #168 |
 | 0.69 | The other copy of a gene with one pathogenic recessive allele: its other rare variants and unread bases (item 61; report 0.61.0) | #166 |
