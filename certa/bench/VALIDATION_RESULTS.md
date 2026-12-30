@@ -3444,6 +3444,34 @@ them? If so, a clipping rule for CERTA's tiers would follow.
 - Which copy is right is open. Most of these reads are repeats in HG002's
   own genome too, so they have no truth label.
 
+## HG002's extra low-map reads: the two copies tie
+
+*(2026-12-30; [results/truth_2026-12_fp_copies/](results/truth_2026-12_fp_copies/README.md).)*
+minibwa puts 69 of those 156 reads at another copy on the same contig. A
+rule fixed beforehand ([PLAN.txt](results/truth_2026-12_fp_copies/PLAN.txt))
+scored each read at both copies with BWA-MEM's scoring, from its sequence
+and GRCh38. D is CERTA's score less the other aligner's; within one
+mismatch (|D| <= 4) the copies tie.
+
+| aligner | reads at another copy | tie | CERTA's copy better | its own better | CPU | memory |
+|---|---:|---:|---:|---:|---:|---:|
+| minibwa | 69 | **44** | 21 | 4 | 75,512 s | 9.5 GiB |
+| BWA-MEM2 | 30 | 25 | 2 | 3 | 333,333 s | 34.6 GiB |
+
+- **They tie** for 44 of the 69 (D = 0 for 36), yet CERTA gives 41 of
+  them MAPQ 20-59. minibwa leaves 30 of them below 5.
+- 34 of the tied copies lie within 500 bp of each other, inside the
+  insert (about 375 bp), so the mate cannot separate them.
+- A lead in the code, not yet tested: CERTA counts another copy only if
+  it does not overlap the best one on the reference. That holds for the
+  pair certificate's other pair (`pair.h`) and for interval mode's second
+  best (`same_locus`, `interval.h`). So a tandem copy shifted by less than
+  a read length never lowers MAPQ, and 23 of the 44 are that close.
+- Checks: NM recomputed equals every record's tag, in all four runs.
+  BWA-MEM2's AS equals its best stretch for 98 of 100. The plan's first
+  AS check was wrong about what BWA-MEM's AS is, and its clarification
+  was committed before any D was computed.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3576,10 +3604,15 @@ them? If so, a clipping rule for CERTA's tiers would follow.
        ([above](#where-the-false-allele-lies-in-hg002s-extra-low-map-reads)).
        minibwa clips the false allele in 1 of the 156 extra reads. It puts
        69 at another copy nearby and leaves 51 below MAPQ 5.
-     - *Next:* which copy is better, by one scoring of both. Each read is
-       to be aligned at CERTA's, minibwa's and BWA-MEM2's loci with
-       BWA-MEM's scoring. A tie would mean CERTA's MAPQ >= 5 is too high
-       for those reads.
+     - *Done (2026-12-30):* which copy is better
+       ([above](#hg002s-extra-low-map-reads-the-two-copies-tie)). For 44 of
+       the 69 reads at another copy, the copies tie within one mismatch,
+       and 34 of those lie within 500 bp of each other. CERTA still gives 41
+       of the 44 MAPQ 20-59.
+     - *Next:* count a tied copy shifted by less than a read length (on
+       another diagonal) as a second copy in the point MAPQ and the
+       `--mapq pair` features. Score it on HG002's DeepVariant errors, and
+       hold it out on HG001 and HG005.
    - The truth labels of tests B and H are certified unique on one
      haplotype, which under-samples segmental duplications (item 6); a
      model fitted on them may rank those mates less well.
