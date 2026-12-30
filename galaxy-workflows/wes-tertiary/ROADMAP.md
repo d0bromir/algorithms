@@ -89,7 +89,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.70 | Known disease variants at positions the exome could not read (item 62; report 0.62.0) | #PRNUM |
+| 0.70 | Known disease variants at positions the exome could not read (item 62; report 0.62.0) | #168 |
 | 0.69 | The other copy of a gene with one pathogenic recessive allele: its other rare variants and unread bases (item 61; report 0.61.0) | #166 |
 | 0.68 | Reanalysis of reported exomes with a new knowledge release: `reanalyse.py`; changes named in the plain-language summary (item 60; report 0.60.0) | #164 |
 | 0.67 | The disease a finding is named after (item 58); BS1/BS2 exception for common recessive variants tested, not adopted, wording on homozygotes (item 59; report 0.59.0) | #163 |
