@@ -301,7 +301,7 @@ def start(R, lab, sid, pair, pheno, families):
         if k in s:
             x[label] = {"src": "hdca", "id": s[k]}
     for label, role in {**WF_REF, **EXTRA_REF}.items():
-        if label in steps:
+        if label in steps and R.has_ref(role):
             x[label] = {"src": "hda", "id": R.ref(role)}
     shared = panel_relatives(pdir, kin)
     for label, k in KIT_REF.items() if a.panel_dir or a.lab_work else ():

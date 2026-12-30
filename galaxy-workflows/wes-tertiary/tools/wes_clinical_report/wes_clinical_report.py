@@ -50,11 +50,12 @@ import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import truncation  # noqa: E402  (truncations that escape NMD)
+import knowledge  # noqa: E402
 import unread  # noqa: E402
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 import conditions  # noqa: E402  (which of ClinVar's condition names a variant is reported with)
 
-VERSION = "0.63.0"
+VERSION = "0.64.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -5421,8 +5422,9 @@ def reanalysis_html(changes, check, prev_meta, cur_meta, prev_name):
     else:
         s.append(f"<p class='small'>Same person: {check['found']} of the previous report's {check['sites']} listed "
                  f"variants ({check['found'] / check['sites']:.0%}) have the same genotype in the current calls.</p>")
-    keys = ["wes_clinical_report", "date", "snpeff", "hpo", "gencc", "clingen_dosage", "clingen_regions"]
-    names = {"wes_clinical_report": "Report version", "date": "Date", "snpeff": "SnpEff database", "hpo": "HPO",
+    keys = ["wes_clinical_report", "date", "clinvar", "snpeff", "hpo", "gencc", "clingen_dosage", "clingen_regions"]
+    names = {"wes_clinical_report": "Report version", "date": "Date", "clinvar": "ClinVar",
+             "snpeff": "SnpEff database", "hpo": "HPO",
              "gencc": "GenCC (latest submission)", "clingen_dosage": "ClinGen dosage list",
              "clingen_regions": "ClinGen region list"}
     vrows = [[esc(names[k]), esc(prev_meta.get(k, "not recorded")), esc(cur_meta.get(k, "not given"))
@@ -5430,8 +5432,9 @@ def reanalysis_html(changes, check, prev_meta, cur_meta, prev_name):
              for k in keys if prev_meta.get(k) or cur_meta.get(k)]
     s.append("<table class='small'><thead><tr><th>Input</th><th>Previous</th><th>Now</th></tr></thead><tbody>"
              + "".join("<tr>" + "".join(f"<td>{x}</td>" for x in r) + "</tr>" for r in vrows) + "</tbody></table>"
-             "<p class='small'>The ClinVar release is not recorded in the annotated VCF; ClinVar changes show per "
-             "variant below.</p>")
+             "<p class='small'>" + ("" if prev_meta.get("clinvar") and cur_meta.get("clinvar") else
+                                    "The ClinVar release is known only from the release's MANIFEST.tsv. ")
+             + "ClinVar changes show per variant below.</p>")
     kind_tag = {"new": "t-red", "changed": "t-amb", "removed": "t-blu"}
 
     def table(rows):
@@ -7122,6 +7125,9 @@ def build(args):
             if r["relation"].startswith("same person"):
                 warn.append(f"The genotypes match sample {r['sample']}: the same person (duplicate, sample swap or "
                             "identical twin). Check the sample identities.")
+    kn_date, kn_rows, kn_warn = (knowledge.check(knowledge.load(args.manifest), vars(args), datetime.date.today())
+                                 if args.manifest else (None, [], []))
+    warn += kn_warn
     if warn:
         R.h("<div class='box warn'>" + "<br>".join(esc(w) for w in warn) + "</div>")
 
@@ -7832,6 +7838,15 @@ def build(args):
     R.h("<h2>13. Methods, data sources and limitations</h2><ul>")
     R.h("<li>Variant annotation: SnpEff (consequence, HGVS), ClinVar (clinical significance and review status), "
         "gnomAD (population allele frequency) as provided to the workflow.</li>")
+    if kn_rows:
+        R.h("<li>Knowledge files of this report and their dates, from the reference release's list (the day the file was "
+            "fetched or made; for ClinVar, ClinVar's own date):<table class='small'><tr><th>File</th><th>Date</th>"
+            "<th>Source</th></tr>" + "".join(
+                f"<tr><td>{esc(n)}{' <b>(another file was used)</b>' if same is False else ''}</td><td>{d or 'not known'}"
+                f"</td><td>{esc(src)}</td></tr>" for n, d, src, same in kn_rows) + "</table></li>")
+    else:
+        R.h("<li>The dates of ClinVar and the other knowledge files are not known: the reference release's MANIFEST.tsv "
+            "was not given.</li>")
     R.h("<li>Frequency rules use the higher of the overall gnomAD allele frequency and the highest filtering allele "
         "frequency (FAF95) of a genetic ancestry group, where the frequency file provides it (gnomAD v4.1 joint "
         "exome + genome extract): BA1 above 5%, BS1 above the rare-variant cut-off, PM2_supporting below 0.01% "
@@ -8013,6 +8028,8 @@ def build(args):
              for k, name, size, h in prov])
     R.meta = {"wes_clinical_report": VERSION, "date": today, "sample": sample, "fingerprint": fingerprint, "sex": sex}
     R.meta.update(knowledge_releases(args, args.vcf))
+    if kn_date:
+        R.meta["clinvar"] = kn_date
     if ancestry_groups(ancestry):
         R.meta["ancestry_groups"] = ",".join(ancestry_groups(ancestry))  # read by wes_couple
     if args.previous_tsv:
@@ -8291,6 +8308,8 @@ def main(argv=None):
     ap.add_argument("--clinvar-splice", help="ClinVar P/LP variants of the splice sites with their SpliceAI event "
                     "(data/build_clinvar_splice.py; needs --utr-models): a known variant with the same predicted effect "
                     "at the same splice site is shown")
+    ap.add_argument("--manifest", help="MANIFEST.tsv of the reference release the inputs come from: source and date of "
+                    "each knowledge file, with a warning when ClinVar is old or its files are of different dates")
     ap.add_argument("--clinvar-sites", help="positions of ClinVar's known disease variants (data/build_clinvar_sites.py): "
                                             "which of them the reads do not cover, and which the reads show although they were not called (needs --bam)")
     ap.add_argument("--clinvar-truncation", help="ClinVar truncating variants that escape NMD "

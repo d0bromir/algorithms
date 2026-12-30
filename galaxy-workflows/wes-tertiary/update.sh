@@ -19,7 +19,8 @@
 #
 # Options:
 #   --root DIR        directory of the releases (default /data/galaxy/wes-ref)
-#   --regions BED     capture-kit regions, as for install.sh (needed to rebuild carrier_genes.tsv)
+#   --regions BED     capture-kit regions, as for install.sh (needed to rebuild carrier_genes.tsv,
+#                     clinvar_splice.tsv.gz and clinvar_truncation.tsv.gz; without it they stay old)
 #   --upload          put a changed release into Galaxy (API key: $GALAXY_API_KEY or ~/.galaxy_admin_key)
 #   --galaxy URL      Galaxy server (default http://localhost)
 #   --keep N          keep only the N newest releases (default 0: keep all)
@@ -43,6 +44,7 @@ FREQUENT=(gene_symbols.tsv clinvar.GRCh38.vcf.gz clinvar_protein.tsv.gz clinvar_
           ClinGen_gene_curation_list_GRCh38.tsv ClinGen_region_curation_list_GRCh38.tsv gene_disease.tsv
           vcep_rules.tsv erepo_variants.tsv uniprot_features.tsv.gz hla.dat kir.dat carrier_genes.tsv panelapp_panels.tsv
           pubtator_variants.tsv.gz pubtator_genes.tsv.gz hpo_organs.tsv)
+NEED_REGIONS=" carrier_genes.tsv clinvar_splice.tsv.gz clinvar_truncation.tsv.gz "  # rebuilt only with --regions
 
 while (($#)); do
     case "$1" in
@@ -81,7 +83,7 @@ if [[ -z "$REGIONS" && -s "$PREV/regions.bed" ]]; then REGIONS="$PREV/regions.be
 if ((DRY)); then
     for f in "${FREQUENT[@]}"; do
         [[ -e "$PREV/$f" ]] || continue
-        if [[ $f == carrier_genes.tsv && -z "$REGIONS" ]]; then echo "  would keep $f (no --regions)"
+        if [[ $NEED_REGIONS == *" $f "* && -z "$REGIONS" ]]; then echo "  would keep $f (no --regions)"
         else echo "  would refresh $f"; fi
     done
     exit 0
@@ -95,8 +97,8 @@ trap 'fail "interrupted or failed at line $LINENO"' ERR
 cp -al "$PREV" "$NEW"
 rm -f "$NEW/CHANGES.tsv"
 for f in "${FREQUENT[@]}"; do
-    if [[ $f == carrier_genes.tsv && -z "$REGIONS" ]]; then
-        echo "  no --regions and no regions.bed: carrier_genes.tsv kept from $(basename "$PREV")"; continue
+    if [[ $NEED_REGIONS == *" $f "* && -z "$REGIONS" ]]; then
+        echo "  WARNING: no --regions and no regions.bed: $f kept from $(basename "$PREV"), older than the new ClinVar"; continue
     fi
     rm -f "$NEW/$f"
 done
@@ -112,10 +114,21 @@ content() {  # hash of the data lines: comment lines (#) carry download dates an
     esac
 }
 row() { awk -F'\t' -v f="$2" '$1 == f {print $4"\t"$5"\t"$3}' "$1/MANIFEST.tsv"; }
+rows_of() { case "$1" in *.gz) gzip -dc "$1" | wc -l ;; *) wc -l < "$1" ;; esac; }
 changed=()
 for f in "${FREQUENT[@]}"; do
     [[ -e "$NEW/$f" ]] || continue
-    [[ "$NEW/$f" -ef "$PREV/$f" ]] && continue  # kept, not refreshed (carrier_genes.tsv without --regions)
+    [[ "$NEW/$f" -ef "$PREV/$f" ]] && continue
+    if [[ -e "$PREV/$f" ]]; then  # a source that changes its format can lose its rows without an error
+        a="$(rows_of "$PREV/$f")"; b="$(rows_of "$NEW/$f")"
+        if ((b * 10 < a * 9)); then
+            echo "  WARNING: $f has $b lines, $a before: more than a tenth lost, kept from $(basename "$PREV"); check its source"
+            ln -f "$PREV/$f" "$NEW/$f"
+            { grep -v -P "^\Q$f\E\t" "$NEW/MANIFEST.tsv"; grep -P "^\Q$f\E\t" "$PREV/MANIFEST.tsv"; } > "$NEW/MANIFEST.tsv.tmp"
+            mv "$NEW/MANIFEST.tsv.tmp" "$NEW/MANIFEST.tsv"; continue
+        fi
+    fi
+    # kept, not refreshed (NEED_REGIONS without --regions)
     if [[ ! -e "$PREV/$f" ]] || [[ "$(content "$PREV/$f")" != "$(content "$NEW/$f")" ]]; then changed+=("$f")
     else ln -f "$PREV/$f" "$NEW/$f"  # unchanged: share the current release's copy again (no extra disk space)
     fi
