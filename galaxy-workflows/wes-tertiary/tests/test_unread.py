@@ -83,3 +83,94 @@ def test_depths_on_reads():
     subprocess.run(["samtools", "view", "-b", "-o", bam, "-"], input=sam, text=True, check=True)
     subprocess.run(["samtools", "index", bam], check=True)
     assert unread.depths(bam, {("1", 105), ("1", 110), ("1", 111)}, "chr") == {("1", 105): 3, ("1", 110): 3, ("1", 111): 0}
+
+
+def test_pileup_reads():
+    assert unread.pileup_reads("^]A$a,.+2ACg-1NT*^+C") == [("A", "", False), ("A", "", True), (",", "", True), (".", "+AC", False), ("G", "-N", True), ("T", "", False), ("*", "", False), ("C", "", False)]
+    assert unread.changed(5, "ACG", "ATG") == [6] and unread.changed(5, "ACG", "A") == [6, 7] and unread.changed(5, "A", "ACC") == [5]
+
+
+def test_allele_table(tmp_path):
+    t = tmp_path / "t.tsv"
+    t.write_text("#gene\tchrom\tpos\tstars\tvariation_id\tname\tref\talt\nA\t1\t101\t1\t5\tc.1del\tGT\tG\n"
+                 "B\t1\t101\t1\t5\tc.1del\tGT\tG\n covers 9 genes\t1\t7\t1\t6\tx\tA\tC\nA\t1\t9\t2\t7\tc.2A>C\tA\tC\n")
+    assert unread.load_alleles(t) == {("1", 100, "GT", "G"): (["A", "B"], 1, "5", "c.1del"), ("1", 9, "A", "C"): (["A"], 2, "7", "c.2A>C")}
+    assert unread.load(t, {"A"})["A"][0] == S("1", 101, 1, "5", "c.1del"), "the older reader's columns are unchanged"
+    t.write_text("#gene\tchrom\tpos\tstars\tvariation_id\tname\nA\t1\t101\t1\t5\tc.1del\n")
+    assert unread.load_alleles(t) == {}, "a table built before 0.71 has no alleles"
+
+
+def _bam(d, reads, flags=None):
+    sam = "@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:chr1\tLN:1000\n" + "".join(
+        f"r{i}\t{flags[i] if flags else 0}\tchr1\t101\t60\t{cig}\t*\t0\t0\t{seq}\t{'I' * len(seq)}\n" for i, (cig, seq) in enumerate(reads))
+    bam = os.path.join(d, "a.bam")
+    subprocess.run(["samtools", "view", "-b", "-o", bam, "-"], input=sam, text=True, check=True)
+    subprocess.run(["samtools", "index", bam], check=True)
+    return bam
+
+
+def test_known_alleles_in_reads(tmp_path):
+    """exact allele only; at least 2 reads and 20 %; nothing where a call covers the bases (skipped without samtools)"""
+    import shutil
+    import pytest
+    if not shutil.which("samtools"):
+        pytest.skip("samtools not installed")
+    ref = "ACGTACGTACGT"
+    bam = _bam(tmp_path, [("12M", ref)] * 4 + [("12M", "ACTTACGTACGT")] * 2 + [("5M2D5M", "ACGTATACGT")] * 2 + [("5M2I7M", "ACGTAGGCGTACGT")] * 1
+               + [("12M", "ACGTACGTTCGT")] * 1)
+    snv, dele, one, other, ins, mnv = (("1", 103, "G", "T"), ("1", 105, "ACG", "A"), ("1", 109, "A", "T"), ("1", 103, "G", "C"),
+                                       ("1", 105, "A", "AGG"), ("1", 102, "CG", "TT"))
+    n = unread.allele_reads(bam, [snv, dele, one, other, ins, mnv], "chr")
+    assert n == {snv: (2, 10, 0), dele: (2, 10, 0), one: (1, 10, 0), other: (0, 10, 0), ins: (1, 10, 0), mnv: (0, 10, 0)}
+    a = [snv, dele, one, other, ins, mnv]
+    assert {x[0] for x in unread.uncalled(a, [], bam, "chr")[0]} == {snv, dele}
+    assert {x[0] for x in unread.uncalled(a, [("1", 103, "G", "T")], bam, "chr")[0]} == {dele}, "called already"
+    assert {x[0] for x in unread.uncalled(a, [("1", 102, "CGT", "CTT")], bam, "chr")[0]} == {dele}, "called as part of a longer change"
+
+
+def test_one_strand(tmp_path):
+    """An allele on one strand only is left out if 3 reads of the other strand lack it (skipped without samtools)"""
+    import shutil
+    import pytest
+    if not shutil.which("samtools"):
+        pytest.skip("samtools not installed")
+    ref, snv, dele = "ACGTACGTACGT", ("12M", "ACTTACGTACGT"), ("5M2D5M", "ACGTATACGT")
+    S1, D1 = ("1", 103, "G", "T"), ("1", 105, "ACG", "A")
+    for other, both, want in ((3, False, set()), (2, False, {S1, D1}), (3, True, {S1, D1})):
+        reads = [(0, *snv)] * 2 + [(0, *dele)] * 2 + [(0, "12M", ref)] + [(16, "12M", ref)] * other + ([(16, *snv), (16, *dele)] if both else [])
+        if not both:  # only the reads without either allele are on the other strand
+            assert {f for f, _c, s in reads if s != ref} == {0}
+        bam = _bam(tmp_path, [r[1:] for r in reads], [r[0] for r in reads])
+        found, left = unread.uncalled([S1, D1], [], bam, "chr")
+        assert {x[0] for x in found} == want and left == 2 - len(want)
+
+
+def test_overlapping_mates(tmp_path):
+    """A pair counts once: the better base decides, an insertion counts if either mate shows it (skipped without samtools)"""
+    import shutil
+    import pytest
+    if not shutil.which("samtools"):
+        pytest.skip("samtools not installed")
+    rows = [("a", 99, "12M", "ACGTACGTACGT", "I" * 12), ("a", 147, "5M2I7M", "ACGTAGGCGTACGT", "I" * 14),
+            ("b", 99, "12M", "ACTTACGTACGT", "I" * 12), ("b", 147, "12M", "ACGTACGTACGT", "5" * 12),
+            ("c", 99, "12M", "ACGTACGTACGT", "I" * 12), ("c", 147, "12M", "ACTTACGTACGT", "5" * 12)]
+    sam = "@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:chr1\tLN:1000\n" + "".join(
+        f"{n}\t{f}\tchr1\t101\t60\t{cig}\t=\t101\t0\t{seq}\t{q}\n" for n, f, cig, seq, q in rows)
+    bam = str(tmp_path / "a.bam")
+    subprocess.run(["samtools", "view", "-b", "-o", bam, "-"], input=sam, text=True, check=True)
+    subprocess.run(["samtools", "index", bam], check=True)
+    ins, snv = ("1", 105, "A", "AGG"), ("1", 103, "G", "T")
+    assert unread.allele_reads(bam, [ins, snv], "chr") == {ins: (1, 3, 3), snv: (1, 3, 0)}
+
+
+def test_seen_section(monkeypatch, tmp_path):
+    """The row, the note on inheritance and copies, and the statement in the summary"""
+    t = tmp_path / "t.tsv"
+    t.write_text("#h\nCFTR\t7\t117559592\t3\t7105\tc.1521_1523del (p.Phe508del)\tTCTT\tT\nSTRC\t15\t9\t1\t8\tc.1A>C\tA\tC\n")
+    monkeypatch.setattr(unread, "uncalled", lambda known, called, bam, prefix: ([(x, 3, 8) for x in known], 4))
+    R = rep.Report()
+    rep.seen_uncalled_section(R, str(t), "x.bam", "", [], lambda g: {"AR"})
+    assert [r[2][:2] for r in R.rows] == [("CFTR", "7:117559591 TCTT>T, 3 of 8 reads"), ("STRC", "15:9 A>C, 3 of 8 reads")]
+    assert "inheritance AR" in R.rows[0][2][2] and "near-identical copy" in R.rows[1][2][2] and "not calls" in "".join(R.parts) and "Left out: 4 seen" in "".join(R.parts)
+    txt = " ".join(st.text for _h, sts in rep.plain_sections(R, {"sex": "female", "traits": None}) for st in sts)
+    assert "CFTR c.1521_1523del (p.Phe508del), 3 of 8 reads" in txt and "only makes a carrier" in txt

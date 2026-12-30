@@ -54,7 +54,7 @@ import unread  # noqa: E402
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 import conditions  # noqa: E402  (which of ClinVar's condition names a variant is reported with)
 
-VERSION = "0.62.0"
+VERSION = "0.63.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -2990,6 +2990,48 @@ def var_cell(v):
     return s
 
 
+def seen_uncalled_section(R, path, bam, bprefix, called, moi_of, fasta=None, fprefix=""):
+    """ClinVar's known disease alleles that the reads show but the call list lacks. called: [(chrom, pos, ref, alt)]."""
+    if not path or not bam:
+        return
+    known = unread.load_alleles(path)
+    if not known:
+        return
+    found, one_strand = unread.uncalled(known, called, bam, bprefix)
+    found.sort(key=lambda x: (-known[x[0]][1], x[0]))
+    R.h("<h3>Known disease variants in the reads that were not called</h3>"
+        f"<p class='small'>At {len(known):,} known variants (ClinVar pathogenic or likely pathogenic, at least one star, up to 50 bp, all "
+        f"genes) the reads were searched for exactly the known change. Listed: at least {unread.SEEN_READS} reads and "
+        f"{100 * unread.SEEN_SHARE:.0f}% of the reads carry it, and the call list has no variant at these bases, because there are too few "
+        "reads, the call was of low quality or the position lies outside the targets. <b>These are hints, not calls: confirm "
+        "before use.</b> They have no ACMG class and count in no other section. Left out: "
+        f"{one_strand} seen in reads of one strand only while at least {unread.AGAINST} reads of the other strand do not show it, "
+        "the mark of an artefact of the assay.</p>")
+    if not found:
+        R.h("<p class='none'>None.</p>")
+        return
+    seq = {}
+    if fasta:
+        for (c, p, r, _a), _n, _d in found:
+            t = "".join(run_samtools(["faidx", fasta, f"{fprefix}{c}:{max(1, p - 20)}-{p + len(r) + 20}"]).split("\n")[1:]).upper()
+            seq[(c, p, r)] = repeat_flag(t, p - max(1, p - 20), len(r))
+    rows = []
+    for (c, p, r, a), n, d in found:
+        genes, stars, vid, name = known[(c, p, r, a)]
+        g = ",".join(genes)
+        moi = "/".join(sorted(set().union(*(moi_of(x) for x in genes))))
+        note = "; ".join(x for x in (
+            f"inheritance {moi}" if moi else "",
+            f"{seq[(c, p, r)]}: read errors are frequent here" if seq.get((c, p, r)) else "",
+            "the gene has a near-identical copy: the reads may come from it" if set(genes) & PARALOG_GENES else "") if x)
+        rows.append([f"<b>{esc(g)}</b>", f"{esc(c)}:{p} {esc(r)}&gt;{esc(a)}<br>{esc(name)}", f"{'&#9733;' * stars}, ClinVar {esc(vid)}",
+                     f"{n} of {d}", esc(note)])
+        R.rows.append(("known_variant_in_reads", None, (g, f"{c}:{p} {r}>{a}, {n} of {d} reads", "; ".join(x for x in (
+            name, f"ClinVar pathogenic or likely pathogenic ({stars} star{'s' if stars > 1 else ''}, {vid})", "not in the call list", note,
+            "confirm") if x))))
+    R.table(["Gene", "Variant", "ClinVar", "Reads with it", "Notes"], rows)
+
+
 def unread_section(R, groups, path, bam, bprefix):
     """Known disease variants at positions with fewer than unread.MIN_READS reads. groups: {gene: why it matters}."""
     if not path:
@@ -4259,6 +4301,13 @@ def mosaic_tier(r, dis):
     return (clustered, r not in dis, t)
 
 
+def mosaic_alleles(tsv):
+    if not tsv:
+        return []
+    with opener(tsv) as f:
+        return [(norm_chrom(r["chrom"]), int(r["pos"]), r["ref"], r["alt"]) for r in csv.DictReader(f, delimiter="\t")]
+
+
 def mosaic_section(R, tsv, js, gencc, models_path=None, fasta=None, prefix=""):
     """Possible mosaic SNVs (wes_mosaic): what each does (item 36), ClinVar pathogenic and loss of function first,
     disease genes first; every call needs orthogonal confirmation."""
@@ -5043,12 +5092,13 @@ CHANGE_TIER = {"diagnostic": 3, "acmg_sf_reportable": 3, "de_novo": 3, "upd": 3,
                "cnv_likely_pathogenic": 3, "pathogenic_review": 2, "clinvar_leans_pathogenic": 2, "acmg_sf_review": 2, "acmg_sf_not": 2,
                "de_novo_possible": 2, "candidate": 2, "carrier": 2, "pgx": 2, "pgx_pharmcat": 2, "apoe": 2,
                "cnv_uncertain_significance": 2, "cnv_low_confidence": 0, "ranked_gene": 0, "unread_known_variants": 0,
+               "known_variant_in_reads": 2,
                "sv_of_interest": 2, "mei_of_interest": 2,
                "mito_pathogenic": 3, "repeat_expansion": 3, "smn_absent": 3, "hba_disease": 3, "strc_absent": 3,
                "ncf1_affected": 3, "paralog_affected": 3, "pms2_exon_loss": 3, "pms2_variant": 2, "mito_candidate": 2,
                "mosaic_candidate": 2, "smn_carrier": 2, "hba_carrier": 2, "strc_carrier": 2, "ncf1_carrier": 2,
                "paralog_carrier": 2}
-CHANGE_LABEL = {"diagnostic": "diagnostic finding", "clinvar_leans_pathogenic": "ClinVar conflict, mostly pathogenic",
+CHANGE_LABEL = {"known_variant_in_reads": "known disease variant in the reads, not called", "diagnostic": "diagnostic finding", "clinvar_leans_pathogenic": "ClinVar conflict, mostly pathogenic",
                 "pathogenic_review": "pathogenic, inheritance fit unclear",
                 "acmg_sf_reportable": "secondary finding", "acmg_sf_review": "secondary-finding gene, review",
                 "acmg_sf_not": "secondary-finding gene, not reportable", "de_novo": "de novo",
@@ -5480,7 +5530,8 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "clinvar_leans_pathogenic", "lo
               "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number", "paralog_affected",
               "paralog_carrier", "paralog_screen", "pms2_variant", "pms2_exon_loss", "pms2_screen",
               "strc_absent", "strc_carrier", "strc_copy_number", "ncf1_affected", "ncf1_carrier", "ncf1_screen",
-              "sv_of_interest", "sv_review", "sv_retrocopy", "mei_of_interest", "mei_review", "read_together", "unread_known_variants")
+              "sv_of_interest", "sv_review", "sv_retrocopy", "mei_of_interest", "mei_review", "read_together", "unread_known_variants",
+              "known_variant_in_reads")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -5840,6 +5891,18 @@ def plain_sections(R, F):
     if len(mos) > PLAIN_TOP:
         s.append(Stmt(f"{_n(len(mos) - PLAIN_TOP, 'further possible mosaic variant')} in disease genes are listed.", "low",
                       "yes", [i for i, _v, _n in mos[PLAIN_TOP:]]))
+    hints = by["known_variant_in_reads"]
+    for i, _v, note in hints[:PLAIN_TOP]:
+        moi = re.search(r"; inheritance ([A-Z/]+)", note[2])
+        s.append(Stmt(f"A few reads show a known disease-causing variant that is not among the reliable calls: {note[0]} "
+                      f"{note[2].split('; ')[0]}, {note[1].split(', ')[1]}. It may be real or an error"
+                      + ("; it lies in a repeat, where read errors are frequent" if "read errors are frequent" in note[2] else "")
+                      + ("; the gene has a near-identical copy, from which the reads may come" if "near-identical" in note[2] else "")
+                      + ("; the condition is recessive: one copy alone usually only makes a carrier" if moi and moi.group(1) == "AR" else "") + ".",
+                      "low", "yes, by a separate test such as Sanger sequencing", [i]))
+    if len(hints) > PLAIN_TOP:
+        s.append(Stmt(f"{_n(len(hints) - PLAIN_TOP, 'further known disease-causing variant')} seen in a few reads are listed.", "low", "yes",
+                      [i for i, _v, _n in hints[PLAIN_TOP:]]))
     for i, v, _note in by["low_penetrance"]:
         s.append(Stmt(f"A variant that raises risk only slightly (low penetrance): {_plain_variant(v, sex)}.",
                       _plain_conf(v), "", [i]))
@@ -7759,6 +7822,10 @@ def build(args):
                     ("panel", [g for k in panel_keys for g, (r, _m) in panels[k]["genes"].items() if r in ("green", "amber")])):
         for g in gs:
             groups[g] = f"{groups[g]}, {why}" if g in groups and why not in groups[g] else groups.get(g, why)
+    if grch38:
+        seen_uncalled_section(R, args.clinvar_sites, args.bam, bprefix,
+                              [(v.chrom, v.pos, v.ref, v.alt) for v in variants] + mosaic_alleles(args.mosaic_tsv), moi_of,
+                              args.reference, prefix)
     unread_section(R, groups, args.clinvar_sites, args.bam if grch38 else None, bprefix)
 
     # methods & limits
@@ -8225,7 +8292,7 @@ def main(argv=None):
                     "(data/build_clinvar_splice.py; needs --utr-models): a known variant with the same predicted effect "
                     "at the same splice site is shown")
     ap.add_argument("--clinvar-sites", help="positions of ClinVar's known disease variants (data/build_clinvar_sites.py): "
-                                            "which of them the reads do not cover (needs --bam)")
+                                            "which of them the reads do not cover, and which the reads show although they were not called (needs --bam)")
     ap.add_argument("--clinvar-truncation", help="ClinVar truncating variants that escape NMD "
                     "(data/build_clinvar_truncation.py; needs --utr-models): what is known of a protein end that a "
                     "variant removes")
