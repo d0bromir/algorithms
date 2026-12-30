@@ -1,0 +1,28 @@
+2026-12-30 07:20:57 UTC start
+size ok HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz 156252944
+size ok HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi 1657747
+size ok HG002_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed 11494021
+dc750b3807d4af1f7ffec852e9c2f771  HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz
+121e2975fb3ff0317ae6a684d0ce6f2f  HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi
+97265e922a97c69a0391cf3f92a89b8b  HG002_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed
+HG001_GRCh38_1_22_v4.2.1_benchmark: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 
+HG001_PP_v1.2.1: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 X 
+HG002_GRCh38_1_22_v4.2.1_benchmark: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 
+  208167 ~/vc/truth/HG001_PP_v1.2.bed
+  648870 ~/vc/truth/HG001_v4.2.1.bed
+    2614 ~/vc/truth/HG002_CMRG_v1.00.bed
+  481622 ~/vc/truth/HG002_v4.2.1.bed
+   28797 ~/vc/truth/HG002_v5.0q.bed
+  779771 ~/vc/truth/HG005_v4.2.1.bed
+ 2149841 total
+1.1G	~/vc/ref.sdf
+truth ready
+2026-12-30 07:22:11 UTC truth ready; scoring
+== 07:22:11 HG002 S_t2trefit
+== 07:23:22 HG002 S_t2tpre
+== 07:24:32 HG002 S_refit
+== 07:25:45 HG002 S_main
+== 07:26:57 HG002 minibwa
+== 07:28:09 HG002 bwa-mem2
+== 07:29:20 done
+2026-12-30 07:29:20 UTC scored

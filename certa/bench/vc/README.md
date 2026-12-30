@@ -6,8 +6,9 @@ calling" (2026-11-05), as they ran. galaxy (ARM64) maps the reads, a2
 third machine relays the records as CRAM.
 
 1. **a2: tools and truth.**
-   - [setup.sh](setup.sh) downloads the GIAB truth sets (HG002 v5.0q and
-     CMRG v1.00, HG005 and HG001 v4.2.1) and the v3.6 stratifications,
+   - [setup.sh](setup.sh) downloads the GIAB truth sets (HG002 v5.0q,
+     CMRG v1.00 and v4.2.1, HG005 and HG001 v4.2.1) and the v3.6
+     stratifications,
      and creates hap.py's environment.
      - Its bioconda `deepvariant=1.10.0` environment is not used: the
        package holds only wrapper scripts with unfilled placeholders.
@@ -24,6 +25,13 @@ third machine relays the records as CRAM.
      Platinum Pedigree's NA12878 truth v1.2.1 (2026-12-29, md5-checked) to
      `~/vc/dl/pp_v1.2.1`. call.sh scores HG005 against v4.2.1, and HG001
      against v4.2.1 (`NAME.v421`) and Platinum Pedigree (`NAME.pp`).
+   - HG002's v4.2.1 (2026-12-30) is GIAB's VCF with the BED that leaves
+     out the trio's inconsistent sites, the only BED in its folder. The
+     folder has no md5s, so the files are checked by size. call.sh scores
+     HG002 against it too (`NAME.v421`) once truth.sh has prepared it.
+     A run whose VCF exists is scored again without calling, and
+     `ONLY="v421"` restricts that to the named truths (`v5q`, `cmrg`,
+     `v421`, `pp`).
 2. **galaxy: mapping.** [vc_map.sh](vc_map.sh) `GENOME OUT_DIR` streams the
    30× FASTQs once to five mappings ([fanout.py](fanout.py)). Each mapping
    keeps the records overlapping `targets.bed`: chr20 and the CMRG genes,
@@ -78,7 +86,9 @@ third machine relays the records as CRAM.
      (a2): each run's false SNV calls against one truth, looked up in its
      scoring against the other (real there, false there too, or outside its
      regions); HG001's v4.2.1 and Platinum Pedigree
-     ([VALIDATION_RESULTS.md](../VALIDATION_RESULTS.md#hg001-a-second-held-out-genome)).
+     ([VALIDATION_RESULTS.md](../VALIDATION_RESULTS.md#hg001-a-second-held-out-genome)),
+     HG002's v4.2.1 and v5.0q
+     ([VALIDATION_RESULTS.md](../VALIDATION_RESULTS.md#hg002-against-v421-the-genome-not-the-truth-set)).
    - [lost_run.sh](lost_run.sh) (a2): the reads minibwa places with MAPQ
      ≥ 20 that CERTA puts elsewhere, re-mapped with `--feature-tags
      --witness`; [lost_diag.py](lost_diag.py) re-scores minibwa's alignment
