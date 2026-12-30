@@ -2990,7 +2990,7 @@ def var_cell(v):
     return s
 
 
-def seen_uncalled_section(R, path, bam, bprefix, called, moi_of):
+def seen_uncalled_section(R, path, bam, bprefix, called, moi_of, fasta=None, fprefix=""):
     """ClinVar's known disease alleles that the reads show but the call list lacks. called: [(chrom, pos, ref, alt)]."""
     if not path or not bam:
         return
@@ -3007,6 +3007,11 @@ def seen_uncalled_section(R, path, bam, bprefix, called, moi_of):
     if not found:
         R.h("<p class='none'>None.</p>")
         return
+    seq = {}
+    if fasta:
+        for (c, p, r, _a), _n, _d in found:
+            t = "".join(run_samtools(["faidx", fasta, f"{fprefix}{c}:{max(1, p - 20)}-{p + len(r) + 20}"]).split("\n")[1:]).upper()
+            seq[(c, p, r)] = repeat_flag(t, p - max(1, p - 20), len(r))
     rows = []
     for (c, p, r, a), n, d in found:
         genes, stars, vid, name = known[(c, p, r, a)]
@@ -3014,6 +3019,7 @@ def seen_uncalled_section(R, path, bam, bprefix, called, moi_of):
         moi = "/".join(sorted(set().union(*(moi_of(x) for x in genes))))
         note = "; ".join(x for x in (
             f"inheritance {moi}" if moi else "",
+            f"{seq[(c, p, r)]}: read errors are frequent here" if seq.get((c, p, r)) else "",
             "the gene has a near-identical copy: the reads may come from it" if set(genes) & PARALOG_GENES else "") if x)
         rows.append([f"<b>{esc(g)}</b>", f"{esc(c)}:{p} {esc(r)}&gt;{esc(a)}<br>{esc(name)}", f"{'&#9733;' * stars}, ClinVar {esc(vid)}",
                      f"{n} of {d}", esc(note)])
@@ -5887,6 +5893,7 @@ def plain_sections(R, F):
         moi = re.search(r"; inheritance ([A-Z/]+)", note[2])
         s.append(Stmt(f"A few reads show a known disease-causing variant that is not among the reliable calls: {note[0]} "
                       f"{note[2].split('; ')[0]}, {note[1].split(', ')[1]}. It may be real or an error"
+                      + ("; it lies in a repeat, where read errors are frequent" if "read errors are frequent" in note[2] else "")
                       + ("; the gene has a near-identical copy, from which the reads may come" if "near-identical" in note[2] else "")
                       + ("; the condition is recessive: one copy alone usually only makes a carrier" if moi and moi.group(1) == "AR" else "") + ".",
                       "low", "yes, by a separate test such as Sanger sequencing", [i]))
@@ -7814,7 +7821,8 @@ def build(args):
             groups[g] = f"{groups[g]}, {why}" if g in groups and why not in groups[g] else groups.get(g, why)
     if grch38:
         seen_uncalled_section(R, args.clinvar_sites, args.bam, bprefix,
-                              [(v.chrom, v.pos, v.ref, v.alt) for v in variants] + mosaic_alleles(args.mosaic_tsv), moi_of)
+                              [(v.chrom, v.pos, v.ref, v.alt) for v in variants] + mosaic_alleles(args.mosaic_tsv), moi_of,
+                              args.reference, prefix)
     unread_section(R, groups, args.clinvar_sites, args.bam if grch38 else None, bprefix)
 
     # methods & limits

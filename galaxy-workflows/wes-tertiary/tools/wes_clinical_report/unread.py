@@ -78,10 +78,10 @@ def chr_prefix(bam):
     return "chr" if "\tSN:chr1\t" in head else ""
 
 
-def pileup_alleles(bases):
-    """Counter of the bases column of samtools mpileup without a reference: A C G T, "*" and ("+"|"-", inserted or deleted bases)"""
-    n, i = collections.Counter(), 0
-    s = bases.upper()
+def pileup_reads(bases):
+    """[(base, "" or the insertion "+AC" / deletion "-NN" that follows it)], one per read, from the bases column of samtools
+    mpileup without a reference; "*" where the read has the base deleted"""
+    out, i, s = [], 0, bases.upper()
     while i < len(s):
         c = s[i]
         if c == "^":
@@ -91,18 +91,44 @@ def pileup_alleles(bases):
             while s[j].isdigit():
                 j += 1
             k = j + int(s[i + 1:j])
-            n[(c, s[j:k])] += 1
+            out[-1] = (out[-1][0], c + s[j:k])
             i = k
         else:
             if c != "$":
-                n[c] += 1
+                out.append((c, ""))
             i += 1
-    return n
+    return out
+
+
+def _pileup(bam, positions, prefix, names, threads):
+    """yields (chrom, pos, [(base, indel)], qualities, read names or None) per position with reads; MAPQ and base quality
+    >= 20, no duplicates; both mates of a pair"""
+    fd, bed = tempfile.mkstemp(suffix=".bed")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.writelines(f"{prefix}{c}\t{p - 1}\t{p}\n" for c, p in sorted(positions))
+        view = subprocess.Popen(["samtools", "view", "-u", "-@", str(threads), "-M", "-L", bed, "-q", "20", "-F", "3844", bam],
+                                stdout=subprocess.PIPE)
+        with tempfile.TemporaryFile("w+") as err:
+            pile = subprocess.Popen(["samtools", "mpileup", "-B", "-A", "-x", "-q", "20", "-Q", "20", "-l", bed]
+                                    + (["--output-QNAME"] if names else []) + ["-"], stdin=view.stdout, stdout=subprocess.PIPE, stderr=err, text=True)
+            view.stdout.close()
+            for line in pile.stdout:
+                t = line.rstrip("\n").split("\t")
+                if t[3] != "0":
+                    yield t[0][len(prefix):], int(t[1]), pileup_reads(t[4]), t[5], t[6].split(",") if names else None
+            if pile.wait() or view.wait():
+                err.seek(0)
+                raise SystemExit(f"samtools mpileup at known variants failed: {err.read().strip()[:300]}")
+    finally:
+        os.remove(bed)
 
 
 def allele_reads(bam, alleles, prefix, threads=4):
-    """{(chrom, pos, ref, alt): (fragments with exactly this allele, fragments)}; MAPQ and base quality >= 20, no duplicates"""
-    at = collections.defaultdict(list)  # position -> [(allele, what the pileup shows there if a read has it)]
+    """{(chrom, pos, ref, alt): (fragments with exactly this allele, fragments)}. Of two overlapping mates the better base
+    counts; an insertion or deletion counts if either mate shows it (the other one is often clipped there). Where no read
+    has the allele the second number counts reads."""
+    at = collections.defaultdict(list)  # position -> [(allele, base or indel a read with it shows there)]
     for x in alleles:
         c, p, r, a = x
         if len(r) == len(a):
@@ -110,36 +136,31 @@ def allele_reads(bam, alleles, prefix, threads=4):
                 if r[i] != a[i]:
                     at[(c, p + i)].append((x, a[i]))
         elif r[0] == a[0] and min(len(r), len(a)) == 1:  # else a block of bases is replaced: callers write it in several ways
-            at[(c, p)].append((x, ("+", a[1:]) if len(a) > 1 else ("-", "N" * (len(r) - 1))))
+            at[(c, p)].append((x, "+" + a[1:] if len(a) > 1 else "-" + "N" * (len(r) - 1)))
     out = {x: (0, 0) for x in alleles}
     if not at:
         return out
-    fd, bed = tempfile.mkstemp(suffix=".bed")
+    hits = set()
+    for c, p, reads, _q, _n in _pileup(bam, at, prefix, False, threads):
+        shown = {b for b, _i in reads} | {i for _b, i in reads}
+        for x, b in at.get((c, p), ()):
+            out[x] = (0, len(reads))
+            if b in shown:
+                hits.add((c, p))
     got = {}
-    try:
-        with os.fdopen(fd, "w") as f:
-            f.writelines(f"{prefix}{c}\t{p - 1}\t{p}\n" for c, p in sorted(at))
-        view = subprocess.Popen(["samtools", "view", "-u", "-@", str(threads), "-M", "-L", bed, "-q", "20", "-F", "3844", bam],
-                                stdout=subprocess.PIPE)
-        with tempfile.TemporaryFile("w+") as err:
-            pile = subprocess.Popen(["samtools", "mpileup", "-B", "-A", "-q", "20", "-Q", "20", "-l", bed, "-"], stdin=view.stdout,
-                                    stdout=subprocess.PIPE, stderr=err, text=True)
-            view.stdout.close()
-            for line in pile.stdout:
-                t = line.split("\t")
-                k = (t[0][len(prefix):], int(t[1]))
-                if t[3] == "0" or k not in at:
-                    continue
-                n = pileup_alleles(t[4])
-                d = sum(m for b, m in n.items() if isinstance(b, str))
-                for x, b in at[k]:  # several changed bases: the one with the fewest reads counts
-                    got[x] = min(got.get(x, (n[b], d)), (n[b], d))
-            if pile.wait() or view.wait():
-                err.seek(0)
-                raise SystemExit(f"samtools mpileup at known variants failed: {err.read().strip()[:300]}")
-    finally:
-        os.remove(bed)
+    for c, p, reads, quals, names in _pileup(bam, hits, prefix, True, threads) if hits else ():
+        best, indels = {}, collections.defaultdict(set)
+        for (b, i), q, n in zip(reads, quals, names):
+            if n not in best or q > best[n][0]:
+                best[n] = (q, b)
+            indels[n].add(i)
+        for x, b in at[(c, p)]:
+            n = sum(b in indels[m] for m in best) if b[0] in "+-" else sum(v[1] == b for v in best.values())
+            got[x] = min(got.get(x, (n, len(best))), (n, len(best)))
     out.update(got)
+    for x in got:  # an allele of several bases: a changed base that no read shows was not looked at twice
+        if len(x[2]) == len(x[3]) and any((x[0], q) not in hits for q in changed(*x[1:])):
+            out[x] = (0, got[x][1])
     return out
 
 

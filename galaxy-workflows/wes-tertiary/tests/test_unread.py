@@ -85,9 +85,8 @@ def test_depths_on_reads():
     assert unread.depths(bam, {("1", 105), ("1", 110), ("1", 111)}, "chr") == {("1", 105): 3, ("1", 110): 3, ("1", 111): 0}
 
 
-def test_pileup_alleles():
-    n = unread.pileup_alleles("^]A$a,.+2ACg-1NT*^+C")
-    assert n["A"] == 2 and n[("+", "AC")] == 1 and n[("-", "N")] == 1 and n["C"] == 1 and n["T"] == 1 and n["*"] == 1 and n["G"] == 1
+def test_pileup_reads():
+    assert unread.pileup_reads("^]A$a,.+2ACg-1NT*^+C") == [("A", ""), ("A", ""), (",", ""), (".", "+AC"), ("G", "-N"), ("T", ""), ("*", ""), ("C", "")]
     assert unread.changed(5, "ACG", "ATG") == [6] and unread.changed(5, "ACG", "A") == [6, 7] and unread.changed(5, "A", "ACC") == [5]
 
 
@@ -127,6 +126,24 @@ def test_known_alleles_in_reads(tmp_path):
     assert {x[0] for x in unread.uncalled(a, [], bam, "chr")} == {snv, dele}
     assert {x[0] for x in unread.uncalled(a, [("1", 103, "G", "T")], bam, "chr")} == {dele}, "called already"
     assert {x[0] for x in unread.uncalled(a, [("1", 102, "CGT", "CTT")], bam, "chr")} == {dele}, "called as part of a longer change"
+
+
+def test_overlapping_mates(tmp_path):
+    """A pair counts once: the better base decides, an insertion counts if either mate shows it (skipped without samtools)"""
+    import shutil
+    import pytest
+    if not shutil.which("samtools"):
+        pytest.skip("samtools not installed")
+    rows = [("a", 99, "12M", "ACGTACGTACGT", "I" * 12), ("a", 147, "5M2I7M", "ACGTAGGCGTACGT", "I" * 14),
+            ("b", 99, "12M", "ACTTACGTACGT", "I" * 12), ("b", 147, "12M", "ACGTACGTACGT", "5" * 12),
+            ("c", 99, "12M", "ACGTACGTACGT", "I" * 12), ("c", 147, "12M", "ACTTACGTACGT", "5" * 12)]
+    sam = "@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:chr1\tLN:1000\n" + "".join(
+        f"{n}\t{f}\tchr1\t101\t60\t{cig}\t=\t101\t0\t{seq}\t{q}\n" for n, f, cig, seq, q in rows)
+    bam = str(tmp_path / "a.bam")
+    subprocess.run(["samtools", "view", "-b", "-o", bam, "-"], input=sam, text=True, check=True)
+    subprocess.run(["samtools", "index", bam], check=True)
+    ins, snv = ("1", 105, "A", "AGG"), ("1", 103, "G", "T")
+    assert unread.allele_reads(bam, [ins, snv], "chr") == {ins: (1, 3), snv: (1, 3)}
 
 
 def test_seen_section(monkeypatch, tmp_path):
