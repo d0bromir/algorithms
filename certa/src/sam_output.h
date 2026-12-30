@@ -43,6 +43,10 @@ struct OutputOptions {
   // its realignment under a two-piece gap cost when that has a gap of 12+
   // bases (certa/long_gaps.h); OP and OC keep the certified alignment.
   bool long_gaps = true;
+  // --near-copies cap (paired interval mode): a record's MAPQ is at most
+  // BWA-MEM's with the best alignment of its read near it on other diagonals
+  // as the second best (certa/interval.h, near_copy; XK).
+  bool near_copies = false;
 };
 
 // The records of some reads, one string per output.
@@ -99,7 +103,11 @@ class RecordWriter {
 
  private:
   bool certified_pair(const Result* r, const Result* se, const FastqRecord* rec, Records& out, Placement* placed,
-                      const T2tLift* t2t = nullptr) const;
+                      const T2tLift* t2t = nullptr, const uint8_t* const* codes = nullptr,
+                      PairScratch* sc = nullptr) const;
+  // --near-copies cap on a pair's placements, their MAPQ final (codes: both
+  // mates' reads, forward; L: their lengths).
+  void near_copies(Placement* pl, const uint8_t* const* codes, const int* L, bool proper, PairScratch& sc) const;
   // The alignment a mapped record shows (--long-gaps): r, or its realignment
   // at the locus (certa/long_gaps.h), in which case *tags gets OP and OC.
   // Everything else about the record (MAPQ, flags, interval tags) is

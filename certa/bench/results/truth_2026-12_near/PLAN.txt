@@ -56,3 +56,25 @@ Reported, not part of the rule:
 - how many of the 55 CERTA-only low-map false SNV calls against v5.0q (results/truth_2026-12_fp_reads, sites.tsv)
   remain;
 - how many records the cap lowers, by how much, and the distribution of AS - XK.
+
+Clarifications, 2026-12-30, committed with the code before any run on real reads:
+- Time: the plan above was committed at 18:58:47 UTC (76913bc), not at 19:05 as its first line says.
+- A copy must compete with the record for MAPQ: it overlaps the record's alignment on the read by at least half the
+  shorter of the two (BWA-MEM's mask_level, by which its hits compete). An alignment that does not (a piece of the
+  read the record clips, aligned on its own) is no copy: its diagonals are left out too and the window searched
+  again, up to 3 searches in all. Above the window search's threshold (L - 54 or more), two alignments of a read of
+  147 bases or more always overlap so; the rule matters only for shorter reads.
+- Unit tests as written (test_near_copies): tandem copies 40 and 8 bases on give MAPQ 0, 7 on none; a copy beside
+  the record in the partner's window gives 0; a copy with one substitution gives margin 5, MAPQ 30 (27 on
+  BWA-MEM's scale through the Phred); a unique read and a read split by a gap the band cannot span give none;
+  without the partner only starts within L are searched; the cap on each scale; the mask_level rule on its own.
+- Cost baseline: on each subset the new build with --near-copies off maps the reads in the same session, just
+  before each cap run (S_nearoff before S_near, S_t2tnearoff before S_t2tnear), so CPU and memory are compared
+  on the same host state. The off check covers all of these: their records must equal S_refit's and
+  S_t2trefit's on every genome, MAPQ included, else nothing is judged. The calls compared stay S_refit's and
+  S_t2trefit's.
+- Seen on synthetic data before any real run (200,000 simulated pairs, a 20 Mbp genome with tandem repeats, WSL):
+  off writes main's records byte for byte; cap changes only MAPQ, XQ, XP and XK, lowers MAPQ on 1.1 % of the
+  records, and misplaced records with MAPQ >= 20 fall from 2,745 to 2,058. The search costs about 5 us per
+  record on one thread (+13 % on that genome). CERTA spends about 155 us per record on HG001's subset, so about
+  +3 % is expected there.

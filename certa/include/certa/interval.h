@@ -177,6 +177,11 @@ struct Placement {
   // --mapq pair: the model's MAPQ, a Phred (XP when MAPQ is written on
   // BWA-MEM's scale, --mapq-scale bwa); -1 without the model.
   int phred = -1;
+  // --near-copies cap: the score of the best alignment of the read near this
+  // one on other diagonals (near_copy; XK), kNoSub if none was found or none
+  // was looked for, and whether the cap lowered MAPQ.
+  int near = kNoSub;
+  bool near_capped = false;
 };
 
 // What interval mode writes as MAPQ (--iv-mapq).
@@ -849,6 +854,119 @@ inline bool place_pair(const IndexView& ix, int max_dist, int wq, const Placemen
     o.pair_gap = std::min(cand[b].score - subo, 255);
   }
   return true;
+}
+
+// --near-copies cap (paired interval mode): a copy of a record's alignment on
+// other diagonals near it. CERTA's second bests count only loci that do not
+// overlap the reported alignment (tier R's sub_lo, place_pair's other pairs,
+// the pair certificate's S2), and a window search returns only its window's
+// best alignment. So a tandem copy shifted by less than a read length, or one
+// beside the alignment in the partner's proper-pair window, never lowers
+// MAPQ. BWA-MEM keeps both alignments of such a copy (mem_sort_dedup_patch
+// drops one of two only when they overlap by more than 95 % on both the
+// reference and the read), and its MAPQ falls with the better one
+// (bench/results/truth_2026-12_near).
+
+// The smallest shift between two alignments of a read of length L that
+// BWA-MEM keeps as two: ceil(L / 20), 8 for 151 bp.
+inline int near_shift(int L) { return (L + 19) / 20; }
+
+// The diagonals (reference position of the read's first base, in the
+// alignment's orientation) that alignment a passes through: [*dmin, *dmax].
+inline void diag_range(const Result& a, int64_t* dmin, int64_t* dmax) {
+  int64_t d = a.ref_pos - (a.n_cigar > 0 && (a.cigar[0] & 0xF) == kOpS ? (int64_t)(a.cigar[0] >> 4) : 0);
+  *dmin = *dmax = d;
+  for (int i = 0; i < a.n_cigar; ++i) {
+    const uint32_t op = a.cigar[i] & 0xF;
+    const int64_t n = a.cigar[i] >> 4;
+    if (op == kOpD) d += n;
+    else if (op == kOpI) d -= n;
+    else continue;
+    *dmin = std::min(*dmin, d);
+    *dmax = std::max(*dmax, d);
+  }
+}
+
+// The read bases [*q0, *q1) that alignment a aligns (its soft clips left out).
+inline void read_span(const Result& a, int L, int* q0, int* q1) {
+  *q0 = a.n_cigar > 0 && (a.cigar[0] & 0xF) == kOpS ? (int)(a.cigar[0] >> 4) : 0;
+  *q1 = a.n_cigar > 1 && (a.cigar[a.n_cigar - 1] & 0xF) == kOpS ? L - (int)(a.cigar[a.n_cigar - 1] >> 4) : L;
+}
+
+// Whether alignments a and c of a read of length L compete for MAPQ: they
+// overlap on the read by at least half the shorter (BWA-MEM's mask_level).
+// Pieces of a read that one alignment clips and another aligns do not.
+// Above the window search's threshold (L - 54 or more) two alignments of a
+// read of 147 bases or more always overlap so; shorter reads can split.
+inline bool competes(const Result& a, const Result& c, int L) {
+  int a0, a1, c0, c1;
+  read_span(a, L, &a0, &a1);
+  read_span(c, L, &c0, &c1);
+  return 2 * (std::min(a1, c1) - std::max(a0, c0)) >= std::min(a1 - a0, c1 - c0);
+}
+
+// The best alignment of a mate's read (codes forward, length L) on alignment
+// a's strand, away from a:
+//  - every DP cell more than near_shift(L) - 1 diagonals from a's;
+//  - competing with a for MAPQ (competes): a piece of the read that a leaves
+//    clipped is no other copy, so its diagonals are left out too and the
+//    window searched again, up to kNearTries times.
+// Searched in the proper-pair window of `partner` when it is given, else
+// among starts within L of a's; exhaustive above max(need, the window
+// threshold). Returns the alignment's score, or kNoSub if none scores above
+// need or the window is too repetitive to search.
+constexpr int kNearTries = 3;
+inline int near_copy(const IndexView& ix, int max_dist, int wq, const Result& a, const Result* partner,
+                     const uint8_t* codes, int L, int need, PairScratch& sc) {
+  if (L < 1 || L > LMAX) return kNoSub;
+  uint8_t rd[LMAX];
+  int64_t smin, smax;
+  if (partner) {
+    if (mate_window(*partner, max_dist, codes, L, rd, &smin, &smax) != a.strand) return kNoSub;
+  } else {
+    for (int i = 0; i < L; ++i) {
+      const uint8_t c = codes[a.strand ? L - 1 - i : i];
+      rd[i] = a.strand ? (c < 4 ? (uint8_t)(3 - c) : (uint8_t)4) : c;
+    }
+    smin = a.ref_pos - L;
+    smax = a.ref_pos + L;
+  }
+  const int g = near_shift(L) - 1;
+  int64_t xlo[kNearTries], xhi[kNearTries];
+  diag_range(a, &xlo[0], &xhi[0]);
+  xlo[0] -= g;
+  xhi[0] += g;
+  for (int nx = 1; nx <= kNearTries; ++nx) {
+    Band b;
+    int thr;
+    const int v = window_search(ix, rd, L, smin, smax, wq, need, sc, &b, &thr, xlo, xhi, nx);
+    if (v == kNoSub) return kNoSub;
+    Result c{};
+    if (!affine_align(ix, rd, L, b.lo, b.B, *sc.ws, c, false, smin, smax) || c.score != v) return kNoSub;
+    if (competes(a, c, L)) return v;
+    if (nx == kNearTries) break;
+    diag_range(c, &xlo[nx], &xhi[nx]);
+    xlo[nx] -= g;
+    xhi[nx] += g;
+  }
+  return kNoSub;
+}
+
+// BWA-MEM's MAPQ for an alignment scoring `score` with a copy scoring `near`
+// as its second best: the pair margin (mem_sam_pe's q_pe) in a proper pair,
+// the single-end formula (mem_approx_mapq_se) otherwise; 60 without a copy.
+inline int near_cap(int score, int near, int L, bool proper) {
+  if (near == kNoSub) return 60;
+  if (near >= score) return 0;
+  return proper ? mapq_margin(score - near) : mapq_se(score, near, L);
+}
+
+// near_copy's need: copies scoring at or below it cap MAPQ at 60 (none
+// below BWA-MEM's -T).
+inline int near_need(int score, int L, bool proper) {
+  int d = 1;
+  while (d < score && near_cap(score, score - d, L, proper) < 60) ++d;
+  return std::max(score - d, kMinScore - 1);
 }
 
 }  // namespace certa

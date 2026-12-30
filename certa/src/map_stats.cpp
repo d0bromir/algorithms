@@ -60,6 +60,8 @@ void Stats::count_iv(const Placement& p) {
   ++iv_width[w == 0 ? 0 : w <= 5 ? 1 : w <= 10 ? 2 : w <= 25 ? 3 : w <= 50 ? 4 : 5];
   iv_mapq20 += p.mapq >= 20;
   iv_xq20 += p.xq >= 20;
+  iv_near += p.near != kNoSub;
+  iv_near_capped += p.near_capped;
 }
 
 void Stats::count_bio(const Result& r, const BioOut& o, int final_reason) {
@@ -83,6 +85,7 @@ void Stats::add(const Stats& o) {
   pr += o.pr; pairs += o.pairs; pairs_cert += o.pairs_cert; pairs_proper += o.pairs_proper;
   iv_r += o.iv_r; iv_iv += o.iv_iv; iv_mr += o.iv_mr; iv_un += o.iv_un; iv_unalignable += o.iv_unalignable;
   iv_proper += o.iv_proper; iv_mapq20 += o.iv_mapq20; iv_xq20 += o.iv_xq20;
+  iv_near += o.iv_near; iv_near_capped += o.iv_near_capped;
   for (int i = 0; i < 6; ++i) iv_width[i] += o.iv_width[i];
   bm += o.bm; bm_moved += o.bm_moved; bm_pair += o.bm_pair; bm_pair_moved += o.bm_pair_moved;
   bm_mapq20 += o.bm_mapq20; bio_tried += o.bio_tried; bm_rescued += o.bm_rescued;
@@ -147,6 +150,9 @@ void print_summary(const MapConfig& c, const Stats& s, const PassCounts& n, cons
                                                   : "");
     if (c.paired())
       std::fprintf(stderr, "[map] intervals: proper pairs %.2f%%\n", s.pairs ? 100.0 * s.iv_proper / s.pairs : 0.0);
+    if (c.out.near_copies)
+      std::fprintf(stderr, "[map] intervals: --near-copies cap: a copy near %llu records (%.3f%%), MAPQ lowered on %llu (%.3f%%)\n",
+                   ull(s.iv_near), pct(s.iv_near), ull(s.iv_near_capped), pct(s.iv_near_capped));
   }
   std::fprintf(stderr, "[map] candidates enumerated per read (last pass): %.1f\n",
                s.reads ? double(s.cands) / s.reads : 0.0);
@@ -186,9 +192,9 @@ void write_stats_json(const MapConfig& c, const Index& ix, const std::string& de
   if (c.intervals) {
     std::fprintf(js, "],\n  \"intervals\": {\"tier_r_reads\": %llu, \"tier_r_exact\": %llu, \"interval\": %llu, "
                      "\"pair_window\": %llu, \"unmapped\": %llu, \"unalignable\": %llu, \"proper_pairs\": %llu, "
-                     "\"mapq20\": %llu, \"xq20\": %llu},\n  \"iv_width\": [",
+                     "\"mapq20\": %llu, \"xq20\": %llu, \"near\": %llu, \"near_capped\": %llu},\n  \"iv_width\": [",
                  ull(n.tier_r), ull(s.iv_r), ull(s.iv_iv), ull(s.iv_mr), ull(s.iv_un), ull(s.iv_unalignable),
-                 ull(s.iv_proper), ull(s.iv_mapq20), ull(s.iv_xq20));
+                 ull(s.iv_proper), ull(s.iv_mapq20), ull(s.iv_xq20), ull(s.iv_near), ull(s.iv_near_capped));
     for (int i = 0; i < 6; ++i) std::fprintf(js, "%s%llu", i ? ", " : "", ull(s.iv_width[i]));
   }
   std::fprintf(js, "]");

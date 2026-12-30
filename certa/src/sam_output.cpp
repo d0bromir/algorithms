@@ -242,6 +242,9 @@ void sam_unmapped(const FastqRecord& rec, const Reference& ref, const MateInfo& 
 //                               on T2T-CHM13 as the pair model reads it: class
 //                               (T2tView::cls), and its tier (XT index, -1
 //                               none), MAPQ, XE, XD and XO there.
+// --near-copies cap adds XK:i:, the score of the best alignment of the read
+// near the record on other diagonals (certa/interval.h, near_copy), when one
+// was found; MAPQ is then at most BWA-MEM's with it as the second best.
 std::string interval_tags(const Placement& p, const Reference& ref, const OutputOptions& opt,
                           const T2tView* tv = nullptr) {
   const int xv = opt.witness && p.xl_sep ? ref.contig_of(p.xl_r.ref_pos) : -1;  // XV's contig
@@ -260,6 +263,7 @@ std::string interval_tags(const Placement& p, const Reference& ref, const Output
   tag("\tXU:i:", p.xu);
   tag("\tXQ:i:", p.xq);
   if (opt.mapq_bwa && p.phred >= 0) tag("\tXP:i:", p.phred);  // the pair model's MAPQ before --mapq-scale bwa
+  if (p.mapped && p.near != kNoSub) tag("\tXK:i:", p.near);   // --near-copies cap
   if (opt.feature_tags) {  // the inputs of cal_mapq and the pair model not in other tags
     tag("\tXO:i:", p.r.d2x);
     tag("\tXN:i:", p.r.n_clusters);
@@ -498,7 +502,8 @@ int RecordWriter::single(const Result& r0, const FastqRecord& rec, Records& out)
 // with `placed` (interval mode) also the interval tags. Returns whether the
 // pair is proper.
 bool RecordWriter::certified_pair(const Result* r, const Result* se, const FastqRecord* rec, Records& out,
-                                  Placement* placed, const T2tLift* t2t) const {
+                                  Placement* placed, const T2tLift* t2t, const uint8_t* const* codes,
+                                  PairScratch* sc) const {
   const bool proper = is_proper(r[0], r[1], ref_, opt_.max_dist);
   const int c0 = ref_.contig_of(r[0].ref_pos), c1 = ref_.contig_of(r[1].ref_pos);
   std::string ot[2];  // OP and OC of a realigned record
@@ -536,6 +541,10 @@ bool RecordWriter::certified_pair(const Result* r, const Result* se, const Fastq
   if (opt_.mapq_pair)
     pair_model_mapq_certified(placed, proper, c0 == c1 ? std::llabs(tlen(r[0], r[1], 0)) : 0, t2t ? tv : nullptr,
                               opt_.mapq_bwa);
+  if (opt_.near_copies && codes && sc) {
+    const int L[2] = {static_cast<int>(rec[0].seq.size()), static_cast<int>(rec[1].seq.size())};
+    near_copies(placed, codes, L, proper, *sc);
+  }
   for (int x = 0; x < 2; ++x)
     sam_line(s[x], rec[x], ref_, placed[x].mapq, mi[x], out.sam,
              (interval_tags(placed[x], ref_, opt_, t2t ? &tv[x] : nullptr) + ot[x]).c_str());
@@ -653,6 +662,22 @@ bool RecordWriter::pair(const Result* r0, const Result* se, const FastqRecord* r
   return false;
 }
 
+// Each mapped record with MAPQ above 0 is searched for an alignment of its
+// read near it on other diagonals (in its partner's proper-pair window when
+// the pair is proper), and its MAPQ capped at BWA-MEM's for that copy as the
+// second best. Placements, certificates, XL, XU and XH are unchanged.
+void RecordWriter::near_copies(Placement* pl, const uint8_t* const* codes, const int* L, bool proper,
+                               PairScratch& sc) const {
+  for (int x = 0; x < 2; ++x) {
+    Placement& p = pl[x];
+    if (!p.mapped || p.mapq <= 0) continue;
+    const bool pp = proper && pl[1 - x].mapped;
+    const int need = near_need(p.r.score, L[x], pp);
+    p.near = near_copy(view_, opt_.max_dist, 12, p.r, pp ? &pl[1 - x].r : nullptr, codes[x], L[x], need, sc);
+    apply_near_cap(p, near_cap(p.r.score, p.near, L[x], pp), opt_.mapq_bwa);
+  }
+}
+
 int RecordWriter::single_interval(const Result& r0, const RepeatOut* iv, const FastqRecord& rec, Records& out,
                                   Placement* placed) const {
   Result r = r0;
@@ -688,7 +713,7 @@ bool RecordWriter::pair_interval(const Result* r0, const Result* se_res, const R
   if (r[0].certified == 1 && r[1].certified == 1) {
     reason[0] = reason[1] = kOk;
     if (!opt_.iv_pair_all || is_proper(r[0], r[1], ref_, opt_.max_dist))
-      return certified_pair(r, se_res, rec, out, placed, t2t);
+      return certified_pair(r, se_res, rec, out, placed, t2t, codes, &sc);
     // --iv-pair all: both mates certified, but not as a proper pair. Each
     // mate's best alignment in the other's proper-pair window, as for a
     // mate without a certificate (BWA-MEM's rule): the pair is taken if it
@@ -702,7 +727,7 @@ bool RecordWriter::pair_interval(const Result* r0, const Result* se_res, const R
       keep_within_contigs(se[x], ref_);
     }
     if (!place_pair(view_, opt_.max_dist, 12, se, none, codes, L, sc, contig_of, placed, rescue_q, &opt_.pair_votes))
-      return certified_pair(r, se_res, rec, out, placed, t2t);
+      return certified_pair(r, se_res, rec, out, placed, t2t, codes, &sc);
     proper = true;
   } else {
     // A mate without a certificate: both placed from their single-end
@@ -730,6 +755,7 @@ bool RecordWriter::pair_interval(const Result* r0, const Result* se_res, const R
     pair_model_mapq(placed, proper, both ? std::llabs(tlen(placed[0].r, placed[1].r, 0)) : 0, t2t ? tv : nullptr,
                     opt_.mapq_bwa);
   }
+  if (opt_.near_copies) near_copies(placed, codes, L, proper, sc);
   std::string ot[2];  // OP and OC of a realigned record
   Result s[2] = {placed[0].r, placed[1].r};  // the alignments shown
   for (int x = 0; x < 2; ++x)

@@ -197,6 +197,27 @@ inline void pair_model_mapq(Placement* pl, bool proper, int64_t tlen, const T2tV
   }
 }
 
+// --near-copies cap on a mapped placement whose MAPQ is final: MAPQ at most
+// cap (near_cap), on the scale written. A pair model's Phred (phred >= 0) is
+// capped at the largest m that kBwaScale maps to cap or less, and MAPQ
+// follows it (on BWA-MEM's scale with `bwa`). XQ stays at or below MAPQ.
+inline void apply_near_cap(Placement& p, int cap, bool bwa) {
+  if (cap >= 60) return;
+  const int before = p.mapq;
+  if (p.phred >= 0) {
+    int m = 0;
+    while (m < kBwaScaleMax && kBwaScale[m + 1] <= cap) ++m;
+    if (p.phred > m) {
+      p.phred = m;
+      p.mapq = bwa ? bwa_scale(m) : m;
+    }
+  } else if (p.mapq > cap) {
+    p.mapq = cap;
+  }
+  p.near_capped = p.mapq < before;
+  cap_xq(p);
+}
+
 // --mapq pair on two certified mates. Both records are written mapped,
 // whatever keep_within_contigs says (an alignment off its contig unmaps the
 // placement), and the model reads them so: it runs on copies marked mapped,

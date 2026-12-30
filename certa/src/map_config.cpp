@@ -189,6 +189,15 @@ MapConfig MapConfig::from_args(const Args& a) {
     throw std::runtime_error(
         "--mapq cal, --mapq pair, --feature-tags, --iv-pair all and --iv-rescue local need --intervals");
   if (c.out.mapq_pair && !c.paired()) throw std::runtime_error("--mapq pair needs paired input");
+  // --near-copies cap: a record's MAPQ is at most BWA-MEM's with the best
+  // alignment of its read near it on other diagonals, which CERTA's other
+  // second bests leave out, as the second best (certa/interval.h,
+  // near_copy; bench/results/truth_2026-12_near).
+  const std::string near = a.get("--near-copies", "off");
+  if (near != "off" && near != "cap") throw std::runtime_error("--near-copies must be off or cap");
+  c.out.near_copies = near == "cap";
+  if (c.out.near_copies && (!c.intervals || !c.paired()))
+    throw std::runtime_error("--near-copies cap needs --intervals and paired input");
   // --t2t: every read is also mapped, the same way, on an index of
   // T2T-CHM13, whose placement --t2t-chain lifts to the reference; the pair
   // model then reads it (mapq_model_t2t.h). The records are the reference's.
@@ -380,6 +389,7 @@ std::string MapConfig::command_line() const {
   if (index2()) extra += " --index2 " + index2_path;
   if (t2t()) extra += " --t2t " + t2t_path + " --t2t-chain " + t2t_chain_path;
   if (out.t2t_commit) extra += " --t2t-commit --t2t-commit-mapq " + std::to_string(out.t2t_commit_mapq);
+  if (out.near_copies) extra += " --near-copies cap";
   if (!out.long_gaps) extra += " --long-gaps 0";
   if (pp.prove_margin != pp.mapq_margin) extra += " --pair-prove " + std::to_string(pp.prove_margin);
   if (pp.giveup_margin != pp.mapq_margin) extra += " --pair-giveup " + std::to_string(pp.giveup_margin);
