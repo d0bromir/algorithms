@@ -79,8 +79,15 @@ def main(argv=None):
     counts = unread.allele_reads(a.bam, pos | neg, unread.chr_prefix(a.bam))
     print(f"truth alleles in coding exons {sum(bench(w[0], w[1]) and coding(w[0], w[1]) for w in truth.values())}, not called {len(pos)}; "
           f"known disease alleles the truth lacks {len(neg) + called_neg}, of them called {called_neg}")
+    for label, s in (("real", pos), ("absent", neg)):
+        shown = [w for w in s if counts[w][0] >= unread.SEEN_READS and counts[w][0] >= unread.SEEN_SHARE * counts[w][1]]
+        kept = [w for w in shown if counts[w][2] < unread.AGAINST]
+        print(f"the report's rule, {label}: {len(kept)} of {len(s)} shown; before the strand rule {len(shown)}")
+        if label == "absent":
+            for w in kept:
+                print("     shown though absent", *w, *counts[w])
     for lo, hi, name in ((0, 10, "below 10 reads"), (10, 10 ** 9, "10 reads or more")):
-        P = [counts[w] for w in pos if lo <= counts[w][1] < hi]
+        P = [counts[w][:2] for w in pos if lo <= counts[w][1] < hi]
         N = [w for w in neg if lo <= counts[w][1] < hi]
         print(f" {name}: {len(P)} real, {len(N)} absent")
         for k in (1, 2, 3, 4, 5):

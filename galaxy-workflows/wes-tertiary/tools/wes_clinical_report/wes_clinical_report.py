@@ -2997,13 +2997,16 @@ def seen_uncalled_section(R, path, bam, bprefix, called, moi_of, fasta=None, fpr
     known = unread.load_alleles(path)
     if not known:
         return
-    found = sorted(unread.uncalled(known, called, bam, bprefix), key=lambda x: (-known[x[0]][1], x[0]))
+    found, one_strand = unread.uncalled(known, called, bam, bprefix)
+    found.sort(key=lambda x: (-known[x[0]][1], x[0]))
     R.h("<h3>Known disease variants in the reads that were not called</h3>"
         f"<p class='small'>At {len(known):,} known variants (ClinVar pathogenic or likely pathogenic, at least one star, up to 50 bp, all "
         f"genes) the reads were searched for exactly the known change. Listed: at least {unread.SEEN_READS} reads and "
         f"{100 * unread.SEEN_SHARE:.0f}% of the reads carry it, and the call list has no variant at these bases, because there are too few "
         "reads, the call was of low quality or the position lies outside the targets. <b>These are hints, not calls: confirm "
-        "before use.</b> They have no ACMG class and count in no other section.</p>")
+        "before use.</b> They have no ACMG class and count in no other section. Left out: "
+        f"{one_strand} seen in reads of one strand only while at least {unread.AGAINST} reads of the other strand do not show it, "
+        "the mark of an artefact of the assay.</p>")
     if not found:
         R.h("<p class='none'>None.</p>")
         return
