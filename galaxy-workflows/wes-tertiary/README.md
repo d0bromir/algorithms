@@ -228,7 +228,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **MANE transcript exons (TSV)** (optional) | Built with `data/build_utr_models.py` from Ensembl 115's GFF3 (84 MB) and MANE v1.5 (1.8 MB out) | 5′UTR variants that create or remove an upstream ATG reading into the protein's start are marked (section 4cc); the predicted exon skip of canonical splice-site variants (shown, not scored) |
 | **ClinVar splice-site variants (TSV)** (optional) | Built with `data/build_clinvar_splice.py` from ClinVar and SpliceAI (43,476 rows, 0.7 MB; `install.sh data` runs it, over an hour on 128 cores the first time, afterwards only new ClinVar variants are scored) | A variant near a splice site with the same predicted effect as a known pathogenic one at that site gets a note (shown, not scored; needs the MANE transcript exons) |
 | **ClinVar truncations near the protein end (TSV)** (optional) | Built with `data/build_clinvar_truncation.py` from ClinVar and the MANE transcript exons (22,757 variants, 0.4 MB; `install.sh data` runs it, 20 s) | A stop near the end of a gene leaves a shortened protein: whether truncations further along are known to be pathogenic (more evidence) or ones that remove more to be benign (no PVS1). Since 0.66 also 1,699 changes of start codons. Needs the MANE transcript exons |
-| **ClinVar known disease variants, positions (TSV)** (optional) | Built with `data/build_clinvar_sites.py` from ClinVar's `variant_summary.txt.gz` (338,119 variants, 5 MB; `install.sh data` runs it, 33 s) | Names the known disease variants that the aligned reads do not cover (needs the BAM) |
+| **ClinVar known disease variants, positions (TSV)** (optional) | Built with `data/build_clinvar_sites.py` from ClinVar's `variant_summary.txt.gz` (338,119 variants, 5 MB; `install.sh data` runs it, 33 s) | Names the known disease variants that the aligned reads do not cover, and those a few reads show although they were not called (needs the BAM) |
 | **Residue tolerance (AlphaMissense TSV)** (optional) | Built with `data/build_am_residues.py` from the AlphaMissense BCF and the MANE transcript exons (8.5 MB, CC BY 4.0; `install.sh data` runs it, 8 s) | An in-frame insertion or deletion gets PM4 only where the affected residues do not tolerate change (mean score ≥ 0.4). Without the table every in-frame change outside a repeat gets PM4. |
 | **Mitochondrial frequencies (gnomAD chrM VCF)** (FASTQ workflow, optional) | `gnomad.genomes.v3.1.sites.chrM.vcf.bgz` (5 MB, CC0) with `chrM` renamed to the reference's name (`install.sh data` does it) | mtDNA frequencies, haplogroup-defining flags and tRNA predictions for `wes_mito`. |
 | **HLA alleles (IPD-IMGT/HLA hla.dat)** (FASTQ workflow, optional) | [`hla.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/imgt/hla/) of the current IPD-IMGT/HLA release (350 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | HLA typing of the reads with T1K (`wes_hla`, section 4c). Without it the HLA genes are not typed. |
@@ -615,7 +615,7 @@ laboratory.
 | Biological traits (with the summary of `wes_traits`), in section 8 | Thirteen traits with the result, its meaning, the evidence, genotypes and source; age: not determinable, with the age-related blood changes found or not |
 | KIR (with the *KIR summary* of `wes_kir`), in section 8 | The KIR genes present and absent, alleles at three digits, the A/B genotype, centromeric/telomeric motifs and the B-content group (Cooley et al. 2010: Best / Better / Neutral, for unrelated-donor selection in acute myeloid leukaemia), and the KIR-HLA ligand pairs (KIR2DL1-C2, KIR2DL2/3-C1, KIR3DL1-Bw4, KIR2DS1-C2, KIR3DS1-Bw4-80I) with the ligand groups that `wes_hla` 0.2 reads from each HLA-A/B/C allele's exon 2 |
 | Changes since the previous report | With the findings TSV of an earlier report of the same sample (*Previous report: findings (TSV)*): the results that are **new**, **changed** or **no longer reported**, matched by variant, by gene for gene-level results (pharmacogenomics, APOE) and by ≥ 50 % reciprocal overlap for CNVs and UPD. Each change shows what both reports said and the evidence that differs: category, ClinVar classification and review status, automated ACMG class, genotype, gnomAD frequency, QC flags, or a variant no longer called. Results and findings to review (diagnostic, secondary findings, de novo, UPD, pathogenic CNVs; candidates, carrier status, pharmacogenomics) come first, other listed variants after. The TSV records the report version and the HPO, GenCC, ClinGen and SnpEff releases (`report_meta` rows), shown beside the previous report's. A **same-person check**: if < 65 % of the previous report's listed variants have the same genotype in the current calls, the section warns that the previous report is probably of another sample |
-| Coverage | Per-gene coding coverage at 10/20×; clinically relevant genes below 95 % at 20× are listed, because a negative result there is not reliable. **Known disease variants this exome could not read** (report 0.62.0; with the aligned reads and the table): how many ClinVar P/LP variants lie at positions with fewer than 10 usable reads, by gene, with the best established ones |
+| Coverage | Per-gene coding coverage at 10/20×; clinically relevant genes below 95 % at 20× are listed, because a negative result there is not reliable. **Known disease variants in the reads that were not called** (report 0.63.0; with the aligned reads): exact ClinVar changes that a few reads show, as hints to confirm (section 7). **Known disease variants this exome could not read** (report 0.62.0; with the aligned reads and the table): how many ClinVar P/LP variants lie at positions with fewer than 10 usable reads, by gene, with the best established ones |
 | Limits | Lists what an exome pipeline cannot detect (small CNVs, SVs, repeat expansions, mtDNA deletions, CYP2D6, HLA, pseudogene regions, mosaicism…) |
 
 **Population frequency.** Every frequency rule (BA1 > 5 %, BS1 above the cut-off, PM2_supporting below 0.01 %
@@ -5520,6 +5520,56 @@ take multi-base calls apart.)
 
 **Limits.** Two exomes of one kit and one sequencer. Neither has laboratory references, parents or a phenotype; those inputs were tested with the laboratory
 exomes and the family test above.
+
+### Known disease variants in the reads that were not called (report 0.63.0, release 0.71)
+
+A variant can be visible in the reads and still be missing from the call list: too few reads for the caller, a call of low quality, or a position outside the
+targets. The report now searches the aligned reads for exactly the known change at each of ClinVar's 338,119 pathogenic or likely pathogenic variants (at least one star, up to
+50 bp). It lists a change that **at least 2 read pairs and 20 % of them** carry if no call covers these bases. These are hints: low confidence, no ACMG class,
+to be confirmed (Sanger) before use. The plain-language summary says so. Code: [`unread.py`](tools/wes_clinical_report/unread.py); it needs the aligned reads and
+`clinvar_sites.tsv.gz` of 0.71 (new columns with the alleles; an older table switches the search off).
+
+An allele found on one strand only is **not** listed if at least 3 reads of the other strand cover the position without it. The report counts these.
+
+The rule was committed before the results ([ROADMAP](ROADMAP.md), item 64) and chosen on HG003 and HG004. The strand rule was added later (below); the final rule
+was then tested once on HG002 and HG005, run from their original FASTQ files with this release (51 of 51 jobs ok each). Real: coding variants of the GIAB truth set that the workflow
+did not call. Absent: known disease alleles that the truth set does not have.
+
+| Exome | Use | Real variants found, of those not called | Absent alleles listed, of about 300,000 | Time of a report, 0.70 / 0.71 | Peak memory, 0.70 / 0.71 |
+|---|---|---|---|---|---|
+| HG003 | tuning | 300 of 1,116 (26.9 %) | 0 | 33 / 45 s | 1.5 / 1.8 GB |
+| HG004 | tuning | 317 of 1,213 (26.1 %) | 1 (*STRC*) | 32 / 45 s | 1.5 / 1.8 GB |
+| **HG002** | **test, new** | **344 of 1,187 (29.0 %)** | **2** (*STRC*, *PRSS1*) | 43 / 55 s | 1.8 / 2.1 GB |
+| **HG005** | **test, new** | **307 of 1,168 (26.3 %)** | **0** | 43 / 55 s | 1.8 / 2.1 GB |
+| HG001 | seen before the strand rule | 277 of 1,108 (25.0 %) | 0 | 45 / 56 s | 1.9 / 2.1 GB |
+| HG006 | seen before the strand rule | 297 of 1,088 (27.3 %) | 0 | 32 / 45 s | 1.5 / 1.8 GB |
+| HG007 | seen before the strand rule | 314 of 1,151 (27.3 %) | 0 | 31 / 44 s | 1.5 / 1.8 GB |
+
+| Condition | Result |
+|---|---|
+| New exomes: at least 20 % of the real variants found, on average at most 1 absent allele listed | **met, the second just**: 29.0 and 26.3 %; 2 and 0 (average 1.0) |
+| Known disease variants deleted from the call list are listed, with the reads a separate count gives | 16 of 16 in seven public exomes |
+| Rows the report had before, unchanged | 7 of 7 public and 12 of 12 laboratory exomes |
+| At most 60 s and 0.5 GB more per report | public exomes: +12-13 s, +0.2-0.3 GB. **Laboratory exomes: time missed** (below) |
+| No allele listed in more than 2 of the 12 laboratory exomes | met: none in more than one |
+
+The three wrong hints lie in genes with a near-identical copy (*STRC* twice, *PRSS1*); the report says so next to them. HG007 also shows a *CFTR* change in 2 of 9 reads in a
+run of seven T, outside the regions the truth set covers: probably a read error, and marked as such.
+
+**Time on the laboratory exomes.** Their alignments (1-20 GB) are on a USB disk and the search has to read them. With 12 reports at once a report took 52-430 s (median 217 s; before 52 s).
+On its own the search took 75 s for an alignment of 14 GB, 20 s once the file was in memory. The condition is missed there; the release was adopted all the same, because the
+delay comes from that disk. Without `clinvar_sites.tsv.gz` the search does not run.
+
+**The 12 laboratory exomes:** eleven have no such hint. L10, already marked as a poor sample (read 8 times on average), has 4, each from 2-4 reads.
+
+**Changed after seeing results:**
+- A read pair counts once, and an insertion or deletion counts if either mate shows it. At first 2 of 12 deleted variants, both insertions, were not listed.
+- The strand rule. With the first rule everything above had passed, but the 12 laboratory exomes, all from different people, got 33 hints: one splice-site allele in 11 of them, another in 9,
+  always in reads of one strand while the other strand did not show it. This is an artefact of the assay. The GIAB exomes, from another laboratory, did not show it. The strand rule costs 25 of 647 real
+  variants found in the tuning exomes and 22 of 673 in the new ones.
+
+**Limits.** Only the exact changes in ClinVar are searched; block replacements are not. An artefact on both strands would pass; the laboratory should look at any allele that returns in several people.
+About three quarters of the variants the workflow misses stay missed.
 
 ## 8. Scope and limitations
 
