@@ -394,6 +394,14 @@ inputs:
       ClinVar truncating variants that escape nonsense-mediated decay on the MANE Select transcripts
       (data/build_clinvar_truncation.py): whether the protein end that a truncation removes is known to matter.
     position: {left: 0, top: 8440}
+  "ClinVar known disease variants, positions (TSV)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      Positions of ClinVar's pathogenic and likely pathogenic variants (data/build_clinvar_sites.py): the report names
+      those that the aligned reads do not cover.
+    position: {left: 0, top: 8560}
   "Residue tolerance (AlphaMissense TSV)":
     type: data
     format: [tabular]
@@ -1324,6 +1332,7 @@ steps:
       "MANE transcript exons (TSV)": "MANE transcript exons (TSV)"
       "ClinVar splice-site variants (TSV)": "ClinVar splice-site variants (TSV)"
       "ClinVar truncations near the protein end (TSV)": "ClinVar truncations near the protein end (TSV)"
+      "ClinVar known disease variants, positions (TSV)": "ClinVar known disease variants, positions (TSV)"
       "Residue tolerance (AlphaMissense TSV)": "Residue tolerance (AlphaMissense TSV)"
       "HLA types (wes_hla summary)": hla_typing/summary
       "HLA outside calls (PharmCAT TSV)": hla_typing/outside_calls
