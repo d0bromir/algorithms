@@ -599,7 +599,7 @@ laboratory.
 | ClinGen expert-panel rules (with *ClinGen expert-panel rules (VCEP)*) | For the 129 genes with a released ClinGen VCEP specification: the panel's allele-frequency cut-offs replace the default BA1/BS1/PM2 rules, codes the panel does not use for the gene are removed (e.g. PVS1 for gain-of-function genes, PP2) and codes stronger than the panel allows are reduced; the automated class says what the panel's rules changed. With *ClinGen expert-panel classifications (ERepo)*, the panel's own classification of the variant and its met criteria are shown next to ClinVar |
 | Input provenance | SHA-256 of every input file and a fingerprint over the script and all inputs and parameters, in the report and the TSV (`report_meta` row `fingerprint`): two reports with the same fingerprint were made from the same data by the same rules. The report prints cleanly to PDF (A4, page numbers) from the browser |
 | ACMG SF v3.3 | 84 genes (v3.2 plus ABCD1, CYP27A1, PLN; Genet Med 2025;27:101454); biallelic only for MUTYH, ATP7B, BTD, GAA, RPE65, CYP27A1; ABCD1 hemizygous, homozygous or two heterozygous variants (not a single heterozygous variant in a female); HFE p.Cys282Tyr homozygotes only; TTN truncating only. Rare loss-of-function variants not in ClinVar are listed as *review* |
-| Carrier status | One P/LP allele in a recessive gene; two P/LP variants shown by the parents or the reads to be in cis count as one allele. A ClinVar P/LP allele with a second allele in the same recessive gene that only the automated rules rate P/LP (not in ClinVar), not shown to be in cis, is not listed as a carrier but for review as **possibly two disease-causing alleles** (report 0.35.0) |
+| Carrier status | One P/LP allele in a recessive gene; two P/LP variants shown by the parents or the reads to be in cis count as one allele. A ClinVar P/LP allele with a second allele in the same recessive gene that only the automated rules rate P/LP (not in ClinVar), not shown to be in cis, is not listed as a carrier but for review as **possibly two disease-causing alleles** (report 0.35.0). **The other copy of these genes** (report 0.61.0): beside every single pathogenic recessive allele, the gene's other rare variants that could affect the protein and the share of its coding bases read fewer than 20 times |
 | Trio (with the parents' calls) | Parental origin of every finding (inherited from the mother or father, both parents, de novo, possibly de novo, only one parent for a homozygote); compound heterozygotes phased by origin first, then from the reads; a dominant candidate inherited from a parent marked unaffected does not fit the inheritance; a **de novo table**: rare (gnomAD < 0.01 %) protein-altering or splice-altering variants of good quality absent from both parents' calls, confirmed in both parents' reads (≥ 15 reads, ≤ 1 alt read) or marked *possibly de novo*; three or more parent-absent changes within 10 bp (reads of a paralogous copy) and heterozygous calls without reference reads (repeat or complex loci the parents' calls write differently) stay *possibly de novo* without de novo points; a confirmed de novo variant with an alt fraction well below 0.5 (binomial p < 0.001) is noted as possibly post-zygotic (mosaic); PS2_Moderate (confirmed) / PM6_Supporting (assumed) in phenotype-matched genes after the ClinGen SVI de novo points; a **parentage check** on common SNVs (each parent must carry the proband's homozygous alleles), which withholds PS2/PM6 and puts a warning over the de novo table when it fails |
 | Copy-number variants (with the CNV calls) | Deletions and duplications from target read depth (`wes_cnv`), **high confidence** with ≥ 3 targets, mostly outside segmental duplications, not seen in the panel and log10 Bayes factor ≥ 5. Each CNV gets its genes (coding exons covered / of the gene), ClinGen dosage and GenCC diseases, and the ACMG/ClinGen CNV points read depth can support (Riggs et al. 2020): **2A** all coding exons of a ClinGen haploinsufficient (loss) or triplosensitive (gain) gene, or ≥ 80 % of a ClinGen HI/TS-3 region (+1.0); **2E** part of a haploinsufficient gene (+0.45); **2I** intragenic duplication in a haploinsufficient gene (+0.45); **2H** LOEUF < 0.35 (+0.15); **2F** inside a ClinGen population region with dosage sensitivity unlikely (−1.0); **3B/3C** 25/35 genes for losses, 35/50 for gains (+0.45/+0.9); **5A** de novo (+0.15, +0.45 with a phenotype match); **5B** inherited from an unaffected parent (−0.3); ≥ 0.99 pathogenic, 0.90–0.98 likely pathogenic. Inheritance fit: heterozygous loss of a dominant gene where loss of function causes disease; homozygous loss in a recessive gene, hemizygous on a male X; a heterozygous deletion in a recessive gene plus a P/LP or candidate small variant (compound heterozygote; the small variant is hemizygous, so in trans, when it lies inside the deletion and looks homozygous); a carrier otherwise; duplication of a triplosensitive dominant gene. The parents' read depth decides inherited (2 consecutive targets shifted by ≥ 0.2, or the mean by ≥ 0.25) vs de novo (both parents normal, and a strong call: log10 BF ≥ 10, ≥ 5 targets). Immunoglobulin and T-cell receptor loci are marked low confidence (somatic V(D)J deletions in blood and cell lines). **Chromosome dosage**: median ratio per chromosome and per chromosome arm (a whole chromosome deviating by ≥ 0.024, an arm by ≥ 0.0273, or by 4 × the exome's own spread of medians where larger; ≥ 1.35 trisomy, below it a mosaic gain in the share of cells it implies or a large duplication, and the losses likewise; since 0.45.0 arm changes and the share of cells, section 7) and the sex-chromosome complement (XX, XY, XXY, 45,X, XXX, XYY), named (Down, Edwards, Patau, Klinefelter, Turner syndromes) |
 | Pharmacogenomics | CYP2C19, CYP2C9, VKORC1, CYP4F2, SLCO1B1, DPYD, TPMT, NUDT15, CYP3A5, CYP2B6, UGT1A1 at fixed GRCh38 positions (checked against ClinVar and the reference). A missing variant counts as the reference allele only with ≥ 15 reads at the position (BAM in v1); otherwise the gene is *indeterminate*. CPIC phenotypes, ClinVar drug-response variants (≥ 1 star). Next to it, the PharmCAT 3.4.0 diplotypes and phenotypes (all defining positions of each star allele, with the positions missing from the VCF listed); PharmCAT's own HTML report carries the CPIC, DPWG and FDA recommendations |
@@ -5383,6 +5383,45 @@ listed among the other variants.
 **Limits.** A sample whose inputs were deleted from Galaxy is not reanalysed, and the script says so. This includes the aligned reads, so exomes run
 with `run_fastq.py --drop-bam` cannot be reanalysed this way. FASTQ runs were checked with `--dry-run` only (12 of 12 exomes of a run that kept its reads can be). After an update of the report tool alone, use
 `--force`. A change can then also come from the tool's rules, not only from new knowledge.
+
+### The other copy of a recessive gene (report 0.61.0, release 0.69)
+
+A recessive condition needs both copies of a gene. When the report found one pathogenic allele it said *carrier*, and a second rare variant of the
+gene appeared only if it qualified as a candidate by itself. Without HPO terms most missense variants do not. Beside every such allele the report now
+lists the gene's other rare variants that could affect the protein, with their phase and scores, and the share of the coding bases read fewer than 20
+times; the plain-language summary says what would settle it. Nothing is reclassified: these variants are leads, not findings.
+
+**Test** ([`tests/second_hit_eval.py`](tests/second_hit_eval.py)): published patients (phenopacket-store) with a recessive disease and two different
+variants, added to public GIAB exomes. The first variant keeps its ClinVar entry, the second loses it, as if never described; a patient whose variants are
+both in ClinVar gives two tests. The rule was committed before the code; the held-out half was run once.
+
+| Second variant listed | Report 0.60.0 | Report 0.61.0 |
+|---|---|---|
+| Tuning half, no HPO terms (234 tests) | 159 (67.9 %) | 231 (98.7 %) |
+| Tuning half, with terms | 222 (94.9 %) | 232 (99.1 %) |
+| **Held-out half, no HPO terms (245 tests)** | 176 (71.8 %) | **245 (100 %)** |
+| Held-out half, with terms | 243 (99.2 %) | **245 (100 %)** |
+| Median time per report, held-out (100 reports at once) | 33.5 s | 34.8 s |
+| Peak memory per report (nine public exomes) | 1.5-1.8 GB | 1.5-1.8 GB |
+
+Leaving out missense variants whose predictor speaks clearly for benign (BP4 at Moderate or stronger) was tried on the tuning half: it lost 2.6 points
+(225 of 234), more than the 1 point the rule allowed, so they stay.
+
+| Condition on the nine public GIAB exomes | Result |
+|---|---|
+| Extra rows per exome (at most 1) | **0.11** (one row in nine exomes, 21 carrier results) |
+| Rows the report had before, unchanged | 9 / 9 exomes |
+| Unread share equals a separate count from the coverage file | 8 / 8 genes |
+
+**Changed after seeing results:** only the wording of the summary. In three healthy people it named a doubtful second call in *FANCD2* without saying
+that the call is doubtful. Such a call is no longer repeated there when it is listed elsewhere, and is otherwise named as a low-confidence call.
+
+**The 12 laboratory exomes:** every earlier row is unchanged. None of the genes behind their 29 carrier results holds another such variant; a separate
+count from the annotated files finds only common (43) and benign (1) ones. For three exomes the summary names a gene that was not read well enough
+to exclude a variant on the other copy.
+
+**Limits.** The tests ask whether the variant is listed, not whether it is recognised as disease-causing. The patients' variants are ones the
+exome can call: deletions of one or two exons and deep-intronic variants stay unseen. Without the parents or reads over both variants the phase is unknown.
 
 ## 8. Scope and limitations
 

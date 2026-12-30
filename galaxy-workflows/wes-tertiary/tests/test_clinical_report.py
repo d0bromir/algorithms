@@ -1392,6 +1392,41 @@ def test_low_confidence_ranks_lower():
     assert rep.rank_parts(f["C"])[0] == 0.6, "entries without the flag (older saved features) are unchanged"
 
 
+def test_other_copy_of_a_recessive_gene():
+    """One pathogenic allele of a recessive gene (PAH): the gene's other rare variants and unread bases are listed beside
+    it; benign or common ones are not, and nothing else in the table changes (ROADMAP item 61)."""
+    def line(pos, effect, c, p, info="", qual="200"):
+        return "\t".join(["12", str(pos), ".", "C", "T", qual, "PASS", f"ANN=T|{effect}|MODERATE|PAH|PAH|transcript|TXP|"
+                          f"protein_coding|2/10|{c}|{p}|||||{info}", "GT:DP:AD", "0/1:50:25,25"]) + "\n"
+    d = tempfile.mkdtemp()
+    cov = os.path.join(d, "cov.bed")
+    with open(cov, "w") as o:
+        o.write("#chrom\tstart\tend\tregion\t10X\t20X\n12\t1000\t1600\tPAH\t600\t500\n12\t2000\t2400\tPAH\t400\t400\n")
+
+    def report(extra):
+        vcf, out = os.path.join(d, "a.vcf"), tempfile.mkdtemp()
+        with open(os.path.join(DATA, "annotated.vcf")) as f, open(vcf, "w") as o:
+            o.write(f.read() + "".join(extra))
+        html, tsv, txt = (os.path.join(out, x) for x in ("r.html", "r.tsv", "s.txt"))
+        rep.main(["--vcf", vcf, "--gencc", os.path.join(DATA, "gencc.tsv"), "--constraint", os.path.join(DATA, "constraint.tsv"),
+                  "--gene-coverage", cov, "--html", html, "--tsv", tsv, "--summary-txt", txt])
+        return list(csv.DictReader(open(tsv), delimiter="\t")), open(html).read(), " ".join(open(txt).read().split())
+    base, _h, text0 = report([])
+    rows, html, text = report([line(102917000, "missense_variant", "c.200C>T", "p.Ala67Val"),
+                               line(102917010, "missense_variant", "c.210C>T", "p.Ala70Val", ";CLNSIG=Likely_benign"),
+                               line(102917020, "missense_variant", "c.220C>T", "p.Ala74Val", ";gnomAD_AF=0.03"),
+                               line(102917030, "synonymous_variant", "c.230C>T", "p.Ala77="),
+                               line(102917040, "splice_region_variant&intron_variant", "c.240+5C>T", "", qual="20")])
+    got = [r for r in rows if r["category"] == "carrier_second_allele"]
+    assert [r["pos"] for r in got] == ["102917000", "102917040"], "rare and not benign, protein or splice region only"
+    assert "102840474" in " ".join(got[0].values()), "the row names the pathogenic allele"
+    key = lambda rs: [(r["category"], r["gene"], r["pos"], r["alt"]) for r in rs if r["category"] not in ("report_meta", "carrier_second_allele")]
+    assert key(rows) == key(base) and not any(r["category"] == "carrier_second_allele" for r in base)
+    assert "The other copy of these genes" in html and "10.0 % (100 of 1,000 bases)" in html
+    assert "2 other rare variants in this gene (p.Ala67Val; c.240+5C>T, a low-confidence call)" in text
+    assert "PAH, the other copy" in text0 and "10 % of the gene was not read well enough" in text0
+
+
 def test_carrier_with_automated_second_allele():
     """A ClinVar P/LP carrier allele plus a second allele that only the automated rules rate P/LP, in a recessive
     gene: possibly two-hit, reported for review instead of as carrier status (lab exome L5, PAH)."""
