@@ -5464,6 +5464,63 @@ poor sample (read 8 times on average), 39,092 of 56,417 (69 %) are.
 
 **Limits.** Only variants already in ClinVar are counted. The count depends on how many are known for a gene, not on how likely the person is to carry one.
 
+### The current release from FASTQ to report (release 0.70)
+
+The complete FASTQ workflow had not been run since releases 0.68-0.70 added rules and an input, and its accuracy had last been measured with the first
+version. Two public exomes (HG001, HG006; NovaSeq 6000, IDT kit, 18.2 and 21.6 million read pairs) went through it again with the current release and
+reference tables. The rule was committed before the run ([ROADMAP](ROADMAP.md), item 63). The original FASTQ files were no longer on the server, so the reads were taken back
+from the alignments of the first validation: every pair is there, but already trimmed, so this run does not test trimming.
+
+| Condition | Result |
+|---|---|
+| Every job ok; empty inputs only those a single exome without laboratory references cannot have | **51 of 51 jobs in both exomes**; empty: parents, phenotype, panels, previous report, laboratory and kit references; the quality filter was left at its default |
+| Recall and precision at most 0.005 below the first validation | **lowest difference -0.0001** (table) |
+| Known disease variants of the truth set (ClinVar pathogenic or likely pathogenic, at least one star) are in the report | **5 of 5** (HG001: *PLG*, *PAH*; HG006: *SLC25A13*, *SERPINB7*, *EFCAB6*) |
+
+Accuracy against GIAB v4.2.1 inside kit × benchmark regions (35.5 and 35.8 Mb; allele-exact,
+[`tests/giab_calls_eval.sh`](tests/giab_calls_eval.sh)), with the cost of the whole workflow (51 jobs):
+
+| Exome | Calls | Version | SNV recall / precision | Indel recall / precision | Time to report | Highest memory of a step |
+|---|---|---|---|---|---|---|
+| HG001 | raw | first | 0.9887 / 0.9409 | 0.9266 / 0.7015 | 1.5 h (sum of 26 jobs) | not recorded |
+| | | **0.70** | 0.9888 / 0.9409 | 0.9266 / 0.7015 | 41 min | 22.1 GB |
+| | after the quality filter | first | 0.9807 / 0.9902 | 0.8963 / 0.8980 | | |
+| | | **0.70** | 0.9808 / 0.9901 | 0.8963 / 0.8980 | | |
+| HG006 | raw | first | 0.9879 / 0.9543 | 0.9478 / 0.7368 | not recorded | not recorded |
+| | | **0.70** | 0.9881 / 0.9543 | 0.9478 / 0.7368 | 47 min | not measured |
+| | after the quality filter | first | 0.9818 / 0.9912 | 0.9331 / 0.9380 | | |
+| | | **0.70** | 0.9821 / 0.9912 | 0.9331 / 0.9380 | | |
+
+The calls are nearly the same because the caller and its settings are: what changed since the first version is what is done with them. The
+filter (QUAL at least 20, at least 10 reads) costs 0.6-0.8 points of SNV recall and removes most false calls.
+
+The steps that cost most (16 cores each; several run side by side):
+
+| Step | Time, HG001 / HG006 | Peak memory, HG001 |
+|---|---|---|
+| Read mapping (BWA-MEM) | 8.1 / 10.4 min | 21.4 GB |
+| Capture metrics (Picard) | 8.3 / 9.0 min | 1.3 GB |
+| Marking duplicates (Picard) | 8.2 / 9.9 min | 2.4 GB |
+| Splice prediction | 7.8 / 9.4 min | **22.1 GB** |
+| HLA typing | 2.8 / 2.9 min | 3.9 GB |
+| Variant calling (FreeBayes) | 2.8 / 2.9 min | 3.8 GB |
+| Functional annotation (SnpEff) | 2.4 / 2.3 min | 14.4 GB |
+| Mosaic scan | 1.1 / 1.2 min | 3.3 GB |
+| Clinical report | 0.9 / 0.9 min | 1.9 GB |
+| Confirmation primers | 0.4 / 0.4 min | 3.9 GB |
+
+Galaxy records no job memory. It was measured in a second, untimed run of HG001, by adding up the memory of each job's processes twice a second; memory shared
+between processes counts more than once, so the figures are upper bounds, and a peak shorter than half a second can be missed. The steps not listed stayed at or below 2.1 GB.
+The report of that second run is identical to the first, apart from the fingerprint and names of its input files.
+
+**Changed after seeing results:** only the scoring script, for old and new calls alike. It counted pieces of calls outside the scored regions as false: a call that touches a
+region's edge was kept whole and then taken apart. This had made indel precision look 0.11-0.14 lower (HG001 raw: 0.56 instead of 0.70). The regions are now
+applied again after normalisation. The conditions are met with either version of the script. (Before any new result, the script had been corrected to
+take multi-base calls apart.)
+
+**Limits.** Two exomes of one kit and one sequencer. Neither has laboratory references, parents or a phenotype; those inputs were tested with the laboratory
+exomes and the family test above.
+
 ## 8. Scope and limitations
 
 Germline SNVs and short indels in the exome targets, and CNVs of several exons from read depth (section 7).
