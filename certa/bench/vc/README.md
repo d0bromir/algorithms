@@ -140,6 +140,9 @@ third machine relays the records as CRAM.
        them, and [fp_unlabelled.py](fp_unlabelled.py) shows what the
        labels leave open
        ([truth_2026-12_fp_reads](../results/truth_2026-12_fp_reads/README.md)).
+       [fp_ends.py](fp_ends.py) shows where the false allele lies in those
+       reads, and what minibwa and BWA-MEM2 do with that read base
+       ([truth_2026-12_fp_ends](../results/truth_2026-12_fp_ends/README.md)).
      - [indel_sites.py](indel_sites.py) `RUN.vcf.gz OTHER.vcf.gz`: RUN's
        indel error sites from hap.py's VCFs, each marked if OTHER has one
        within 10 bp; [indel_reads.py](indel_reads.py): at the sites one run
