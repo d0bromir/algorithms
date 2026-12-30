@@ -1,0 +1,24 @@
+HG002 against GIAB v4.2.1: the genome or the truth set? Plan fixed 2026-12-30, before any HG002 v4.2.1 result.
+
+Question. With --t2t, CERTA's false SNV calls in segmental duplications fall on HG002 against v5.0q
+(without --t2t 101, with it 73, minibwa 71) and rise on HG005 and HG001 against v4.2.1 (80 -> 98 and
+56 -> 103; minibwa 48 and 46). CERTA's placements are the same with and without --t2t, so the MAPQ alone
+makes the difference. Either the genome explains it (the --t2t model was fitted on HG002) or the truth
+set (HG002 was scored against v5.0q, the others against v4.2.1).
+
+Test. HG002's six existing DeepVariant call sets on the targets (S_t2trefit, S_t2tpre, S_refit, S_main,
+minibwa, bwa-mem2: ~/vc/HG002/NAME.vcf.gz on a2, not called again), scored by call.sh with ONLY=v421
+against GIAB HG002 v4.2.1 (HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz with
+HG002_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed), with the hap.py, stratifications and -T targets
+of HG001 and HG005; then fp_cross_truth.sh HG002 v421 v5q (the v5.0q evaluations exist).
+
+Measure. The segdups stratum's PASS SNV FP of S_t2trefit minus minibwa's, against v4.2.1 (the excess).
+
+Reading, fixed before the result:
+- The truth set: the excess is >= 30 (HG001 +57, HG005 +50), and more than half of S_t2trefit's false
+  SNV calls in segdups against v4.2.1 that v5.0q judges are TP against v5.0q.
+- The genome: the excess is <= 10 (against v5.0q it is +2).
+- Otherwise: mixed; both readings reported.
+The test changes no build or default. It decides the next diagnosis: the truth set -> which truth is
+right at those sites; the genome -> why the --t2t model trusts the wrong reads in duplications on genomes
+it was not fitted on.

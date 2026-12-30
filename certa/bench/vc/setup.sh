@@ -22,6 +22,9 @@ for f in AshkenazimTrio/HG002_NA24385_son/v5.0q/HG002_GRCh38_v5.0q_smvar.vcf.gz 
          AshkenazimTrio/HG002_NA24385_son/CMRG_v1.00/GRCh38/SmallVariant/HG002_GRCh38_CMRG_smallvar_v1.00.vcf.gz \
          AshkenazimTrio/HG002_NA24385_son/CMRG_v1.00/GRCh38/SmallVariant/HG002_GRCh38_CMRG_smallvar_v1.00.vcf.gz.tbi \
          AshkenazimTrio/HG002_NA24385_son/CMRG_v1.00/GRCh38/SmallVariant/HG002_GRCh38_CMRG_smallvar_v1.00.bed \
+         AshkenazimTrio/HG002_NA24385_son/NISTv4.2.1/GRCh38/HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz \
+         AshkenazimTrio/HG002_NA24385_son/NISTv4.2.1/GRCh38/HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi \
+         AshkenazimTrio/HG002_NA24385_son/NISTv4.2.1/GRCh38/HG002_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed \
          ChineseTrio/HG005_NA24631_son/NISTv4.2.1/GRCh38/HG005_GRCh38_1_22_v4.2.1_benchmark.vcf.gz \
          ChineseTrio/HG005_NA24631_son/NISTv4.2.1/GRCh38/HG005_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi \
          ChineseTrio/HG005_NA24631_son/NISTv4.2.1/GRCh38/HG005_GRCh38_1_22_v4.2.1_benchmark.bed \
@@ -31,6 +34,9 @@ for f in AshkenazimTrio/HG002_NA24385_son/v5.0q/HG002_GRCh38_v5.0q_smvar.vcf.gz 
   [ -s $(basename $f) ] || curl -fsS -O $G/$f
 done
 grep smvar checksum.md5 | grep GRCh38 | md5sum -c - || true
+# HG002's v4.2.1 (2026-12-30): the older truth on the calibration genome, to compare
+# with HG001's and HG005's; its folder has only the bed without the trio's
+# inconsistent sites, and no md5s (sizes 156252944, 1657747, 11494021 bytes).
 # HG001's second truth (2026-12-29): Platinum Pedigree's NA12878 small variants v1.2.1
 # (GRCh38, Kronenberg et al., Nature Methods 2025), from the consortium's Amazon Open
 # Data bucket; the md5s are those of its README.

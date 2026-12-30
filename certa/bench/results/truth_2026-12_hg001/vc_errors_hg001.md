@@ -9,9 +9,6 @@ galaxy by `vc/dv_final.sh` with the build of 9f2e0c2 (main's C++ with the trees 
 position, CIGAR and mate fields; the refit's MAPQ differs on 10.75 % of the records without `--t2t` and 9.13 % with
 it. minibwa's and BWA-MEM2's rows come from their 30x target records. Costs in the README.
 
-no call.sh running
-0
-
 GIAB v4.2.1, all:
 
 | run | SNV FN | SNV FP | indel FN | indel FP | errors |
