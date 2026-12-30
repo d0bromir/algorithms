@@ -42,3 +42,12 @@ Reading rule.
 2. Reported, not judged: D's distribution; the same comparison for BWA-MEM2's loci where they differ from
    CERTA's; BWA-MEM2's AS - XS (its own second copy) for the 51 reads minibwa leaves at the site below MAPQ 5
    and for all 156. The 33 reads outside minibwa's targets have no known minibwa locus here and are left out.
+
+Clarification, 2026-12-30 17:04 UTC: the AS check failed (87 of BWA-MEM2's 100 records; NM agreed for all records of all
+four runs), and no D was computed before this was written. The 13 that differ all have AS above their CIGAR's
+score, by 1-4. BWA-MEM keeps the best score of its local extension as AS even when it extends the alignment
+to the read end, where the end-to-end score is lower. So AS is the best stretch of the alignment, not the
+whole CIGAR's score. The check becomes: BWA-MEM2's AS equals the best contiguous stretch of its own CIGAR's
+score (a gap counted whole, no clip penalty), for at least 95 % of its records. Its listing showed the 13
+records' scores at BWA-MEM2's own loci, and CERTA's AS against its CIGAR's score (equal except for the -5 per
+clipped end that CERTA's AS includes), but no score at another aligner's locus. Measure and rule unchanged.
