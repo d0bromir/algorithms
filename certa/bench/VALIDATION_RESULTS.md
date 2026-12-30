@@ -208,6 +208,18 @@ confident errors do not change.
   - Among the pair-labelled mates in segmental duplications, minibwa's
     MAPQ is 5–10 % better.
 
+**HG001, a second held-out genome** ([below](#hg001-a-second-held-out-genome),
+2026-12-29): DeepVariant on a genome that no fit or choice had used,
+against GIAB v4.2.1 and Platinum Pedigree v1.2.1.
+- **With `--t2t` and the refit, CERTA has the fewest errors against both
+  truths:** 634 against minibwa's 653 and BWA-MEM2's 645; 2,736 against
+  3,016 and 3,017.
+- **Without `--t2t`:** 7.0 % behind minibwa on v4.2.1, 3.0 % ahead on
+  Platinum Pedigree.
+- **CERTA's false SNV calls in segmental duplications are real by both
+  truths:** where both judge, 78 with `--t2t` and 45 without, against
+  minibwa's 32.
+
 ## Pilot (2 M HG002 NovaSeq X pairs, trimmed)
 
 | | default | `--bio` |
@@ -3174,6 +3186,78 @@ benchmarks** *(2026-12-29;
   process. The holdout took 41 minutes, against about 70 minutes per test-B
   evaluation in one process.
 
+## HG001, a second held-out genome
+
+*(2026-12-29; [results/truth_2026-12_hg001/](results/truth_2026-12_hg001/).)*
+Both `--mapq pair` models were fitted on HG002 and chosen on HG005. HG001
+(NA12878) repeats the variant-calling test on a genome that no fit,
+threshold or choice for `--mapq pair` or `--t2t` had used. Paper 1 reports
+it only as a chr20 benchmark of the default mode.
+- *Plan:* fixed before any mapping: the runs, the truth and the tables, with
+  nothing re-run or tuned after
+  ([PLAN.txt](results/truth_2026-12_hg001/PLAN.txt)).
+- *Reads:* ENA SRR14724533, NovaSeq 6000 PCR-free, the whole run (722,285,482
+  reads, about 35×), from the series of HG005's reads.
+- *Truths, on the targets:*
+  - GIAB v4.2.1, as for HG005;
+  - Platinum Pedigree's NA12878 small variants v1.2.1 (Kronenberg et al.
+    2025; added before any result). It has 87,968 SNVs and 19,692 indels
+    there, against v4.2.1's 82,950 and 12,039. In segmental duplications it
+    has 4,404 and 783, against 2,410 and 195.
+- *Runs:* HG002's and HG005's protocol. The 30× pass on galaxy gives the
+  read subset (20,079,468 reads), which CERTA maps before and after the
+  refit, without and with `--t2t`. DeepVariant 1.10.0 and hap.py run on a2.
+- *Placements:* all four CERTA runs give every record the same fields but
+  MAPQ. The refit's MAPQ differs on 10.8 % of the records without `--t2t`
+  and 9.1 % with it.
+
+| run | v4.2.1 SNV | v4.2.1 indel | v4.2.1 total | PP SNV | PP indel | PP total | CPU | memory |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| CERTA `--mapq pair --t2t`, before the refit | 557 | **101** | 658 | 1,719 | 1,046 | 2,765 | 5,864 s (galaxy) | 42.7 GiB |
+| CERTA `--mapq pair --t2t`, refit | **533** | **101** | **634** | **1,696** | **1,040** | **2,736** | 5,863 s (galaxy) | 42.7 GiB |
+| CERTA `--mapq pair`, before the refit | 595 | 104 | 699 | 1,874 | 1,050 | 2,924 | 3,122 s (galaxy) | 21.4 GiB |
+| CERTA `--mapq pair`, refit | 597 | 102 | 699 | 1,866 | 1,059 | 2,925 | 3,123 s (galaxy) | 21.3 GiB |
+| minibwa | 547 | 106 | 653 | 1,956 | 1,060 | 3,016 | 74,330 s (30×) | **9.7 GiB** |
+| BWA-MEM2 | 543 | 102 | 645 | 1,957 | 1,060 | 3,017 | 333,033 s (30×) | 33.7 GiB |
+
+PP is Platinum Pedigree v1.2.1. CERTA's CPU is for its subset mapping;
+minibwa's and BWA-MEM2's are for the 30× pass.
+
+- **Against v4.2.1:** `--t2t` with the refit has the fewest errors: 634,
+  2.9 % fewer than minibwa (653) and 1.7 % fewer than BWA-MEM2 (645).
+  Without `--t2t`, CERTA has 7.0 % more than minibwa (699), as on HG005
+  (6.8 % more).
+- **Against Platinum Pedigree:** CERTA has the fewest errors with and
+  without `--t2t`: 2,736 and 2,925, 9.3 % and 3.0 % fewer than minibwa
+  (3,016) and BWA-MEM2 (3,017).
+- **The refit, held out a second time:** with `--t2t`, the errors fall from
+  658 to 634 against v4.2.1 and from 2,765 to 2,736 against Platinum
+  Pedigree. Without `--t2t` they are level. HG002, CMRG and HG005 showed
+  the same.
+- **CERTA misses fewer SNVs and calls more false ones.**
+  - Against v4.2.1 it misses 373 with `--t2t` and 457 without, against
+    minibwa's 452.
+  - It calls 160 and 140 false SNVs, against minibwa's 95. Most of the
+    difference is in segmental duplications: 103 and 56 against 46.
+- **Cost:** the refit costs the same as the build before it. CERTA's own
+  30× pass took 46,364 s and 22.1 GiB, against minibwa's 74,330 s and
+  9.7 GiB. That pass used an older build, without `--iv-rescue local`.
+
+**The false calls in segmental duplications are real** *(checked after the
+tables; [vc/fp_cross_truth.sh](vc/fp_cross_truth.sh))*. Each run's false SNV
+calls against one truth were looked up in its scoring against the other.
+- *Platinum Pedigree finds almost none of v4.2.1's false calls to be
+  variants:* 1 of CERTA's 103 (with `--t2t`), and 2 of minibwa's 46.
+- *Where both truths judge, CERTA makes more false calls:* 78 with `--t2t`
+  and 45 without, against minibwa's 32 and BWA-MEM2's 42. Before the
+  refit, `--t2t` made 110.
+- *In the duplications only Platinum Pedigree judges, CERTA makes fewer:*
+  85 and 76, against 122 and 144. They are why Platinum Pedigree's totals
+  favour CERTA.
+- So the false calls around paralogs found on HG002 and HG005
+  ([snv_fp_diagnosis.md](results/truth_2026-11_fp/snv_fp_diagnosis.md)) are
+  errors by both truths, not a gap in v4.2.1.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3274,7 +3358,16 @@ benchmarks** *(2026-12-29;
      CERTA: 24 k search misses (14 k with ≥ 10 differences) and 28 k
      clipped or chimeric reads that score as well where CERTA puts them.
      Score them against the truth, not against minibwa.
-   - A second held-out genome (HG001 or another HPRC sample; a download).
+   - *Done (2026-12-29):* a second held-out genome, HG001, against GIAB
+     v4.2.1 and Platinum Pedigree
+     ([above](#hg001-a-second-held-out-genome)).
+     - `--t2t` with the refit has the fewest errors against both truths: 634
+       against minibwa's 653, and 2,736 against 3,016.
+     - Without `--t2t`, CERTA is 7.0 % behind minibwa on v4.2.1 and 3.0 %
+       ahead on Platinum Pedigree.
+     - Its excess of false SNV calls in segmental duplications holds under
+       both truths: where both judge, 78 with `--t2t` and 45 without,
+       against minibwa's 32.
    - The truth labels of tests B and H are certified unique on one
      haplotype, which under-samples segmental duplications (item 6); a
      model fitted on them may rank those mates less well.

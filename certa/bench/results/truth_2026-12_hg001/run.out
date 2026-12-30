@@ -1,0 +1,32 @@
+== 2026-12-29 20:00:01 UTC start
+5ae13182ec852dd6c806f8f5d5cc939a  /data/mybook/scratch/certa/hg001_2026-12/bench/vc/vc_map.sh
+88f5426e31e47bbb3653f8a17e792605  /data/mybook/scratch/certa/hg001_2026-12/bench/vc/dv_final.sh
+eb7c901986b71d037090cedf2ec85ab7  /data/mybook/scratch/certa/main-9f2e0c2/certa/build/certa
+8e7ca8511821f7fee4e67bcc52a146e9  /data/mybook/scratch/certa/refit_2026-12/src/certa/build/certa
+a58de5ff1b53741fe222c5d500c7e380  ~/certa-pm/build/certa
+== 20:00:01 HG001: stream to pair minibwa bwa-mem2
+[bam_sort_core] merging from 1 files and 4 in-memory blocks...
+[bam_sort_core] merging from 1 files and 4 in-memory blocks...
+fanout exit 0
+[bam_sort_core] merging from 1 files and 4 in-memory blocks...
+pair ok 6087.16 45970.02 394.12 23183380
+minibwa ok 6089.58 73667.93 662.52 10202768
+bwa-mem2 ok 6443.23 332451.99 581.32 35344308
+== 21:48:07 HG001 finished
+== 2026-12-29 21:48:51 UTC subsets
+== 21:48:51 HG001 reads
+== 21:53:59 HG001 map S_main: --iv-rescue local --mapq pair
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+53.74	3106.78	15.67	22393464
+== 21:55:15 HG001 map S_t2tpre: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+102.46	5845.85	18.63	44767120
+== 21:57:20 done
+== 21:57:20 HG001 map S_refit: --iv-rescue local --mapq pair
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+52.81	3106.93	15.57	22384036
+== 21:58:36 HG001 map S_t2trefit: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+98.86	5846.61	16.26	44758648
+== 22:00:38 done
+== 2026-12-29 22:00:38 UTC done

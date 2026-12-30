@@ -24,10 +24,24 @@ for f in AshkenazimTrio/HG002_NA24385_son/v5.0q/HG002_GRCh38_v5.0q_smvar.vcf.gz 
          AshkenazimTrio/HG002_NA24385_son/CMRG_v1.00/GRCh38/SmallVariant/HG002_GRCh38_CMRG_smallvar_v1.00.bed \
          ChineseTrio/HG005_NA24631_son/NISTv4.2.1/GRCh38/HG005_GRCh38_1_22_v4.2.1_benchmark.vcf.gz \
          ChineseTrio/HG005_NA24631_son/NISTv4.2.1/GRCh38/HG005_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi \
-         ChineseTrio/HG005_NA24631_son/NISTv4.2.1/GRCh38/HG005_GRCh38_1_22_v4.2.1_benchmark.bed; do
+         ChineseTrio/HG005_NA24631_son/NISTv4.2.1/GRCh38/HG005_GRCh38_1_22_v4.2.1_benchmark.bed \
+         NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz \
+         NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi \
+         NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.bed; do
   [ -s $(basename $f) ] || curl -fsS -O $G/$f
 done
 grep smvar checksum.md5 | grep GRCh38 | md5sum -c - || true
+# HG001's second truth (2026-12-29): Platinum Pedigree's NA12878 small variants v1.2.1
+# (GRCh38, Kronenberg et al., Nature Methods 2025), from the consortium's Amazon Open
+# Data bucket; the md5s are those of its README.
+P=https://platinum-pedigree-data.s3.amazonaws.com/truthset_v1.2
+mkdir -p $V/dl/pp_v1.2.1 && cd $V/dl/pp_v1.2.1
+for f in NA12878_hq_v1.2.1.latest-smallvar.vcf.gz NA12878_hq_v1.2.1.latest-smallvar.vcf.gz.tbi \
+         NA12878_hq_v1.2.smallvar.bed.gz; do
+  [ -s $f ] || curl -fsS -O $P/$f
+done
+printf '%s  %s\n' 808c2df3293749b355f6aa9d558d5ca1 NA12878_hq_v1.2.1.latest-smallvar.vcf.gz \
+  4b5b327afd25902f8350891143f4c175 NA12878_hq_v1.2.smallvar.bed.gz | md5sum -c -
 S=$G/genome-stratifications/v3.6/GRCh38@all
 cd $V/dl/strat
 for f in SegmentalDuplications/GRCh38_segdups.bed.gz SegmentalDuplications/GRCh38_notinsegdups.bed.gz \
