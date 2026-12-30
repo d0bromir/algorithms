@@ -1,0 +1,77 @@
+certa md5 8e7ca8511821; fp_truth.sh md5 eb1ab60345d0
+python3: /usr/bin/python3, numpy 2.4.4
+== 11:49:20 hap: certa index mat_Y_EBV_MT
+available: 209 GiB
+[index] q=22 s=1 dir_bits=28, 3090716957 entries, built in 97.5 s
+[index] written to /data/mybook/scratch/certa/fpreads/hap/mat_Y_EBV_MT.cidx in 13.6 s
+134.05	521.88	84.32	87550572
+== 11:51:34 hap: minibwa index mat_Y_EBV_MT
+available: 206 GiB
+[M::main] Real time: 326.945 sec; CPU: 1511.036 sec; Peak RSS: 55.896 GB
+326.95	1474.01	37.02	58611088
+== 11:57:01 hap: certa index pat_X_EBV_MT
+available: 208 GiB
+[index] q=22 s=1 dir_bits=28, 3094791472 entries, built in 101.6 s
+[index] written to /data/mybook/scratch/certa/fpreads/hap/pat_X_EBV_MT.cidx in 10.0 s
+133.70	546.17	85.43	87650560
+== 11:59:15 hap: minibwa index pat_X_EBV_MT
+available: 208 GiB
+[M::main] Real time: 263.618 sec; CPU: 1488.761 sec; Peak RSS: 55.689 GB
+263.62	1463.11	25.64	58394516
+== 12:03:38 truth: the site pairs from the subset
+7402 of 7607 names are pairs in the subset
+== 12:04:17 truth: CERTA default and minibwa on mat_Y_EBV_MT
+36.33	2.15	0.46	22250792
+1.52	3.02	1.22	7475972
+== 12:04:55 truth: CERTA default and minibwa on pat_X_EBV_MT
+0.26	2.07	0.17	22385164
+1.58	3.03	1.28	7411304
+== 12:04:57 truth: labels (7402 pairs)
+  maternal: pairs placed by the pair certificate 3,263; without a bound 0; unique by 10 or more 372, of which certified otherwise on the other haplotype (no pair label) 84
+  paternal: pairs placed by the pair certificate 3,079; without a bound 0; unique by 10 or more 425, of which certified otherwise on the other haplotype (no pair label) 116
+[read_sam] 14804 primary records
+[read_sam] 14804 primary records
+  mate 1: origin maternal only: 89
+  mate 1: origin paternal only: 74
+  mate 1: homologous, same GRCh38 locus: 1,033
+  mate 1: on chrM / chrEBV in both (excluded): 0
+  mate 1: both haplotypes, different GRCh38 loci (unlabelled): 125
+  mate 1: by the pair, origin maternal only: 40
+  mate 1: by the pair, origin paternal only: 26
+  mate 1: by the pair, homologous, same GRCh38 locus: 133
+  mate 1: by the pair, both haplotypes, different GRCh38 loci (unlabelled): 25
+  mate 2: origin maternal only: 79
+  mate 2: origin paternal only: 73
+  mate 2: homologous, same GRCh38 locus: 921
+  mate 2: on chrM / chrEBV in both (excluded): 0
+  mate 2: both haplotypes, different GRCh38 loci (unlabelled): 112
+  mate 2: by the pair, origin maternal only: 40
+  mate 2: by the pair, origin paternal only: 26
+  mate 2: by the pair, homologous, same GRCh38 locus: 136
+  mate 2: by the pair, both haplotypes, different GRCh38 loci (unlabelled): 22
+  mate 1: second aligner agrees: 1,391
+  mate 1: second aligner disagrees (unlabelled): 4
+  mate 1: second aligner disagrees with a pair label (unlabelled): 3
+  mate 1: second aligner did not place: 0
+  mate 2: second aligner agrees: 1,269
+  mate 2: second aligner disagrees (unlabelled): 6
+  mate 2: second aligner disagrees with a pair label (unlabelled): 6
+  mate 2: second aligner did not place: 0
+  truth                  2626 mates (17.738%)
+  no linear truth          34 mates (0.230%)
+  excluded                  0 mates (0.000%)
+  not labelled          12144 mates (82.032%)
+  stratum bench                2539 mates (96.687% of truth)
+  stratum easy                  462 mates (17.593% of truth)
+  stratum difficult            2160 mates (82.254% of truth)
+  stratum lowmap_segdup        1322 mates (50.343% of truth)
+  stratum segdup                807 mates (30.731% of truth)
+  stratum lowmap               1268 mates (48.286% of truth)
+  stratum tandem               1330 mates (50.647% of truth)
+  stratum mhc                     0 mates (0.000% of truth)
+  stratum cmrg_falsedup         306 mates (11.653% of truth)
+  stratum par                     0 mates (0.000% of truth)
+  labelled by the pair: 370 mates
+truth.tsv: 14804 mates
+== 12:06:04 done
+exit 0

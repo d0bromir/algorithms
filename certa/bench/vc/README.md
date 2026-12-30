@@ -131,6 +131,15 @@ third machine relays the records as CRAM.
        [t2t_feat.sh](t2t_feat.sh)); [t2t_tiers.py](t2t_tiers.py): T2T's
        disagreements over all records, by tier and region
        ([lean_t2t.md](../results/truth_2026-11_lean/lean_t2t.md)).
+     - [fp_sites.py](fp_sites.py) and [fp_site_reads.py](fp_site_reads.py):
+       the false SNV calls only one of two runs makes, by region class,
+       and every run's reads over them. [fp_truth.sh](fp_truth.sh)
+       (galaxy) labels those reads by HG002's own genome as test B does
+       ([fp_truth_tsv.py](fp_truth_tsv.py)) and maps them again with
+       `--feature-tags`. [fp_reads_table.py](fp_reads_table.py) judges
+       them, and [fp_unlabelled.py](fp_unlabelled.py) shows what the
+       labels leave open
+       ([truth_2026-12_fp_reads](../results/truth_2026-12_fp_reads/README.md)).
      - [indel_sites.py](indel_sites.py) `RUN.vcf.gz OTHER.vcf.gz`: RUN's
        indel error sites from hap.py's VCFs, each marked if OTHER has one
        within 10 bp; [indel_reads.py](indel_reads.py): at the sites one run

@@ -1,0 +1,13 @@
+certa md5 8e7ca8511821
+== 11:36:51 subset: HG002's vc subset from the target CRAMs, as dv_final.sh
+[M::bam2fq_mainloop] discarded 541914 singletons
+[M::bam2fq_mainloop] processed 20432132 reads
+subset: 19890218 reads in pairs; S_t2trefit.log: 19890218 reads
+== 11:45:54 feat: the subset with --t2t --feature-tags
+111.36	5904.35	21.50	44989852
+== 11:47:45 feat: target records against S_t2trefit.cram
+feat 19332310 target records, S_t2trefit 19332310; differing lines: 0
+== 11:48:24 feat: the site pairs' primary records
+feat.tsv: 14804 records of 7402 pairs
+== 11:48:36 done
+exit 0

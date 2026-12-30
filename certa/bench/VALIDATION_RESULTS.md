@@ -3325,6 +3325,64 @@ So every genome has the excess in hard-to-map sequence. Only its share in
 segmental duplications depends on the genome: almost none on HG002, which
 the model was fitted on, and most of it on the two others.
 
+## The reads behind HG002's extra false SNV calls
+
+*(2026-12-30; [results/truth_2026-12_fp_reads/](results/truth_2026-12_fp_reads/).)*
+On HG002 against v5.0q, the `--t2t` refit's excess of false SNV calls over
+minibwa's lies in hard-to-map sequence outside the segmental duplications
+(84 against 42). At the false calls only CERTA makes, the reads with the
+false allele were labelled by where they come from in HG002's own genome,
+as test B's reads are.
+- *Plan:* fixed before any site or read was looked at
+  ([PLAN.txt](results/truth_2026-12_fp_reads/PLAN.txt)). At the CERTA-only
+  low-map sites, a site is misplacement-driven when more than half of its
+  labelled false-allele reads are misplaced. If at least half of the sites
+  with two or more labels are, misplaced reads make the calls; if fewer
+  than half of all the sites have two labels, there is no conclusion.
+- *Truth:* the 7,402 site pairs in the variant-calling subset, mapped to
+  both HG002 Q100 haplotypes and labelled as test B's (2,626 of the 14,804
+  mates). The T2T classes come from a `--feature-tags` run whose 19.3 M
+  target records equal `S_t2trefit`'s.
+
+| sites | class | run | sites | counted | misplacement-driven | false-allele reads: right | misplaced | no linear truth | unknown | CPU | memory |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| CERTA-only | **low-map** | `--t2t` refit | 55 | **13** | 3 | 57 | 12 | 0 | 261 | 6,461 s (galaxy, shared) | 42.8 GiB |
+| CERTA-only | segdup | `--t2t` refit | 41 | 8 | **8** | 2 | 45 | 0 | 328 | 6,461 s (galaxy, shared) | 42.8 GiB |
+| CERTA-only | other | `--t2t` refit | 38 | 24 | 1 | 137 | 2 | 9 | 290 | 6,461 s (galaxy, shared) | 42.8 GiB |
+| minibwa-only | low-map | minibwa | 15 | 3 | 0 | 30 | 0 | 0 | 86 | 75,512 s (30×) | **9.5 GiB** |
+| minibwa-only | segdup | minibwa | 39 | 13 | 4 | 44 | 41 | 0 | 270 | 75,512 s (30×) | **9.5 GiB** |
+| minibwa-only | other | minibwa | 41 | 16 | 0 | 64 | 0 | 5 | 1,108 | 75,512 s (30×) | **9.5 GiB** |
+
+A site counts when it has at least two labelled false-allele reads. CERTA's
+CPU and memory are for mapping the HG002 subset, minibwa's for the 30× pass.
+
+- **No conclusion on the low-map excess:** 13 of the 55 sites have two
+  labelled false-allele reads, and the rule needs 28. The labelled reads
+  are mostly placed right, 57 against 12, but they are a fifth of the
+  reads there.
+- **In segmental duplications, misplaced reads make the calls** (reported,
+  not judged). They are pair-certificate mates with two equally best loci,
+  at MAPQ 5–19, which minibwa leaves below MAPQ 5 or outside its targets.
+  This confirms November's reading
+  ([snv_fp_diagnosis.md](results/truth_2026-11_fp/snv_fp_diagnosis.md)).
+- **Elsewhere, the reads are placed right** (137 against 2).
+
+**What the labels leave open** *(looked at after the plan's reading)*:
+- At the 55 low-map sites, CERTA counts 330 false-allele reads to
+  minibwa's 219. Of the 156 that only CERTA counts, 118 are tier IV, MR or
+  R. minibwa leaves 59 of them below MAPQ 5 at the site and puts 92
+  elsewhere or outside its targets. `--t2t` lifts 50 of them over
+  DeepVariant's floor.
+- 135 of the 156 have no label:
+  - 53 that CERTA's edit certificate cannot place end to end on either
+    haplotype (minibwa clips 20 bases or more from 28 of them there);
+  - 50 that are repeats on both haplotypes;
+  - 17 that are a repeat on one and not placed on the other;
+  - 15 that are unique on one.
+- Both `--mapq pair` models were fitted on labels that take only reads
+  certified unique on a haplotype. Reads like these never enter the fit.
+  That is a plausible cause of their MAPQ, not a tested one.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3441,10 +3499,18 @@ the model was fitted on, and most of it on the two others.
        and 98 against 46 and 48 on HG001 and HG005.
      - In all hard-to-map sequence every genome has an excess; on HG002 it
        lies outside the duplications.
-     - *Next:* the reads behind those false calls, their MAPQ with and
-       without `--t2t`, and their CHM13 placement. Diagnose them on
-       HG002, the calibration genome, where the excess lies in
-       low-mappability regions. HG001 and HG005 then test any fix.
+     - *Done (2026-12-30):* the reads behind those false calls on HG002
+       ([above](#the-reads-behind-hg002s-extra-false-snv-calls)). Too few
+       are labelled to say whether misplacement makes them. Most are
+       repeats in HG002's own genome, or reads CERTA cannot place end to
+       end on it, which the MAPQ models' training labels leave out. Most
+       are outside CERTA's certificates (tiers IV, MR and R), and `--t2t`
+       lifts a third of the extra ones over DeepVariant's floor.
+     - *Next:* the MAPQ that CERTA (with and without `--t2t`) and minibwa
+       give test B's reads that are repeats in HG002's own genome or not
+       placed end to end on it. If CERTA counts far more of them, refit
+       with those reads in (as their own class, or with soft labels), then
+       test the refit on HG002, HG001 and HG005.
    - The truth labels of tests B and H are certified unique on one
      haplotype, which under-samples segmental duplications (item 6); a
      model fitted on them may rank those mates less well.
