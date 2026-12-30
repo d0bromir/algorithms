@@ -99,3 +99,24 @@ def test_installer_manifest(tmp_path):
     assert want.split("\n")[1].split("\t")[2] == "via x (ClinVar 2026-12-28)" and want.rstrip().endswith("\t2")
     run("clinvar_table t.tsv.gz 'via x' ''")
     assert (tmp_path / "MANIFEST.tsv").read_text() == want
+
+
+@pytest.mark.skipif(os.name == "nt" or not shutil.which("curl"), reason="needs bash and GNU tools")
+def test_installer_keeps_a_file_whose_source_is_gone(tmp_path):
+    """one unavailable source does not stop a refresh, but ClinVar's own files are never kept"""
+    s = open(os.path.join(HERE, "..", "install.sh"), encoding="utf-8").read()
+    fn = s[s.index("    fetch() {  # url"):s.index("    get_gene_disease() {")].replace("--retry 8", "--retry 0")
+    for d in ("current", "new"):
+        (tmp_path / d).mkdir()
+    for f in ("panels.tsv", "clinvar.vcf"):
+        (tmp_path / "current" / f).write_text("old\n")
+
+    def run(c, where="new"):
+        return subprocess.run(["bash", "-euo", "pipefail", "-c", fn + c], cwd=tmp_path / where, capture_output=True, text=True)
+    gone = f"file://{tmp_path}/nothing"
+    r = run(f"fetch {gone} panels.tsv; echo after")
+    assert r.returncode == 0 and "WARNING: panels.tsv" in r.stdout and "after" in r.stdout
+    assert (tmp_path / "new" / "panels.tsv").read_text() == "old\n"
+    for f, where in (("clinvar.vcf", "new"), ("never_had.tsv", "new"), ("x.tsv", "current")):
+        r = run(f"fetch {gone} {f}; echo after", where)
+        assert r.returncode != 0 and "after" not in r.stdout and not (tmp_path / "new" / f).exists()

@@ -282,8 +282,28 @@ stage_data() {
     fetch() {  # url out: resumable download, kept only when complete
         [[ -s "$2" ]] && { echo "  $2: present"; return; }
         echo "  $2 <- $1"
-        curl -fL --no-progress-meter --retry 8 --retry-all-errors -C - -o "$2.part" "$1"
-        mv "$2.part" "$2"
+        if curl -fL --no-progress-meter --retry 8 --retry-all-errors -C - -o "$2.part" "$1"; then mv "$2.part" "$2"
+        else rm -f "$2.part"; keep "$2"; fi
+    }
+    keep() {  # a source that cannot be read: the file of the current release stays (update.sh), so that one source does
+        local f    # not hold up the others. Not for ClinVar, whose files must be of one release
+        for f in "$@"; do
+            [[ $f != clinvar* && -s ../current/$f && ! . -ef ../current ]] || { echo "  $f: its source cannot be read"; return 1; }
+            rm -f "$f"; ln "../current/$f" "$f"
+            echo "  WARNING: $f: its source cannot be read; kept from the current release"
+        done
+    }
+    get_gene_disease() {
+        local G2P=https://ftp.ebi.ac.uk/pub/databases/gene2phenotype/G2P_data_downloads g2p_dir g2p_file
+        g2p_dir="$(curl -fsL --retry 8 --retry-all-errors "$G2P/" | grep -o 'href="20[0-9_]*/"' | cut -d'"' -f2 | sort | tail -1)" &&
+        fetch https://search.clinicalgenome.org/kb/gene-validity/download clingen_gene_validity.csv &&
+        fetch "$G2P/$g2p_dir" g2p.listing.html &&
+        g2p_file="$(grep -o 'href="allG2P_[^"]*\.csv\.gz"' g2p.listing.html | cut -d'"' -f2 | head -1)" &&
+        fetch "$G2P/$g2p_dir$g2p_file" "$g2p_file" &&
+        fetch https://www.orphadata.com/data/xml/en_product6.xml en_product6.xml &&
+        fetch https://www.orphadata.com/data/xml/en_product9_ages.xml en_product9_ages.xml &&
+        python3 "$HERE/data/build_gene_disease.py" clingen_gene_validity.csv "$g2p_file" en_product6.xml \
+            en_product9_ages.xml gene_disease.tsv
     }
     build_clinvar_splice() {  # genome.fa: P/LP splice variants with SpliceAI scores; those of the current release are reused
         [[ -s clinvar_splice.tsv.gz ]] && { echo "  clinvar_splice.tsv.gz: present"; return; }
@@ -377,21 +397,13 @@ stage_data() {
     fetch "$MN/release_$MANE_V/MANE.GRCh38.v$MANE_V.summary.txt.gz" "MANE.GRCh38.v$MANE_V.summary.txt.gz"
     manifest "MANE.GRCh38.v$MANE_V.summary.txt.gz" tabular "$MN/release_$MANE_V/ (public domain)"
     if [[ ! -s gene_disease.tsv ]]; then
-        local G2P=https://ftp.ebi.ac.uk/pub/databases/gene2phenotype/G2P_data_downloads g2p_dir
-        g2p_dir="$(curl -fsL --retry 8 --retry-all-errors "$G2P/" | grep -o 'href="20[0-9_]*/"' | cut -d'"' -f2 | sort | tail -1)"
-        fetch https://search.clinicalgenome.org/kb/gene-validity/download clingen_gene_validity.csv
-        fetch "$G2P/$g2p_dir" g2p.listing.html
-        local g2p_file; g2p_file="$(grep -o 'href="allG2P_[^"]*\.csv\.gz"' g2p.listing.html | cut -d'"' -f2 | head -1)"
-        fetch "$G2P/$g2p_dir$g2p_file" "$g2p_file"
-        fetch https://www.orphadata.com/data/xml/en_product6.xml en_product6.xml
-        fetch https://www.orphadata.com/data/xml/en_product9_ages.xml en_product9_ages.xml
-        python3 "$HERE/data/build_gene_disease.py" clingen_gene_validity.csv "$g2p_file" en_product6.xml \
-            en_product9_ages.xml gene_disease.tsv
+        get_gene_disease || keep gene_disease.tsv
         rm -f g2p.listing.html clingen_gene_validity.csv allG2P_*.csv.gz en_product6.xml en_product9_ages.xml
     fi
     if [[ ! -s vcep_rules.tsv ]]; then
-        fetch "https://erepo.clinicalgenome.org/evrepo/api/classifications/all?format=tabbed" erepo.tsv
-        python3 "$HERE/data/build_vcep.py" --fetch cspec erepo.tsv vcep_rules.tsv erepo_variants.tsv
+        { fetch "https://erepo.clinicalgenome.org/evrepo/api/classifications/all?format=tabbed" erepo.tsv &&
+            python3 "$HERE/data/build_vcep.py" --fetch cspec erepo.tsv vcep_rules.tsv erepo_variants.tsv; } ||
+            keep vcep_rules.tsv erepo_variants.tsv
         rm -rf cspec erepo.tsv
     fi
     manifest vcep_rules.tsv tabular "ClinGen CSpec registry via data/build_vcep.py (ClinGen terms of use)"
@@ -415,8 +427,9 @@ stage_data() {
     fetch https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1/exome_cnv/gnomad.v4.1.cnv.all.vcf.gz gnomad.v4.1.cnv.all.vcf.gz
     manifest gnomad.v4.1.cnv.all.vcf.gz vcf_bgzip "gnomAD v4.1 exome CNVs (CC0)"
     if [[ ! -s uniprot_features.tsv.gz ]]; then
-        fetch "https://rest.uniprot.org/uniprotkb/stream?query=organism_id:9606+AND+reviewed:true&format=tsv&fields=accession,gene_primary,length,xref_ensembl,ft_domain,ft_region,ft_motif,ft_zn_fing,ft_dna_bind,ft_act_site,ft_binding,ft_repeat,ft_coiled" uniprot_human.tsv
-        python3 "$HERE/data/build_uniprot_features.py" uniprot_human.tsv uniprot_features.tsv && gzip -f uniprot_features.tsv
+        fetch "https://rest.uniprot.org/uniprotkb/stream?query=organism_id:9606+AND+reviewed:true&format=tsv&fields=accession,gene_primary,length,xref_ensembl,ft_domain,ft_region,ft_motif,ft_zn_fing,ft_dna_bind,ft_act_site,ft_binding,ft_repeat,ft_coiled" uniprot_human.tsv &&
+            python3 "$HERE/data/build_uniprot_features.py" uniprot_human.tsv uniprot_features.tsv &&
+            gzip -f uniprot_features.tsv || keep uniprot_features.tsv.gz
         rm -f uniprot_human.tsv
     fi
     manifest uniprot_features.tsv.gz tabular "UniProtKB/Swiss-Prot human (CC BY 4.0) via data/build_uniprot_features.py"
@@ -435,7 +448,8 @@ stage_data() {
     fi
     if [[ ! -s panelapp_panels.tsv ]]; then
         echo "  panelapp_panels.tsv <- PanelApp Genomics England + Australia (about 20 min at 1 request/s)"
-        python3 "$HERE/data/build_panelapp.py" panelapp_panels.tsv.tmp && mv panelapp_panels.tsv.tmp panelapp_panels.tsv
+        python3 "$HERE/data/build_panelapp.py" panelapp_panels.tsv.tmp &&
+            mv panelapp_panels.tsv.tmp panelapp_panels.tsv || keep panelapp_panels.tsv
     fi
     manifest panelapp_panels.tsv tabular "PanelApp (Genomics England) and PanelApp Australia gene panels via data/build_panelapp.py (non-commercial use, with acknowledgement)"
     if [[ ! -s pubtator_variants.tsv.gz || ! -s pubtator_genes.tsv.gz ]]; then  # needs MANE and phenotype_to_genes
@@ -445,7 +459,8 @@ stage_data() {
             --relation "$PT/relation2pubtator3.gz" --disease "$PT/disease2pubtator3.gz" \
             --mane "MANE.GRCh38.v$MANE_V.summary.txt.gz" --hpo-genes phenotype_to_genes.txt \
             --mesh https://nlmpubs.nlm.nih.gov/projects/mesh/2025/asciimesh/d2025.bin \
-            --mesh https://nlmpubs.nlm.nih.gov/projects/mesh/2025/asciimesh/c2025.bin --out .
+            --mesh https://nlmpubs.nlm.nih.gov/projects/mesh/2025/asciimesh/c2025.bin --out . ||
+            keep pubtator_variants.tsv.gz pubtator_genes.tsv.gz
     fi
     manifest pubtator_variants.tsv.gz tabular "PubTator3 (NCBI, public domain; monthly) variant mentions (tmVar3) via data/build_pubtator.py"
     manifest pubtator_genes.tsv.gz tabular "PubTator3 (NCBI, public domain; monthly) gene mentions and gene-disease relations, MeSH 2025 names (NLM, public domain), via data/build_pubtator.py"

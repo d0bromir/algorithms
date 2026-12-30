@@ -87,6 +87,8 @@ meant to run unattended:
 - **All ClinVar files of one release.** Give `--regions` (or keep the release's `regions.bed`): without it the carrier, splice and
   truncation tables cannot be rebuilt, stay old, and the run says so. `install.sh data` warns when the ClinVar files of a release
   are more than 14 days apart.
+- **A source that cannot be read** (server down, access refused) does not stop the update: its file of the current release is kept, with a
+  warning. Only ClinVar must be there.
 - **A source that changes its format** can lose its rows without an error. A refreshed file with more than a tenth fewer lines is
   not used: the previous one is kept, with a warning. The gene-disease table is not built when one of its three sources gives no rows.
 - A lock prevents two runs at once; a failed run removes its partial release and leaves the current one untouched
