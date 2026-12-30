@@ -3420,6 +3420,30 @@ as minibwa does, in low-map regions outside segdups?
   false-allele reads at the 55 sites are either held by a few loci or come
   from how the reads are aligned.
 
+## Where the false allele lies in HG002's extra low-map reads
+
+*(2026-12-30; [results/truth_2026-12_fp_ends/](results/truth_2026-12_fp_ends/README.md).)*
+At HG002's extra low-map false SNV calls, CERTA counts 156 false-allele
+reads that minibwa does not. A rule fixed beforehand
+([PLAN.txt](results/truth_2026-12_fp_ends/PLAN.txt)) asked: does minibwa
+soft-clip that read base, where CERTA aligns it, in at least a third of
+them? If so, a clipping rule for CERTA's tiers would follow.
+
+| aligner | extra false-allele reads | not in the targets or unmapped | another locus | clipped | shifted | below MAPQ 5 | at the site, MAPQ >= 5 | CPU | memory |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `S_t2trefit` | 156 | 0 | 0 | 0 | 0 | 0 | 156 | 6,461 s | 42.8 GiB |
+| minibwa | 156 | 33 | 36 | **1** | 35 | 51 | 0 | 75,512 s | 9.5 GiB |
+| BWA-MEM2 | 156 | 36 | 14 | 1 | 17 | 48 | 40 | 333,333 s | 34.6 GiB |
+
+- **No.** minibwa clips it in 1 read. The false allele lies no nearer the
+  read ends than in the reads both aligners count: 12.8 % within 10 bases
+  of an end, against 13.8 %, about what uniform positions give.
+- minibwa puts 69 of the reads at another copy on the same contig, 58 of
+  them within 1 kb, and leaves 51 at the site below MAPQ 5. BWA-MEM2
+  counts 40 of the 156 at the site, as CERTA does.
+- Which copy is right is open. Most of these reads are repeats in HG002's
+  own genome too, so they have no truth label.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3548,9 +3572,14 @@ as minibwa does, in low-map regions outside segdups?
        regions outside segdups, the `--t2t` refit puts 13 % fewer of those
        reads above MAPQ 5 than minibwa does (889,430 against 1,018,206).
        The models' MAPQ on them does not make the excess.
-     - *Next:* how the reads at the excess sites are aligned: where in the
-       read the false allele lies, and whether minibwa clips that end where
-       CERTA aligns it.
+     - *Done (2026-12-30):* how those reads are aligned
+       ([above](#where-the-false-allele-lies-in-hg002s-extra-low-map-reads)).
+       minibwa clips the false allele in 1 of the 156 extra reads. It puts
+       69 at another copy nearby and leaves 51 below MAPQ 5.
+     - *Next:* which copy is better, by one scoring of both. Each read is
+       to be aligned at CERTA's, minibwa's and BWA-MEM2's loci with
+       BWA-MEM's scoring. A tie would mean CERTA's MAPQ >= 5 is too high
+       for those reads.
    - The truth labels of tests B and H are certified unique on one
      haplotype, which under-samples segmental duplications (item 6); a
      model fitted on them may rank those mates less well.
