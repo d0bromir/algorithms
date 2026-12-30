@@ -101,7 +101,9 @@ def rules(cspec_dir):
     out = []
     for f in sorted(glob.glob(os.path.join(cspec_dir, "*.json"))):
         d = json.load(open(f, encoding="utf-8"))
-        if d.get("currentStatus") != "Released":
+        # cspecStatus is the state of this version; currentStatus moves on as soon as the panel starts the next one, while
+        # this version stays in force (2026-12: MLH1, MSH2, MSH6, PMS2, KCNQ1, VWF, SERPINC1 and FOXG1)
+        if (d.get("cspecStatus") or d.get("currentStatus")) != "Released":
             continue
         sid = d["@id"].rsplit("/", 1)[1]
         panel = d.get("affiliation", {}).get("label", "")

@@ -128,6 +128,10 @@ for f in "${FREQUENT[@]}"; do
             mv "$NEW/MANIFEST.tsv.tmp" "$NEW/MANIFEST.tsv"; continue
         fi
     fi
+    if [[ $f == vcep_rules.tsv && -e "$PREV/$f" ]]; then  # losing one gene's rules changes classes, and few lines
+        gone="$(comm -23 <(grep -v '^#' "$PREV/$f" | cut -f1 | sort -u) <(grep -v '^#' "$NEW/$f" | cut -f1 | sort -u) | paste -sd' ')"
+        [[ -z "$gone" ]] || echo "  WARNING: $f has no expert-panel rules any more for: $gone; check the ClinGen registry"
+    fi
     # kept, not refreshed (NEED_REGIONS without --regions)
     if [[ ! -e "$PREV/$f" ]] || [[ "$(content "$PREV/$f")" != "$(content "$NEW/$f")" ]]; then changed+=("$f")
     else ln -f "$PREV/$f" "$NEW/$f"  # unchanged: share the current release's copy again (no extra disk space)
