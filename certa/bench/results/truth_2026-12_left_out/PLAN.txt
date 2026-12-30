@@ -1,0 +1,70 @@
+PLAN (2026-12-30, fixed before any test B record was read for this question)
+
+Question. On HG002, the --t2t refit's extra false SNV calls lie in hard-to-map sequence outside
+the segmental duplications (84 against minibwa's 42 against v5.0q). At those sites most of the
+reads CERTA counts and minibwa does not are reads test B's labels leave out by design: repeats in
+HG002's own genome, or reads its edit certificate cannot place end to end there
+(results/truth_2026-12_fp_reads). Both --mapq pair models were fitted on those labels only. Do they
+give such reads MAPQ >= 5 (DeepVariant's floor) far more often than minibwa does, over the whole
+of test B?
+
+Reads. Test B: 19,943,583 HG002 NovaSeq X pairs (39.9 M mates).
+
+Own-genome state of a mate on each haplotype genome, from CERTA's default-mode record there
+(B/hap_mat_Y_EBV_MT.certa.bam, B/hap_pat_X_EBV_MT.certa.bam: the records test B's labels were
+made from, 2026-10-31), with truth_label.py's margins (2 edits, pair margin 10), as
+vc/fp_unlabelled.py reads them:
+- unique: tier S0/S1, XB 1, margin ((XD if >= 0 else XR + 1) - XE) >= 2;
+- tied: S0/S1, XB >= 2;
+- a second locus within 1 edit: S0/S1, XB 1, margin < 2;
+- SR: tier SR;
+- pair unique: tier PR, XS > -32768 and AS + AS(mate) - XS >= 10;
+- pair within the margin: any other PR record;
+- not placed: no record (the read went to the fallback FASTQ);
+- anything else: other.
+"Repeat" means tied, a second locus within 1 edit, SR, or pair within the margin.
+
+A mate's class:
+- labelled: a truth in the pair-label truth (the labels both refits were fitted on);
+- no linear truth, excluded: those truth classes;
+- otherwise, as fp_unlabelled.py's own(): unique on a haplotype (pair unique counts) but left
+  unlabelled by the other rules; a repeat on both haplotypes; not placed on either; a repeat on
+  one and not placed (or other) on the other; other.
+U, the mates left out by design: a repeat on both, a repeat on one and not placed on the other,
+not placed on either.
+
+Runs (primary records):
+- CERTA, the refit build (certa md5 8e7ca8511821), --intervals --iv-mapq cert --iv-pair all
+  --iv-rescue local --mapq pair, with and without --t2t hs1.cidx --t2t-chain
+  hs1ToHg38.over.chain: truth_refit.sh check, 2026-12-28 (out_lg0/B.check_{t2t,pair}.tsv). These
+  are the models and options of S_t2trefit and S_refit;
+- minibwa on GRCh38: test B's placements (B/minibwa.npz, 2026-10-31).
+
+Region of a mate in a run: its placement [POS, POS + 150) overlaps GIAB's
+GRCh38_alllowmapandsegdupregions and not GRCh38_segdups ("low-map outside segdups", the class of
+the variant-calling tables).
+
+Measure. N(run) = the mates of U that the run places in that region with MAPQ >= 5.
+
+Rule, on the --t2t refit (the run behind HG002's excess):
+- N(t2t) >= 1.2 x N(minibwa): CERTA counts far more of the reads the labels leave out. Next: refit
+  the models with those reads in (as their own class, or with soft labels), scored as PR #160's
+  refit was (test B's odd pairs, then HG005), then variant calls on HG002, HG001 and HG005.
+- N(t2t) < 1.2 x N(minibwa): test B does not show that the models' MAPQ on those reads makes
+  HG002's low-map excess. Next: how the reads at the excess sites are aligned (their ends:
+  CERTA extends where minibwa clips), not their MAPQ.
+- N(minibwa) < 1,000: too few; no conclusion.
+Why 1.2: the excess there is 2x (84 against 42). Reads above the floor at under 1.2x minibwa's
+could not make it on their own unless a few loci held most of them.
+
+Reported, not judged:
+- the same without --t2t, in all regions, and in segdups;
+- each class, U's three and the others (labelled mates: how many each run places in the region at
+  MAPQ >= 5, as a reference);
+- the mates tied (or SR) on both haplotypes: a MAPQ >= 5 claims more than a tie allows unless the
+  tied loci are one GRCh38 locus;
+- labelled mates misplaced (another contig or strand, or over 150 bp from the truth) at MAPQ >= 5;
+- U's mates the --t2t refit counts in the region: what minibwa does with them (same locus within
+  150 bp at MAPQ >= 5 or < 5, elsewhere, not placed) and CERTA's tier (from the --feature-tags
+  run of the same build, out_lg0/B.edit.npz, where its placement is the same locus);
+- costs: each run's CPU and memory from its .time file, and the counting's own on galaxy.

@@ -1,0 +1,28 @@
+== 2026-12-30 13:25:35 UTC; load 9.61 9.47 8.61; MemAvailable 211 GiB
+8739868101ddd81eec00e8ae5f202ed2  /data/mybook/scratch/certa/leftout/scripts/truth_eval.py
+f4f628d307b9a6942414435f7cc58d2a  /data/mybook/scratch/certa/leftout/scripts/truth_left_out.py
+4d37d470f41ddae43062bac6690c89ad  /data/mybook/scratch/certa/leftout/scripts/truth_lift.py
+53a38bc2809055ee29c3b853d35501e0  PLAN.txt
+f72b559dfdc42246cd3159b7adf3c9b1  /data/mybook/scratch/certa/labels6/B_fix40/truth.npz
+29 2026-12-28_19:33:53 /data/mybook/scratch/certa/refit_2026-12/out_lg0/B.check_pair.time
+1098922534 2026-12-28_19:33:53 /data/mybook/scratch/certa/refit_2026-12/out_lg0/B.check_pair.tsv
+30 2026-12-28_19:38:09 /data/mybook/scratch/certa/refit_2026-12/out_lg0/B.check_t2t.time
+1098501054 2026-12-28_19:38:09 /data/mybook/scratch/certa/refit_2026-12/out_lg0/B.check_t2t.tsv
+3629738760 2026-12-28_17:38:06 /data/mybook/scratch/certa/refit_2026-12/out_lg0/B.edit.npz
+358985720 2026-11-04_07:27:26 ~/certa-trace/runs/t2t/B/minibwa.npz
+3179714758 2026-10-31_13:39:23 ~/certa-truth/B/hap_mat_Y_EBV_MT.certa.bam
+3179767491 2026-10-31_13:40:54 ~/certa-truth/B/hap_pat_X_EBV_MT.certa.bam
+398873124 2026-10-31_15:23:37 ~/certa-truth/B/minibwa.npz
+29 2026-10-31_15:19:07 ~/certa-truth/B/minibwa.time
+N = 19943583 pairs
+== 2026-12-30 13:25:36 UTC parsed
+[hap] 38,836,982 primary records; unique 32,412,038, tied 161,439, a second locus within 1 edit 2,597,782, SR 783,655, pair unique 113,704, pair within the margin 2,768,364, not placed 1,050,184, other 0
+[hap] 38,839,725 primary records; unique 32,447,590, tied 158,508, a second locus within 1 edit 2,603,931, SR 808,578, pair unique 113,632, pair within the margin 2,707,486, not placed 1,047,441, other 0
+[run] 39,887,166 primary records, 39,667,804 placed
+[run] 39,887,166 primary records, 39,667,804 placed
+== 2026-12-30 13:33:51 UTC rc=0
+hap_mat_Y_EBV_MT.time	215.02	270.35	21.53	1003408
+hap_pat_X_EBV_MT.time	215.27	270.39	21.24	1003608
+report.time	494.88	483.36	6.77	4519552
+run_pair.time	59.91	58.62	0.40	397180
+run_t2t.time	59.95	58.29	0.43	397396
