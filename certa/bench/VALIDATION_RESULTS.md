@@ -3383,6 +3383,43 @@ CPU and memory are for mapping the HG002 subset, minibwa's for the 30× pass.
   certified unique on a haplotype. Reads like these never enter the fit.
   That is a plausible cause of their MAPQ, not a tested one.
 
+## Test B's reads that the labels leave out
+
+*(2026-12-30; [results/truth_2026-12_left_out/](results/truth_2026-12_left_out/).)*
+The reads behind HG002's extra low-map false calls were mostly reads that
+test B's labels leave out by design: repeats in HG002's own genome, or
+reads CERTA cannot place end to end there. Both `--mapq pair` models were
+fitted without them. A rule fixed beforehand
+([PLAN.txt](results/truth_2026-12_left_out/PLAN.txt)) asked: over all of
+test B, do the models give such reads MAPQ >= 5 at least 1.2 times as often
+as minibwa does, in low-map regions outside segdups?
+- *Classes:* from CERTA's default-mode records on the two haplotypes that
+  test B's labels come from. 5,951,551 mates (14.9 %) are left out by
+  design:
+  - a repeat on both haplotypes: 4,728,895;
+  - a repeat on one and not placed on the other: 438,746;
+  - not placed on either: 783,910.
+- *Runs:* the refit build with and without `--t2t` (test B's
+  `truth_refit.sh check` records, which place every mate the same way),
+  and minibwa.
+
+| run | left out, in the region | at MAPQ >= 5 | / minibwa's | labelled there at MAPQ >= 5 | / minibwa's | wall | CPU | memory |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `--t2t` refit | 2,034,497 | **889,430** | **0.874** | 835,929 | 1.003 | 112 s | 6,568 s | 42.8 GiB |
+| refit, no `--t2t` | 2,034,497 | 971,086 | 0.954 | 834,860 | 1.002 | 62 s | 3,597 s | 21.4 GiB |
+| minibwa | 2,049,196 | 1,018,206 | 1.000 | 833,395 | 1.000 | 69 s | 3,367 s | **9.7 GiB** |
+
+- **No.** The `--t2t` refit puts 13 % fewer of them above the floor there,
+  while the labelled reads there are level. It has fewer in every class of
+  them, and in all regions (0.92); only in segdups is it level (1.03;
+  without `--t2t`, 1.31). Of the reads tied on both haplotypes, where a
+  MAPQ >= 5 claims more than a tie allows, it counts 40,337 there against
+  minibwa's 74,613.
+- So the models' MAPQ on these reads does not make HG002's low-map excess,
+  and the test does not support a refit with them in. The 156 extra
+  false-allele reads at the 55 sites are either held by a few loci or come
+  from how the reads are aligned.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3506,11 +3543,14 @@ CPU and memory are for mapping the HG002 subset, minibwa's for the 30× pass.
        end on it, which the MAPQ models' training labels leave out. Most
        are outside CERTA's certificates (tiers IV, MR and R), and `--t2t`
        lifts a third of the extra ones over DeepVariant's floor.
-     - *Next:* the MAPQ that CERTA (with and without `--t2t`) and minibwa
-       give test B's reads that are repeats in HG002's own genome or not
-       placed end to end on it. If CERTA counts far more of them, refit
-       with those reads in (as their own class, or with soft labels), then
-       test the refit on HG002, HG001 and HG005.
+     - *Done (2026-12-30):* that MAPQ over all of test B
+       ([above](#test-bs-reads-that-the-labels-leave-out)). In low-map
+       regions outside segdups, the `--t2t` refit puts 13 % fewer of those
+       reads above MAPQ 5 than minibwa does (889,430 against 1,018,206).
+       The models' MAPQ on them does not make the excess.
+     - *Next:* how the reads at the excess sites are aligned: where in the
+       read the false allele lies, and whether minibwa clips that end where
+       CERTA aligns it.
    - The truth labels of tests B and H are certified unique on one
      haplotype, which under-samples segmental duplications (item 6); a
      model fitted on them may rank those mates less well.
