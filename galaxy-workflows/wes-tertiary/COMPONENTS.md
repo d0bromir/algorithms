@@ -25,6 +25,7 @@ Release 0.67 (2026-12-29). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.70 | 2026-12-30 | Known disease variants at positions the exome could not read (report 0.62.0, `unread.py`; new input `clinvar_sites.tsv.gz`) | Known disease variants the exome could not read |
 | release 0.69 | 2026-12-30 | The other copy of a gene with one pathogenic recessive allele: other rare variants and unread bases (report 0.61.0; no new data or program) | The other copy of a recessive gene |
 | release 0.68 | 2026-12-29 | Reanalysis of reported exomes with a new knowledge release (`reanalyse.py`, BioBlend; no new data or program); report 0.60.0 names the changes in the plain-language summary | Reanalysis with a new knowledge release |
 | release 0.67 | 2026-12-29 | The disease a finding is named after: ClinVar's conditions ranked by GenCC validity and ClinGen curation (report 0.59.0, `conditions.py`; the workflow also copies `CLNDISDB`); wording on homozygotes in gnomAD | The disease a finding is named after |
@@ -116,7 +117,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.61.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.62.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.5.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |
@@ -170,6 +171,7 @@ UniProt, IPD-IMGT/HLA, IPD-KIR, PanelApp and the tables built from them); the ot
 | `gencc-submissions.tsv` | GenCC | CC0 | gene-disease validity | v1 |
 | `phenotype_to_genes.txt`, `phenotype.hpoa` | HPO release | HPO licence (free, attribution) | phenotype ranking, disease match | v1, 0.5 |
 | `ClinGen_gene_curation_list_GRCh38.tsv`, `ClinGen_region_curation_list_GRCh38.tsv` | ClinGen FTP | ClinGen terms (free) | dosage sensitivity, recurrent CNV regions | 0.5, 0.7 |
+| `clinvar_sites.tsv.gz` | ClinVar `variant_summary`, `data/build_clinvar_sites.py` | public domain | known disease variants at unread positions | 0.70 |
 | `clinvar_protein.tsv.gz` | ClinVar `variant_summary`, `data/build_clinvar_protein.py` | public domain | PS1 / PM5 | 0.5 |
 | `alphamissense.hg38.bcf` | Zenodo 10813168, `data/build_alphamissense.sh` | CC BY 4.0 | missense predictions | 0.4 |
 | `missense_scores.hg38.bcf` | AlphaMissense + REVEL v1.3 (Zenodo 7072866), `data/build_revel.sh` | CC BY 4.0 + REVEL non-commercial | PP3 / BP4 (REVEL first) | 0.11 |

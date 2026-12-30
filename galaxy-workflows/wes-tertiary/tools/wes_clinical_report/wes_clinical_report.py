@@ -50,10 +50,11 @@ import utr  # noqa: E402  (upstream ATGs in 5'UTRs)
 import effect  # noqa: E402  (what an SNV without a SnpEff annotation does: mosaic calls)
 import splice_ps1  # noqa: E402  (PS1 for splicing)
 import truncation  # noqa: E402  (truncations that escape NMD)
+import unread  # noqa: E402
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 import conditions  # noqa: E402  (which of ClinVar's condition names a variant is reported with)
 
-VERSION = "0.61.0"
+VERSION = "0.62.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -2989,6 +2990,35 @@ def var_cell(v):
     return s
 
 
+def unread_section(R, groups, path, bam, bprefix):
+    """Known disease variants at positions with fewer than unread.MIN_READS reads. groups: {gene: why it matters}."""
+    if not path:
+        return
+    R.h("<h3>Known disease variants this exome could not read</h3>")
+    if not bam:
+        R.h("<p class='none'>Not assessed: the aligned reads were not given.</p>")
+        return
+    sites = unread.load(path, groups)
+    rows = unread.summary(sites, unread.depths(bam, {(s.chrom, s.pos) for ss in sites.values() for s in ss}, bprefix))
+    known = sum(len(ss) for ss in sites.values())
+    miss = sum(r[2] for r in rows)
+    R.unread = (known, miss, rows)
+    R.h(f"<p class='small'>ClinVar pathogenic and likely pathogenic variants (at least one star, up to 50 bp) in the clinically "
+        f"relevant genes, at positions with fewer than {unread.MIN_READS} usable reads: <b>{miss:,} of {known:,}</b>. A variant "
+        "there would not have been found (none of the truth variants of the GIAB exomes was), so <b>a negative result does not cover "
+        f"them</b>. Those more than {unread.FAR} bases from an exon lie outside what an exome is built to read. If a condition of one "
+        "of these genes is suspected, the gene needs a separate test.</p>")
+    R.table(["Gene", "Why listed", "Unread / known", "of these far from an exon", "Best established unread variants"],
+            [[f"<b>{esc(g)}</b>", esc(groups[g]), f"{n:,} / {k:,}", f"{far:,}",
+              "<br>".join(f"{esc(s.name)} <span class='small'>({'&#9733;' * s.stars}, ClinVar {esc(s.vid)})</span>" for s in ss[:3])]
+             for g, k, n, far, ss in rows[:40]])
+    if len(rows) > 40:
+        R.h(f"<p class='small'>{len(rows) - 40} more genes in the TSV output.</p>")
+    for g, k, n, far, ss in rows:
+        R.rows.append(("unread_known_variants", None, (g, f"{n} of {k} known disease variants not read", f"{far} far from an exon; "
+                       + "; ".join(s.name for s in ss[:3]))))
+
+
 def other_copy_section(R, other_copy, var_cell, gt_cell, auto_cell, freq_cell, with_cov):
     """The rare variants and unread bases of a gene with one pathogenic recessive allele, one table row per allele."""
     if not other_copy:
@@ -5012,7 +5042,7 @@ TSV_COLS = ["sample", "category", "gene", "chrom", "pos", "ref", "alt", "genotyp
 CHANGE_TIER = {"diagnostic": 3, "acmg_sf_reportable": 3, "de_novo": 3, "upd": 3, "cnv_pathogenic": 3,
                "cnv_likely_pathogenic": 3, "pathogenic_review": 2, "clinvar_leans_pathogenic": 2, "acmg_sf_review": 2, "acmg_sf_not": 2,
                "de_novo_possible": 2, "candidate": 2, "carrier": 2, "pgx": 2, "pgx_pharmcat": 2, "apoe": 2,
-               "cnv_uncertain_significance": 2, "cnv_low_confidence": 0, "ranked_gene": 0,
+               "cnv_uncertain_significance": 2, "cnv_low_confidence": 0, "ranked_gene": 0, "unread_known_variants": 0,
                "sv_of_interest": 2, "mei_of_interest": 2,
                "mito_pathogenic": 3, "repeat_expansion": 3, "smn_absent": 3, "hba_disease": 3, "strc_absent": 3,
                "ncf1_affected": 3, "paralog_affected": 3, "pms2_exon_loss": 3, "pms2_variant": 2, "mito_candidate": 2,
@@ -5450,7 +5480,7 @@ PLAIN_ROWS = ("diagnostic", "pathogenic_review", "clinvar_leans_pathogenic", "lo
               "smn_copy_number", "hba_disease", "hba_trait", "hba_carrier", "hba_copy_number", "paralog_affected",
               "paralog_carrier", "paralog_screen", "pms2_variant", "pms2_exon_loss", "pms2_screen",
               "strc_absent", "strc_carrier", "strc_copy_number", "ncf1_affected", "ncf1_carrier", "ncf1_screen",
-              "sv_of_interest", "sv_review", "sv_retrocopy", "mei_of_interest", "mei_review", "read_together")
+              "sv_of_interest", "sv_review", "sv_retrocopy", "mei_of_interest", "mei_review", "read_together", "unread_known_variants")
 # finding rows the summary leaves out on purpose: CNVs that are not of clinical interest (the report lists them for
 # review). Every other category must be in PLAIN_ROWS: a new analysis without a statement fails plain_check.
 PLAIN_SKIP = ("cnv_high_confidence", "cnv_low_confidence")
@@ -6109,6 +6139,16 @@ def plain_sections(R, F):
         s.append(Stmt("Clinically relevant genes with less than 95% of their coding sequence read well enough: "
                       + ", ".join(F["low_genes"][:20]) + ("" if len(F["low_genes"]) <= 20 else ", ...")
                       + ". A negative result there is less reliable."))
+    known, miss, urows = getattr(R, "unread", (0, 0, []))
+    if urows:
+        near = [r for r in urows if r[2] > r[3]]
+        far = sum(r[3] for r in urows)
+        s.append(Stmt(f"Known disease-causing variants at positions this exome did not read well enough: {miss:,} of {known:,} in the "
+                      "clinically relevant genes" + (f" ({far:,} of them lie deep between the exons, where no exome reads)" if far else "")
+                      + (". In or next to the exons most are in " + ", ".join(f"{r[0]} ({r[2] - r[3]:,})" for r in
+                         sorted(near, key=lambda r: r[3] - r[2])[:5]) if near else "")
+                      + ". A negative result does not cover them.", "", "a separate test of the gene, if its condition is suspected",
+                      [i for i, _v, _n in by["unread_known_variants"]]))
     s.append(Stmt("All results are decision support. Every finding that may be acted on must be reviewed by a "
                   "qualified clinical scientist and confirmed in an accredited laboratory."))
     out.append(("What this test could not see", s))
@@ -7713,6 +7753,14 @@ def build(args):
         R.h("<p class='none'>Per-gene coverage not given (VCF-only mode, or no coding-region BED). A negative result "
             "cannot be distinguished from missing coverage.</p>")
 
+    groups = {}
+    for why, gs in (("ACMG secondary findings", ACMG_SF), ("single recessive allele", [x[0].gene for x in other_copy]),
+                    ("finding", [x[0].gene for x in diag + review]), ("phenotype", hpo_match),
+                    ("panel", [g for k in panel_keys for g, (r, _m) in panels[k]["genes"].items() if r in ("green", "amber")])):
+        for g in gs:
+            groups[g] = f"{groups[g]}, {why}" if g in groups and why not in groups[g] else groups.get(g, why)
+    unread_section(R, groups, args.clinvar_sites, args.bam if grch38 else None, bprefix)
+
     # methods & limits
     R.h("<h2>13. Methods, data sources and limitations</h2><ul>")
     R.h("<li>Variant annotation: SnpEff (consequence, HGVS), ClinVar (clinical significance and review status), "
@@ -8176,6 +8224,8 @@ def main(argv=None):
     ap.add_argument("--clinvar-splice", help="ClinVar P/LP variants of the splice sites with their SpliceAI event "
                     "(data/build_clinvar_splice.py; needs --utr-models): a known variant with the same predicted effect "
                     "at the same splice site is shown")
+    ap.add_argument("--clinvar-sites", help="positions of ClinVar's known disease variants (data/build_clinvar_sites.py): "
+                                            "which of them the reads do not cover (needs --bam)")
     ap.add_argument("--clinvar-truncation", help="ClinVar truncating variants that escape NMD "
                     "(data/build_clinvar_truncation.py; needs --utr-models): what is known of a protein end that a "
                     "variant removes")

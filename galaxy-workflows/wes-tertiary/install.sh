@@ -331,12 +331,14 @@ stage_data() {
     local CV=https://ftp.ncbi.nlm.nih.gov/pub/clinvar
     fetch "$CV/vcf_GRCh38/clinvar.vcf.gz" clinvar.GRCh38.vcf.gz
     manifest clinvar.GRCh38.vcf.gz vcf_bgzip "$CV/vcf_GRCh38/clinvar.vcf.gz ($(gzip -dc clinvar.GRCh38.vcf.gz | grep -m1 '^##fileDate' | cut -d= -f2))"
-    if [[ ! -s clinvar_protein.tsv.gz ]]; then
+    if [[ ! -s clinvar_protein.tsv.gz || ! -s clinvar_sites.tsv.gz ]]; then
         fetch "$CV/tab_delimited/variant_summary.txt.gz" variant_summary.txt.gz
         python3 "$HERE/data/build_clinvar_protein.py" variant_summary.txt.gz clinvar_protein.tsv.gz
+        python3 "$HERE/data/build_clinvar_sites.py" variant_summary.txt.gz clinvar_sites.tsv.gz
         rm -f variant_summary.txt.gz
     fi
     manifest clinvar_protein.tsv.gz tabular "$CV/tab_delimited/variant_summary.txt.gz via data/build_clinvar_protein.py"
+    manifest clinvar_sites.tsv.gz tabular "$CV/tab_delimited/variant_summary.txt.gz via data/build_clinvar_sites.py"
 
     fetch "https://search.thegencc.org/download/action/submissions-export-tsv?format=new" gencc-submissions.tsv
     manifest gencc-submissions.tsv tabular "https://search.thegencc.org/download (CC0)"
@@ -455,7 +457,7 @@ stage_data() {
     fi
     manifest gene_symbols.tsv tabular "HGNC (CC0) and Ensembl $ENSEMBL gene names via data/harmonise_symbols.py"
     for t in gencc-submissions.tsv phenotype_to_genes.txt gene_disease.tsv ClinGen_gene_curation_list_GRCh38.tsv \
-             gnomad.v4.1.constraint_metrics.tsv vcep_rules.tsv erepo_variants.tsv panelapp_panels.tsv clinvar_protein.tsv.gz \
+             gnomad.v4.1.constraint_metrics.tsv vcep_rules.tsv erepo_variants.tsv panelapp_panels.tsv clinvar_protein.tsv.gz clinvar_sites.tsv.gz \
              Collins_rCNV_2022.dosage_sensitivity_scores.tsv.gz gene_organ_expression.tsv.gz mave_evidence.tsv.gz pubtator_genes.tsv.gz; do
         [[ -s $t ]] || continue
         python3 "$HERE/data/harmonise_symbols.py" apply gene_symbols.tsv "$t"

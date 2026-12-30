@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.61.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.62.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -146,6 +146,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #end if
     #if $clinvar_truncation:
         --clinvar-truncation '$clinvar_truncation'
+    #end if
+    #if $clinvar_sites:
+        --clinvar-sites '$clinvar_sites'
     #end if
     #if $uniprot_features:
         --uniprot-features '$uniprot_features'
@@ -341,6 +344,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="Built with data/build_clinvar_splice.py from ClinVar and SpliceAI: pathogenic and likely pathogenic variants near the splice sites of the MANE Select transcripts. A variant with the same predicted effect at the same site gets a note (needs the MANE transcript exons; not scored)."/>
         <param name="clinvar_truncation" type="data" format="tabular,tsv,txt" optional="true" label="ClinVar truncations near the protein end (TSV)"
                help="Built with data/build_clinvar_truncation.py from ClinVar: truncating variants that escape nonsense-mediated decay, pathogenic and benign. They show whether the protein end that a variant removes matters; also the known changes of the start codons (needs the MANE transcript exons)."/>
+        <param name="clinvar_sites" type="data" format="tabular,tsv,txt" optional="true" label="ClinVar known disease variants, positions (TSV)"
+               help="Built with data/build_clinvar_sites.py from ClinVar's variant_summary.txt.gz: with the aligned reads the report lists the known disease variants at positions with fewer than 10 usable reads, which a negative result does not cover."/>
         <param name="uniprot_features" type="data" format="tabular,tsv,txt" optional="true" label="Protein features (UniProt)"
                help="Built with data/build_uniprot_features.py from UniProtKB/Swiss-Prot (CC BY 4.0): the domain, region or site at each variant's residue."/>
         <param name="gnomad_cnv" type="data" format="vcf,vcf_bgzip" optional="true" label="gnomAD v4.1 exome CNVs (VCF)"
@@ -589,6 +594,12 @@ python3 '$__tool_directory__/wes_clinical_report.py'
             <param name="constraint" value="constraint.tsv" ftype="tabular"/>
             <param name="utr_models" value="utr_models.tsv" ftype="tabular"/>
             <param name="clinvar_truncation" value="clinvar_truncation.tsv" ftype="tabular"/>
+            <param name="clinvar_sites" value="clinvar_sites.tsv" ftype="tabular"/><!-- no BAM: said so -->
+            <output name="report" ftype="html">
+                <assert_contents>
+                    <has_text text="Not assessed: the aligned reads were not given"/>
+                </assert_contents>
+            </output>
             <output name="findings" ftype="tabular">
                 <assert_contents>
                     <has_text_matching expression="\tGENEX\t.*PVS1_Strong,PM5_Supporting"/>
