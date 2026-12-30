@@ -1,0 +1,47 @@
+CERTA's extra false SNV calls in HG002's hard-to-map sequence: the reads behind them, against the sample's own
+genome. Plan fixed 2026-12-30, before any site or read was looked at.
+
+Question. On HG002 against GIAB v5.0q, CERTA --mapq pair --t2t (the refit, run S_t2trefit) makes 351 false SNV
+calls and minibwa 309. The excess lies in hard-to-map sequence outside the segmental duplications
+(lowmap_or_segdup minus segdups: 84 against 42). At the false calls only CERTA makes there, are the reads that
+carry the false allele misplaced, by where each read comes from in the sample's own genome, or are they placed
+right?
+
+Sites. hap.py's PASS false SNV calls (QUERY BD=FP, BVT=SNP) of S_t2trefit against v5.0q, with no false SNV call
+of minibwa within 10 bp ("CERTA-only"); minibwa's that CERTA does not share ("minibwa-only") as the reference.
+Each site goes in one class by hap.py's Regions: segdups; lowmap_or_segdup outside segdups ("low-map"); the rest.
+
+Reads. At each site, the primary records covering it with an aligned base in S_t2trefit, S_refit (the same
+build without --t2t), minibwa and BWA-MEM2. The false allele is the called alt base (the ref base where the
+truth is homalt). DeepVariant counts reads with MAPQ >= 5 and bases with quality >= 10; only those count below.
+
+Truth. Every pair with a mate among these records is mapped to both HG002 Q100 haplotype genomes with CERTA's
+default mode and minibwa, and labelled by truth_label.py as test B is (--margin 2, pair labels, --check with
+minibwa), projected to GRCh38 through GIAB's dipcall alignment. A record is placed right if its mate's truth is
+on the same contig within 150 bp, misplaced if the truth is elsewhere, and unknown if the mate has no label.
+
+CHM13. The T2T class (XC) of each CERTA record, from a --t2t --feature-tags run of the same reads with the same
+build; its MAPQs must equal S_t2trefit's, or the classes are not used.
+
+Reading rule.
+1. Primary: at the CERTA-only low-map sites, a site counts as misplacement-driven when more than half of CERTA's
+   labelled false-allele reads there are misplaced. Sites need at least 2 labelled false-allele reads to count.
+   - At least half of the counted sites misplacement-driven: misplaced reads make the calls. Next, what CERTA's
+     records of those reads share (tier, XB, T2T class, MAPQ with and without --t2t), and what minibwa does
+     with the same reads (places them right, gives MAPQ below 5, or places them elsewhere). A fix aims there.
+   - Fewer than half: reads placed right carry most false alleles, and no change of placement or MAPQ would
+     remove the calls. Next, the evidence in those reads (base quality, strand, position in the read) and the
+     truth at the site.
+   - Fewer than half of the CERTA-only low-map sites count (too few labels): no conclusion; the counts are
+     reported.
+2. Reported, not judged: the same counts at the segdup and other sites, the pooled read counts, and minibwa's
+   false-allele reads at the minibwa-only sites.
+
+Clarifications, written after the site lists and the reads at the sites were pulled on a2 and before any truth
+label existed (2026-12-30 10:04 UTC):
+- A mate whose origin on its haplotype does not project to GRCh38 (truth_lift.py's "no linear truth": sequence
+  GRCh38 lacks, an SV, or a break in the alignment) counts as unknown in the rule; such reads are reported apart.
+- "Placed right" ignores the strand; records at the right locus on the wrong strand are reported.
+- The site lists hold 134 CERTA-only sites (55 low-map, 41 segdup, 38 other) and 95 minibwa-only (15, 39, 41).
+  Of the 7,607 read pairs at them, 1,772 are in minibwa's or BWA-MEM2's records only: CERTA places them outside
+  the targets, which S_t2trefit.cram does not keep; the --t2t --feature-tags run shows where.
