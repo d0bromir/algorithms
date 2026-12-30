@@ -476,7 +476,7 @@ def main(argv=None):
     ap.add_argument("--stop-gb", type=float, default=3)
     ap.add_argument("--wait", action="store_true", help="wait until a sample fits on the disk instead of skipping it")
     ap.add_argument("--drop-bam", action="store_true",
-                    help="delete a sample's final BAM once its report is done (a rerun makes it again)")
+                    help="(reanalyse.py then cannot refresh the report) delete a sample's final BAM once its report is done (a rerun makes it again)")
     ap.add_argument("--dry-run", action="store_true", help="show which samples fit on the disk, start nothing")
     a = ap.parse_args(argv)
     a.bin, a.ref = None, {}

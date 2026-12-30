@@ -25,6 +25,7 @@ Release 0.67 (2026-12-29). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.68 | 2026-12-29 | Reanalysis of reported exomes with a new knowledge release (`reanalyse.py`, BioBlend; no new data or program); report 0.60.0 names the changes in the plain-language summary | Reanalysis with a new knowledge release |
 | release 0.67 | 2026-12-29 | The disease a finding is named after: ClinVar's conditions ranked by GenCC validity and ClinGen curation (report 0.59.0, `conditions.py`; the workflow also copies `CLNDISDB`); wording on homozygotes in gnomAD | The disease a finding is named after |
 | release 0.66 | 2026-12-26 | Start-loss variants: ClinVar's other changes of the same start codon shown, no PVS1 where one is benign (report 0.58.0; `clinvar_truncation.tsv.gz` also lists start codons) | Changes of the start codon |
 | release 0.65 | 2026-12-26 | Truncations near the end of a gene are judged by ClinVar's truncations of the same protein end (report 0.57.0, `truncation.py`; new input `clinvar_truncation.tsv.gz`) | Truncations near the end of a gene |
@@ -90,7 +91,7 @@ Used by the data scripts (`data/`), not by Galaxy jobs (those get their own Cond
 | bcftools, samtools, tabix/bgzip (htslib) | 1.21 (apt) | MIT/Expat | `system` (apt, or Conda with `--conda`) |
 | bedtools | 2.31.1 | MIT | `system` |
 | curl, gawk, python3 (+ venv) | distribution | various | `system` |
-| Ephemeris, BioBlend (Python; BioBlend also runs `run_dragen.py`) | 0.10.11, 1.9.0 | AFL-3.0, MIT | `venv` (`~/wes-venv`) |
+| Ephemeris, BioBlend (Python; BioBlend also runs `run_dragen.py` and `reanalyse.py`) | 0.10.11, 1.9.0 | AFL-3.0, MIT | `venv` (`~/wes-venv`) |
 | minimap2 (the kit-reference builders of `wes_pms2`, `wes_strc` and `wes_ncf1` that `run_dragen.py` runs; to rebuild `tools/wes_paralog/data`, `tools/wes_pms2/data`, `tools/wes_strc/data` and `tools/wes_ncf1/data` and the validation truth) | 2.27 (apt) | MIT | `system` (since 0.39); the Galaxy tools themselves use minimap2 2.28 from bioconda, installed by Galaxy with the tool |
 | ExpansionHunter (the repeat kit references `run_dragen.py` builds; the Galaxy tool `wes_repeats` gets its own from bioconda) | 5.0.0 | Apache-2.0 | `system --conda` (no apt package; or `run_dragen.py --expansionhunter` with Galaxy's environment of `wes_repeats`) |
 | BWA (the indexes `install.sh bwa-index` builds for `wes_primers` and `run_fastq.py`) | 0.7.19 (Conda; the galaxy host has no bwa on the PATH, its index was already registered) | GPL-3.0 | `system` (since 0.42) |
@@ -114,7 +115,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.59.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.60.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.5.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |

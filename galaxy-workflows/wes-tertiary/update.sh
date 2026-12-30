@@ -157,4 +157,5 @@ if ((KEEP > 0)); then
         echo "removing old release $d"; rm -rf "$d"
     done
 fi
+((UPLOAD)) && echo "exomes already reported: reanalyse.py --reference-history \"WES reference data $(basename "$NEW")\" lists what changed (README, 'Reanalysis with a new knowledge release')"
 echo "== done $(date '+%F %T')"

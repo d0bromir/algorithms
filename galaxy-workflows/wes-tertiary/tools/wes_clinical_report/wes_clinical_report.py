@@ -53,7 +53,7 @@ import truncation  # noqa: E402  (truncations that escape NMD)
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 import conditions  # noqa: E402  (which of ClinVar's condition names a variant is reported with)
 
-VERSION = "0.59.0"
+VERSION = "0.60.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -4959,7 +4959,11 @@ CHANGE_TIER = {"diagnostic": 3, "acmg_sf_reportable": 3, "de_novo": 3, "upd": 3,
                "cnv_likely_pathogenic": 3, "pathogenic_review": 2, "clinvar_leans_pathogenic": 2, "acmg_sf_review": 2, "acmg_sf_not": 2,
                "de_novo_possible": 2, "candidate": 2, "carrier": 2, "pgx": 2, "pgx_pharmcat": 2, "apoe": 2,
                "cnv_uncertain_significance": 2, "cnv_low_confidence": 0, "ranked_gene": 0,
-               "sv_of_interest": 2, "mei_of_interest": 2}
+               "sv_of_interest": 2, "mei_of_interest": 2,
+               "mito_pathogenic": 3, "repeat_expansion": 3, "smn_absent": 3, "hba_disease": 3, "strc_absent": 3,
+               "ncf1_affected": 3, "paralog_affected": 3, "pms2_exon_loss": 3, "pms2_variant": 2, "mito_candidate": 2,
+               "mosaic_candidate": 2, "smn_carrier": 2, "hba_carrier": 2, "strc_carrier": 2, "ncf1_carrier": 2,
+               "paralog_carrier": 2}
 CHANGE_LABEL = {"diagnostic": "diagnostic finding", "clinvar_leans_pathogenic": "ClinVar conflict, mostly pathogenic",
                 "pathogenic_review": "pathogenic, inheritance fit unclear",
                 "acmg_sf_reportable": "secondary finding", "acmg_sf_review": "secondary-finding gene, review",
@@ -5457,6 +5461,45 @@ def _pct(text):
     return f"{m.group(1)} ({100 * float(m.group(2)):.0f}%)" if m else text
 
 
+PLAIN_CHANGES = 25  # findings to review named in the summary; changed results are always named
+
+
+def plain_changes(changes, check, prev_meta):
+    """Statements on the reanalysis: every changed result by name, then the findings to review, then a count."""
+    when = f" of {prev_meta['date']}" if prev_meta.get("date") else ""
+    if check["same_sample"] is False:
+        return [Stmt(f"The previous report{when} is probably of another person: only {check['found']} of its "
+                     f"{check['sites']} variants are in this sample. The two reports are not compared here.", "",
+                     "check against the sample records")]
+    if not changes:
+        return [Stmt(f"Nothing changed since the previous report{when}: no finding is new, different or gone.")]
+    def words(state):
+        """genotypes in words"""
+        return "; ".join({"0/1": "one copy", "1/0": "one copy", "0|1": "one copy", "1|0": "one copy", "1/1": "two copies",
+                          "1|1": "two copies"}.get(x, x) for x in state.split("; "))
+
+    s = []
+    for tier, what in ((3, "result"), (2, "finding to review")):
+        sel = [c for c in changes if c["tier"] == tier]
+        for c in sel if tier == 3 else sel[:PLAIN_CHANGES]:
+            if c["kind"] == "new":
+                t = f"New {what}: {c['name']}: {words(c['now'])}"
+            elif c["kind"] == "removed":
+                t = f"No longer reported ({what}): {c['name']}. Before: {words(c['before'])}"
+            else:
+                t = f"Changed {what}: {c['name']}. Before: {words(c['before'])}. Now: {words(c['now'])}"
+            s.append(Stmt(t + (f". Why: {c['why']}" if c["why"] and c["kind"] != "new" else "") + "."))
+        if tier == 2 and len(sel) > PLAIN_CHANGES:
+            s.append(Stmt(f"{len(sel) - PLAIN_CHANGES} more findings to review changed; the report lists them."))
+    if not s:
+        s.append(Stmt(f"No result and no finding to review changed since the previous report{when}."))
+    n = sum(c["tier"] < 2 for c in changes)
+    if n:
+        s.append(Stmt(f"{n} other listed variant{'s' if n > 1 else ''} changed (associations, drug responses, candidates "
+                      "that do not fit the inheritance); the report lists them."))
+    return s
+
+
 def plain_sections(R, F):
     """[(heading, [Stmt])] from the report's finding rows and the facts F collected while building the report."""
     rows = list(enumerate(R.rows))
@@ -5516,6 +5559,8 @@ def plain_sections(R, F):
     if F.get("trio"):
         s.append(Stmt(F["trio"]))
     out.append(("About this test", s))
+    if getattr(R, "reanalysis", None):
+        out.append(("What changed since the previous report", plain_changes(*R.reanalysis)))
 
     # -------------------------------------------------------------- explanation of the condition
     s = []
@@ -5989,8 +6034,6 @@ def plain_sections(R, F):
         s.append(Stmt("Clinically relevant genes with less than 95% of their coding sequence read well enough: "
                       + ", ".join(F["low_genes"][:20]) + ("" if len(F["low_genes"]) <= 20 else ", ...")
                       + ". A negative result there is less reliable."))
-    if getattr(R, "change_rows", None):
-        s.append(Stmt(f"Compared with the previous report, {len(R.change_rows)} findings changed (report summary)."))
     s.append(Stmt("All results are decision support. Every finding that may be acted on must be reviewed by a "
                   "qualified clinical scientist and confirmed in an accredited laboratory."))
     out.append(("What this test could not see", s))
@@ -7769,6 +7812,7 @@ def build(args):
         R.parts.insert(mark_section, section)
         R.parts.insert(mark_summary, bullet)
         R.change_rows = change_records(changes, sample)
+        R.reanalysis = (changes, check, prev_meta)
     # ---------------------------------------------------------------- combined gene ranking
     feats = {}
 
