@@ -982,7 +982,7 @@ shows the table and a box for any possible expansion; the plain-language summary
 `run_dragen.py` builds it per sample). At some repeats a kit's reads carry noise longer than the normal size in
 every exome: at ARX's second alanine repeat (normal 12 units) 10-21 % of the reads of 11 of the laboratory's 12
 DRAGEN exomes are longer than 14 units, and ExpansionHunter called an allele in the pathogenic range from that noise
-in 2 of them (12/33 and 12/34; the hand run of release 0.37 had another, 12/33 in L6). A true expansion gives no
+in 2 of them (the hand run of release 0.37 had another). A true expansion gives no
 more reads than that noise: the simulated ones that were flagged had 1-50 % of their reads above the flagged size,
 and those longer than a read were often supported by only 1-3 reads. Read counts therefore cannot tell them apart; the kit's own exomes can. Built once from at least 3
 exomes of the same kit and pipeline:
@@ -2524,8 +2524,7 @@ calling never uses it. Four scans in parallel, each running 16 chromosomes at a 
 - Report reruns: report 0.36.0 was rerun with only the mosaic inputs changed (checked job by job). Calls in
   disease genes that the report puts in the findings table fell from 90 to 27 across the 12 exomes. Every other
   finding row is unchanged, and the plain-language summary states every row.
-- Calls that remain: some disease-gene calls sit at the same positions in two exomes: KRT10 in L5 and L9, PCNT in
-  L4 and L12, and six DSPP positions in L3 and L11. 22 of the 25 calls in these three genes are at sites with
+- Calls that remain: some disease-gene calls sit at the same positions in two exomes. In the three genes concerned, 22 of the 25 calls are at sites with
   candidates in exactly 2 of the 11 exomes, so the leave-one-out panel built from the other 10 cannot drop them.
   The production panel, built from all 11, drops these sites for later patients. The other 3 are at sites seen in
   1 exome only.
@@ -2602,12 +2601,11 @@ were pinned to the hand run's copies with `--ref`.
 | Reports, findings tables | 6-33 of 116-406 rows differ per exome, all of them CNV, SV and the 3 rows below. Given the hand run's CNV calls, only 1-6 rows differ per exome: SV review rows, and the rows below |
 
 The rows that differ besides CNVs and SVs come from the reads:
-- **L6, ARX_2 (Partington syndrome, X-linked).** The hand run put it in the pathogenic range, 12/33, from one
-  read inside the repeat with duplicates removed. On the DRAGEN BAM it is a normal 12/12, from 376 spanning reads.
-- **L2, HLA-DQ.** DQA1 and DQB1 are now typed with high confidence (the same alleles), so the celiac-disease
-  haplotype DQ2.2 is reported as present instead of not determined.
-- **L12, HLA.** DRB1, DRB4 and DQB1 are now typed with high confidence, with the same alleles.
-- **L3, AP3S1.** A breakend with 124 split reads, of interest in the hand run, is found in 6 of the other 10
+- **A repeat (ARX_2) in one exome.** The hand run put it in the pathogenic range from one
+  read inside the repeat with duplicates removed. On the DRAGEN BAM it is normal, from several hundred spanning reads.
+- **HLA in two exomes.** Some genes are now typed with high confidence, with the same alleles, so one risk
+  haplotype is reported instead of not determined.
+- **A breakend in one exome,** of interest in the hand run, is found in 6 of the other 10
   exomes by the new SV kit reference (Manta with hs38DH) and is now marked recurrent in the kit.
 
 **Faults found and fixed while testing**:
@@ -3002,8 +3000,8 @@ leave-one-out kit reference built from the command-line calls of 10 of the other
 |---|---|
 | Calls per exome near the targets; in or within 50 bp of a coding exon | 12-68 (median 45); 2-9 (median 6), Alu 61, L1 9 in all |
 | Coding calls by category, all exomes: common; recurrent in the kit; low confidence; of interest | 43; 22; 2; 3 |
-| Of interest without the kit reference | 0-4 per exome (25 in all; the BCO2 L1 in 8, DHTKD1, BBS9 and BPIFC Alu in 3-4) |
-| **Of interest with the kit reference** | **3 exomes, one each: Alu next to coding exons of DSCAM (L2), CACNB2 (L6, both junctions, 30-bp target-site duplication), SYNE2 (L7)**; not in gnomAD-SV, 17-21 supporting reads, alt fraction 0.48-0.61 |
+| Of interest without the kit reference | 0-4 per exome (25 in all; four insertions recur, in 3-8 exomes each) |
+| **Of interest with the kit reference** | **3 exomes, one each: Alu next to coding exons**; not in gnomAD-SV, 17-21 supporting reads, alt fraction 0.48-0.61 |
 | Time; memory | command line 21-256 s at 8 threads, 112-373 MB; Galaxy jobs 30-343 s |
 
 The report rows of the 12 reports rerun with report 0.36.0 and the wes_mei JSON are those of 0.35.2 plus the
@@ -3226,13 +3224,13 @@ genome comparison is unchanged (its scoring compares E/e only, as the genomes ca
 
 **In Galaxy** (release 0.44): the tool test passes (the RhD-negative exome of release 0.43, now C- c+ E- e+).
 **Laboratory exomes** (run 261008, 12 Twist exomes, DRAGEN BAMs, in Galaxy): 12/12 counted. RhCE: C+ c+ in 9
-(one RHD copy in 8 of them: the common DCe/dce, R1r), C+ c- in 2 (L9, L11: two RHD copies and shares 0.999 and 1.0,
-DCe/DCe, R1R1; both get the anti-c note), C- c+ in L4 (RhD negative, share 0.0: dce/dce, rr). 15-19 s per exome in
+(one RHD copy in 8 of them: the common DCe/dce, R1r), C+ c- in 2 (two RHD copies,
+DCe/DCe, R1R1; both get the anti-c note), C- c+ in 1 (RhD negative: dce/dce, rr). 15-19 s per exome in
 Galaxy (2.4-6.1 s for the tool), 0.45 GB; the same as on the command line. **Disclosed**: (1) the first Galaxy run
 took 11-430 s per exome because `samtools mpileup -l` streams the whole BAM (the 1000 Genomes slices are small, so
 the evaluation did not show it); a region (`-r`) now makes it use the index, with identical counts on the slices
 and identical calls in the lab. (2) On these Twist exomes the share for one RHD copy and one C is 0.71-0.81
-against the expected 0.667 (the cut to two C alleles is 0.833; L2 0.809, L6 0.797). This bias was not seen on the
+against the expected 0.667 (the cut to two C alleles is 0.833; the two nearest are 0.809 and 0.797). This bias was not seen on the
 1000 Genomes kits; with no typed truth for the laboratory, the rule was not changed: a C+ c- call with one RHD copy
 on a Twist exome should be checked by serology.
 
@@ -3343,7 +3341,7 @@ the exons sit in repeats and the duplicated block); the report already sends PMS
 
 **Changes after seeing results** (disclosed):
 - The 18-mer repeat mask (stretches whose 18-mers occur 5 or more times in GRCh38) was added after the first run on
-  laboratory exome L3 (MSH2: 142 off-target products in Alu/L1), before either half was run.
+  one laboratory exome (one primer pair had 142 off-target products in Alu/L1), before either half was run.
 - The BLAST check first lacked Primer-BLAST's "6 or more mismatches are ignored" rule and called 312 of the tuning
   half's 668 pairs non-unique, nearly all from 7-12 bases aligned at the 3' end. The rule was added to the check
   (a Primer-BLAST default; the tool's own rule did not change).
@@ -3362,11 +3360,11 @@ upgrade messages; the workflows were not run again from the start for this relea
 
 ### Report wording and noisy sites (report 0.38.0, artefact list with noisy sites)
 
-**Problem**: a review of the run 261008 reports found three errors. (1) G6PD c.563C>T (Mediterranean) in a woman
+**Problem**: a review of the run 261008 reports found three errors. (1) A G6PD variant in a heterozygous person
 was handled as if G6PD were a dominant gene: X-linked genes counted as "dominant" in the diagnostic rules. (2) The
-CNV notes called NARS2 and SELENON "dominant genes where loss of function causes disease": each has Definitive
-recessive GenCC submissions and one weak dominant one (NARS2: Ambry, Moderate; SELENON: Orphanet, Supportive).
-(3) MSH2 c.942+2 calls in L3, L6 and L11 (three different alleles at the poly(A) next to the exon 5 splice donor,
+CNV notes called two genes "dominant genes where loss of function causes disease": each has Definitive
+recessive GenCC submissions and one weak dominant one (Moderate or Supportive).
+(3) MSH2 c.942+2 calls in three exomes (three different alleles at the poly(A) next to the exon 5 splice donor,
 QUAL below 30) were reported as ACMG secondary findings (Lynch syndrome). All 12 exomes have low-quality calls of
 different alleles there, so no single allele recurs and the recurrent-artefact list did not hold it.
 
@@ -3402,27 +3400,27 @@ per leave-one-out list, then the VCF workflow and the reports; against the repor
 
 | Change | Exomes | Rows |
 |---|---|---|
-| MSH2 c.942+2 secondary finding: reportable -> review (noisy site; summary: not reported unless confirmed) | L3, L6, L11 | 3 |
-| G6PD c.563C>T: the activity note added (still review: heterozygous woman) | L4 | 1 |
-| NARS2 and SELENON deletions: "dominant gene" -> "recessive gene: carrier" (class unchanged, uncertain) | L6, L9 | 2 |
-| Heterozygous ClinVar P/LP in a gene now recessive only: "relevance unclear" -> carrier (ABCA4, RSPH3, MADD, PLCE1, DNAAF19, DNAAF4, CRB2) | L1, L2, L4, L7, L10, L11 | 7 |
-| Candidate in a gene now recessive only, one allele: candidate -> inheritance not met (MAGI2 twice, CACNA1B, DOCK3, ODAD2) | L1, L2, L5, L7 | 5 |
-| GARS1 c.1359+1G>A: now dominant only (its recessive mode was one Moderate submission), where loss of function is not the mechanism (LOEUF 0.65), so no PVS1: likely pathogenic -> uncertain | L1 | 1 |
+| MSH2 c.942+2 secondary finding: reportable -> review (noisy site; summary: not reported unless confirmed) | 3 | 3 |
+| G6PD variant, heterozygous: the activity note added (still review) | 1 | 1 |
+| Deletions in two recessive genes: "dominant gene" -> "recessive gene: carrier" (class unchanged, uncertain) | 2 | 2 |
+| Heterozygous ClinVar P/LP in a gene now recessive only: "relevance unclear" -> carrier | 6 | 7 |
+| Candidate in a gene now recessive only, one allele: candidate -> inheritance not met | 4 | 5 |
+| Splice variant in a gene that is now dominant only (its recessive mode was one Moderate submission), where loss of function is not the mechanism, so no PVS1: likely pathogenic -> uncertain | 1 | 1 |
 | Rows whose flags or notes changed only (noisy site or inheritance text), and the gene ranks that follow | all | the rest |
 | Rare calls of each exome inside a noisy site (methods sentence) | all | 10-27, median 14 |
 
 Every changed row is one of these. The plain-language summaries changed with the rows (the three MSH2 statements,
 the G6PD note, the new carrier statements). A first rerun showed the MSH2 review statement saying the variant "is not
 classified in ClinVar" (wrong: ClinVar lists them as likely pathogenic); the statement was rewritten and the 12
-report jobs rerun, which changed only those three statements. Report time and memory are unchanged: L3, L6, L11
+report jobs rerun, which changed only those three statements. Report time and memory are unchanged: three exomes took
 28.3-28.8 s and 1.18-1.19 GiB with 0.37.0 and 0.38.0 alike. The panels step (12 leave-one-out artefact lists with
 the other panels) took about 2.5 min.
 
 ### Repeat call guard: the kit reference (wes_repeats 0.2.0, report 0.37.0)
 
 **Problem**: in run 261008, ExpansionHunter called ARX's second alanine repeat (PRTS, X-linked; normal 12,
-pathogenic from 20 units) in the pathogenic range in healthy exomes: L4 12/33 and L9 12/34 with `run_dragen.py`,
-L6 12/33 in the hand run. An allele of 33 units (99 bp) fits in a 150 bp read, yet no spanning read had that size;
+pathogenic from 20 units) in the pathogenic range in three of the exomes, two with `run_dragen.py`
+and one in the hand run. An allele of 33 units (99 bp) fits in a 150 bp read, yet no spanning read had that size;
 the calls rested on 4-5 flanking and in-repeat reads among 100-150x coverage.
 
 **What was measured** (`tests/repeats_kit_eval.py`; ExpansionHunter's JSON of each exome, `wes_repeats --eh-json`):
@@ -3431,7 +3429,7 @@ tool flags.
 
 | | ARX_2 | the other 18 screened repeats |
 |---|---|---|
-| Laboratory DRAGEN exomes (Twist Exome 2.5), 12 | 100-207 per mille in 11 (L10, a male, has 9x and no call); median 125 | median 0-4, at most 11 |
+| Laboratory DRAGEN exomes (Twist Exome 2.5), 12 | 100-207 per mille in 11 (the shallow exome has no call); median 125 | median 0-4, at most 11 |
 | GIAB IDT exomes (BWA-MEM), 7 | 0 | 0, but HG003's real ATXN2 30 allele (164) |
 | Simulated expansions that were flagged (README section above) | | tuning (HG003, HG006): 73, 10th percentile 47.6, median 167; held out (NA12892): 34, 10th percentile 67, median 183 |
 
@@ -3449,8 +3447,8 @@ release 0.39):
 
 | | Before (0.39) | With the kit reference (0.40) |
 |---|---|---|
-| Laboratory exomes: repeats in the pathogenic range | 2 (L4, L9: ARX_2) | 0 |
-| Laboratory exomes: repeats reported as kit background | - | ARX_2 in 11 (L10: not called) |
+| Laboratory exomes: repeats in the pathogenic range | 2 (ARX_2) | 0 |
+| Laboratory exomes: repeats reported as kit background | - | ARX_2 in 11 (not called in the shallow one) |
 | Laboratory exomes: any other class changed | - | none |
 | GIAB exomes (leave-one-out among the 7) | HG003 ATXN2 possible expansion | the same; no repeat is kit background |
 | Simulated expansions flagged (GIAB backgrounds) | 17/19 and 17/19 held out | unchanged (no GIAB repeat is kit background) |
@@ -3458,7 +3456,7 @@ release 0.39):
 
 **End to end** (Galaxy, run 261008 with `run_dragen.py --ref` as in release 0.39; reports against those of 0.39):
 the findings and plain-language summaries are identical but for the report version, the two ARX_2
-pathogenic-range rows of L4 and L9, now absent (with their summary statements), and the limitations sentence,
+pathogenic-range rows of two exomes, now absent (with their summary statements), and the limitations sentence,
 which names ARX_2 as too noisy in this kit's exomes in the 11 exomes where it is kit background.
 
 | Step | Time | Memory |
@@ -3642,9 +3640,9 @@ all 336 finding rows.
 ### Low-confidence calls in the ranking; carriers with a second allele (report 0.35.0)
 
 The first laboratory run (12 Twist exomes, DRAGEN 4.2.11, release 0.35.1) showed two faults. The ranking put
-low-confidence calls first: MSH2 c.942+2 at a 21-22 A homopolymer (QUAL 4-9) in three samples, FOXG1 c.460delG
-(alt fraction 0.23, QUAL 14, G×7) in a fourth. And L5's PAH c.143T>C (ClinVar pathogenic) was reported as carrier
-status although a second PAH variant, c.650G>C (p.Cys217Ser, not in ClinVar, automated likely pathogenic), was
+low-confidence calls first: MSH2 c.942+2 at a 21-22 A homopolymer (QUAL 4-9) in three samples, a one-base deletion in a run of seven G
+(low quality) in a fourth. And in one exome a ClinVar pathogenic allele of a recessive gene was reported as carrier
+status although a second variant of the same gene (not in ClinVar, automated likely pathogenic) was
 found too. Both changes were made **after seeing these results**, and the factor 0.3 was set to the existing
 genotype-misfit factor, not tuned. The published-patient benchmark above, rerun from the start with report 0.35.0
 (same 2,961 cases, backgrounds and knowledge release 2026-11-28; weights chosen on the tuning half as before,
@@ -3658,9 +3656,9 @@ competing genes.
 | **0.3 (report 0.35.0)** | **92.1 %** | 96.0 % | 96.3 % | 91.6 % | median 21 s per case (max 26 s), at most 2.0 GB |
 | 0.1 | 92.2 % | 96.0 % | 96.3 % | 91.6 % | |
 
-On the 12 laboratory exomes (report rerun on Galaxy, same inputs): MSH2 drops from first to 3rd-5th in L3, L6 and
-L11, FOXG1 from first to second in L12 (behind TRPC3, probability 0.68); L5's PAH allele moves from carrier status
-to review with both variants named, and PAH stays first. No other finding changed category in any sample.
+On the 12 laboratory exomes (report rerun on Galaxy, same inputs): MSH2 drops from first to 3rd-5th in three
+exomes, the low-quality deletion from first to second in a fourth; the recessive allele moves from carrier status
+to review with both variants named, and its gene stays first. No other finding changed category in any sample.
 
 ### Plain-language summary (report 0.20.0)
 
@@ -4048,19 +4046,19 @@ DRAGEN-based references (B) shares with the DRAGEN-based report (A) is lost with
 
 The six losses, each traced afterwards:
 
-- **L11, MSH2 2:47414420 T>G (poly(A) splice donor)** is the noisy site of item 23. With the DRAGEN-based list it is a
+- **An MSH2 call at the poly(A) splice donor in one exome** is the noisy site of item 23. With the DRAGEN-based list it is a
   recurrent artefact (secondary finding to review). With the FASTQ-based list it became a high-confidence,
   *reportable* secondary finding: a known artefact reported as a finding.
   - The site is as noisy in the FASTQ runs: 11 of 12 exomes have a call there.
   - The noisy-site rule wants a median QUAL below 30. That threshold was set on DRAGEN's QUAL (3-30 at this site), but
     FreeBayes gives the same calls QUAL 34-227.
   - The common one-base deletion of the run is in gnomAD, so no single allele is listed either.
-- **Four high-confidence CNVs are not called with the FASTQ-based CNV panel:** L1 HLA-DRB1/DQA1/DQB1 duplication
-  (81 kb), L7 COL4A6 deletion (3.4 kb), and the GSTT4 deletion of L8 and L9 and duplication of L12, which count as
+- **Four high-confidence CNVs are not called with the FASTQ-based CNV panel:** an HLA class II
+  duplication, a small deletion on X, and three GSTT4 copy changes, which count as
   three losses.
   - Rerun with each panel, the five calls have log10 Bayes factors of 5.8-10.4 with the DRAGEN panel and are absent
     with the FASTQ panel.
-  - The exome's own depths are nearly the same in both (L8's GSTT4 targets at 0.46-0.76 of the panel against
+  - The exome's own depths are nearly the same in both (one GSTT4 deletion at 0.46-0.76 of the panel against
     0.47-0.69); a different panel depth at single targets moves the segment under the threshold.
   - GSTT4/GSTT2B and HLA-DR/DQ are common copy-number polymorphisms that some panel members carry.
 
@@ -4225,8 +4223,8 @@ at least 99 % of the missense ones.
 **End to end** (Galaxy, run 261008: `wes_mosaic` 0.3.0 rerun on each exome with ClinVar and the missense scores, then
 the report 0.46.0 with its outputs and the new transcript models, against release 0.51):
 - **219 mosaic calls** in the 12 exomes:
-  - 212 got an effect: 123 missense, 87 synonymous, 1 synonymous in a splice region and 1 stop gain (in ZYX,
-    which has no GenCC disease);
+  - 212 got an effect: 123 missense, 87 synonymous, 1 synonymous in a splice region and 1 stop gain (in a gene
+    without a GenCC disease);
   - 7 lie outside a MANE Select transcript;
   - 52 are in ClinVar, none pathogenic or likely pathogenic.
 - **Mosaic findings:** 27 before, 14 now. The 13 that dropped are synonymous calls in disease genes. All 14 left are
@@ -5340,7 +5338,7 @@ each statement is true comes from the cited studies, not from our own measuremen
 | Loss of chromosome Y | the 6 laboratory men, Y reads thinned (20 times each) | no loss: ratio 0.94-1.03, 0 of 6 flagged; 10 % of cells: 19 of 120 flagged; 15 %: 41 of 120; 20 % or more: 120 of 120 | from the `wes_cnv` summary |
 
 **Changed after seeing these results**: (1) the CCR5 deletion is counted from the reads' sequence; the pileup had missed
-the one carrier (8 reads of 89 instead of 37 of 76). (2) Skin colour: people with neither European variant were first called
+most of the reads that carry it. (2) Skin colour: people with neither European variant were first called
 "darker", which the population table showed to be wrong for East Asia (over 90 % of people); now "not predicted".
 (3) An unread deciding site can no longer give a result through its partner site (found by a unit test). The 85 % cut-off
 for Y loss was set from the same six men whose thinned reads test it, so the 0 of 6 is not an independent false-positive rate.
@@ -5424,7 +5422,7 @@ Leaving out missense variants whose predictor speaks clearly for benign (BP4 at 
 | Rows the report had before, unchanged | 9 / 9 exomes |
 | Unread share equals a separate count from the coverage file | 8 / 8 genes |
 
-**Changed after seeing results:** only the wording of the summary. In three healthy people it named a doubtful second call in *FANCD2* without saying
+**Changed after seeing results:** only the wording of the summary. In three exomes it named a doubtful second call in a recessive gene without saying
 that the call is doubtful. Such a call is no longer repeated there when it is listed elsewhere, and is otherwise named as a low-confidence call.
 
 **The 12 laboratory exomes:** every earlier row is unchanged. None of the genes behind their 29 carrier results holds another such variant; a separate
@@ -5670,7 +5668,7 @@ All 21 reports were timed while running side by side.
   report was right; the table is of the corrected check.
 
 **The 12 laboratory exomes** were reported again in Galaxy with 0.73. Their DRAGEN call files list no allele twice (7,217 to 30,616 variants each), so the fault never touched them: 11 of 12 findings
-tables are identical. In L3, a note on a benign variant now names a different neighbour: two deletions at the same position fit the note equally well, and the fixed order picks the other one. No class
+tables are identical. In one, a note on a benign variant now names a different neighbour: two deletions at the same position fit the note equally well, and the fixed order picks the other one. No class
 changes. The fault concerns exomes called with FreeBayes, as in this pipeline's FASTQ workflow. Run reports of such exomes made with 0.72 or older again (`reanalyse.py`).
 
 | Condition | Result |
