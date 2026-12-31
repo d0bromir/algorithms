@@ -132,7 +132,7 @@ def test_artefact_secondary_finding():
 
 
 def test_minority_moi():
-    """A single weak dominant submission does not make a recessive gene dominant (NARS2, SELENON in run 261008)."""
+    """A single weak dominant submission does not make a recessive gene dominant (as for NARS2 and SELENON in GenCC)."""
     nars2 = [("COXPD24", "Autosomal recessive", "Definitive", "G2P"), ("COXPD24", "Autosomal recessive", "Strong", "x"),
              ("COXPD24", "Autosomal dominant", "Moderate", "Ambry")]
     assert rep.gene_moi(nars2) == {"AR"}
@@ -1429,7 +1429,7 @@ def test_other_copy_of_a_recessive_gene():
 
 def test_carrier_with_automated_second_allele():
     """A ClinVar P/LP carrier allele plus a second allele that only the automated rules rate P/LP, in a recessive
-    gene: possibly two-hit, reported for review instead of as carrier status (lab exome L5, PAH)."""
+    gene: possibly two-hit, reported for review instead of as carrier status."""
     d = tempfile.mkdtemp()
     vcf = os.path.join(d, "a.vcf")
     with open(os.path.join(DATA, "annotated.vcf")) as f, open(vcf, "w") as o:
