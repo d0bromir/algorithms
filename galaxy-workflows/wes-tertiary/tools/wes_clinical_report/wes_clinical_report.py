@@ -55,7 +55,7 @@ import unread  # noqa: E402
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 import conditions  # noqa: E402  (which of ClinVar's condition names a variant is reported with)
 
-VERSION = "0.64.0"
+VERSION = "0.65.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -283,6 +283,43 @@ def parse_info(s):
     return out
 
 
+# INFO fields that a workflow step takes from a database, by step. `bcftools annotate` gives them to only one of the records
+# that hold the same allele.
+DATABASE_FIELDS = (re.compile(r"gnomAD_"), re.compile(r"CLN|(ALLELEID|RS)$"), re.compile(r"(AM_score|REVEL|CADD)$"), re.compile(r"SpliceAI$"))
+
+
+def records_by_position(rows, sample_column):
+    """(columns, INFO) of every record, one position at a time. The records of one position come in a fixed order, whatever
+    their order in the file, and an allele that is listed more than once has the database fields in each of its records."""
+    def finish(group):
+        if len(group) == 1:
+            return [(group[0], parse_info(group[0][7]))]
+        # 1/0 before 0/1, as the normalisation writes the two halves of a split genotype
+        group.sort(key=lambda t: (t[3], t[4], [-ord(c) for c in t[sample_column][:3]], -(fnum(t[5]) or 0), t[7], t[sample_column]))
+        out, same = [(t, parse_info(t[7])) for t in group], {}
+        for t, info in out:
+            real = [a for a in t[4].split(",") if a != "*"]
+            if len(real) == 1:
+                same.setdefault((t[3], real[0]), []).append(info)
+        for infos in same.values():
+            for fields in DATABASE_FIELDS if len(infos) > 1 else ():
+                have = [{k: x for k, x in i.items() if fields.match(k)} for i in infos]
+                full = next((h for h in have if h), None)
+                for i, h in zip(infos, have):
+                    if full and not h:
+                        i.update(full)
+        return out
+
+    group = []
+    for t in rows:
+        if group and t[:2] != group[0][:2]:
+            yield from finish(group)
+            group = []
+        group.append(t)
+    if group:
+        yield from finish(group)
+
+
 def parse_vcf(path, sample_index=0):
     """Variant objects (one per ALT allele; the workflow already split multi-allelics), sample name,
     contig lengths and the chromosome prefix used by the file ("chr" or "")."""
@@ -290,7 +327,9 @@ def parse_vcf(path, sample_index=0):
     contigs = {}
     variants = []
     prefix = None
-    with opener(path) as f:
+
+    def rows(f):
+        nonlocal sample, prefix
         for line in f:
             if line.startswith("##contig="):
                 m = re.search(r"ID=([^,>]+).*?length=(\d+)", line)
@@ -310,6 +349,10 @@ def parse_vcf(path, sample_index=0):
                 continue
             if prefix is None:
                 prefix = "chr" if t[0].lower().startswith("chr") else ""
+            yield t
+
+    with opener(path) as f:
+        for t, info in records_by_position(rows(f), 9 + sample_index):
             fmt = t[8].split(":")
             vals = t[9 + sample_index].split(":")
             sd = dict(zip(fmt, vals))
@@ -317,7 +360,6 @@ def parse_vcf(path, sample_index=0):
             alleles = [a for a in re.split(r"[/|]", gt)]
             if all(a in (".", "0") for a in alleles):
                 continue  # reference or no-call
-            info = parse_info(t[7])
             for ai, alt in enumerate(t[4].split(","), start=1):
                 if alt in ("*", ".", "<*>", "<NON_REF>"):
                     continue

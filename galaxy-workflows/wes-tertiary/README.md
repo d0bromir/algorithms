@@ -5618,9 +5618,9 @@ files against reports with the new ones:
 | All ClinVar files within 14 days; every change traces to a knowledge record | dates met; **tracing missed** in one public exome (HG001, 2 changes) |
 | At most 5 s and 0.1 GB more per report | met: at most +0.8 s, +2 MB |
 
-**The missed condition.** A call file can hold the same allele twice, once next to a `*` (an overlapping deletion). The `*` record often lacks the gnomAD and ClinVar fields, and the
-report's result can depend on which record comes first; annotating again swapped them (*VIPAS39*, HG001). The fault is older than this release: 209-224 alleles per public exome
-are listed twice, and 450-519 records have a `*`. It is the next item of the [ROADMAP](ROADMAP.md) (66). Until it is fixed, "not in ClinVar" or "absent from gnomAD" next to a `*` can be wrong.
+**The missed condition.** A call file can hold the same allele twice, only one of the two records gets the gnomAD and ClinVar fields, and the report's result depended on which record came first;
+annotating again swapped them (*VIPAS39*, HG001). The fault is older than this release and is fixed in 0.73 (next section). In reports made with 0.72 or older, "not in ClinVar" or "absent from
+gnomAD" can be wrong for such an allele.
 
 **A second old fault, fixed here.** Tracing also showed that the rules of ClinGen expert panels were missing for eight genes: *MLH1*, *MSH2*, *MSH6*, *PMS2*, *KCNQ1*, *VWF*,
 *SERPINC1* and, since this refresh, *FOXG1*. The reader looked at the state of the panel's *next* version and dropped the released rules as soon as a new version was begun. The table now
@@ -5633,6 +5633,52 @@ run them again (`reanalyse.py`). The table above is of the corrected files.
 - Orphanet changed its file format on 2026-12-14 and the old reader found no rows in it. The reader knows both formats now, and a source without rows is an error;
 - the ClinGen registry refuses Python's own download client, so it is read with `curl` like the other sources;
 - a source that cannot be read no longer stops the update: its previous file stays, with a warning. ClinVar is the exception.
+
+### One record per allele, with all its database fields (report 0.65.0, release 0.73)
+
+When a site has two different long alleles that contain the same small change, the normalisation lists that change twice, once per chromosome copy (`1/0` and `0/1`). The report has long
+counted the two as one homozygous variant. But `bcftools annotate` gives the database fields to **only one of the two records**, and the report kept the first one in the file. If that was
+the record without fields, a common variant looked absent from gnomAD, and a variant that ClinVar knows looked unknown.
+
+The report now takes the fields of each database from whichever record of the allele has them, also from a record that the sample does not carry (`0/0`), and reads the records of one position
+in a fixed order. The workflow does not change, so stored variant files and reanalysis profit too. Code: `records_by_position()` in
+[`wes_clinical_report.py`](tools/wes_clinical_report/wes_clinical_report.py).
+
+The rule was committed before the code ([ROADMAP](ROADMAP.md), item 66). The truth is a separate annotation of the same alleles with one record each.
+
+| Exome | Alleles listed twice | Alleles with a wrong or missing field, 0.72 / 0.73 | Findings changed | Time of the report, 0.72 / 0.73 | Peak memory, 0.72 / 0.73 |
+|---|---:|---:|---:|---:|---:|
+| HG001 | 209 | 22 / **0** | 1 | 57.3 / 57.2 s | 2,149 / 2,147 MB |
+| HG002 | 220 | 20 / **0** | 0 | 80.7 / 80.6 s | 2,137 / 2,133 MB |
+| HG003 | 208 | 0 / **0** | 0 | 25.6 / 25.6 s | 1,559 / 1,558 MB |
+| HG004 | 220 | 1 / **0** | 0 | 25.0 / 24.7 s | 1,561 / 1,561 MB |
+| HG005 | 223 | 17 / **0** | 0 | 79.0 / 78.9 s | 2,129 / 2,127 MB |
+| HG006 | 219 | 1 / **0** | 0 | 25.3 / 25.2 s | 1,530 / 1,531 MB |
+| HG007 | 224 | 0 / **0** | 0 | 25.0 / 25.0 s | 1,546 / 1,547 MB |
+
+All 21 reports were timed while running side by side.
+
+- **Any order.** With the records of every position reversed, the findings table is identical in 7 of 7 exomes.
+- **Nothing else moves.** The other 53,827 to 55,385 alleles per exome keep every field, and no zygosity changes.
+- **The one changed finding** (HG001): a variant in HLA-DRB1, a polymorphic gene that short reads read poorly, was listed as a rare candidate. Its gnomAD frequency was in the second record. It is no
+  longer a candidate, and the genes ranked below it move up one place.
+- **What was at stake elsewhere:** in HG004, a deletion that 14.7 % of gnomAD chromosomes carry and ClinVar calls benign had neither fact attached.
+- **How often it strikes depends on the file's history.** The same exomes had 25 to 36 such alleles before their ClinVar fields were refreshed for these measurements, because re-annotation changes the
+  order of the two records. That is how the fault was found: two findings of HG001 changed in item 65 although no knowledge about them had.
+- **Correction.** The plan first said that alleles beside a `*` lose their fields. They do not, unless they are also listed twice.
+- **A gap in the check, corrected after seeing results.** The first list of affected alleles left out those whose second record is `0/0`; HG004 and HG006 have one each. The check failed there although the
+  report was right; the table is of the corrected check.
+
+**The 12 laboratory exomes** were reported again in Galaxy with 0.73. Their DRAGEN call files list no allele twice (7,217 to 30,616 variants each), so the fault never touched them: 11 of 12 findings
+tables are identical. In L3, a note on a benign variant now names a different neighbour: two deletions at the same position fit the note equally well, and the fixed order picks the other one. No class
+changes. The fault concerns exomes called with FreeBayes, as in this pipeline's FASTQ workflow. Run reports of such exomes made with 0.72 or older again (`reanalyse.py`).
+
+| Condition | Result |
+|---|---|
+| Every field of a doubled or starred allele equals the clean annotation | met, 7 of 7 |
+| Records of each position reversed: same findings | met, 7 of 7 |
+| An allele listed once keeps its fields, zygosity and class | met, 7 of 7 |
+| At most 1 s and 10 MB more per report | met: no measurable difference |
 
 ## 8. Scope and limitations
 
