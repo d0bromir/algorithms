@@ -55,7 +55,7 @@ import unread  # noqa: E402
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 import conditions  # noqa: E402  (which of ClinVar's condition names a variant is reported with)
 
-VERSION = "0.65.0"
+VERSION = "0.66.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -1283,9 +1283,13 @@ def erepo_cell(v):
         + (f" <a href='{esc(r['link'])}'>ERepo</a>" if r["link"] else "") + "</span>" for r in rs[:2])
 
 
+GENCC_ORPHA = {}  # (gene, disease, mode of inheritance) of an Orphanet submission -> its ORPHA number; set by load_gencc
+
+
 def load_gencc(path):
     """gene -> list of (disease, moi, classification, submitter)."""
     genes = collections.defaultdict(list)
+    GENCC_ORPHA.clear()
     if not path:
         return genes
     with opener(path) as f:
@@ -1303,6 +1307,10 @@ def load_gencc(path):
                 continue
             genes[t[ix["gene_symbol"]]].append((t[ix["disease_title"]], t[ix["moi_title"]], cls,
                                                 t[ix["submitter_title"]]))
+            if t[ix["submitter_title"]] == "Orphanet":
+                code = next((t[ix[c]] for c in ("submitted_as_disease_id", "disease_original_curie") if c in ix
+                             and t[ix[c]].lower().startswith("orpha")), "")
+                GENCC_ORPHA[(t[ix["gene_symbol"]], t[ix["disease_title"]], t[ix["moi_title"]])] = code.split(":")[-1]
     return genes
 
 
@@ -1334,6 +1342,48 @@ def gene_moi(entries):
     if any(r >= 3 for r in best.values()):
         out = {m for m in out if best[m] >= 3 or len(solid[m]) >= 2}
     return out
+
+
+WEAK_MODES = set()  # genes whose modes gene_modes() took from its fallback: no established gene-disease relationship
+
+
+def group_modes(gene, entry):
+    """The modes Orphanet lists for the disease of a GenCC entry (disease, moi, classification, submitter) when there are
+    several, else []. They describe a group of diseases, and GenCC keeps one of them, dominant whenever it is listed: right
+    for 48 % of the genes with an established mode, against 94 % when Orphanet lists one (ROADMAP item 67)."""
+    code = GENCC_ORPHA.get((gene, entry[0], entry[1])) if entry[3] == "Orphanet" else None
+    if not code:
+        return []
+    ms = next((r["mois"] for r in CURATED.get(gene, ()) if r["source"] == "Orphanet"
+               and r["disease_id"].split(":")[-1] == code), [])
+    return ms if len(ms) > 1 else []
+
+
+def gene_modes(gene, entries, chrom=None, omim=()):
+    """Modes of inheritance of a gene from its GenCC entries and the curated table (AD, AR, XL, MT). An entry for a group of
+    diseases with several modes is no evidence for one of them. A gene that has nothing else takes the modes of its
+    ClinGen/G2P entries of limited validity, else those of its OMIM diseases (omim, from HPO), else the group's modes that
+    are possible on its chromosome."""
+    groups = [group_modes(gene, e) for e in entries]
+    out = gene_moi([e for e, g in zip(entries, groups) if not g]) | curated_moi(gene)
+    if out or not any(groups):
+        return out
+    WEAK_MODES.add(gene)
+    norm = {"XLD": "XL", "XLR": "XL", "SD": "AD"}
+    known = {"AD", "AR", "XL", "MT"}
+    limited = {norm.get(m, m) for r in CURATED.get(gene, ()) if r["source"] != "Orphanet" and r["validity"] == "limited"
+               for m in r["mois"]} & known
+    if limited or omim:
+        return limited or set(omim)
+    listed = {norm.get(m, m) for g in groups for m in g} & known
+    here = {"X": {"XL"}, "MT": {"MT"}}.get(chrom, {"AD", "AR"})
+    return listed & here or listed
+
+
+def omim_modes(gene, pheno, hpoa):
+    """Modes of inheritance of the gene's OMIM diseases in the HPO annotations."""
+    return {HPO_MOI[x] for d in pheno.gene_all.get(gene, ()) if d.startswith("OMIM")
+            for x in hpoa.get(d, {}).get("inheritance", ()) if x in HPO_MOI}
 
 
 def gene_diseases(entries, limit=3):
@@ -2508,8 +2558,8 @@ def lof_mechanism(gene, moi, constraint, dosage):
     hi = dosage.get(gene, (None, None))[0]
     if hi != 3 and lof_not_mechanism(gene):
         return False  # curated diseases are gain-of-function / dominant-negative only (G2P, Orphanet)
-    if "AR" in moi or "XL" in moi or hi in (2, 3):
-        return True
+    if hi in (2, 3) or (("AR" in moi or "XL" in moi) and gene not in WEAK_MODES):
+        return True  # a mode without an established disease is no known mechanism (Abou Tayoun et al. 2018)
     loeuf = constraint.get(gene, (None, None, None))[0]
     return hi != 40 and loeuf is not None and loeuf < 0.6
 
@@ -3288,7 +3338,10 @@ def disease_cell(gene, K, phenotype=True):
     s = ""
     if entries:
         ds, n = gene_diseases(entries)
-        s = "<br>".join(f"{esc(d)} <span class='small'>({esc(m)}; {esc(c)})</span>" for d, m, c in ds)
+        several = {(e[0], e[1]): group_modes(gene, e) for e in entries}
+        s = "<br>".join(f"{esc(d)} <span class='small'>("
+                        + (esc("a group of diseases, " + " or ".join(MOI_NAME.get(x, x) for x in several[(d, m)]))
+                           if several.get((d, m)) else esc(m)) + f"; {esc(c)})</span>" for d, m, c in ds)
         if n > len(ds):
             s += f"<br><span class='small'>+{n - len(ds)} more</span>"
     else:
@@ -6355,6 +6408,7 @@ def build(args):
     gd, gd_sources = load_gene_disease(args.gene_disease)
     CURATED.clear()
     CURATED.update(gd)
+    WEAK_MODES.clear()
     GENE_CONDITIONS.clear()
     GENE_CONDITIONS.update(conditions.load_gencc(args.gencc) if conditions.MODE else {})
     for v in variants:
@@ -6512,7 +6566,7 @@ def build(args):
         return True, phase_text(p) if p else "phase unknown"
 
     def moi_of(g):
-        m = gene_moi(gencc.get(g, [])) | curated_moi(g)
+        m = gene_modes(g, gencc.get(g, []), v_chrom_of_gene.get(g), omim_modes(g, pheno, hpoa))
         if not m:  # genes newer than GenCC and the curated table: the inheritance of their HPO diseases
             m = {HPO_MOI[x] for d in pheno.gene_all.get(g, ()) for x in hpoa.get(d, {}).get("inheritance", ())
                  if x in HPO_MOI}
@@ -6954,7 +7008,7 @@ def build(args):
         total = round(sum(p for _, p, _ in codes), 2)
         fit = []  # clinical fit with the genes' inheritance
         for g, k, n in c["gene_exons"]:
-            moi = gene_moi(K.gencc.get(g, []))
+            moi = gene_modes(g, K.gencc.get(g, []), c["chrom"], omim_modes(g, K.pheno, K.hpoa or {}))
             if not moi:
                 continue
             hemi_x = c["chrom"] == "X" and normal == 1

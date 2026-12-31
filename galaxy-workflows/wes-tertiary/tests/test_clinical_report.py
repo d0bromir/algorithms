@@ -143,6 +143,37 @@ def test_minority_moi():
     assert rep.gene_moi([("G6PD deficiency", "X-linked", "Definitive", "ClinGen")]) == {"XL"}
 
 
+def test_modes_of_a_disease_group():
+    """An Orphanet entry for a group of diseases with several modes does not make a gene dominant (ROADMAP item 67)."""
+    def row(source, mois, validity, did=""):
+        return {"source": source, "disease": "d", "disease_id": did, "mois": mois, "validity": validity, "mechanism": "",
+                "role": "Disease-causing germline mutation(s) in"}
+    e = [("nephrosis", "Autosomal dominant", "Supportive", "Orphanet")]
+    old_c, old_o = dict(rep.CURATED), dict(rep.GENCC_ORPHA)
+    try:
+        rep.CURATED.clear()
+        rep.GENCC_ORPHA.clear()
+        rep.GENCC_ORPHA[("G", "nephrosis", "Autosomal dominant")] = "656"
+        rep.CURATED["G"] = [row("Orphanet", ["AD", "AR", "XLR"], "assessed", "ORPHA:656")]
+        assert rep.gene_modes("G", e, "1") == {"AD", "AR"}, "the group's modes possible on an autosome"
+        assert rep.gene_modes("G", e, "X") == {"XL"}
+        assert rep.gene_modes("G", e, "1", {"AR"}) == {"AR"}, "the gene's own OMIM disease first"
+        rep.CURATED["G"].append(row("ClinGen", ["AR"], "limited"))
+        assert rep.gene_modes("G", e, "1", {"AD"}) == {"AR"}, "an entry of limited validity before that"
+        assert not rep.lof_mechanism("G", {"AR"}, {}, {}), "no PVS1 from a mode without an established disease"
+        assert rep.lof_mechanism("H", {"AR"}, {}, {}) and rep.lof_mechanism("G", {"AR"}, {}, {"G": (3, None)})
+        assert rep.gene_modes("G", e + [("x", "Autosomal dominant", "Moderate", "G2P")], "1") == {"AD"}, "own evidence"
+        rep.CURATED["G"] = [row("Orphanet", ["AD"], "assessed", "ORPHA:656")]
+        assert rep.gene_modes("G", e, "1", {"AR"}) == {"AD"}, "one listed mode is evidence, as before"
+        assert rep.gene_modes("H", [("y", "Autosomal dominant", "Supportive", "Orphanet")], "1", {"AR"}) == {"AD"}
+    finally:
+        rep.WEAK_MODES.clear()
+        rep.CURATED.clear()
+        rep.CURATED.update(old_c)
+        rep.GENCC_ORPHA.clear()
+        rep.GENCC_ORPHA.update(old_o)
+
+
 def test_gencc_formats(tmp_path=None):
     """The GenCC export keyed on sgc_id/version_number (current) and the legacy uuid one parse alike."""
     new = rep.load_gencc(os.path.join(DATA, "gencc.tsv"))
