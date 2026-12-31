@@ -15,7 +15,7 @@ Output columns (tab-separated, header line first, '# source' lines record the in
 moi        AD, AR, XLD, XLR, XL, SD (semidominant), MT, YL, MF (multigenic/multifactorial), '' (not given); a
            comma-separated list when Orphanet gives several for the disease
 validity   definitive, strong, moderate, limited, disputed, refuted, no known (ClinGen and G2P); assessed or
-           not yet assessed (Orphanet's own review status)
+           not yet assessed (Orphanet's own review status; from its type since Orphanet dropped it in 12/2026)
 mechanism  LoF, GoF, DN (dominant negative), undetermined, '' (G2P's molecular mechanism; Orphanet's
            'loss/gain of function' association types)
 role       Orphanet's association type (disease-causing germline, major susceptibility factor, modifier, ...)
@@ -115,21 +115,28 @@ def orphanet(p6, p9):
     for d in ET.parse(p6).getroot().iter("Disorder"):
         code, name = d.findtext("OrphaCode"), d.findtext("Name")
         for a in d.iter("DisorderGeneAssociation"):
-            sym = a.findtext("Gene/Symbol")
-            typ = (a.findtext("DisorderGeneAssociationType/Name") or "").strip()
+            sym = a.findtext("Gene/Symbol") or a.findtext("Gene/Smb")  # Smb, Type: the format since 2026-12-14
+            typ = (a.findtext("DisorderGeneAssociationType/Name") or a.findtext("Type/Name") or "").strip()
             status = (a.findtext("DisorderGeneAssociationStatus/Name") or "").strip().lower()
             if not sym or any(s in typ.lower() for s in ORPHA_SKIP):
                 continue
+            if not status:  # no review status since 2026-12-14; until then it followed the type: 6,847 of 6,857
+                # disease-causing germline associations were assessed, 290 of 302 candidate genes were not
+                status = ("assessed" if typ.startswith("Disease-causing germline") else
+                          "not yet assessed" if typ.startswith("Candidate gene") else "")
             mech = next((v for k, v in ORPHA_MECH.items() if k in typ.lower()), "")
             mois = [m for m in inh.get(code, []) if m]
             rows.append({"gene": sym, "source": "Orphanet", "disease": name, "disease_id": f"ORPHA:{code}",
-                         "moi": ",".join(dict.fromkeys(mois)), "validity": status, "mechanism": mech, "role": typ,
+                         "moi": ",".join(sorted(set(mois))), "validity": status, "mechanism": mech, "role": typ,
                          "onset": ",".join(onset.get(code, [])), "hpo": "", "ref": f"ORPHA:{code}", "xref": ""})
     return rows
 
 
 def main(cg, g2, p6, p9, out):
     rows = clingen(cg) + g2p(g2) + orphanet(p6, p9)
+    n = {s: sum(r["source"] == s for r in rows) for s in ("ClinGen", "G2P", "Orphanet")}
+    if not all(n.values()):
+        sys.exit(f"no rows from {', '.join(s for s in n if not n[s])}: has its file format changed? {n}")
     rows.sort(key=lambda r: (r["gene"], r["source"], r["disease"]))
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         for p in (cg, g2, p6, p9):
@@ -137,7 +144,6 @@ def main(cg, g2, p6, p9, out):
         f.write("\t".join(COLS) + "\n")
         for r in rows:
             f.write("\t".join(str(r[c]).replace("\t", " ").replace("\n", " ") for c in COLS) + "\n")
-    n = {s: sum(r["source"] == s for r in rows) for s in ("ClinGen", "G2P", "Orphanet")}
     print(f"{len(rows)} rows, {len({r['gene'] for r in rows})} genes: {n}", file=sys.stderr)
 
 

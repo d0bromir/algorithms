@@ -47,7 +47,8 @@
 # The Galaxy admin API key is read from $GALAXY_API_KEY or ~/.galaxy_admin_key, and handed to the Python helper in
 # its environment, never on a command line. Every stage can be re-run: what is already in place is left alone.
 # Needs bash, sudo (for apt and the Galaxy directories) and an admin account on the Galaxy server.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "install.sh: failed at line $LINENO" >&2' ERR
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GALAXY_URL="http://localhost"
@@ -260,19 +261,49 @@ stage_data() {
     ((DRY)) && { echo "[dry-run] would download into $DATA_DIR"; return; }
     mkdir -p "$DATA_DIR"; cd "$DATA_DIR"
     local M=MANIFEST.tsv
-    [[ -f $M ]] || printf 'file\tgalaxy_datatype\tsource\tdate\tbytes\n' > $M
-    manifest() {  # file datatype source; an unchanged file (same size, same source) keeps its date
-        local f="$1" bytes d
+    [[ -f $M ]] || printf 'file\tgalaxy_datatype\tsource\tdate\tbytes\tlines\n' > $M
+    if ! head -1 $M | grep -q lines; then sed '1s/$/\tlines/' $M > $M.tmp && mv $M.tmp $M; fi  # before 0.72; a new file: $M may be a hard link to an older release's
+    manifest() {  # file datatype source; an unchanged file (same size, same source) keeps its row
+        local f="$1" bytes d="" n="" old
         bytes="$(stat -c %s "$f")"
-        d="$(awk -F'\t' -v f="$f" -v b="$bytes" -v s="$3" '$1 == f && $5 == b && $3 == s {print $4}' $M)"
+        old="$(awk -F'\t' -v f="$f" -v b="$bytes" -v s="$3" '$1 == f && $5 == b && $3 == s {print $4"\t"$6}' $M)"
+        IFS=$'\t' read -r d n <<< "$old" || true
+        case "$2" in  # lines, unpacked: the report checks that its input is this file (Galaxy unpacks .gz tables)
+            tabular|bed|gtf) [[ -n $n ]] || n="$( (if [[ $f == *.gz ]]; then gzip -dc "$f"; else cat "$f"; fi) | awk 'END {print NR}')" ;;
+        esac
         awk -F'\t' -v f="$f" '$1 != f' $M > $M.tmp && mv $M.tmp $M
-        printf '%s\t%s\t%s\t%s\t%s\n' "$f" "$2" "$3" "${d:-$(date +%F)}" "$bytes" >> $M
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$f" "$2" "$3" "${d:-$(date +%F)}" "$bytes" "$n" >> $M
+    }
+    source_of() { awk -F'\t' -v f="$1" '$1 == f {print $3}' $M; }
+    clinvar_table() {  # file text date: a table made from ClinVar names ClinVar's date; one not made now (no date) keeps its source
+        if [[ -n "$3" ]]; then manifest "$1" tabular "$2 (ClinVar $3)"
+        else local s; s="$(source_of "$1")"; manifest "$1" tabular "${s:-$2}"; fi
     }
     fetch() {  # url out: resumable download, kept only when complete
         [[ -s "$2" ]] && { echo "  $2: present"; return; }
         echo "  $2 <- $1"
-        curl -fL --no-progress-meter --retry 8 --retry-all-errors -C - -o "$2.part" "$1"
-        mv "$2.part" "$2"
+        if curl -fL --no-progress-meter --retry 8 --retry-all-errors -C - -o "$2.part" "$1"; then mv "$2.part" "$2"
+        else rm -f "$2.part"; keep "$2"; fi
+    }
+    keep() {  # a source that cannot be read: the file of the current release stays (update.sh), so that one source does
+        local f    # not hold up the others. Not for ClinVar, whose files must be of one release
+        for f in "$@"; do
+            [[ $f != clinvar* && -s ../current/$f && ! . -ef ../current ]] || { echo "  $f: its source cannot be read"; return 1; }
+            rm -f "$f"; ln "../current/$f" "$f"
+            echo "  WARNING: $f: its source cannot be read; kept from the current release"
+        done
+    }
+    get_gene_disease() {
+        local G2P=https://ftp.ebi.ac.uk/pub/databases/gene2phenotype/G2P_data_downloads g2p_dir g2p_file
+        g2p_dir="$(curl -fsL --retry 8 --retry-all-errors "$G2P/" | grep -o 'href="20[0-9_]*/"' | cut -d'"' -f2 | sort | tail -1)" &&
+        fetch https://search.clinicalgenome.org/kb/gene-validity/download clingen_gene_validity.csv &&
+        fetch "$G2P/$g2p_dir" g2p.listing.html &&
+        g2p_file="$(grep -o 'href="allG2P_[^"]*\.csv\.gz"' g2p.listing.html | cut -d'"' -f2 | head -1)" &&
+        fetch "$G2P/$g2p_dir$g2p_file" "$g2p_file" &&
+        fetch https://www.orphadata.com/data/xml/en_product6.xml en_product6.xml &&
+        fetch https://www.orphadata.com/data/xml/en_product9_ages.xml en_product9_ages.xml &&
+        python3 "$HERE/data/build_gene_disease.py" clingen_gene_validity.csv "$g2p_file" en_product6.xml \
+            en_product9_ages.xml gene_disease.tsv
     }
     build_clinvar_splice() {  # genome.fa: P/LP splice variants with SpliceAI scores; those of the current release are reused
         [[ -s clinvar_splice.tsv.gz ]] && { echo "  clinvar_splice.tsv.gz: present"; return; }
@@ -298,6 +329,7 @@ stage_data() {
         else cp $w/head $w/scored.vcf; fi
         python3 "$HERE/data/build_clinvar_splice.py" table $w/scored.vcf clinvar.GRCh38.vcf.gz utr_models.tsv.gz $w/out.tsv.gz "${old[@]}"
         mv $w/out.tsv.gz clinvar_splice.tsv.gz
+        cv_spl="$cv_vcf"
         rm -rf $w
     }
     local ENS="https://ftp.ensembl.org/pub/release-$ENSEMBL"
@@ -331,14 +363,18 @@ stage_data() {
     local CV=https://ftp.ncbi.nlm.nih.gov/pub/clinvar
     fetch "$CV/vcf_GRCh38/clinvar.vcf.gz" clinvar.GRCh38.vcf.gz
     manifest clinvar.GRCh38.vcf.gz vcf_bgzip "$CV/vcf_GRCh38/clinvar.vcf.gz ($(gzip -dc clinvar.GRCh38.vcf.gz | grep -m1 '^##fileDate' | cut -d= -f2))"
+    local cv_vcf cv_sum="" cv_spl="" cv_tru="" cv_car=""  # ClinVar's date behind each table made in this run
+    cv_vcf="$(trap - ERR; gzip -dc clinvar.GRCh38.vcf.gz 2>/dev/null | sed -n '1,/^#CHROM/{s/^##fileDate=//p}; /^#CHROM/q' || true)"  # sed stops early: gzip's error is expected
+    [[ $cv_vcf =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "clinvar.GRCh38.vcf.gz: no fileDate in its header"
     if [[ ! -s clinvar_protein.tsv.gz || ! -s clinvar_sites.tsv.gz ]]; then
+        cv_sum="$(date -u -d "$(curl -fsSIL --retry 8 --retry-all-errors "$CV/tab_delimited/variant_summary.txt.gz" | tr -d '\r' | sed -n 's/^[Ll]ast-[Mm]odified: //p' | tail -1)" +%F)"
         fetch "$CV/tab_delimited/variant_summary.txt.gz" variant_summary.txt.gz
         python3 "$HERE/data/build_clinvar_protein.py" variant_summary.txt.gz clinvar_protein.tsv.gz
         python3 "$HERE/data/build_clinvar_sites.py" variant_summary.txt.gz clinvar_sites.tsv.gz
         rm -f variant_summary.txt.gz
     fi
-    manifest clinvar_protein.tsv.gz tabular "$CV/tab_delimited/variant_summary.txt.gz via data/build_clinvar_protein.py"
-    manifest clinvar_sites.tsv.gz tabular "$CV/tab_delimited/variant_summary.txt.gz via data/build_clinvar_sites.py"
+    clinvar_table clinvar_protein.tsv.gz "$CV/tab_delimited/variant_summary.txt.gz via data/build_clinvar_protein.py" "$cv_sum"
+    clinvar_table clinvar_sites.tsv.gz "$CV/tab_delimited/variant_summary.txt.gz via data/build_clinvar_sites.py" "$cv_sum"
 
     fetch "https://search.thegencc.org/download/action/submissions-export-tsv?format=new" gencc-submissions.tsv
     manifest gencc-submissions.tsv tabular "https://search.thegencc.org/download (CC0)"
@@ -361,21 +397,13 @@ stage_data() {
     fetch "$MN/release_$MANE_V/MANE.GRCh38.v$MANE_V.summary.txt.gz" "MANE.GRCh38.v$MANE_V.summary.txt.gz"
     manifest "MANE.GRCh38.v$MANE_V.summary.txt.gz" tabular "$MN/release_$MANE_V/ (public domain)"
     if [[ ! -s gene_disease.tsv ]]; then
-        local G2P=https://ftp.ebi.ac.uk/pub/databases/gene2phenotype/G2P_data_downloads g2p_dir
-        g2p_dir="$(curl -fsL "$G2P/" | grep -o 'href="20[0-9_]*/"' | cut -d'"' -f2 | sort | tail -1)"
-        fetch https://search.clinicalgenome.org/kb/gene-validity/download clingen_gene_validity.csv
-        fetch "$G2P/$g2p_dir" g2p.listing.html
-        local g2p_file; g2p_file="$(grep -o 'href="allG2P_[^"]*\.csv\.gz"' g2p.listing.html | cut -d'"' -f2 | head -1)"
-        fetch "$G2P/$g2p_dir$g2p_file" "$g2p_file"
-        fetch https://www.orphadata.com/data/xml/en_product6.xml en_product6.xml
-        fetch https://www.orphadata.com/data/xml/en_product9_ages.xml en_product9_ages.xml
-        python3 "$HERE/data/build_gene_disease.py" clingen_gene_validity.csv "$g2p_file" en_product6.xml \
-            en_product9_ages.xml gene_disease.tsv
+        get_gene_disease || keep gene_disease.tsv
         rm -f g2p.listing.html clingen_gene_validity.csv allG2P_*.csv.gz en_product6.xml en_product9_ages.xml
     fi
     if [[ ! -s vcep_rules.tsv ]]; then
-        fetch "https://erepo.clinicalgenome.org/evrepo/api/classifications/all?format=tabbed" erepo.tsv
-        python3 "$HERE/data/build_vcep.py" --fetch cspec erepo.tsv vcep_rules.tsv erepo_variants.tsv
+        { fetch "https://erepo.clinicalgenome.org/evrepo/api/classifications/all?format=tabbed" erepo.tsv &&
+            python3 "$HERE/data/build_vcep.py" --fetch cspec erepo.tsv vcep_rules.tsv erepo_variants.tsv; } ||
+            keep vcep_rules.tsv erepo_variants.tsv
         rm -rf cspec erepo.tsv
     fi
     manifest vcep_rules.tsv tabular "ClinGen CSpec registry via data/build_vcep.py (ClinGen terms of use)"
@@ -383,7 +411,7 @@ stage_data() {
     fetch https://zenodo.org/records/6347673/files/Collins_rCNV_2022.dosage_sensitivity_scores.tsv.gz         Collins_rCNV_2022.dosage_sensitivity_scores.tsv.gz
     manifest Collins_rCNV_2022.dosage_sensitivity_scores.tsv.gz tabular "https://zenodo.org/records/6347673 (CC BY 4.0)"
     if [[ ! -s mave_evidence.tsv.gz ]]; then
-        local MV; MV="$(curl -fsL https://zenodo.org/api/records/20840937 | python3 -c 'import json,sys; print([f["links"]["self"] for f in json.load(sys.stdin)["files"] if f["key"].endswith(".tar.gz")][0])')"
+        local MV; MV="$(curl -fsL --retry 8 --retry-all-errors https://zenodo.org/api/records/20840937 | python3 -c 'import json,sys; print([f["links"]["self"] for f in json.load(sys.stdin)["files"] if f["key"].endswith(".tar.gz")][0])')"
         fetch "$MV" mavedb.tar.gz
         python3 "$HERE/data/build_mavedb.py" mavedb.tar.gz mave_evidence.tsv && gzip -f mave_evidence.tsv
         rm -f mavedb.tar.gz
@@ -399,8 +427,9 @@ stage_data() {
     fetch https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1/exome_cnv/gnomad.v4.1.cnv.all.vcf.gz gnomad.v4.1.cnv.all.vcf.gz
     manifest gnomad.v4.1.cnv.all.vcf.gz vcf_bgzip "gnomAD v4.1 exome CNVs (CC0)"
     if [[ ! -s uniprot_features.tsv.gz ]]; then
-        fetch "https://rest.uniprot.org/uniprotkb/stream?query=organism_id:9606+AND+reviewed:true&format=tsv&fields=accession,gene_primary,length,xref_ensembl,ft_domain,ft_region,ft_motif,ft_zn_fing,ft_dna_bind,ft_act_site,ft_binding,ft_repeat,ft_coiled" uniprot_human.tsv
-        python3 "$HERE/data/build_uniprot_features.py" uniprot_human.tsv uniprot_features.tsv && gzip -f uniprot_features.tsv
+        fetch "https://rest.uniprot.org/uniprotkb/stream?query=organism_id:9606+AND+reviewed:true&format=tsv&fields=accession,gene_primary,length,xref_ensembl,ft_domain,ft_region,ft_motif,ft_zn_fing,ft_dna_bind,ft_act_site,ft_binding,ft_repeat,ft_coiled" uniprot_human.tsv &&
+            python3 "$HERE/data/build_uniprot_features.py" uniprot_human.tsv uniprot_features.tsv &&
+            gzip -f uniprot_features.tsv || keep uniprot_features.tsv.gz
         rm -f uniprot_human.tsv
     fi
     manifest uniprot_features.tsv.gz tabular "UniProtKB/Swiss-Prot human (CC BY 4.0) via data/build_uniprot_features.py"
@@ -419,7 +448,8 @@ stage_data() {
     fi
     if [[ ! -s panelapp_panels.tsv ]]; then
         echo "  panelapp_panels.tsv <- PanelApp Genomics England + Australia (about 20 min at 1 request/s)"
-        python3 "$HERE/data/build_panelapp.py" panelapp_panels.tsv.tmp && mv panelapp_panels.tsv.tmp panelapp_panels.tsv
+        python3 "$HERE/data/build_panelapp.py" panelapp_panels.tsv.tmp &&
+            mv panelapp_panels.tsv.tmp panelapp_panels.tsv || keep panelapp_panels.tsv
     fi
     manifest panelapp_panels.tsv tabular "PanelApp (Genomics England) and PanelApp Australia gene panels via data/build_panelapp.py (non-commercial use, with acknowledgement)"
     if [[ ! -s pubtator_variants.tsv.gz || ! -s pubtator_genes.tsv.gz ]]; then  # needs MANE and phenotype_to_genes
@@ -429,7 +459,8 @@ stage_data() {
             --relation "$PT/relation2pubtator3.gz" --disease "$PT/disease2pubtator3.gz" \
             --mane "MANE.GRCh38.v$MANE_V.summary.txt.gz" --hpo-genes phenotype_to_genes.txt \
             --mesh https://nlmpubs.nlm.nih.gov/projects/mesh/2025/asciimesh/d2025.bin \
-            --mesh https://nlmpubs.nlm.nih.gov/projects/mesh/2025/asciimesh/c2025.bin --out .
+            --mesh https://nlmpubs.nlm.nih.gov/projects/mesh/2025/asciimesh/c2025.bin --out . ||
+            keep pubtator_variants.tsv.gz pubtator_genes.tsv.gz
     fi
     manifest pubtator_variants.tsv.gz tabular "PubTator3 (NCBI, public domain; monthly) variant mentions (tmVar3) via data/build_pubtator.py"
     manifest pubtator_genes.tsv.gz tabular "PubTator3 (NCBI, public domain; monthly) gene mentions and gene-disease relations, MeSH 2025 names (NLM, public domain), via data/build_pubtator.py"
@@ -528,13 +559,14 @@ stage_data() {
         manifest am_residues.tsv.gz tabular "AlphaMissense (CC BY 4.0) via data/build_am_residues.py"
         build_clinvar_splice "$FA"
         if [[ -s clinvar_splice.tsv.gz ]]; then
-            manifest clinvar_splice.tsv.gz tabular "ClinVar and SpliceAI via data/build_clinvar_splice.py"
+            clinvar_table clinvar_splice.tsv.gz "ClinVar and SpliceAI via data/build_clinvar_splice.py" "$cv_spl"
         fi
         if [[ ! -s clinvar_truncation.tsv.gz ]] || ! gzip -dc clinvar_truncation.tsv.gz | cut -f4 | grep -x SP > /dev/null; then  # before 0.66 without start codons
             echo "  clinvar_truncation.tsv.gz <- ClinVar truncating variants that escape NMD and start codons, MANE Select transcripts (20 s)"
             python3 "$HERE/data/build_clinvar_truncation.py" clinvar.GRCh38.vcf.gz utr_models.tsv.gz clinvar_truncation.tsv.gz
+            cv_tru="$cv_vcf"
         fi
-        manifest clinvar_truncation.tsv.gz tabular "ClinVar via data/build_clinvar_truncation.py"
+        clinvar_table clinvar_truncation.tsv.gz "ClinVar via data/build_clinvar_truncation.py" "$cv_tru"
         if [[ ! -s carrier_genes.tsv ]]; then
             echo "  carrier_genes.tsv <- ClinVar P/LP x gnomAD v4.1 extract, curated genes, ClinGen pediatric actionability"
             fetch "https://actionability.clinicalgenome.org/ac/Pediatric/api/summ?flavor=flat" actionability_pediatric.json
@@ -550,11 +582,24 @@ stage_data() {
             zcat clinvar_plp.ann.vcf.gz |
               python3 "$HERE/data/build_carrier_genes.py" gene_disease.tsv actionability_pediatric.json carrier_genes.tsv carrier_group_freq.tsv.gz gene_symbols.tsv
             rm -f clinvar_plp.vcf.gz clinvar_plp.vcf.gz.tbi clinvar_plp.ann.vcf.gz carrier_sites.bed
+            cv_car="$cv_vcf"
         fi
-        manifest carrier_genes.tsv tabular "ClinVar, gnomAD v4.1, ClinGen/G2P/Orphanet, ClinGen actionability via data/build_carrier_genes.py"
+        clinvar_table carrier_genes.tsv "ClinVar, gnomAD v4.1, ClinGen/G2P/Orphanet, ClinGen actionability via data/build_carrier_genes.py" "$cv_car"
     else
         echo "  gnomAD extract skipped (give --regions kit.bed; see README section 2)"
     fi
+    python3 - "$HERE/tools/wes_clinical_report" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import knowledge as k
+m = k.load("MANIFEST.tsv")
+d = {f: k.released(m[f]) for f in [k.VCF] + [k.FILES[a] for a in k.CLINVAR] if f in m}
+ok = [x for x in d.values() if x]
+if ok and (max(ok) - min(ok)).days > k.APART:
+    print("  WARNING: the ClinVar files are of different dates; delete the older ones and run 'data' again:")
+    for f, x in sorted(d.items(), key=lambda t: str(t[1])):
+        print(f"    {x}  {f}")
+PY
     say "done: $DATA_DIR ($(du -sh . | cut -f1))"
     column -t -s $'\t' $M | sed 's/^/  /'
     cd - >/dev/null

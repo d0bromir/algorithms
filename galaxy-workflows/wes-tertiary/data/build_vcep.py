@@ -30,7 +30,8 @@ import json
 import os
 import re
 import sys
-import urllib.request
+import subprocess
+import time
 
 STRENGTHS = ("Supporting", "Moderate", "Strong", "Very Strong", "Stand Alone")
 FREQ_CODES = ("BA1", "BS1", "PM2")
@@ -38,12 +39,15 @@ FREQ_CODES = ("BA1", "BS1", "PM2")
 
 def fetch(cspec_dir):
     os.makedirs(cspec_dir, exist_ok=True)
-    with urllib.request.urlopen("https://cspec.genome.network/cspec/api/svis?detail=low") as r:
-        for x in json.load(r)["data"]:
-            sid = x["@id"].rsplit("/", 1)[1]
-            p = os.path.join(cspec_dir, f"{sid}.json")
-            if not os.path.exists(p):
-                urllib.request.urlretrieve(x["@id"] + "?detail=high", p)
+    get = ["curl", "-fsSL", "--retry", "3"]  # as install.sh: the registry refuses Python's own client (HTTP 403)
+    r = subprocess.run(get + ["https://cspec.genome.network/cspec/api/svis?detail=low"], check=True, capture_output=True)
+    for x in json.loads(r.stdout)["data"]:
+        sid = x["@id"].rsplit("/", 1)[1]
+        p = os.path.join(cspec_dir, f"{sid}.json")
+        if not os.path.exists(p):
+            subprocess.run(get + ["-o", p + ".part", x["@id"] + "?detail=high"], check=True)
+            os.replace(p + ".part", p)
+            time.sleep(0.5)
 
 
 CMP = re.compile(r"(≥|>=|≤|<=|>|<|greater than(?: or equal to)?|less than|lower than|above|below|exceeds?|"
@@ -97,7 +101,9 @@ def rules(cspec_dir):
     out = []
     for f in sorted(glob.glob(os.path.join(cspec_dir, "*.json"))):
         d = json.load(open(f, encoding="utf-8"))
-        if d.get("currentStatus") != "Released":
+        # cspecStatus is the state of this version; currentStatus moves on as soon as the panel starts the next one, while
+        # this version stays in force (2026-12: MLH1, MSH2, MSH6, PMS2, KCNQ1, VWF, SERPINC1 and FOXG1)
+        if (d.get("cspecStatus") or d.get("currentStatus")) != "Released":
             continue
         sid = d["@id"].rsplit("/", 1)[1]
         panel = d.get("affiliation", {}).get("label", "")

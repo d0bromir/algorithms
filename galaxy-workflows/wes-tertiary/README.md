@@ -60,7 +60,7 @@ addition follows:
 | `tools` | Installs the [`tools.yml`](tools.yml) repositories with Ephemeris; already-installed repositories are skipped |
 | `local-tools` | Copies the 23 local tools to the local tool directory and checks `local_tool_conf.xml`, `galaxy.yml` and the HTML allowlist. Then Galaxy installs the tools' Conda dependencies |
 | `workflows` | Imports both `.ga` files; with `--update`, adds a new version to workflows already present |
-| `data` | Downloads and builds the section 2 files into `--data-dir`, with a `MANIFEST.tsv` (source, date, size) |
+| `data` | Downloads and builds the section 2 files into `--data-dir`, with a `MANIFEST.tsv` (source, date, size, number of lines; for tables made from ClinVar also ClinVar's date) |
 | `upload` | Uploads the `MANIFEST.tsv` files into a new history and runs *SnpEff download* there |
 | `bwa-index` | Builds the BWA indexes of the reference FASTA and of the masked one (about 1 h and 5.5 GB each; skipped when Galaxy already has one of the same FASTA; `--index-dir` puts them on another disk) and registers them in Galaxy's `bwa_mem_indexes` table (the BWA tool's `bwa_mem_index.loc` that Galaxy reads, or the one in `--tool-data`), and checks that Galaxy lists them; `wes_primers` checks primer specificity against the first (section 4w), `run_fastq.py` aligns to the second. Not part of `all` |
 
@@ -84,6 +84,13 @@ meant to run unattended:
   Otherwise `CHANGES.tsv` lists each changed file with its old and new date, size and source, `current` points to
   the new release, and with `--upload` a new Galaxy history *WES reference data release-YYYY-MM-DD* is made, where
   unchanged files are copied from the previous release's history (shared storage) and only the changed ones uploaded.
+- **All ClinVar files of one release.** Give `--regions` (or keep the release's `regions.bed`): without it the carrier, splice and
+  truncation tables cannot be rebuilt, stay old, and the run says so. `install.sh data` warns when the ClinVar files of a release
+  are more than 14 days apart.
+- **A source that cannot be read** (server down, access refused) does not stop the update: its file of the current release is kept, with a
+  warning. Only ClinVar must be there.
+- **A source that changes its format** can lose its rows without an error. A refreshed file with more than a tenth fewer lines is
+  not used: the previous one is kept, with a warning. The gene-disease table is not built when one of its three sources gives no rows.
 - A lock prevents two runs at once; a failed run removes its partial release and leaves the current one untouched
   (exit status 1). The log is `logs/update-YYYY-MM-DD.log` under the data directory. `--keep N` keeps the N newest
   releases; `--dry-run` lists what would be refreshed.
@@ -229,6 +236,7 @@ and VCFs. A naming mismatch does not raise an error. ClinVar/gnomAD annotations 
 | **ClinVar splice-site variants (TSV)** (optional) | Built with `data/build_clinvar_splice.py` from ClinVar and SpliceAI (43,476 rows, 0.7 MB; `install.sh data` runs it, over an hour on 128 cores the first time, afterwards only new ClinVar variants are scored) | A variant near a splice site with the same predicted effect as a known pathogenic one at that site gets a note (shown, not scored; needs the MANE transcript exons) |
 | **ClinVar truncations near the protein end (TSV)** (optional) | Built with `data/build_clinvar_truncation.py` from ClinVar and the MANE transcript exons (22,757 variants, 0.4 MB; `install.sh data` runs it, 20 s) | A stop near the end of a gene leaves a shortened protein: whether truncations further along are known to be pathogenic (more evidence) or ones that remove more to be benign (no PVS1). Since 0.66 also 1,699 changes of start codons. Needs the MANE transcript exons |
 | **ClinVar known disease variants, positions (TSV)** (optional) | Built with `data/build_clinvar_sites.py` from ClinVar's `variant_summary.txt.gz` (338,119 variants, 5 MB; `install.sh data` runs it, 33 s) | Names the known disease variants that the aligned reads do not cover, and those a few reads show although they were not called (needs the BAM) |
+| **Knowledge release (MANIFEST.tsv)** (optional, since 0.72) | Written by `install.sh data` and `update.sh`, uploaded with the other files | The report lists source and date of its knowledge files, and warns when ClinVar is more than 90 days old or its files are of different dates (section 7) |
 | **Residue tolerance (AlphaMissense TSV)** (optional) | Built with `data/build_am_residues.py` from the AlphaMissense BCF and the MANE transcript exons (8.5 MB, CC BY 4.0; `install.sh data` runs it, 8 s) | An in-frame insertion or deletion gets PM4 only where the affected residues do not tolerate change (mean score ≥ 0.4). Without the table every in-frame change outside a repeat gets PM4. |
 | **Mitochondrial frequencies (gnomAD chrM VCF)** (FASTQ workflow, optional) | `gnomad.genomes.v3.1.sites.chrM.vcf.bgz` (5 MB, CC0) with `chrM` renamed to the reference's name (`install.sh data` does it) | mtDNA frequencies, haplogroup-defining flags and tRNA predictions for `wes_mito`. |
 | **HLA alleles (IPD-IMGT/HLA hla.dat)** (FASTQ workflow, optional) | [`hla.dat`](https://ftp.ebi.ac.uk/pub/databases/ipd/imgt/hla/) of the current IPD-IMGT/HLA release (350 MB, CC BY-ND 4.0; `install.sh data` downloads it and records the release) | HLA typing of the reads with T1K (`wes_hla`, section 4c). Without it the HLA genes are not typed. |
@@ -599,6 +607,7 @@ laboratory.
 | Transcripts and names (with *MANE transcripts*) | Every variant is named and classified on the MANE Select transcript of its gene (MANE Plus Clinical where that is the only MANE transcript hit, or where the variant does little on Select and more on Plus Clinical, such as in an exon only Plus Clinical has; the variant is then flagged with its effect on Select), with the paired RefSeq `NM_`/`NP_` name (identical sequence, so the same c./p. numbering; flagged if SnpEff's transcript version differs) and the genomic name on the RefSeq chromosome (`NC_…:g.`, indels 3'-shifted on the reference as HGVS requires). A variant that truncates only a non-MANE isoform is flagged and gets no PVS1 |
 | Disease context (with the *Curated gene-disease table*) | For every gene with a finding, each disease that ClinGen, Gene2Phenotype or Orphanet links to it: MONDO/ORPHA id, the curators' validity, inheritance, disease mechanism (loss/gain of function, dominant negative), onset, the patient's HPO terms annotated to that disease, and whether the patient's genotype fits that disease's inheritance (zygosity, sex, a second allele and its phase). Curated inheritance adds to GenCC's; where the curated diseases name only gain-of-function or dominant-negative mechanisms, loss of function gets no PVS1 |
 | ClinGen expert-panel rules (with *ClinGen expert-panel rules (VCEP)*) | For the 129 genes with a released ClinGen VCEP specification: the panel's allele-frequency cut-offs replace the default BA1/BS1/PM2 rules, codes the panel does not use for the gene are removed (e.g. PVS1 for gain-of-function genes, PP2) and codes stronger than the panel allows are reduced; the automated class says what the panel's rules changed. With *ClinGen expert-panel classifications (ERepo)*, the panel's own classification of the variant and its met criteria are shown next to ClinVar |
+| Age of the knowledge | With *Knowledge release (MANIFEST.tsv)*: source and date of every knowledge file (section 13), ClinVar's date in the TSV, and a warning, also in the plain-language summary, when ClinVar is old or its files are of different dates |
 | Input provenance | SHA-256 of every input file and a fingerprint over the script and all inputs and parameters, in the report and the TSV (`report_meta` row `fingerprint`): two reports with the same fingerprint were made from the same data by the same rules. The report prints cleanly to PDF (A4, page numbers) from the browser |
 | ACMG SF v3.3 | 84 genes (v3.2 plus ABCD1, CYP27A1, PLN; Genet Med 2025;27:101454); biallelic only for MUTYH, ATP7B, BTD, GAA, RPE65, CYP27A1; ABCD1 hemizygous, homozygous or two heterozygous variants (not a single heterozygous variant in a female); HFE p.Cys282Tyr homozygotes only; TTN truncating only. Rare loss-of-function variants not in ClinVar are listed as *review* |
 | Carrier status | One P/LP allele in a recessive gene; two P/LP variants shown by the parents or the reads to be in cis count as one allele. A ClinVar P/LP allele with a second allele in the same recessive gene that only the automated rules rate P/LP (not in ClinVar), not shown to be in cis, is not listed as a carrier but for review as **possibly two disease-causing alleles** (report 0.35.0). **The other copy of these genes** (report 0.61.0): beside every single pathogenic recessive allele, the gene's other rare variants that could affect the protein and the share of its coding bases read fewer than 20 times |
@@ -5571,6 +5580,60 @@ delay comes from that disk. Without `clinvar_sites.tsv.gz` the search does not r
 **Limits.** Only the exact changes in ClinVar are searched; block replacements are not. An artefact on both strands would pass; the laboratory should look at any allele that returns in several people.
 About three quarters of the variants the workflow misses stay missed.
 
+### Age of the knowledge behind a report (report 0.64.0, release 0.72)
+
+A classification is only as current as the files behind it, and files of different dates can contradict each other: a variant can be pathogenic in one ClinVar file and
+uncertain in another. The report now reads the manifest of the knowledge release (`MANIFEST.tsv`), lists the date of every file, and **warns, also in the plain-language
+summary**, if the ClinVar files are more than 14 days apart, if ClinVar is more than 90 days older than the report, or if a file is not the one the manifest names (line count).
+No finding or class changes. Code: [`knowledge.py`](tools/wes_clinical_report/knowledge.py).
+
+The release in use until now was such a mixture: its ClinVar VCF was of 2026-11-22, its other ClinVar tables of 2026-12-23 to 2026-12-30. Between the VCFs of 2026-11-22 and
+2026-12-28, 3,906 variants became newly pathogenic or likely pathogenic.
+
+The rule was committed before the results ([ROADMAP](ROADMAP.md), item 65).
+
+| Exomes, same knowledge files | Findings unchanged, 0.71 / 0.72 | Mixed dates reported | Time of a report, 0.71 / 0.72 | Peak memory, 0.71 / 0.72 |
+|---|---|---|---|---|
+| HG001 | all | yes | 55.1 / 55.9 s | 1.5-2.0 GB in all seven, |
+| HG002 | all | yes | 76.6 / 76.6 s | the same within 2 MB |
+| HG003 | all | yes | 23.4 / 23.5 s | |
+| HG004 | all | yes | 23.3 / 23.6 s | |
+| HG005 | all | yes | 76.7 / 76.7 s | |
+| HG006 | all | yes | 23.8 / 23.8 s | |
+| HG007 | all | yes | 23.7 / 23.7 s | |
+| 12 laboratory exomes | all, 12 of 12 | yes, 12 of 12 | not compared | not compared |
+
+**A complete refresh** (`update.sh`) took 2 h 47 min and at most 3.9 GB; most of it is waiting for downloads. All ClinVar files are now of 2026-12-28. Reports with the old
+files against reports with the new ones:
+
+| Exomes | Warning, before / after | Findings changed | Traced to a changed knowledge record |
+|---|---|---|---|
+| 7 public | 7 / 0 | 8 | 6; **2 are a fault of the pipeline** (below) |
+| 12 laboratory | 12 / 0 | 14; 10 of them one variant, already marked as a recurrent artefact of the laboratory, in a gene new in HPO | 14 of 14 |
+
+| Condition | Result |
+|---|---|
+| Mixed release warns, complete refresh does not | met, 19 of 19 |
+| Same knowledge: every finding unchanged | met, 19 of 19 |
+| All ClinVar files within 14 days; every change traces to a knowledge record | dates met; **tracing missed** in one public exome (HG001, 2 changes) |
+| At most 5 s and 0.1 GB more per report | met: at most +0.8 s, +2 MB |
+
+**The missed condition.** A call file can hold the same allele twice, once next to a `*` (an overlapping deletion). The `*` record often lacks the gnomAD and ClinVar fields, and the
+report's result can depend on which record comes first; annotating again swapped them (*VIPAS39*, HG001). The fault is older than this release: 209-224 alleles per public exome
+are listed twice, and 450-519 records have a `*`. It is the next item of the [ROADMAP](ROADMAP.md) (66). Until it is fixed, "not in ClinVar" or "absent from gnomAD" next to a `*` can be wrong.
+
+**A second old fault, fixed here.** Tracing also showed that the rules of ClinGen expert panels were missing for eight genes: *MLH1*, *MSH2*, *MSH6*, *PMS2*, *KCNQ1*, *VWF*,
+*SERPINC1* and, since this refresh, *FOXG1*. The reader looked at the state of the panel's *next* version and dropped the released rules as soon as a new version was begun. The table now
+covers 140 genes instead of 133, and `update.sh` warns when a gene loses its rules. Reports made with 0.71 or older judged variants in the first seven genes by the general ACMG rules:
+run them again (`reanalyse.py`). The table above is of the corrected files.
+
+**Changed after seeing results, not part of the rule.** Besides the panel rules, four refresh attempts stopped or were stopped before this one, and the live release was not touched by any of them:
+
+- a date lookup ended the script; servers that refuse a connection now and then are asked again;
+- Orphanet changed its file format on 2026-12-14 and the old reader found no rows in it. The reader knows both formats now, and a source without rows is an error;
+- the ClinGen registry refuses Python's own download client, so it is read with `curl` like the other sources;
+- a source that cannot be read no longer stops the update: its previous file stays, with a warning. ClinVar is the exception.
+
 ## 8. Scope and limitations
 
 Germline SNVs and short indels in the exome targets, and CNVs of several exons from read depth (section 7).
@@ -5587,7 +5650,7 @@ literature evidence) and is a draft for review, and the HPO ranking depends on t
 works on the variants the proband's caller found; de novo status at repeats, segmental duplications and other
 loci where calls are written differently stays *possibly de novo*, and a parent's low-level mosaicism (a single
 alt read among ≥ 15) is read as reference. UPD detection needs both parents; heterodisomic segments shorter than
-~30 Mb are usually missed, and a deletion of one parent's copy looks like isodisomy unless CNV calls are given. The comparison with a previous report sees only what that report listed: a variant called but not listed before shows as new without its earlier state, and the ClinVar release itself is not recorded in the annotated VCF. HLA typing from an exome resolves G groups
+~30 Mb are usually missed, and a deletion of one parent's copy looks like isodisomy unless CNV calls are given. The comparison with a previous report sees only what that report listed: a variant called but not listed before shows as new without its earlier state. The ClinVar release is known only when the *Knowledge release* input is given: the annotated VCF does not record it. HLA typing from an exome resolves G groups
 (two-field alleles that differ in the antigen-recognition exons), not three- or four-field alleles, null alleles
 caused outside these exons, or new alleles; HLA-DQA1 was the least reliable gene in the GIAB exomes (section 7), and
 an HLA-B\*57:01 or HLA-B\*15:02 result should be confirmed by a clinical HLA test before a drug decision.

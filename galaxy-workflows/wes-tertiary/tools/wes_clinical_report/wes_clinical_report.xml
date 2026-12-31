@@ -1,4 +1,4 @@
-<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.63.0+galaxy0" profile="23.0">
+<tool id="wes_clinical_report" name="Exome clinical interpretation report" version="0.64.0+galaxy0" profile="23.0">
     <description>diagnostic, secondary, carrier, pharmacogenomic and risk findings in one human-readable report</description>
     <requirements>
         <requirement type="package" version="3.12">python</requirement>
@@ -146,6 +146,9 @@ python3 '$__tool_directory__/wes_clinical_report.py'
     #end if
     #if $clinvar_truncation:
         --clinvar-truncation '$clinvar_truncation'
+    #end if
+    #if $manifest:
+        --manifest '$manifest'
     #end if
     #if $clinvar_sites:
         --clinvar-sites '$clinvar_sites'
@@ -344,6 +347,8 @@ python3 '$__tool_directory__/wes_clinical_report.py'
                help="Built with data/build_clinvar_splice.py from ClinVar and SpliceAI: pathogenic and likely pathogenic variants near the splice sites of the MANE Select transcripts. A variant with the same predicted effect at the same site gets a note (needs the MANE transcript exons; not scored)."/>
         <param name="clinvar_truncation" type="data" format="tabular,tsv,txt" optional="true" label="ClinVar truncations near the protein end (TSV)"
                help="Built with data/build_clinvar_truncation.py from ClinVar: truncating variants that escape nonsense-mediated decay, pathogenic and benign. They show whether the protein end that a variant removes matters; also the known changes of the start codons (needs the MANE transcript exons)."/>
+        <param name="manifest" type="data" format="tabular,tsv,txt" optional="true" label="Knowledge release (MANIFEST.tsv)"
+               help="MANIFEST.tsv of the reference release (install.sh, update.sh): the report lists source and date of its knowledge files and warns when ClinVar is old or its files are of different dates."/>
         <param name="clinvar_sites" type="data" format="tabular,tsv,txt" optional="true" label="ClinVar known disease variants, positions (TSV)"
                help="Built with data/build_clinvar_sites.py from ClinVar's variant_summary.txt.gz: with the aligned reads the report lists the known disease variants at positions with fewer than 10 usable reads, which a negative result does not cover, and those that at least 2 reads and 20% of the reads show although they are not among the calls."/>
         <param name="uniprot_features" type="data" format="tabular,tsv,txt" optional="true" label="Protein features (UniProt)"

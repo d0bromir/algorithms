@@ -71,7 +71,7 @@ REF = {
     "gnomad_cnv": ["gnomad.v4.1.cnv.all.vcf.gz"], "uniprot": ["uniprot_features.tsv.gz"],
     "gnomad_coverage": ["gnomad_exome_coverage.tsv"], "pext": ["gnomad_pext.tsv"], "utr_models": ["utr_models.tsv.gz"],
     "clinvar_splice": ["clinvar_splice.tsv.gz"], "clinvar_truncation": ["clinvar_truncation.tsv.gz"],
-    "clinvar_sites": ["clinvar_sites.tsv.gz"],
+    "clinvar_sites": ["clinvar_sites.tsv.gz"], "manifest": ["MANIFEST.tsv"],
     "am_residues": ["am_residues.tsv.gz"], "panelapp": ["panelapp_panels.tsv"],
     "pubtator_variants": ["pubtator_variants.tsv.gz"], "pubtator_genes": ["pubtator_genes.tsv.gz"],
     "expression": ["gene_organ_expression.tsv.gz"], "hpo_organs": ["hpo_organs.tsv"],
@@ -91,6 +91,7 @@ WF_REF = {  # workflow input label -> REF role
     "Exon expression, pext (runs)": "pext", "MANE transcript exons (TSV)": "utr_models",
     "ClinVar splice-site variants (TSV)": "clinvar_splice",
     "ClinVar truncations near the protein end (TSV)": "clinvar_truncation", "ClinVar known disease variants, positions (TSV)": "clinvar_sites",
+    "Knowledge release (MANIFEST.tsv)": "manifest",
     "Residue tolerance (AlphaMissense TSV)": "am_residues",
     "Gene panels (PanelApp snapshot)": "panelapp",
     "Literature: variants (PubTator3 TSV)": "pubtator_variants", "Literature: genes (PubTator3 TSV)": "pubtator_genes",
@@ -107,6 +108,8 @@ WF_PARAMS = {
     "Affected parents": "unknown",
 }
 
+
+OPTIONAL_REF = {"manifest"}  # not in the histories of releases before 0.72: the report runs without it
 
 AFFECTED = ("unknown", "none", "mother", "father", "both")
 
@@ -280,6 +283,16 @@ class Run:
                         f.write(f"{role}\t{hit[-1]}\t{hname}\t{r[hit[-1]]}\n")
                     return r[hit[-1]]
         raise SystemExit(f"reference dataset {role} ({' or '.join(names)}) not found in {self.a.reference_history}")
+
+    def has_ref(self, role):
+        """False, with a line in the log, for an optional reference file that the histories do not have"""
+        if role not in OPTIONAL_REF:
+            return True
+        try:
+            return bool(self.ref(role))
+        except SystemExit as e:
+            log(str(e) + ": left out")
+            return False
 
     def local(self, role):
         """a reference dataset as a local file with the name and index the command-line tools expect (Galaxy keeps
@@ -883,7 +896,8 @@ def analyse(R):
         }
         inputs = {}
         for label, role in WF_REF.items():
-            inputs[label_step[label]] = {"src": "hda", "id": R.ref(role)}
+            if R.has_ref(role):
+                inputs[label_step[label]] = {"src": "hda", "id": R.ref(role)}
         for label, v in list(WF_PARAMS.items()) + list(lab.items()):
             if label.startswith("Quality filter") and not quality_filter():
                 continue  # FASTQ runs: the workflow's default

@@ -175,6 +175,9 @@ def upload(data_dir, history, snpeff_db, previous=""):
         out = gi.tools.upload_file(p, h["id"], file_type=r["galaxy_datatype"], file_name=r["file"])  # tus upload
         ids += [o["id"] for o in out["outputs"]]
         print(f"  uploading {r['file']} ({int(r['bytes']) / 1024**2:,.0f} MB) as {r['galaxy_datatype']}", flush=True)
+    # the list itself, for the report: source and date of the knowledge behind it
+    out = gi.tools.upload_file(os.path.join(data_dir, "MANIFEST.tsv"), h["id"], file_type="tabular", file_name="MANIFEST.tsv")
+    ids += [o["id"] for o in out["outputs"]]
     snp = next((v for k, v in prev.items() if "snpeff" in k.lower()), None)
     dl = [t["id"] for t in gi.tools.get_tools() if "/snpeff/snpEff_download/" in t["id"]]
     if snp:

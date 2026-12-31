@@ -1,0 +1,7 @@
+{
+  "upload_type": "software",
+  "creators": [
+    {"name": "Panchev, Dobromir"}
+  ],
+  "keywords": ["bioinformatics", "whole-exome sequencing", "clinical genomics", "Galaxy workflow", "read alignment"]
+}

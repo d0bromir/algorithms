@@ -402,6 +402,14 @@ inputs:
       Positions of ClinVar's pathogenic and likely pathogenic variants (data/build_clinvar_sites.py): the report names
       those that the aligned reads do not cover.
     position: {left: 0, top: 8560}
+  "Knowledge release (MANIFEST.tsv)":
+    type: data
+    format: [tabular]
+    optional: true
+    doc: >-
+      MANIFEST.tsv of the reference release (install.sh, update.sh): the report lists the date of every knowledge file
+      and warns when ClinVar is old or its files are of different dates.
+    position: {left: 0, top: 8900}
   "Residue tolerance (AlphaMissense TSV)":
     type: data
     format: [tabular]
@@ -1333,6 +1341,7 @@ steps:
       "ClinVar splice-site variants (TSV)": "ClinVar splice-site variants (TSV)"
       "ClinVar truncations near the protein end (TSV)": "ClinVar truncations near the protein end (TSV)"
       "ClinVar known disease variants, positions (TSV)": "ClinVar known disease variants, positions (TSV)"
+      "Knowledge release (MANIFEST.tsv)": "Knowledge release (MANIFEST.tsv)"
       "Residue tolerance (AlphaMissense TSV)": "Residue tolerance (AlphaMissense TSV)"
       "HLA types (wes_hla summary)": hla_typing/summary
       "HLA outside calls (PharmCAT TSV)": hla_typing/outside_calls
