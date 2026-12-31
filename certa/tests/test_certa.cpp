@@ -1976,6 +1976,149 @@ void test_gap2(std::mt19937_64& g) {
   std::fprintf(stderr, "long gaps: %zu planted loci, %d realigned as expected\n", cs.size(), realigned);
 }
 
+// --near-copies cap (near_copy, near_cap, apply_near_cap). Mate x of a proper
+// pair (its partner y 600 bases on, reverse) lies at P in one of these:
+//  - a tandem array of period 40 (x also aligns exactly 40 and 80 bases on):
+//    a copy, MAPQ 0;
+//  - period 8, the smallest shift BWA-MEM keeps for 150 bases: MAPQ 0;
+//  - period 7 (x aligns exactly 7 on, which BWA-MEM drops as redundant; 14
+//    on it is clipped by 7): no copy close enough to cap;
+//  - unique, with an exact copy 250 on (beside it, in y's window): MAPQ 0;
+//  - period 40 with one substitution in the copy: margin 5, MAPQ 30 (27 on
+//    BWA-MEM's scale through the pair model's Phred);
+//  - split by 120 bases the band cannot span (x aligns its first half and
+//    clips the rest; its second half aligns alone 120 on): no copy. The
+//    other half scores 70, below the window search's threshold, so pieces of
+//    150 bases never compete; competes() is checked on its own;
+//  - unique: no copy.
+// Without the partner (unpaired), only starts within L of x's are searched.
+void test_near_copies(std::mt19937_64& g) {
+  const int L = 150;
+  std::vector<uint8_t> c1 = random_seq(g, 64000);
+  // A periodic stretch [p, p + len) of period `per`, with the bases around
+  // it breaking the period (so shifted alignments end at its edges).
+  auto periodic = [&](int64_t p, int per, int len) {
+    for (int i = per; i < len; ++i) c1[p + i] = c1[p + i - per];
+    for (int i = 0; i < 2 * per; ++i) {
+      c1[p + len + i] = static_cast<uint8_t>((c1[p + len + i - per] + 1) % 4);
+      c1[p - 1 - i] = static_cast<uint8_t>((c1[p - 1 - i + per] + 1) % 4);
+    }
+  };
+  const int64_t P40 = 4000, P8 = 12000, P7 = 20000, PB = 28000, PM = 36000, PS = 44000, PU = 52000;
+  periodic(P40, 40, L + 80);
+  periodic(P8, 8, L + 8);
+  periodic(P7, 7, L + 7);
+  std::copy(c1.begin() + PB, c1.begin() + PB + L, c1.begin() + PB + 250);
+  periodic(PM, 40, L + 40);
+  c1[PM + L + 20] = static_cast<uint8_t>((c1[PM + L + 20] + 1) % 4);  // the copy 40 on: read base 130
+  // Split: x is c1[PS, PS + 75) then c1[PS + 195, PS + 270).
+  std::vector<uint8_t> xs(c1.begin() + PS, c1.begin() + PS + 75);
+  xs.insert(xs.end(), c1.begin() + PS + 195, c1.begin() + PS + 270);
+  Reference ref;
+  ref.seq.owned.assign(kContigPad, 4);
+  ref.names.push_back("chr1");
+  ref.offsets.push_back(ref.seq.owned.size());
+  ref.lengths.push_back(c1.size());
+  ref.seq.owned.insert(ref.seq.owned.end(), c1.begin(), c1.end());
+  ref.seq.owned.insert(ref.seq.owned.end(), kContigPad, 4);
+  Index ix = Index::build(ref, 14, 1, 4);
+  const IndexView view = ix.view(ref);
+  const int64_t off = static_cast<int64_t>(ref.offsets[0]);
+  PairScratch psc;
+  auto aln = [&](int64_t pos, int strand, int m, int clip, int score) {  // mM clipS at pos
+    Result r{};
+    r.ref_pos = off + pos;
+    r.strand = static_cast<uint8_t>(strand);
+    r.n_cigar = 0;
+    r.cigar[r.n_cigar++] = (static_cast<uint32_t>(m) << 4) | kOpM;
+    if (clip) r.cigar[r.n_cigar++] = (static_cast<uint32_t>(clip) << 4) | kOpS;
+    r.score = static_cast<int16_t>(score);
+    return r;
+  };
+  struct Case { const char* what; int64_t p; int m, clip, score, want, cap; };
+  const Case cases[] = {
+      {"period 40", P40, L, 0, L, L, 0},     {"period 8", P8, L, 0, L, L, 0},
+      {"period 7", P7, L, 0, L, kNoSub, 60}, {"copy beside", PB, L, 0, L, L, 0},
+      {"one substitution", PM, L, 0, L, L - 5, 30},
+      {"split by 120", PS, 75, 75, 75 - kClip, kNoSub, 60}, {"unique", PU, L, 0, L, kNoSub, 60},
+  };
+  for (const Case& c : cases) {
+    const std::vector<uint8_t> x = c.p == PS ? xs : std::vector<uint8_t>(c1.begin() + c.p, c1.begin() + c.p + L);
+    const Result ax = aln(c.p, 0, c.m, c.clip, c.score);
+    CHECK(rescore_affine(view, ax, x) == c.score, "near copies, %s: x's alignment scores %d", c.what,
+          rescore_affine(view, ax, x));
+    std::vector<uint8_t> yf(c1.begin() + c.p + 600, c1.begin() + c.p + 600 + L), y(yf.rbegin(), yf.rend());
+    for (auto& b : y) b = static_cast<uint8_t>(3 - b);
+    const Result ay = aln(c.p + 600, 1, L, 0, L);
+    const int need = near_need(c.score, L, true);
+    const int v = near_copy(view, 850, 12, ax, &ay, x.data(), L, need, psc);
+    const int cap = near_cap(c.score, v, L, true);
+    // Period 7: the copies 7 on (redundant) and 14 on (clipped) are no copy
+    // that can cap; whatever is found scores at or below need.
+    CHECK(c.want == kNoSub ? (v == kNoSub && cap == 60) : (v == c.want && cap == c.cap),
+          "near copies, %s: XK %d, cap %d (want %d, %d)", c.what, v, cap, c.want, c.cap);
+    CHECK(near_copy(view, 850, 12, ay, &ax, y.data(), L, near_need(L, L, true), psc) == kNoSub,
+          "near copies, %s: the unique partner has a copy", c.what);
+  }
+  // BWA-MEM's mask_level: 60M40S and 45S55M of a 100-base read overlap on 15
+  // read bases, under half of 55; 60M40S and 30S70M on 30, over half of 60.
+  {
+    const Result a = aln(0, 0, 60, 40, 55);
+    Result b{}, c{};
+    b.n_cigar = c.n_cigar = 2;
+    b.cigar[0] = (45u << 4) | kOpS;
+    b.cigar[1] = (55u << 4) | kOpM;
+    c.cigar[0] = (30u << 4) | kOpS;
+    c.cigar[1] = (70u << 4) | kOpM;
+    CHECK(!competes(a, b, 100) && competes(a, c, 100) && competes(a, a, 100),
+          "near copies: mask_level %d %d %d", competes(a, b, 100), competes(a, c, 100), competes(a, a, 100));
+  }
+  // Unpaired: starts within L of x's only. Period 40's copies are there; the
+  // copy beside (250 on) is not.
+  {
+    const std::vector<uint8_t> x(c1.begin() + P40, c1.begin() + P40 + L), xb(c1.begin() + PB, c1.begin() + PB + L);
+    const int v = near_copy(view, 850, 12, aln(P40, 0, L, 0, L), nullptr, x.data(), L, near_need(L, L, false), psc);
+    const int vb = near_copy(view, 850, 12, aln(PB, 0, L, 0, L), nullptr, xb.data(), L, near_need(L, L, false), psc);
+    CHECK(v == L && near_cap(L, v, L, false) == 0 && vb == kNoSub,
+          "near copies, unpaired: XK %d (want %d) and %d beside (want none)", v, L, vb);
+    // The single-end formula: a margin of 5 on 150 bases.
+    CHECK(near_cap(L, L - 5, L, false) == mapq_se(L, L - 5, L) && near_need(L, L, false) == L - 17 &&
+              near_need(L, L, true) == L - 10,
+          "near copies: single-end cap %d, needs %d and %d", near_cap(L, L - 5, L, false), near_need(L, L, false),
+          near_need(L, L, true));
+  }
+  // The cap on the scale written.
+  {
+    Placement p;
+    p.mapped = true;
+    p.mapq = 60;
+    p.xq = 50;
+    apply_near_cap(p, 30, false);  // the point MAPQ
+    CHECK(p.mapq == 30 && p.xq == 30 && p.near_capped, "near cap, point MAPQ: %d, XQ %d", p.mapq, p.xq);
+    Placement q;
+    q.mapped = true;
+    q.phred = 35;
+    q.mapq = bwa_scale(35);
+    q.xq = 20;
+    apply_near_cap(q, 30, true);  // the pair model on BWA-MEM's scale: Phred 6 is 27 there, 7 is 32
+    CHECK(q.phred == 6 && q.mapq == 27 && q.xq == 20 && q.near_capped, "near cap, --mapq pair (bwa): XP %d, MAPQ %d",
+          q.phred, q.mapq);
+    Placement r;
+    r.mapped = true;
+    r.phred = r.mapq = 35;
+    apply_near_cap(r, 0, false);  // --mapq-scale phred, a tie
+    CHECK(r.phred == 0 && r.mapq == 0, "near cap, --mapq pair (phred): XP %d, MAPQ %d", r.phred, r.mapq);
+    Placement u;
+    u.mapped = true;
+    u.mapq = 60;
+    u.phred = 50;
+    apply_near_cap(u, 60, true);  // no copy: unchanged
+    CHECK(u.mapq == 60 && u.phred == 50 && !u.near_capped, "near cap 60 changed MAPQ %d, XP %d", u.mapq, u.phred);
+  }
+  std::fprintf(stderr, "near copies: tandem copies 40 and 8 on, a copy beside and a copy with one substitution "
+                       "cap MAPQ (0, 0, 0, 30); 7 on, a split read and a unique one do not\n");
+}
+
 int main(int argc, char** argv) {
   const uint64_t seed = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 20260927;
   std::fprintf(stderr, "seed %llu\n", static_cast<unsigned long long>(seed));
@@ -2017,6 +2160,10 @@ int main(int argc, char** argv) {
   {
     std::mt19937_64 ga(seed ^ 0x67617032ULL);  // its own stream
     test_gap2(ga);
+  }
+  {
+    std::mt19937_64 gn(seed ^ 0x6e656172ULL);  // its own stream
+    test_near_copies(gn);
   }
   Reference ref = make_reference(g);
   // Adversarial reads for tier SL, planted before the index is built:

@@ -179,12 +179,23 @@ struct PairScratch {
 // *thr bounds every alignment not returned. Alignments scoring <= need are
 // not looked for (*thr >= need). Returns kNoSub with *thr = L when the window
 // is too repetitive to search.
+// With nx > 0 (near_copy, certa/interval.h), only alignments whose DP cells
+// all lie outside the diagonals [xlo[k], xhi[k]] count: hits there are
+// dropped and bands are split around them. A path cannot cross such a range
+// within a band, since a gap moves one diagonal per cell; *thr then bounds
+// every such alignment not returned.
 struct Band {
   int64_t lo = 0;
   int B = 0;
 };
 inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t smin, int64_t smax,
-                         int wq, int need, PairScratch& sc, Band* out, int* thr) {
+                         int wq, int need, PairScratch& sc, Band* out, int* thr, const int64_t* xlo = nullptr,
+                         const int64_t* xhi = nullptr, int nx = 0) {
+  auto excluded = [&](int64_t d) {
+    for (int x = 0; x < nx; ++x)
+      if (d >= xlo[x] && d <= xhi[x]) return true;
+    return false;
+  };
   *thr = L * kMatch;
   int n = L / wq;
   if (n > kWinParts) n = kWinParts;
@@ -249,7 +260,7 @@ inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t 
       const int k = it->second;
       bool ok = s + (end[k] - off[k]) <= hi;
       for (int i = wq; ok && i < end[k] - off[k]; ++i) ok = ix.ref[s + i] == rd[off[k] + i];
-      if (ok) sc.hits.push_back({s - off[k], k});
+      if (ok && !excluded(s - off[k])) sc.hits.push_back({s - off[k], k});
       if (sc.hits.size() > 20000) { *thr = L * kMatch; return kNoSub; }
     }
   }
@@ -284,12 +295,31 @@ inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t 
       while (e < (size_t)ch.end && sc.hits[e].first - d0 <= BMAX - 2 * pad - 1) ++e;
       const int64_t blo = d0 - pad;
       const int B = (int)(sc.hits[e - 1].first - d0) + 2 * pad + 1;
-      // Only a band beating both the best so far and t can change the result.
-      const int v = band_score(ix, rd, L, blo, B, smin, smax, std::max(best, t));
-      if (v > best) {
-        best = v;
-        out->lo = blo;
-        out->B = B;
+      // The band's runs of diagonals outside the excluded ranges (all of it
+      // when there are none). Only a band beating both the best so far and
+      // t can change the result.
+      int64_t cur = blo;
+      const int64_t last = blo + B - 1;
+      while (cur <= last) {
+        int64_t stop = last;
+        bool inside = false;
+        for (int x = 0; x < nx && !inside; ++x) {
+          if (xlo[x] <= cur && cur <= xhi[x]) {
+            cur = xhi[x] + 1;
+            inside = true;
+          } else if (xlo[x] > cur && xlo[x] - 1 < stop) {
+            stop = xlo[x] - 1;
+          }
+        }
+        if (inside) continue;
+        const int Bp = (int)(stop - cur + 1);
+        const int v = band_score(ix, rd, L, cur, Bp, smin, smax, std::max(best, t));
+        if (v > best) {
+          best = v;
+          out->lo = cur;
+          out->B = Bp;
+        }
+        cur = stop + 1;
       }
       a = e;
     }

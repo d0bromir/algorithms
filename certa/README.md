@@ -226,6 +226,26 @@ for tiers R, IV and MR, the reads the default certificate left.
 - Where `--mapq cal` or `--mapq pair` writes a MAPQ below XQ, XQ is lowered
   to it. It is then a weaker lower bound of BWA-MEM's formula, but still a
   valid one, so `certa check` accepts these records.
+- `--near-copies cap` (paired input; `off` by default): each mapped record
+  with MAPQ above 0 is aligned again near its locus, on its strand, away
+  from its own diagonals (shifts of 8 bases or more for 151 bp, the
+  smallest BWA-MEM keeps as two alignments). The search covers
+  the partner's proper-pair window in a proper pair, else starts within a
+  read length. CERTA's other second bests count only loci that do not
+  overlap the record, and a window search keeps only its window's best. So
+  before this, a tandem copy shifted by less than a read length, or a copy
+  beside the record, never lowered MAPQ
+  ([results/truth_2026-12_fp_copies](bench/results/truth_2026-12_fp_copies/README.md)).
+  The copy's score goes in `XK`, and MAPQ is capped at BWA-MEM's with it as
+  the second best: the pair margin (6 per point) in a proper pair, the
+  single-end formula otherwise. With `--mapq pair` the cap applies to the
+  model's Phred through `kBwaScale`. Placements, CIGARs and certificates
+  are unchanged; XQ falls with MAPQ. Tested on DeepVariant's calls
+  ([results/truth_2026-12_near](bench/results/truth_2026-12_near/README.md)):
+  with `--t2t`, 21 fewer errors on HG002 and 28 fewer on the held-out
+  HG005 and HG001, for 2.3–2.7 % more CPU. Without `--t2t`, 16 and 23
+  fewer, for 6.7–7.4 % more CPU, over the 5 % its rule allowed, so it
+  stays off by default.
 - `--t2t T2T.cidx --t2t-chain T2TToRef.over.chain.gz`: every pair is also
   mapped, the same way, on an index of T2T-CHM13 in the same pass, and each
   mate's T2T placement is lifted to the reference through the chain (UCSC

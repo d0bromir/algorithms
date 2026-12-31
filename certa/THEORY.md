@@ -1173,12 +1173,14 @@ by recomputation. ∎
 - *XQ ≤ MAPQ (why honest records pass it):* XQ is written as the smaller
   of the point MAPQ and the certified bound, and `--iv-mapq` writes one of
   the two as MAPQ. `--mapq cal` and `--mapq pair` replace MAPQ after that,
-  and can write less. XQ is then lowered to the MAPQ written (`cap_xq`,
-  `include/certa/interval.h`), so it is still at most the formula, and the
-  other checks hold as before. Without the cap, 0.66 % of the records of
+  and `--near-copies cap` lowers it, so they can write less. XQ is then
+  lowered to the MAPQ written (`cap_xq`, `include/certa/interval.h`), so
+  it is still at most the formula, and the other checks hold as before.
+  Without the cap, 0.66 % of the records of
   `--mapq pair` and 6.0 % of those of `--mapq cal` failed on 200,000 HG002
   pairs: XQ above MAPQ, and the PR mates of such records, whose pair term
-  then went unproven. Tests: `test_xq_cap`; mutants XQ1–XQ3.
+  then went unproven. Tests: `test_xq_cap`, `test_near_copies`; mutants
+  XQ1–XQ3.
 - *Tests and mutants:* §6.4 of the proposal, and C1–C9.
 
 **Theorem V, PR mates (closes the Aim 4 gap).** A PR mate's XQ follows

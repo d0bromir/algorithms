@@ -1,0 +1,80 @@
+Nearby copies in MAPQ: a cap from BWA-MEM's own formula. Fixed before any run on real reads, 2026-12-30 19:05 UTC.
+
+Why. On HG002, 44 of the 69 extra low-map false-allele reads that minibwa puts at another copy score the same
+within one mismatch at both copies (results/truth_2026-12_fp_copies), yet CERTA gives 41 of them MAPQ 20-59.
+34 of the 44 have the other copy within 500 bp: 23 overlap CERTA's alignment, 11 lie beside it, all in the
+partner's proper-pair window. CERTA's second-best scores count only loci that do not overlap the reported
+alignment (tier R's sub_lo, place_pair's other pairs, the pair certificate's S2), and a window search returns only
+the best alignment in its window, so such a copy never lowers MAPQ. BWA-MEM keeps every alignment of a read that
+overlaps another by at most 95 % on the reference or the read, and its pair MAPQ falls with the best other pair.
+
+The change: certa map --near-copies cap (paired interval mode; off, the default until this test decides, changes
+nothing).
+- After a mapped record's MAPQ is final (--iv-mapq, --mapq cal, --mapq pair), its read is aligned once more on
+  the record's strand, with every diagonal within near_shift(L) - 1 of the record's own diagonals excluded.
+  near_shift(L) = ceil(L / 20) is the smallest shift BWA-MEM's redundancy rule keeps (8 for 151 bp). The search
+  covers the partner's proper-pair window when the pair is proper, else starts within L of the record's.
+- The best such alignment, scoring above the level where the cap is 60, is the nearby copy, written as XK:i:.
+  It comes from pair.h's window_search, exhaustive above its threshold, with those diagonals left out of its
+  hits and bands. It is skipped for records whose MAPQ is already 0.
+- MAPQ is then at most what BWA-MEM's formula gives with that copy as the second best:
+  - in a proper pair, mapq_margin(AS - XK), 6.02 per point, 0 for a tie (the pair margin of mem_sam_pe);
+  - otherwise mapq_se(AS, XK, L) (mem_approx_mapq_se).
+- With --mapq pair the model's Phred (XP) is capped at the largest m with kBwaScale[m] <= that cap. MAPQ follows on
+  the scale written. XQ stays <= MAPQ (cap_xq).
+- Placements, CIGARs, certificates, XL, XU and XH are unchanged.
+
+Unit tests (synthetic, before the runs): a read with a copy shifted by 8 or more bases in its window gets MAPQ 0
+on a tie and the formula's value at a margin. A shift of 7 or less, a unique read, and --near-copies off leave the
+record as it was. The existing tests pass.
+
+Runs (galaxy by request, vc/dv_final.sh on the variant-calling subsets of HG002, HG005 and HG001; then a2 by
+request, DeepVariant 1.10.0 and hap.py 0.3.15 by vc/call.sh, as results/truth_2026-12_hg001):
+- the new build (main fe484af plus this change) with --iv-rescue local --mapq pair --near-copies cap, without
+  and with --t2t hs1.cidx --t2t-chain hs1ToHg38.over.chain: S_near and S_t2tnear;
+- baselines S_refit and S_t2trefit: main's C++ is unchanged since the refit build (certa md5 8e7ca851);
+- check first: the new build with --near-copies off and --t2t writes HG002's records exactly as S_t2trefit does,
+  MAPQ included. Otherwise nothing is judged;
+- cost: each mapping's CPU (user + system) and peak memory, as dv_final.sh times it.
+
+Scoring: PASS errors (SNV and indel, FN + FP) on the targets by vc/errors_table.py:
+- HG002 against v5.0q (the calibration genome) and CMRG;
+- HG005 against v4.2.1;
+- HG001 against v4.2.1 and Platinum Pedigree v1.2.1.
+
+Rule, for each configuration (without and with --t2t) on its own:
+(1) HG002 against v5.0q: the errors fall.
+(2) Held out: the errors summed over HG005 v4.2.1, HG001 v4.2.1 and HG001 Platinum Pedigree fall, and none of the
+    three rises by more than 1 %.
+(3) Cost: on each genome's subset, CPU rises by at most 5 % and peak memory by at most 1 %.
+If (1)-(3) hold for both configurations, --near-copies cap becomes the default in paired interval mode. If they
+hold for one, it stays an option and the result is reported. If for neither, it is reported as not adopted.
+Nothing is re-run or tuned after seeing the results.
+
+Reported, not part of the rule:
+- CMRG;
+- how many of the 55 CERTA-only low-map false SNV calls against v5.0q (results/truth_2026-12_fp_reads, sites.tsv)
+  remain;
+- how many records the cap lowers, by how much, and the distribution of AS - XK.
+
+Clarifications, 2026-12-30, committed with the code before any run on real reads:
+- Time: the plan above was committed at 18:58:47 UTC (76913bc), not at 19:05 as its first line says.
+- A copy must compete with the record for MAPQ: it overlaps the record's alignment on the read by at least half the
+  shorter of the two (BWA-MEM's mask_level, by which its hits compete). An alignment that does not (a piece of the
+  read the record clips, aligned on its own) is no copy: its diagonals are left out too and the window searched
+  again, up to 3 searches in all. Above the window search's threshold (L - 54 or more), two alignments of a read of
+  147 bases or more always overlap so; the rule matters only for shorter reads.
+- Unit tests as written (test_near_copies): tandem copies 40 and 8 bases on give MAPQ 0, 7 on none; a copy beside
+  the record in the partner's window gives 0; a copy with one substitution gives margin 5, MAPQ 30 (27 on
+  BWA-MEM's scale through the Phred); a unique read and a read split by a gap the band cannot span give none;
+  without the partner only starts within L are searched; the cap on each scale; the mask_level rule on its own.
+- Cost baseline: on each subset the new build with --near-copies off maps the reads in the same session, just
+  before each cap run (S_nearoff before S_near, S_t2tnearoff before S_t2tnear), so CPU and memory are compared
+  on the same host state. The off check covers all of these: their records must equal S_refit's and
+  S_t2trefit's on every genome, MAPQ included, else nothing is judged. The calls compared stay S_refit's and
+  S_t2trefit's.
+- Seen on synthetic data before any real run (200,000 simulated pairs, a 20 Mbp genome with tandem repeats, WSL):
+  off writes main's records byte for byte; cap changes only MAPQ, XQ, XP and XK, lowers MAPQ on 1.1 % of the
+  records, and misplaced records with MAPQ >= 20 fall from 2,745 to 2,058. The search costs about 5 us per
+  record on one thread (+13 % on that genome). CERTA spends about 155 us per record on HG001's subset, so about
+  +3 % is expected there.

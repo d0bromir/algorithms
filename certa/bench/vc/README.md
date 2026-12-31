@@ -114,6 +114,23 @@ third machine relays the records as CRAM.
      [dv_relay_cram.sh](dv_relay_cram.sh) `TAG...` (the relay machine)
      copies them to a2, checks their md5 and starts call.sh there; it takes
      `GENOMES` too, and `=NAME` relays `NAME.cram` itself (e.g. `=minibwa`).
+   - `--near-copies cap`
+     ([truth_2026-12_near](../results/truth_2026-12_near/README.md)):
+     - [near_run.sh](near_run.sh) `R` (galaxy) builds `R/src` and maps the
+       three subsets by dv_final.sh with the option off and on, without and
+       with `--t2t`. It then checks the records: off against S_refit and
+       S_t2trefit by same_records.py, cap against off by
+       [near_records.py](near_records.py). That one requires that only
+       MAPQ, XQ, XP and XK differ and that MAPQ never rises, and counts the
+       copies, the records lowered and AS − XK.
+     - [near_repeat.sh](near_repeat.sh) `R` maps again the pairs that ran
+       beside another session's jobs, and compares their records with the
+       first runs'.
+     - [near_md5.sh](near_md5.sh) `SAMTOOLS CRAM...` hashes the decoded
+       records with TLEN's sign dropped, to compare records across hosts.
+     - [near_rule.py](near_rule.py) `VC_DIR COSTS.tsv` (a2) applies the
+       plan's rule. [near_sites.py](near_sites.py) `OLD.tsv NEW.tsv` follows
+       fp_sites.py's CERTA-only false SNV calls from one run to another.
    - Error sites, read by read (a2; the sites as TSV from hap.py's VCFs):
      - [site_reads.py](site_reads.py): the reads over indel sites per run,
        with the indel or clipped near it
