@@ -3505,7 +3505,8 @@ configuration:
   7–8 µs with it.
 - **A lead:** for 141 of HG002's records without `--t2t`, an alignment 8 or
   more diagonals away scores above the one CERTA writes (tiers IV, MR and
-  S1).
+  S1). *Since (2026-12-31):* explained, and no move planned
+  ([below](#hg002s-records-whose-nearby-alignment-scores-above-their-own)).
 - **Checks:** with the option off, every genome's records are S_refit's
   and S_t2trefit's. With it on, only MAPQ, XQ, XP and XK change. Three
   pairs that ran beside another session's jobs were timed again, as agreed
@@ -3540,6 +3541,28 @@ records as the 12-30 runs and rule (3) above in both configurations.
   as `--near-copies cap`, and `certa check` accepts all of its records.
 - **Not measured:** the calls with `--mapq point` or `cal`, where the cap
   now applies too.
+
+## HG002's records whose nearby alignment scores above their own
+
+*(2026-12-31; [results/truth_2026-12_near_above/](results/truth_2026-12_near_above/README.md).)*
+The 141 HG002 records in tiers IV, MR and S1 whose `--near-copies` copy scores
+above their own alignment were aligned again over GRCh38 with CERTA's scores.
+
+- **Nothing better on their own diagonals:** for all 141, the better
+  alignment is a copy 20–810 bp away (median 257). For 102 the reference
+  repeats over that distance (a tandem repeat or a duplicate close by).
+- **MR (47):** the pair stage moved both mates of each pair. The record is a
+  mate that was not rescued in its partner's window (a tier R alternative or
+  copy, or a mate of the joint seeds), so it was aligned only in a band.
+- **IV (63):** tier R's bands did not reach the copy.
+- **S1 (31):** its certificate counts unit-cost edits over the whole read,
+  and the copy never has fewer, so no certificate fails. The copy scores
+  higher by clipping an end (23) or by a gap (7).
+- **No move:** minibwa or BWA-MEM2 put 52 of the 141 on the copy itself,
+  below the 2 in 3 that the plan required for a fix. Counted afterwards, 108
+  are on the copy or an equally good one. Under the cap all 141 have MAPQ 0.
+  Moved, at most 30–41 of them (those the other aligners place there with
+  MAPQ ≥ 5) could count in calls.
 
 ## Next
 
@@ -3688,7 +3711,12 @@ records as the 12-30 runs and rule (3) above in both configurations.
        1.7–2.2 % more CPU without `--t2t` and 0.7–0.9 % with it, so
        `--near-copies cap` is now the default in paired interval mode
        ([above](#a-cheaper-search-for---near-copies-cap-now-the-default)).
-     - *Next:* the 141 records whose nearby alignment outscores CERTA's.
+     - *Done (2026-12-31):* the 141 records whose nearby alignment
+       outscores CERTA's. None has a better alignment on its own diagonals,
+       and no certificate fails. The copies lie in repeats, beyond the bands
+       of tier R and of the pair stage's moved mates, and the plan's count
+       for moving them fell short
+       ([above](#hg002s-records-whose-nearby-alignment-scores-above-their-own)).
    - The truth labels of tests B and H are certified unique on one
      haplotype, which under-samples segmental duplications (item 6); a
      model fitted on them may rank those mates less well.

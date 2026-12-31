@@ -1,0 +1,49 @@
+HG002's records whose nearby alignment scores above their own: what they are (plan, 2026-12-31,
+written before any of these records was looked at)
+
+Question. With --near-copies cap and without --t2t, 160 of HG002's records have a copy (XK) that scores
+above their own alignment (AS) (results/truth_2026-12_near, checks/HG002.near.near). 19 are records
+--long-gaps realigned (their AS is the realigned alignment's, while the cap compares the copy with the
+certified one). The other 141 are in tiers IV (63), MR (47) and S1 (31). Why does CERTA's own alignment
+score lower there?
+
+Data (a2, read only). ~/vc/HG002/S_near.cram (12-30; its records are those of the current default, by
+results/truth_2026-12_near_fast), minibwa.cram and bwa-mem2.cram (11-05), the GRCh38 reference
+~/certa-bench/idx/ref.fa. bench/vc/near_above.sh selects the records with XK > AS, every record of those
+reads in the three runs, and GRCh38 windows 1,000 bp before and after each record (and around another run's
+record of the same mate when it lies outside). The windows are scored on this PC by bench/vc/near_above.py.
+
+Method. Each record's read is aligned over its window with CERTA's scores (match +1, mismatch or N -4, a
+gap of k bases -(6 + k), -5 per clipped read end), free to start and end in the window, three ways:
+- own: only on the record's own diagonals, its CIGAR's range widened by 7 on each side (near_copy leaves
+  exactly these out);
+- off: only off them;
+- any: anywhere.
+Checks, before anything is read from it: the record's CIGAR, scored the same way, equals its AS, and its
+NM equals the NM tag, for all records; off >= XK for all (the window is at least near_copy's); own >= the
+record's own CIGAR score for all. If one of these fails for more than 2 records, the script is wrong and
+nothing is judged until it is fixed.
+
+What is counted, by tier, for the 141 (and separately the 19 with OC):
+1. own > AS: the record's own diagonals hold a better alignment than CERTA wrote (a fault in the
+   tier's alignment: its band, its clipping).
+2. off = any > AS: the best alignment is on other diagonals (CERTA aligned the read to the wrong copy).
+3. where minibwa and BWA-MEM2 put the same mate: on CERTA's diagonals (own), on the copy's (within 7 of
+   the best off alignment's start diagonal), elsewhere, or unmapped.
+4. how far the copy is (its start diagonal minus the record's) and whether the reference repeats at that
+   distance over the record (>= 90 % of the bases equal to those that far on: a tandem repeat or a nearby
+   duplicate).
+5. the mate's tier and whether the pair is proper.
+
+How it will be read (decided now):
+- If 2 or more case 2 records in 3 have minibwa or BWA-MEM2 on the copy, the lead is a fix that moves a
+  record to a copy scoring above it: the move is then planned and tested as usual (HG002's DeepVariant
+  errors, HG001 and HG005 held out, CPU and memory beside them).
+- If case 1 is the larger part, the lead is that tier's alignment: what in its band or clipping lost the
+  better alignment.
+- Tier S1 certifies the fewest unit-cost edits over the whole read (THEORY.md section 3), not CERTA's
+  scores, so a copy scoring above an S1 record does not contradict its certificate by itself. Each S1
+  record of case 2 is checked for that: its edit distance on CERTA's alignment and on the copy. A copy
+  with fewer edits than the record, among other clusters' loci, would be a soundness fault and is reported
+  first.
+- Nothing is changed in CERTA by this diagnosis.

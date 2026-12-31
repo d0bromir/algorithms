@@ -139,6 +139,13 @@ third machine relays the records as CRAM.
        and writes the costs. Meanwhile [busy_sampler.py](busy_sampler.py)
        `SECONDS` logs the CPU of the processes outside the run's session.
      - [near_fast_rule.py](near_fast_rule.py) `R` applies the plan's rule.
+   - The records whose copy scores above their own
+     ([truth_2026-12_near_above](../results/truth_2026-12_near_above/README.md)):
+     [near_above.sh](near_above.sh) `OUT` (a2) picks them from HG002's
+     S_near, with the same reads in minibwa and bwa-mem2 and the GRCh38
+     windows around them. [near_above.py](near_above.py) `score DIR`
+     realigns each read with CERTA's scores, on its own diagonals, off them
+     and anywhere, and places the other aligners' records.
    - Error sites, read by read (a2; the sites as TSV from hap.py's VCFs):
      - [site_reads.py](site_reads.py): the reads over indel sites per run,
        with the indel or clipped near it
