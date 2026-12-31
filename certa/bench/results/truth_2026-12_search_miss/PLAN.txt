@@ -1,0 +1,68 @@
+Test B's mates that minibwa places with MAPQ >= 20 and CERTA elsewhere, judged by the truth
+2026-12-31. Written before any run of this study, and committed with the script and the driver.
+
+Why
+- On HG002's variant-calling subset, 51,787 reads that minibwa places with MAPQ >= 20 were elsewhere in
+  CERTA (VALIDATION_RESULTS.md, "Reads CERTA lost"; PR 20's build with the seed votes and the pair's
+  alternatives). They were judged against minibwa: 24 k scored above CERTA's XL at minibwa's locus under
+  CERTA's objective (search misses), 28 k scored as well where CERTA put them. The Next list asks to score
+  them against the truth, not against minibwa.
+- The subset has no truth. Test B has one: 19,943,583 real HG002 NovaSeq X pairs, with a GRCh38 truth for
+  the mates whose origin HG002's own genome certifies.
+- Known: in 2026-11, of CERTA's labelled test B mates away from the locus (27,925), 147 were search misses
+  under its own objective (minibwa: 382). This study asks the same of the mates minibwa places confidently
+  elsewhere, and adds the pair.
+
+Runs
+- CERTA: main a1567ea (this commit's parent; the study adds only bench files), built on galaxy,
+  `certa map --intervals --iv-pair all --iv-rescue local --mapq pair -t 64` (the variant-calling runs'
+  options; --near-copies cap and --long-gaps 1 are the defaults), on test B's trimmed pairs
+  (~/certa-truth/B/B_1.fq, B_2.fq), cores 0-63, BAM written by samtools on cores 64-79.
+- minibwa: test B's placements of 2026-11-04 (~/certa-trace/runs/t2t/B/minibwa.npz; the same placements and
+  MAPQ as its run of 2026-10-31, whose CPU and memory are in ~/certa-truth/B/minibwa.time).
+- Truth: the pair-label truth both refits were fitted on (/data/mybook/scratch/certa/labels6/B_fix40/
+  truth.npz; 32,571,657 mates with a truth, cls 0).
+- Driver: run_search_miss.sh; script: bench/truth_search_miss.py (tested on a synthetic genome with every
+  class and a bound failure). Nothing is timed for this study: CPU and memory are the runs' own logs.
+
+Definitions
+- Placement: a primary record's contig, strand and unclipped leftmost base, chrY's PARs moved to chrX
+  (as truth_eval.py).
+- Lost: minibwa placed the mate with MAPQ >= 20, and CERTA did not place it, placed it on another contig,
+  or more than 1,000 bp from minibwa (vc/lost_run.sh's rule). Reverse: CERTA placed it with MAPQ >= 20 and
+  minibwa is elsewhere by the same rule.
+- At the locus: the truth's contig and strand, within 150 bp of its leftmost base (truth_eval.py's locus
+  window). A labelled lost mate is M (minibwa at the locus), C (CERTA at the locus) or N (neither). The
+  two runs are more than 1 kb apart, so both cannot be at the locus.
+- Scores: CERTA's (core.h: +1, -4, a gap of k -(6 + k), -5 per clipped end), by vc/near_above.py's DP
+  (tested against a brute force there), of the read over GRCh38 within 100 bp of a placement, free to start
+  and end there: s_truth within 100 bp of the truth, s_certa within 100 bp of CERTA's record.
+- Each M mate falls in the first class that fits:
+  1. unplaced: CERTA has no placement;
+  2. single-end miss: s_truth > XL, or no XL (nothing CERTA found for the mate scores as well as the
+     truth's alignment);
+  3. partner without a truth: the other mate is not labelled;
+  4. pair miss: V_truth > V_certa, where V is the two mates' scores (a mate CERTA did not place: 0) minus
+     17 unless the two placements are a proper pair (same contig, opposite strands, the reverse mate's
+     leftmost base from 20 bp before to 850 bp after the forward mate's; no insert-size term);
+     V_truth from s_truth of both mates, V_certa from s_certa of both;
+  5. CERTA's pair scores as well: the rest.
+  Fixable: classes 1, 2 and 4.
+- Bound check: s_truth > XU is a soundness failure (XU bounds every alignment of the mate). Any is listed
+  and examined first. It is also a single-end miss, and counts as one in the rule.
+- Window check: s_certa >= the score of the record's own CIGAR (CERTA's scores). If more than 2 records
+  fail, the windows or the DP are wrong, and nothing is judged.
+
+The rule (read once; nothing is re-run or tuned after the results)
+1. M >= 2/3 of the labelled lost mates, fixable >= 1,000, and fixable >= 1/2 of M: plan a search fix next,
+   aimed at the largest fixable class (and at the tier with the most in it).
+2. M >= 2/3, and 1 does not hold: no search fix. Either the fixable mates are too few, or CERTA's objective
+   prefers its placement for most of the M mates; either way the next step is not a search change.
+3. M < 2/3: by the truth, the lost mates are not mostly CERTA's errors. The lead closes.
+1,000 mates is 31 per million labelled mates. That is about the gap between CERTA's and minibwa's
+misplaced mates per million among their 99.75 % most confident on test B (170.8 against 131.7, 2026-11).
+
+Reported besides
+The lost and reverse sets by label class, M/C/N, CERTA's tier at each, both runs' MAPQ; the M classes by
+tier and by GIAB stratum, the margins (s_truth - XL, V_truth - V_certa); each run's mates at the locus on
+test B, with CPU and memory.
