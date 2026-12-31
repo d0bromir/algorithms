@@ -905,6 +905,90 @@ inline bool competes(const Result& a, const Result& c, int L) {
   return 2 * (std::min(a1, c1) - std::max(a0, c0)) >= std::min(a1 - a0, c1 - c0);
 }
 
+// The shortest exact run that every alignment of a read of length L scoring
+// above t has: bases matching in a row on one diagonal (L + 1 when none
+// scores above t). Against L * kMatch, each mismatch costs kMatch +
+// kMismatch (5), each gap at least kGapOpen + kGapExt (7), and clipping only
+// lowers the score, so an alignment scoring S > t has E <= e = (L - S) / 5
+// mismatches and gaps. Its matched bases, at least S + kMismatch * E, lie in
+// at most E + 1 runs, and (S + kMismatch * E) / (E + 1) falls as E grows.
+// N matches nothing, so it counts as a mismatch.
+inline int near_run(int L, int t) {
+  static_assert(kMatch == 1 && kMatch + kMismatch <= kGapOpen + kGapExt, "near_run's bound");
+  const int S = t + 1;
+  if (S > L * kMatch) return L + 1;
+  const int e = (L * kMatch - S) / (kMatch + kMismatch);
+  return (S + kMismatch * e + e) / (e + 1);  // ceil((S + kMismatch * e) / (e + 1))
+}
+
+// Whether ref[lo, hi) may hold an alignment of rd (length L) scoring above t
+// whose DP cells all lie outside the diagonals [xlo[x], xhi[x]] (x < nx):
+// false only when it cannot, so a window search there finds nothing above t.
+// Such an alignment lies in [lo, hi) with an exact run of K = near_run(L, t)
+// bases on a diagonal outside those ranges, so a k-base piece of the run
+// (k = min(16, K - 5)) starts at one of lo, lo + s, lo + 2s, ... (s = K - k +
+// 1, 6 or more). Those pieces of the reference (none with N) are hashed,
+// each k-mer of the read is looked up among them, and a hit on a diagonal
+// outside the ranges is extended to the whole run through it within [lo,
+// hi). True, for the caller to search, when K is under 13 or the pieces too
+// many.
+inline bool near_possible(const IndexView& ix, const uint8_t* rd, int L, int64_t lo, int64_t hi, int t,
+                          const int64_t* xlo, const int64_t* xhi, int nx) {
+  const int K = near_run(L, t);
+  if (K > L) return false;
+  if (lo < 0) lo = 0;
+  if (hi > static_cast<int64_t>(ix.ref_len)) hi = static_cast<int64_t>(ix.ref_len);
+  if (hi - lo < K) return false;
+  const int kk = std::min(16, K - 5);  // a piece: one key of 2 kk <= 32 bits
+  if (kk < 8) return true;
+  const int s = K - kk + 1;
+  const uint32_t kmask = kk == 16 ? ~0u : (1u << (2 * kk)) - 1;
+  const int64_t np = (hi - lo - kk) / s + 1;  // pieces at lo + i s, i < np
+  constexpr int kMaxBits = 10;
+  int bits = 6;
+  while ((int64_t{1} << bits) < 4 * np) ++bits;
+  if (bits > kMaxBits) return true;
+  const uint32_t mask = (1u << bits) - 1;
+  uint32_t key[1 << kMaxBits];
+  int32_t at[1 << kMaxBits];  // the piece's start - lo, or -1
+  std::fill(at, at + (1 << bits), -1);
+  auto slot = [bits](uint32_t k) { return static_cast<uint32_t>((k * 2654435761u) >> (32 - bits)); };
+  for (int64_t i = 0; i < np; ++i) {
+    const int64_t j = lo + i * s;
+    uint32_t k = 0;
+    int b = 0;
+    while (b < kk && ix.ref[j + b] < 4) k = (k << 2) | ix.ref[j + b++];
+    if (b < kk) continue;  // a piece with N is in no run
+    uint32_t h = slot(k);
+    while (at[h] >= 0) h = (h + 1) & mask;
+    key[h] = k;
+    at[h] = static_cast<int32_t>(j - lo);
+  }
+  uint32_t k = 0;
+  int valid = 0;
+  for (int i = 0; i < L; ++i) {
+    if (rd[i] > 3) {
+      valid = 0;
+      continue;
+    }
+    k = ((k << 2) | rd[i]) & kmask;
+    if (++valid < kk) continue;
+    for (uint32_t h = slot(k); at[h] >= 0; h = (h + 1) & mask) {
+      if (key[h] != k) continue;
+      const int q = i - kk + 1;  // rd[q, q + kk) = ref[j, j + kk)
+      const int64_t j = lo + at[h], d = j - q;
+      bool left_out = false;
+      for (int x = 0; x < nx && !left_out; ++x) left_out = d >= xlo[x] && d <= xhi[x];
+      if (left_out) continue;
+      int a = 0, b = 0;  // the run's bases before and after the piece
+      while (q - a > 0 && j - a > lo && rd[q - a - 1] < 4 && ix.ref[j - a - 1] == rd[q - a - 1]) ++a;
+      while (q + kk + b < L && j + kk + b < hi && rd[q + kk + b] < 4 && ix.ref[j + kk + b] == rd[q + kk + b]) ++b;
+      if (a + kk + b >= K) return true;
+    }
+  }
+  return false;
+}
+
 // The best alignment of a mate's read (codes forward, length L) on alignment
 // a's strand, away from a:
 //  - every DP cell more than near_shift(L) - 1 diagonals from a's;
@@ -914,10 +998,12 @@ inline bool competes(const Result& a, const Result& c, int L) {
 // Searched in the proper-pair window of `partner` when it is given, else
 // among starts within L of a's; exhaustive above max(need, the window
 // threshold). Returns the alignment's score, or kNoSub if none scores above
-// need or the window is too repetitive to search.
+// need or the window is too repetitive to search. near_possible rules most
+// windows out before the search, and window_search's tiles most of the
+// others, with the same result (`check`; off only in tests, to compare).
 constexpr int kNearTries = 3;
 inline int near_copy(const IndexView& ix, int max_dist, int wq, const Result& a, const Result* partner,
-                     const uint8_t* codes, int L, int need, PairScratch& sc) {
+                     const uint8_t* codes, int L, int need, PairScratch& sc, bool check = true) {
   if (L < 1 || L > LMAX) return kNoSub;
   uint8_t rd[LMAX];
   int64_t smin, smax;
@@ -936,10 +1022,16 @@ inline int near_copy(const IndexView& ix, int max_dist, int wq, const Result& a,
   diag_range(a, &xlo[0], &xhi[0]);
   xlo[0] -= g;
   xhi[0] += g;
+  if (check) {
+    // window_search's threshold is at least t, so it looks in [smin, smax + L + pad) at most.
+    const int t = std::max(need, L * kMatch - 7 - kPadMax);
+    const int pad = std::max(0, L * kMatch - t - 7);
+    if (!near_possible(ix, rd, L, smin, smax + L + pad, t, xlo, xhi, 1)) return kNoSub;
+  }
   for (int nx = 1; nx <= kNearTries; ++nx) {
     Band b;
     int thr;
-    const int v = window_search(ix, rd, L, smin, smax, wq, need, sc, &b, &thr, xlo, xhi, nx);
+    const int v = window_search(ix, rd, L, smin, smax, wq, need, sc, &b, &thr, xlo, xhi, nx, check);
     if (v == kNoSub) return kNoSub;
     Result c{};
     if (!affine_align(ix, rd, L, b.lo, b.B, *sc.ws, c, false, smin, smax) || c.score != v) return kNoSub;

@@ -1,0 +1,57 @@
+A cheaper search for --near-copies cap, with the same records. Fixed before any galaxy run, 2026-12-31 (the time of
+the commit that adds it).
+
+Why. In results/truth_2026-12_near, --near-copies cap met (1) and (2) of its rule in both configurations and (3)
+with --t2t. Without --t2t its search cost 6.7-7.4 % more CPU than --near-copies off, over the 5 % that (3) allows,
+so it stayed an option, off by default (PR #176). This test asks only whether a search that writes the same records
+for less meets (3).
+
+The change (include/certa/interval.h and include/certa/pair.h; with --near-copies off nothing runs differently):
+two steps that leave out work whose result is known, so every record stays as it was.
+- near_possible, before the search. Against L, a mismatch costs 5 and a gap 7 or more, and clipping only lowers the
+  score, so an alignment scoring S > t has E <= e = (L - S) / 5 mismatches and gaps. Its matched bases, at least
+  S + 4E, lie in at most E + 1 runs, so one run has K = near_run(L, t) = ceil((t + 1 + 4e) / (e + 1)) bases or
+  more: 73 for t = 141, 37 for t = 134, 13 for t = 97 (L = 151). A k-base piece of that run (k = min(16, K - 5))
+  starts at one of lo, lo + s, lo + 2s, ... (s = K - k + 1). Those reference pieces are hashed, the read's k-mers
+  looked up among them, and each hit extended to its whole run. If no run of K lies in the window on a diagonal
+  outside the left-out ones (the record's, widened by near_shift(L) - 1), no alignment above t can either. Then
+  near_copy returns no copy, as the search would. t = max(need, L - 54) is never above the search's own threshold.
+- Tiles, in the search (window_search when near_copy calls it). When t is low, the chains' bands overlap: one band
+  per group of hits, 2 pad + 1 diagonals wide (pad = L - t - 7). Their union, split around the left-out diagonals as
+  the bands are, is first aligned in tiles 96 diagonals wide (BMAX), BMAX - pad - 1 apart. An alignment above t lies
+  in one band, on at most pad + 1 diagonals, its gaps totalling at most pad, so wholly inside one tile. If no tile
+  scores above t, no band can, and the search returns nothing, as it would. Otherwise the bands are aligned as
+  before, so the score, its band and the threshold are the same.
+
+Seen before this plan (development, not part of the rule):
+- Unit tests (WSL): test_near_sampled compares near_copy with and without both steps in about 4,500 synthetic cases
+  per seed, including copies exactly at the run bound (37 and 13 bases), and window_search with and without the
+  tiles in about 600 windows, about 500 of them holding no copy. Single runs of 37 and 13 bases are let through from
+  every window start. test_band_tiles puts every alignment on pad + 1 diagonals in a tile, for every pad up to 47
+  and spans of 1 to 400 diagonals. Seeds 1 and 11-13 gave the same results in all. CI's suite (seeds 11-15,
+  verify_lemmas, test_longread 1 and 2) and mutants NC1-NC5 (THEORY.md, Lemmas NR and NT) run alongside the galaxy
+  runs; README.md gives their results.
+- a2 (Xeon Gold 5218), HG002's vc subset (9,945,109 pairs, 32 threads): every build wrote main's records byte for
+  byte, with --near-copies off and with cap (SAM md5). CPU added by cap over the off run before it (user + system):
+  main +7.33 and +7.21 %; the first step alone +4.25 and +4.26 %; both steps +2.14 and +2.09 % (and +1.94 to +2.05 %
+  in four runs of an earlier form, its tiles a diagonal closer).
+- Tried and dropped: a q-gram count test (an alignment above t has at least (L - 7) - 8e of the read's 8-grams
+  exactly) and a gate of the bands built on it. With the tiles they cost more than they saved (+2.43 and +2.47 %).
+
+Runs (galaxy, by request; vc/near_fast_run.sh, which maps by vc/dv_final.sh on the vc subsets of HG002, HG005 and
+HG001, as results/truth_2026-12_near did):
+- the new build (main 7c55dfc plus this change) with --iv-rescue local --mapq pair, --near-copies off then cap,
+  without and with --t2t hs1.cidx --t2t-chain hs1ToHg38.over.chain: S_fastoff, S_fast, S_t2tfastoff, S_t2tfast;
+- check first: each of the 12 CRAMs decodes (samtools 1.24, vc/near_md5.sh) to the same records as its counterpart
+  from results/truth_2026-12_near (S_nearoff, S_near, S_t2tnearoff, S_t2tnear) on the same genome. If any differs,
+  nothing is judged. If all are the same, (1) and (2) of that test's rule hold as they did, in both configurations;
+- cost: each mapping's CPU (user + system) and peak memory, as dv_final.sh times it, each cap run against the off
+  run just before it in the same session;
+- other work: vc/busy_sampler.py logs, every 30 s, the CPU of every process outside the run's session (busy.tsv).
+
+Rule (3), as before, for each configuration: on each genome's subset, CPU rises by at most 5 % and peak memory by at
+most 1 %. If it holds in both configurations, --near-copies cap becomes the default in paired interval mode, as
+truth_2026-12_near's plan says, and --near-copies off turns it off. If it holds with --t2t only, the option stays as
+it is and the result is reported. Nothing is re-run or tuned after seeing the results, with one exception: a pair
+during either run of which processes outside the session averaged 2 cores or more is run once more. That pair is
+then judged on the new runs, and both are reported.
