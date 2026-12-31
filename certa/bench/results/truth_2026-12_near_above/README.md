@@ -115,7 +115,9 @@ alignment (OP/OC), and that scores at least the copy for 18 of the 19.
   - The first run failed off ≥ XK for 11 records, all `--long-gaps` ones. The
     script took the written CIGAR's diagonals as the record's own, while
     near_copy leaves out the certified alignment's. With OP/OC for those, the
-    only change, all checks hold.
+    only change, all checks hold. The first run's tables were seen before
+    this fix. The 141 other records' rows did not change with it, and their
+    tables are the same in both runs.
   - Off equals XK for 156. The other 4 (tiers MR, IV, S1 and MR) have a better
     copy outside near_copy's window: before the forward mate, or more than
     850 bp past it (−342, +680, +810 and −92 bp). The realignment's window,
