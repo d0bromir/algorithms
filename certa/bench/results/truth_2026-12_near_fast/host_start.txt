@@ -1,0 +1,9 @@
+2026-12-31 08:48:22 UTC
+1.66 2.03 1.90
+MemFree:         9734484 kB
+MemAvailable:   222358472 kB
+Cached:         219199732 kB
+AnonHugePages:         0 kB
+pgscan_direct 369950106
+compact_stall 1186691
+thp_fault_fallback 106206

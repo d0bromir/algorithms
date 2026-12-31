@@ -1155,6 +1155,10 @@ K = near_run(L, t) = ⌈(t + 1 + 4e) / (e + 1)⌉ bases, e = ⌊(L − t − 1) 
   E ≤ ⌊(L − S) / 5⌋ ≤ e mismatches and gaps, and at least S + 4E matched
   bases in at most E + 1 runs. (S + 4E) / (E + 1) = 4 + (S − 4) / (E + 1)
   rises with S and falls with E. ∎
+- *Checked* in `verify_lemmas` against the best score of an alignment whose
+  runs are all shorter (a DP over every transcript), for every t and every
+  L ≤ 160, and longer reads to LMAX sampled: 15,485 (L, t) pairs, never
+  above the shortest longest run, equal to it in 11,277.
 - *Used:* `near_possible`, before the search. Every alignment above t lies
   in [smin, smax + L + pad_w) (Lemma WS). With k = min(16, K − 5) and
   s = K − k + 1, a run of K bases there holds one of the reference's k-base
@@ -1488,7 +1492,7 @@ changes.
 | Prop. P2 (S2) | pair.h | other-pair oracle, families F and L–N (S2 equal to the best other pair) | P11, P12, P19–P24; P13 equivalent (§9a) | — |
 | Thm G, Lemma R, R-int, Thm R | repeat.h | local + SUB oracles, planted reads d and j | R1–R6, A6–A9, A11, A12 | G |
 | Prop. Q (XQ) | interval.h `mapq_se` | — | C7 | XQ |
-| Lemma NR, NT (§7: nearby copies) | interval.h `near_run`, `near_possible`, `near_copy`; pair.h `band_tiles`, `window_search` | near_copy and window_search with and without them, copies at the run bound, single runs from every window start; tiles over every pad and part to 400 diagonals | NC1–NC5 | tiles |
+| Lemma NR, NT (§7: nearby copies) | interval.h `near_run`, `near_possible`, `near_copy`; pair.h `band_tiles`, `window_search` | near_copy and window_search with and without them, copies at the run bound, single runs from every window start; tiles over every pad and part to 400 diagonals | NC1–NC5 | NR, tiles |
 | Thm V (incl. PR mates) | check.cpp; interval.h `cap_xq` | falsified claims rejected (single records and pairs), real-data fault injection; XQ ≤ MAPQ under `--mapq cal` and `--mapq pair` | C1–C22, mapper mutants K1–K6, XQ1–XQ3 | — |
 | OP/OC (§8: a realignment shown) | long_gaps.h, gap2.h; check.cpp | gap2 against a brute-force two-piece DP, planted long indels, realigned claims | LG1–LG4, GP1–GP3; C20–C22 | — |
 | Lemma H, Prop. A | not built | — | — | H, A |

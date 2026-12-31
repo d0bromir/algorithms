@@ -226,7 +226,8 @@ for tiers R, IV and MR, the reads the default certificate left.
 - Where `--mapq cal` or `--mapq pair` writes a MAPQ below XQ, XQ is lowered
   to it. It is then a weaker lower bound of BWA-MEM's formula, but still a
   valid one, so `certa check` accepts these records.
-- `--near-copies cap` (paired input; `off` by default): each mapped record
+- `--near-copies cap` (the default with `--intervals` and paired input;
+  `--near-copies off` turns it off): each mapped record
   with MAPQ above 0 is aligned again near its locus, on its strand, away
   from its own diagonals (shifts of 8 bases or more for 151 bp, the
   smallest BWA-MEM keeps as two alignments). The search covers
@@ -244,8 +245,15 @@ for tiers R, IV and MR, the reads the default certificate left.
   ([results/truth_2026-12_near](bench/results/truth_2026-12_near/README.md)):
   with `--t2t`, 21 fewer errors on HG002 and 28 fewer on the held-out
   HG005 and HG001, for 2.3–2.7 % more CPU. Without `--t2t`, 16 and 23
-  fewer, for 6.7–7.4 % more CPU, over the 5 % its rule allowed, so it
-  stays off by default.
+  fewer, for 6.7–7.4 % more CPU, over the 5 % its rule allowed. A cheaper
+  search then wrote the same records for 1.7–2.2 % more CPU without
+  `--t2t` and 0.7–0.9 % with it, so it became the default
+  ([results/truth_2026-12_near_fast](bench/results/truth_2026-12_near_fast/README.md)).
+  A window with no run of exactly matching bases long enough for a copy
+  that would count is skipped. Otherwise the area to align is first
+  aligned in a few wide tiles, and the search stops if none scores high
+  enough ([THEORY.md](THEORY.md) §7, Lemmas NR and NT). The header's `@PG`
+  line lists `--near-copies cap` whenever it is on.
 - `--t2t T2T.cidx --t2t-chain T2TToRef.over.chain.gz`: every pair is also
   mapped, the same way, on an index of T2T-CHM13 in the same pass, and each
   mate's T2T placement is lifted to the reference through the chain (UCSC

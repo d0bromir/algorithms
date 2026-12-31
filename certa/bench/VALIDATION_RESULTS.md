@@ -3494,7 +3494,9 @@ configuration:
 
 - **An option, off by default:** the rule holds only with `--t2t`. There
   it removes 21 errors on HG002 and 28 held out, and adds none on any
-  truth. minibwa makes 3,520 and 4,275.
+  truth. minibwa makes 3,520 and 4,275. *Since 2026-12-31 the default:* a
+  cheaper search writes the same records
+  ([below](#a-cheaper-search-for---near-copies-cap-now-the-default)).
 - **Where:** mostly false SNV calls (HG002 with `--t2t`, 351 → 339), and
   not in segmental duplications. Of the 55 CERTA-only low-map false SNV
   calls on HG002, 11 are gone and 3 new ones appear.
@@ -3508,6 +3510,36 @@ configuration:
   and S_t2trefit's. With it on, only MAPQ, XQ, XP and XK change. Three
   pairs that ran beside another session's jobs were timed again, as agreed
   beforehand.
+
+## A cheaper search for `--near-copies cap`, now the default
+
+*(2026-12-31; [results/truth_2026-12_near_fast/](results/truth_2026-12_near_fast/README.md).)*
+Two steps skip work whose result is known, so every record stays as it
+was ([THEORY.md](../THEORY.md) §7, Lemmas NR and NT). Before the search, a
+window with no exact run long enough for a copy above the threshold is
+skipped (37 bases or more for a 151-base read outside a proper pair). In
+the search, the bands' area is first aligned in wide tiles, and if no tile
+scores above the threshold the search ends. A plan fixed before the runs
+([PLAN.txt](results/truth_2026-12_near_fast/PLAN.txt)) required the same
+records as the 12-30 runs and rule (3) above in both configurations.
+
+| configuration | records | HG002 v5.0q errors | held out | CPU, 12-30 search (HG002, HG005, HG001) | this search | memory | rule |
+|---|---|---|---|---|---|---|---|
+| without `--t2t` | the same | 3,512 → **3,496** | 4,271 → **4,248** | +7.39 %, +6.95 %, +6.71 % | **+2.08 %, +2.23 %, +1.72 %** | −0.23 % to −0.02 % | **holds** |
+| with `--t2t` | the same | 3,290 → **3,269** | 3,931 → **3,903** | +2.33 %, +2.58 %, +2.69 % | **+0.91 %, +0.79 %, +0.72 %** | −0.04 % to +0.13 % | **holds** |
+
+- **Now the default** with `--intervals` and paired input, as both plans
+  fixed; `--near-copies off` turns it off. The header's `@PG` line lists
+  `--near-copies cap` whenever it is on.
+- **The cost:** the CPU the search adds fell by 61–74 %, to 2.1–3.6 µs a
+  read. On a2, the run check alone ruled out 95 % of the searches.
+- **Checks:** all 12 CRAMs decode to the 12-30 runs' records. The unit
+  tests and CI's suite passed, and the mutants NC1–NC5 were caught.
+  `verify_lemmas` now checks Lemma NR's bound for every t at every read
+  length up to 160. On simulated pairs, the default writes the same file
+  as `--near-copies cap`, and `certa check` accepts all of its records.
+- **Not measured:** the calls with `--mapq point` or `cal`, where the cap
+  now applies too.
 
 ## Next
 
@@ -3652,8 +3684,11 @@ configuration:
        21 fewer errors on HG002 and 28 fewer held out, for 2.3–2.7 % more
        CPU. Without it the search costs 6.7–7.4 %, over the 5 % allowed,
        so it is an option. 44 of the 55 low-map sites remain.
-     - *Next:* a search cheap enough to make it the default without
-       `--t2t`. The 141 records whose nearby alignment outscores CERTA's.
+     - *Done (2026-12-31):* a search that writes the same records for
+       1.7–2.2 % more CPU without `--t2t` and 0.7–0.9 % with it, so
+       `--near-copies cap` is now the default in paired interval mode
+       ([above](#a-cheaper-search-for---near-copies-cap-now-the-default)).
+     - *Next:* the 141 records whose nearby alignment outscores CERTA's.
    - The truth labels of tests B and H are certified unique on one
      haplotype, which under-samples segmental duplications (item 6); a
      model fitted on them may rank those mates less well.

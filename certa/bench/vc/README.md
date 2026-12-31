@@ -131,8 +131,8 @@ third machine relays the records as CRAM.
      - [near_rule.py](near_rule.py) `VC_DIR COSTS.tsv` (a2) applies the
        plan's rule. [near_sites.py](near_sites.py) `OLD.tsv NEW.tsv` follows
        fp_sites.py's CERTA-only false SNV calls from one run to another.
-   - A cheaper search for it, the same records
-     ([truth_2026-12_near_fast](../results/truth_2026-12_near_fast/PLAN.txt)):
+   - A cheaper search for it, the same records, which made it the default
+     ([truth_2026-12_near_fast](../results/truth_2026-12_near_fast/README.md)):
      - [near_fast_run.sh](near_fast_run.sh) `R` (galaxy) builds `R/src` and
        maps the three subsets as near_run.sh does, then hashes each CRAM's
        records and its counterpart's from truth_2026-12_near by near_md5.sh

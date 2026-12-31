@@ -16,6 +16,10 @@
 //  Thm G    the greedy partition is optimal (random instances, against DP).
 //  XQ       BWA-MEM's MAPQ formula (mapq_se) is non-increasing in SUB and
 //           non-decreasing in the score, so XQ bounds it from below.
+//  Lemma NR every alignment of L bases scoring above t has an exact run of
+//           near_run(L, t) bases: against the best score of an alignment
+//           whose runs are all shorter (a DP over every transcript), for
+//           every t and L up to 160, and longer reads up to LMAX sampled.
 //  Lemma L-J  the one-pass bound of jump (split) alignments, lemma_l_jump,
 //           equals the best decomposition into pieces found by brute force
 //           (random two-strand part layouts), and the single-span bound
@@ -561,6 +565,63 @@ int main() {
     std::fprintf(stderr, "Theorem L-J: %lld random layouts, prefix values = definition: %s; suffix values (reversed "
                  "pass, mirrored parts) = definition: %s; pot = definition: %s; read window = definition: %s\n", n,
                  bad_pre ? "no" : "yes", bad_suf ? "no" : "yes", bad_pot ? "no" : "yes", bad_win ? "no" : "yes");
+  }
+  // ---- Lemma NR: an alignment scoring above t has an exact run of near_run(L, t) bases.
+  // best[R]: the highest score of an alignment of L bases whose exact runs (matches in a row on one diagonal) are
+  // all at most R long. f[i][r] is the best score of the read's first i bases, the last r of them matched in a row:
+  // a match extends the run; a mismatch (or N), an insertion run or a deletion ends it (a deletion of one base is
+  // the best: a longer one costs more and takes no read base); either end may be clipped. The shortest longest run
+  // above t is then the least R with best[R] > t, and near_run must not exceed it.
+  {
+    long long n = 0, bad = 0, tight = 0;
+    std::string ex;
+    constexpr int kNeg = -1000000;
+    std::vector<int> lens;
+    for (int L = 1; L <= 160; ++L) lens.push_back(L);
+    for (int L = 167; L <= certa::LMAX; L += 17) lens.push_back(L);
+    for (int L : lens) {
+      std::vector<int> best(L + 1);
+      for (int R = 0; R <= L; ++R) {
+        std::vector<std::vector<int>> f(L + 1, std::vector<int>(R + 1, kNeg));
+        f[0][0] = 0;
+        for (int c = 1; c <= L; ++c) f[c][0] = -certa::kClip;  // a clipped start of c bases
+        int top = kNeg;  // max over i' < i of (the best at i') + i' * kGapExt, for insertion runs ending at i
+        for (int i = 0; i <= L; ++i) {
+          if (top > kNeg) f[i][0] = std::max(f[i][0], top - certa::kGapOpen - i * certa::kGapExt);
+          int mx = kNeg;
+          for (int r = 0; r <= R; ++r) mx = std::max(mx, f[i][r]);
+          if (mx > kNeg) f[i][0] = std::max(f[i][0], mx - certa::kGapOpen - certa::kGapExt);  // a deletion
+          mx = std::max(mx, f[i][0]);
+          if (mx > kNeg) top = std::max(top, mx + i * certa::kGapExt);
+          if (i == L) break;
+          for (int r = 0; r <= R; ++r) {
+            if (f[i][r] == kNeg) continue;
+            if (r < R) f[i + 1][r + 1] = std::max(f[i + 1][r + 1], f[i][r] + certa::kMatch);
+            f[i + 1][0] = std::max(f[i + 1][0], f[i][r] - certa::kMismatch);
+          }
+        }
+        int b = kNeg;
+        for (int i = 0; i <= L; ++i)
+          for (int r = 0; r <= R; ++r)
+            if (f[i][r] > kNeg) b = std::max(b, f[i][r] - (i < L ? certa::kClip : 0));  // a clipped end
+        best[R] = b;
+      }
+      for (int t = 0; t <= L; ++t) {
+        int least = 0;
+        while (least <= L && best[least] <= t) ++least;  // L + 1 when nothing scores above t
+        const int k = certa::near_run(L, t);
+        ++n;
+        tight += k == least;
+        if (k > least) {
+          if (!bad++) ex = "L " + std::to_string(L) + ", t " + std::to_string(t) + ": near_run " + std::to_string(k) +
+                           ", an alignment above t with runs of " + std::to_string(least);
+        }
+      }
+    }
+    EXPECT(bad == 0, "Lemma NR fails in %lld cases, e.g. %s", bad, ex.c_str());
+    std::fprintf(stderr, "Lemma NR: %lld (L, t) pairs, L <= 160 and sampled to %d: near_run at most the shortest "
+                         "longest run above t in all: %s; equal to it in %lld\n", n, certa::LMAX, bad ? "no" : "yes",
+                 tight);
   }
   // ---- XQ: mapq_se is monotone (non-increasing in SUB, non-decreasing in the score).
   {
