@@ -93,7 +93,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.73 | One record per allele, with all its database fields (item 66; report 0.65.0) | #PRNUM |
+| 0.73 | One record per allele, with all its database fields (item 66; report 0.65.0) | #177 |
 | 0.72 | Age of the knowledge behind a report, complete refresh, panel rules of eight genes restored (item 65; report 0.64.0) | #175 |
 | 0.71 | Known disease variants the reads show but the call list lacks (item 64; report 0.63.0) | #172 |
 | - | Release 0.70 from FASTQ to report on two public exomes, against the first validation (item 63) | #170 |
