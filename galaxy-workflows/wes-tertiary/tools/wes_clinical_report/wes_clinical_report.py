@@ -6766,6 +6766,8 @@ def build(args):
         o = origin(v)[0] if trio else None
         ev, _pn, cls, pts = classify(v, g, dn_codes(v, o, g))
         s = clinvar_cell(v) + "<br><span class='small'>automated: </span>" + acmg_tag(cls, pts) + mave_text(v)
+        if (v.key(), g) in PVS1_NOTES:
+            s += "<br><span class='small'>" + esc(PVS1_NOTES[(v.key(), g)]) + "</span>"
         if VCEP.get(g):
             nt = VCEP_NOTES.get((v.key(), g), [])
             s += (f"<br><span class='small'>ClinGen VCEP rules: {esc(vcep_label(g))}"
@@ -8038,7 +8040,11 @@ def build(args):
             "matched by genomic HGVS name and shown with their met criteria next to ClinVar.</li>")
     R.h("<li>Loss of function counts as a disease mechanism (PVS1, and a LoF candidate in a dominant gene) for recessive "
         "or X-linked genes, ClinGen haploinsufficiency score 3 or 2, or LOEUF &lt; 0.6 unless ClinGen scores "
-        "haploinsufficiency as unlikely (Abou Tayoun et al. 2018; Riggs et al. 2020).</li>")
+        "haploinsufficiency as unlikely (Abou Tayoun et al. 2018; Riggs et al. 2020)."
+        + (" PVS1 has its full strength only where the gene's link to a disease is established (Strong or Definitive in GenCC, "
+           "ClinGen or Gene2Phenotype, haploinsufficiency score 3, ACMG SF or a ClinGen expert panel). It is "
+           f"{PVS1_INTERMEDIATE} levels lower where the link is moderate, or where the gene has an OMIM disease that nobody has "
+           "classified, and it is not given for other genes." if EVIDENCE else "") + "</li>")
     if cvp:
         R.h(f"<li>Protein-level ClinVar evidence ({len(cvp):,} residues with pathogenic or benign missense variants, "
             "&ge; 1 star): PS1 when the same amino-acid change by a different nucleotide change is pathogenic and "

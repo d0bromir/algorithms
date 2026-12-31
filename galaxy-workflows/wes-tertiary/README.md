@@ -648,7 +648,7 @@ filters, or whose exome and genome frequencies disagree (p < 10⁻⁴), are flag
 
 | Evidence | Source | Rule |
 |---|---|---|
-| PVS1 (applicability) | GenCC, ClinGen dosage, gnomAD LOEUF | Loss of function is a disease mechanism if the gene is recessive or X-linked, has ClinGen haploinsufficiency score 3 or 2, or has LOEUF < 0.6 unless ClinGen scores haploinsufficiency unlikely (40) (Abou Tayoun et al. 2018; Riggs et al. 2020). A mode known only from a group of diseases or an entry of limited validity does not count (since 0.74) |
+| PVS1 (applicability) | GenCC, ClinGen dosage, gnomAD LOEUF | Loss of function is a disease mechanism if the gene is recessive or X-linked, has ClinGen haploinsufficiency score 3 or 2, or has LOEUF < 0.6 unless ClinGen scores haploinsufficiency unlikely (40) (Abou Tayoun et al. 2018; Riggs et al. 2020). Full strength only where the gene's disease is established; two levels lower where the evidence is moderate or unclassified, none where it is weak (since 0.75, section 7) |
 | PS1 | ClinVar residue table | Same amino-acid change, by a different nucleotide change, pathogenic/likely pathogenic with ≥ 1 star, and SpliceAI < 0.2 for this variant |
 | PM5 | ClinVar residue table | A different missense change at the same residue pathogenic/likely pathogenic with ≥ 1 star; PM5_Strong when at least two different ones are (then no PM1; Moderate beside PS1; only where the gene's expert panel allows Strong for missense variants) |
 | (shown, not scored) | ClinVar residue table | Pathogenic and benign missense variants within ±5 residues; the same change classified benign |
@@ -5720,7 +5720,7 @@ Times were taken with both versions running side by side, before the PVS1 correc
 recessive genes, so one allele is no longer enough; ANKS3 (HG003) is shown with both models; FAAP100 (HG001) loses a remark about BP1. No automated class changes. Genes ranked below AVIL or STK36 move by one place.
 
 - **Changed after seeing results.** In the first version AVIL p.Arg94* became likely pathogenic, because PVS1 applies to recessive genes. The ClinGen decision tree for PVS1 assumes a Strong or Definitive gene-disease relationship
-  (Abou Tayoun et al. 2018), and ClinGen rates AVIL's as limited. A mode taken from the fallback therefore gives no PVS1. This takes PVS1 from 8 genes that had it before, unless haploinsufficiency or LOEUF supports it.
+  (Abou Tayoun et al. 2018), and ClinGen rates AVIL's as limited. A mode taken from the fallback therefore gives no PVS1. This takes PVS1 from 8 genes that had it before, unless haploinsufficiency or LOEUF supports it. (Since 0.75 the next section's rule does this for all genes.)
 - **Ranking test:** 2,883 simulated patients, each run with both versions: every disease gene keeps its rank (first in 91.4 % of the tuning and 92.7 % of the held-out half). The test shows no harm; it cannot show the gain, because
   its disease genes have established modes. Median 33 s and at most 2.1 GB per patient with both versions, 40 patients at a time.
 - **Limit of the evidence.** Genes with an established mode are better described in HPO than the genes the rule is for, so the gain there may be smaller. The step with entries of limited validity could not be tested in this way.
@@ -5736,6 +5736,75 @@ recessive disease is known but not established in these sources. No diagnostic f
 | Public exomes: only rows of affected genes change (and ranks below them); time and memory within 2 % | met |
 | Ranking not worse | met: identical |
 | Laboratory exomes: every changed row traced to the rule | met: 3 rows in 3 exomes |
+
+### PVS1 by the strength of the gene-disease evidence (report 0.67.0, release 0.75)
+
+PVS1, the strongest code for a truncating variant, was given in full to every recessive, X-linked or LoF-intolerant gene, however weak the evidence for its disease. The ClinGen guidance (Abou Tayoun et al. 2018, Table 1) wants a
+Strong or Definitive gene-disease relationship for the full strength, takes off one or two levels for a Moderate one, and gives no PVS1 without evidence that loss of function causes disease. ClinVar shows the same gradient. The table counts
+the nonsense and frameshift variants it classifies (one star or more) in genes that got PVS1, but only those **near the end of the protein**, where nonsense-mediated decay is not expected, because that is what our ClinVar table
+holds (`clinvar_truncation.tsv.gz`). Among all truncating variants the shares are probably higher:
+
+| Best evidence for the gene's disease | Pathogenic | Benign | Share pathogenic |
+|---|---:|---:|---:|
+| Definitive | 20,026 | 209 | 99 % |
+| Strong | 847 | 46 | 95 % |
+| Moderate | 54 | 12 | 82 % |
+| Orphanet entry only | 5 | 6 | 46 % |
+
+| Evidence group (since 0.75) | Genes that could get PVS1 | PVS1 |
+|---|---:|---|
+| **Established**: Strong or Definitive in GenCC, ClinGen or G2P; ClinGen haploinsufficiency 3; ACMG SF; a ClinGen expert panel | 3,804 | as before |
+| **Intermediate**: Moderate; haploinsufficiency 2; or an OMIM disease in HPO that nobody has classified as limited or worse | 546 | two levels lower |
+| **Weak**: the other disease genes | 434 | not given |
+| No disease entry at all | 2,173 | not given |
+
+The report says beside the variant why PVS1 was lowered or left out. Code: `gene_evidence()` and `pvs1_by_evidence()` in [`wes_clinical_report.py`](tools/wes_clinical_report/wes_clinical_report.py).
+
+The rule was committed before the code ([ROADMAP](ROADMAP.md), item 68). One level needs two known LoF variants **and** a mouse model; the data here has no mouse models, so two levels is the strict reading. One level was to be
+used only if it ranked more disease genes first on the tuning half; it did not.
+
+| Ranking test, disease gene first / among the first five | 0.74 | One level | **Two levels (0.75)** |
+|---|---:|---:|---:|
+| Tuning half (1,449 patients) | 1,324 / 1,416 | 1,322 / 1,416 | 1,322 / 1,416 |
+| Held-out half (1,434 patients) | 1,329 / 1,377 | not looked at | 1,329 / 1,377 |
+| Time for all 2,961 patients, 34 at a time | 3,160 s | 3,185 s | 3,187 s |
+| Peak memory per patient | 2,177 MB | 2,180 MB | 2,181 MB |
+
+Three tuning patients lose places (two from first to second, one from 8th to 12th); no held-out patient changes.
+
+| Exome | Variants that change | Likely pathogenic → uncertain (automated class) | Time of the report, 0.74 / 0.75 | Peak memory, 0.74 / 0.75 |
+|---|---:|---:|---:|---:|
+| HG001 | 1 | 0 | 84.1 / 84.3 s | 2,149 / 2,151 MB |
+| HG002 | 1 | 1 | 106.9 / 107.0 s | 2,137 / 2,136 MB |
+| HG003 | 0 | 0 | 52.6 / 52.5 s | 1,559 / 1,560 MB |
+| HG004 | 0 | 0 | 52.6 / 52.6 s | 1,562 / 1,562 MB |
+| HG005 | 1 | 0 | 105.4 / 105.4 s | 2,125 / 2,133 MB |
+| HG006 | 1 | 1 | 54.0 / 54.2 s | 1,531 / 1,527 MB |
+| HG007 | 3 | 2 | 52.6 / 52.6 s | 1,548 / 1,548 MB |
+
+Both versions ran side by side together with the test suite, so the times are for comparison only. Every change was read. The four class changes are single truncating alleles in ARHGEF28 (HG002), MYO1A (HG006), AK9 and CYP2D6
+(HG007): none has an established disease, and none fitted the inheritance. For AVIL (HG005, HG007) only the reason is new.
+
+- **What it costs.** Of the 6,055 truncating variants of the same table that ClinVar calls pathogenic with two stars or more, 8 (0.1 %) are in genes that lose strength, as are 88 of the 14,914 with one star and 37 of the 292 benign ones. A variant with a ClinVar
+  class keeps that class in the report.
+- **New disease genes** that nobody has curated yet get less: their truncating variants stay uncertain until GenCC, ClinGen or G2P classify the gene. Reanalysis (`reanalyse.py`) picks that up.
+- **It replaces the restriction of 0.74**, which withheld PVS1 from genes known only from a disease group. That restriction also hid a BP1 remark on a missense variant in HG001, which is back: the one change that is not a truncating
+  variant, so condition 2 is not met to the letter.
+- **Not checked:** the guidance also asks for known LoF variants and their share among the gene's variants, which this rule leaves out.
+- **Gene names with a hyphen** (NKX2-5, H1-4) were cut at the hyphen in the transcript models (`utr.py`). The report finds these models by transcript, so findings are hardly affected; the names are right after the next
+  `update.sh --regions`.
+
+**The 12 laboratory exomes** were reported again in Galaxy with 0.75. In each of them 1 to 6 variants change, 39 in all; no finding appears, disappears or changes its category. The automated class of 17 falls from likely pathogenic
+to uncertain; the other 22 were uncertain and stay so. One truncating variant of a gene without an established disease is in all 12 exomes, so it is a property of the kit or the reference rather than of the patients; it no longer gets
+points. Three of the 17 are variants that ClinVar calls pathogenic or likely pathogenic (two diagnostic findings in one exome, one carrier result in another), in a gene with a known OMIM disease that no curator has classified. They keep their
+ClinVar class and their place in the report. Because of them the report now gives the reason beside the automated class of diagnostic and carrier findings too, which the first version did only for candidates.
+
+| Condition | Result |
+|---|---|
+| Held-out half: at most 0.3 points fewer disease genes first or among the first five | met: no change |
+| Public exomes: only truncating variants of affected genes change (and ranks) | met but for one remark (HG001) |
+| Time and memory within 2 % | met |
+| Laboratory exomes: every change traced | met: 39 variants, all traced |
 
 ## 8. Scope and limitations
 
