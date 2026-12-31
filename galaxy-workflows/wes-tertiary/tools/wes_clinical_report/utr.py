@@ -81,7 +81,7 @@ def load_gff(path, keep):
         c = cds[tid]
         start = min(a for a, _b in c) if strand == "+" else max(b for _a, b in c)
         end = max(b for _a, b in c) if strand == "+" else min(a for a, _b in c)
-        out[tid.split(".")[0]] = Tx(tid, name.split("-")[0], chrom, strand, ex[tid], start, end)
+        out[tid.split(".")[0]] = Tx(tid, name.rsplit("-", 1)[0], chrom, strand, ex[tid], start, end)
     return out
 
 
