@@ -95,7 +95,7 @@ MITOMAP (no bulk download). Waiting: dbNSFP (needs an institutional registration
 
 | Release | Item | Pull request |
 |---|---|---|
-| 0.75 | PVS1 by the strength of the gene-disease evidence (item 68; report 0.67.0) | @@PR@@ |
+| 0.75 | PVS1 by the strength of the gene-disease evidence (item 68; report 0.67.0) | #182 |
 | 0.74 | Inheritance of genes known only from a group of diseases (item 67; report 0.66.0) | #180 |
 | 0.73 | One record per allele, with all its database fields (item 66; report 0.65.0) | #177 |
 | 0.72 | Age of the knowledge behind a report, complete refresh, panel rules of eight genes restored (item 65; report 0.64.0) | #175 |
