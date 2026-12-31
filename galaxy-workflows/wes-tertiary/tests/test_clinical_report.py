@@ -160,18 +160,60 @@ def test_modes_of_a_disease_group():
         assert rep.gene_modes("G", e, "1", {"AR"}) == {"AR"}, "the gene's own OMIM disease first"
         rep.CURATED["G"].append(row("ClinGen", ["AR"], "limited"))
         assert rep.gene_modes("G", e, "1", {"AD"}) == {"AR"}, "an entry of limited validity before that"
-        assert not rep.lof_mechanism("G", {"AR"}, {}, {}), "no PVS1 from a mode without an established disease"
-        assert rep.lof_mechanism("H", {"AR"}, {}, {}) and rep.lof_mechanism("G", {"AR"}, {}, {"G": (3, None)})
         assert rep.gene_modes("G", e + [("x", "Autosomal dominant", "Moderate", "G2P")], "1") == {"AD"}, "own evidence"
         rep.CURATED["G"] = [row("Orphanet", ["AD"], "assessed", "ORPHA:656")]
         assert rep.gene_modes("G", e, "1", {"AR"}) == {"AD"}, "one listed mode is evidence, as before"
         assert rep.gene_modes("H", [("y", "Autosomal dominant", "Supportive", "Orphanet")], "1", {"AR"}) == {"AD"}
     finally:
-        rep.WEAK_MODES.clear()
         rep.CURATED.clear()
         rep.CURATED.update(old_c)
         rep.GENCC_ORPHA.clear()
         rep.GENCC_ORPHA.update(old_o)
+
+
+def test_pvs1_by_evidence():
+    """PVS1 follows how well the gene's disease is established (Abou Tayoun et al. 2018, Table 1; ROADMAP item 68)."""
+    e = lambda c, s="G2P": [("d", "Autosomal recessive", c, s)]
+    ev = rep.gene_evidence
+    old_c, old_l = dict(rep.CURATED), dict(rep.GENCC_LOW)
+    try:
+        rep.CURATED.clear()
+        rep.GENCC_LOW.clear()
+        assert ev("G", e("Strong"), {}, False) == "established" and ev("G", [], {"G": (3, None)}, False) == "established"
+        assert ev("BRCA1", [], {}, False) == "established", "ACMG SF"
+        assert ev("G", e("Moderate"), {}, False) == "intermediate" == ev("G", [], {"G": (2, None)}, False)
+        assert ev("G", e("Supportive", "Orphanet"), {}, True) == "intermediate", "an OMIM disease nobody has classified"
+        assert ev("G", e("Supportive", "Orphanet"), {}, False) == "weak" == ev("G", [], {}, False)
+        rep.GENCC_LOW["G"] = {"Limited"}
+        assert ev("G", e("Supportive", "Orphanet"), {}, True) == "weak"
+        rep.CURATED["K"] = [{"source": "ClinGen", "validity": "limited"}]
+        assert ev("K", [], {}, True) == "weak"
+        rep.CURATED["K"].append({"source": "G2P", "validity": "definitive"})
+        assert ev("K", [], {}, True) == "established"
+    finally:
+        rep.CURATED.clear()
+        rep.CURATED.update(old_c)
+        rep.GENCC_LOW.clear()
+        rep.GENCC_LOW.update(old_l)
+
+    class V:
+        def key(self):
+            return "1:1:A>T"
+    old_e, old_n = dict(rep.EVIDENCE), rep.PVS1_INTERMEDIATE
+    try:
+        rep.EVIDENCE.update(I="intermediate", W="weak", S="established")
+        f = lambda codes, g: rep.pvs1_by_evidence(codes, V(), g)
+        rep.PVS1_INTERMEDIATE = 2
+        assert f(["PVS1"], "I") == ["PVS1_Moderate"] and f(["PVS1_Strong", "PM5_Supporting"], "I") == ["PVS1_Supporting", "PM5_Supporting"]
+        assert f(["PVS1_Moderate"], "I") == [] and f(["PVS1"], "W") == [] and f(["PVS1"], "S") == ["PVS1"] == f(["PVS1"], "?")
+        rep.PVS1_INTERMEDIATE = 1
+        assert f(["PVS1"], "I") == ["PVS1_Strong"] and "lowered to PVS1_Strong" in rep.PVS1_NOTES[("1:1:A>T", "I")]
+        assert rep.code_points("PVS1_Supporting") == 1
+    finally:
+        rep.PVS1_INTERMEDIATE = old_n
+        rep.EVIDENCE.clear()
+        rep.EVIDENCE.update(old_e)
+        rep.PVS1_NOTES.clear()
 
 
 def test_gencc_formats(tmp_path=None):

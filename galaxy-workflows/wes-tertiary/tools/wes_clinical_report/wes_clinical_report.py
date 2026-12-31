@@ -55,7 +55,7 @@ import unread  # noqa: E402
 import inframe  # noqa: E402  (PM4 strength of in-frame changes)
 import conditions  # noqa: E402  (which of ClinVar's condition names a variant is reported with)
 
-VERSION = "0.66.0"
+VERSION = "0.67.0"
 
 # --------------------------------------------------------------------------------------------- rules
 # ACMG secondary findings v3.3 (ACMG policy statement, Genet Med 2025;27:101454): the 81 genes of v3.2 (Miller et al.,
@@ -1283,6 +1283,7 @@ def erepo_cell(v):
         + (f" <a href='{esc(r['link'])}'>ERepo</a>" if r["link"] else "") + "</span>" for r in rs[:2])
 
 
+GENCC_LOW = {}  # gene -> set of the classifications below Supportive (Limited, Disputed, ...); set by load_gencc
 GENCC_ORPHA = {}  # (gene, disease, mode of inheritance) of an Orphanet submission -> its ORPHA number; set by load_gencc
 
 
@@ -1290,6 +1291,7 @@ def load_gencc(path):
     """gene -> list of (disease, moi, classification, submitter)."""
     genes = collections.defaultdict(list)
     GENCC_ORPHA.clear()
+    GENCC_LOW.clear()
     if not path:
         return genes
     with opener(path) as f:
@@ -1304,6 +1306,8 @@ def load_gencc(path):
                 continue
             cls = t[ix["classification_title"]]
             if cls not in GENCC_VALID:
+                if cls.startswith(("Limited", "Disputed", "Refuted", "No Known")):
+                    GENCC_LOW.setdefault(t[ix["gene_symbol"]], set()).add(cls)
                 continue
             genes[t[ix["gene_symbol"]]].append((t[ix["disease_title"]], t[ix["moi_title"]], cls,
                                                 t[ix["submitter_title"]]))
@@ -1344,9 +1348,6 @@ def gene_moi(entries):
     return out
 
 
-WEAK_MODES = set()  # genes whose modes gene_modes() took from its fallback: no established gene-disease relationship
-
-
 def group_modes(gene, entry):
     """The modes Orphanet lists for the disease of a GenCC entry (disease, moi, classification, submitter) when there are
     several, else []. They describe a group of diseases, and GenCC keeps one of them, dominant whenever it is listed: right
@@ -1368,7 +1369,6 @@ def gene_modes(gene, entries, chrom=None, omim=()):
     out = gene_moi([e for e, g in zip(entries, groups) if not g]) | curated_moi(gene)
     if out or not any(groups):
         return out
-    WEAK_MODES.add(gene)
     norm = {"XLD": "XL", "XLR": "XL", "SD": "AD"}
     known = {"AD", "AR", "XL", "MT"}
     limited = {norm.get(m, m) for r in CURATED.get(gene, ()) if r["source"] != "Orphanet" and r["validity"] == "limited"
@@ -1378,6 +1378,47 @@ def gene_modes(gene, entries, chrom=None, omim=()):
     listed = {norm.get(m, m) for g in groups for m in g} & known
     here = {"X": {"XL"}, "MT": {"MT"}}.get(chrom, {"AD", "AR"})
     return listed & here or listed
+
+
+# How well a gene's disease is established, for the strength of PVS1 (Abou Tayoun et al. 2018, Table 1; ROADMAP item 68):
+# gene -> "established", "intermediate" or "weak"; set by build(). A gene that is not listed keeps the full strength.
+EVIDENCE = {}
+EVIDENCE_TEXT = {"intermediate": "the gene's link to a disease is moderate or not classified",
+                 "weak": "the gene has no established link to a disease"}
+PVS1_LEVELS = ("PVS1", "PVS1_Strong", "PVS1_Moderate", "PVS1_Supporting")
+PVS1_INTERMEDIATE = 2  # levels lower: one with two known LoF variants and a mouse model, two with one of these
+PVS1_NOTES = {}  # (variant key, gene) -> why PVS1 was lowered or left out
+
+
+def gene_evidence(gene, entries, dosage, omim):
+    """entries: the gene's GenCC entries; omim: whether HPO links an OMIM disease to the gene."""
+    hi = dosage.get(gene, (None, None))[0]
+    curated = [r["validity"] for r in CURATED.get(gene, ()) if r["source"] != "Orphanet"]
+    best = max([GENCC_RANK.get(c, 0) for _d, _m, c, _s in entries]
+               + [{6: 4, 5: 3, 4: 2}.get(VALIDITY_RANK.get(x, 0), 0) for x in curated] + [0])
+    if best >= 3 or hi == 3 or gene in ACMG_SF or VCEP.get(gene):
+        return "established"
+    if best == 2 or hi == 2:
+        return "intermediate"
+    low = gene in GENCC_LOW or any(VALIDITY_RANK.get(x, 0) in (2, -1, -2) for x in curated)
+    return "intermediate" if omim and not low else "weak"
+
+
+def pvs1_by_evidence(codes, v, gene):
+    """PVS1 lowered (intermediate evidence) or left out (weak) by how well the gene's disease is established."""
+    how = EVIDENCE.get(gene)
+    if how not in EVIDENCE_TEXT:
+        return codes
+    out = []
+    for c in codes:
+        if c in PVS1_LEVELS:
+            i = PVS1_LEVELS.index(c) + PVS1_INTERMEDIATE if how == "intermediate" else len(PVS1_LEVELS)
+            new = PVS1_LEVELS[i] if i < len(PVS1_LEVELS) else None
+            PVS1_NOTES[(v.key(), gene)] = (f"{c} {'lowered to ' + new if new else 'not given'}: {EVIDENCE_TEXT[how]}")
+            c = new
+        if c:
+            out.append(c)
+    return out
 
 
 def omim_modes(gene, pheno, hpoa):
@@ -2558,8 +2599,8 @@ def lof_mechanism(gene, moi, constraint, dosage):
     hi = dosage.get(gene, (None, None))[0]
     if hi != 3 and lof_not_mechanism(gene):
         return False  # curated diseases are gain-of-function / dominant-negative only (G2P, Orphanet)
-    if hi in (2, 3) or (("AR" in moi or "XL" in moi) and gene not in WEAK_MODES):
-        return True  # a mode without an established disease is no known mechanism (Abou Tayoun et al. 2018)
+    if "AR" in moi or "XL" in moi or hi in (2, 3):
+        return True
     loeuf = constraint.get(gene, (None, None, None))[0]
     return hi != 40 and loeuf is not None and loeuf < 0.6
 
@@ -2765,7 +2806,7 @@ def acmg_evidence(v, gene, moi, constraint, hpo_hit, max_af, dosage=None, protei
     utr_splice = "splice_" in a[1] and a[9].startswith(("c.-", "c.*"))  # splice site of an intron in a UTR
     if any(e in a[1] for e in LOF_EFFECTS) and not utr_splice and lof_mechanism(gene, moi, constraint, dosage or {}):
         if not pext_low(v, gene):
-            codes += truncation_codes(v, gene, pvs1_code(v, gene))
+            codes += pvs1_by_evidence(truncation_codes(v, gene, pvs1_code(v, gene)), v, gene)
         elif PEXT_ACTION == "moderate":
             codes.append("PVS1_Moderate")
     p = freq(v)
@@ -6408,7 +6449,8 @@ def build(args):
     gd, gd_sources = load_gene_disease(args.gene_disease)
     CURATED.clear()
     CURATED.update(gd)
-    WEAK_MODES.clear()
+    EVIDENCE.clear()
+    PVS1_NOTES.clear()
     GENE_CONDITIONS.clear()
     GENE_CONDITIONS.update(conditions.load_gencc(args.gencc) if conditions.MODE else {})
     for v in variants:
@@ -6528,6 +6570,10 @@ def build(args):
                  and id(v) not in doubt)
 
     v_chrom_of_gene = {v.gene: v.chrom for v in variants}
+    if gencc:
+        EVIDENCE.update((g, gene_evidence(g, gencc.get(g, ()), dosage,
+                                          any(d.startswith("OMIM") for d in pheno.gene_all.get(g, ()))))
+                        for g in set(gencc) | set(CURATED) | set(constraint) | set(pheno.gene_all) | set(v_chrom_of_gene))
 
     phase_cache = {}
 
@@ -6708,6 +6754,8 @@ def build(args):
             pn = pn + [f"PP2: {n_p} of {n_p + n_b} classified ClinVar missense variants of {g} are pathogenic"]
         bt = bp1_text(v, g, ev, lof_mechanism(g, moi, constraint, dosage))
         pn = pn + ([bt] if bt else [])
+        if (v.key(), g) in PVS1_NOTES:
+            pn = pn + [PVS1_NOTES[(v.key(), g)]]
         cls, pts = acmg_classify(ev)
         R.acmg[id(v)] = (cls, pts, ev)
         return ev, pn, cls, pts
@@ -6718,6 +6766,8 @@ def build(args):
         o = origin(v)[0] if trio else None
         ev, _pn, cls, pts = classify(v, g, dn_codes(v, o, g))
         s = clinvar_cell(v) + "<br><span class='small'>automated: </span>" + acmg_tag(cls, pts) + mave_text(v)
+        if (v.key(), g) in PVS1_NOTES:
+            s += "<br><span class='small'>" + esc(PVS1_NOTES[(v.key(), g)]) + "</span>"
         if VCEP.get(g):
             nt = VCEP_NOTES.get((v.key(), g), [])
             s += (f"<br><span class='small'>ClinGen VCEP rules: {esc(vcep_label(g))}"
@@ -7990,7 +8040,11 @@ def build(args):
             "matched by genomic HGVS name and shown with their met criteria next to ClinVar.</li>")
     R.h("<li>Loss of function counts as a disease mechanism (PVS1, and a LoF candidate in a dominant gene) for recessive "
         "or X-linked genes, ClinGen haploinsufficiency score 3 or 2, or LOEUF &lt; 0.6 unless ClinGen scores "
-        "haploinsufficiency as unlikely (Abou Tayoun et al. 2018; Riggs et al. 2020).</li>")
+        "haploinsufficiency as unlikely (Abou Tayoun et al. 2018; Riggs et al. 2020)."
+        + (" PVS1 has its full strength only where the gene's link to a disease is established (Strong or Definitive in GenCC, "
+           "ClinGen or Gene2Phenotype, haploinsufficiency score 3, ACMG SF or a ClinGen expert panel). It is "
+           f"{PVS1_INTERMEDIATE} levels lower where the link is moderate, or where the gene has an OMIM disease that nobody has "
+           "classified, and it is not given for other genes." if EVIDENCE else "") + "</li>")
     if cvp:
         R.h(f"<li>Protein-level ClinVar evidence ({len(cvp):,} residues with pathogenic or benign missense variants, "
             "&ge; 1 star): PS1 when the same amino-acid change by a different nucleotide change is pathogenic and "
