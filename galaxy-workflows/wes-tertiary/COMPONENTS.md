@@ -25,6 +25,7 @@ Release 0.67 (2026-12-29). GRCh38 throughout, Ensembl chromosome names (`1`, `MT
 | release 0.12 | 2026-11-21 | gnomAD exome coverage gates PM2; pext next to loss-of-function variants | Coverage and pext |
 | release 0.13 | 2026-11-21 | Couple carrier screening (local tool `wes_couple`), carrier gene table; sex check in the report | Couple screening |
 | release 0.14 | 2026-11-21 | HLA typing (local tool `wes_hla`, T1K): class I/II alleles, CPIC HLA pharmacogenomics through PharmCAT outside calls, HLA disease associations | HLA typing |
+| release 0.74 | 2026-12-31 | A disease group's inheritance no longer makes a gene dominant (report 0.66.0; no new file or program) | Inheritance of genes known only from a group of diseases |
 | release 0.73 | 2026-12-31 | An allele listed twice by the normalisation is one variant with all its database fields, whatever the order of the records (report 0.65.0; no new file or program) | One record per allele, with all its database fields |
 | release 0.72 | 2026-12-30 | Age of the knowledge behind a report (report 0.64.0, `knowledge.py`; new input `MANIFEST.tsv`, which now has the number of lines and ClinVar's date); `update.sh` keeps all ClinVar files together and refuses shrunken files; Orphanet's new file format; ClinGen panel rules of eight genes restored | Age of the knowledge behind a report |
 | release 0.71 | 2026-12-30 | Known disease variants the reads show but the call list lacks (report 0.63.0, `unread.py`; `clinvar_sites.tsv.gz` has two new columns, ref and alt: rebuild it) | Known disease variants in the reads that were not called |
@@ -120,7 +121,7 @@ Local tools (`tools/`, stage `local-tools`; Galaxy installs their Conda requirem
 
 | Tool | Version | Conda requirements | Licence of the main dependency | Added |
 |---|---|---|---|---|
-| `wes_clinical_report` | 0.65.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
+| `wes_clinical_report` | 0.66.0 | python 3.12, samtools 1.22 | this repository | 0.1 |
 | `spliceai_score` | 1.3.1 | spliceai 1.3.1, numpy 1.26.4, setuptools 80.9, bcftools 1.24 | SpliceAI: GPL-3.0 | 0.4 |
 | `pharmcat_pgx` | 3.4.0+galaxy1 | pharmcat3 3.4.0 | MPL-2.0 (guidelines: CPIC CC0, DPWG, FDA via ClinPGx) | 0.4 |
 | `wes_cnv` | 0.5.0 | python 3.12, numpy 2.2.6, samtools 1.22 | this repository | 0.7 |

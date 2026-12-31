@@ -598,7 +598,7 @@ laboratory.
 | Section | Rule |
 |---|---|
 | Sample and data quality | Ts/Tv, het/hom, het allele-fraction distribution (contamination hint), genetic sex from chrX heterozygosity and chrY coverage, target coverage at 10/20/30×; with `wes_mito` 0.2 and `wes_yhaplo`, the mtDNA (maternal) and Y (paternal) haplogroups, and a warning when a Y haplogroup is called in a genetically female sample or none in a male |
-| Diagnostic findings | ClinVar pathogenic/likely pathogenic (not conflicting) **and** a genotype that fits the gene's mode of inheritance in GenCC: one allele for dominant genes, hemizygous for X-linked genes in males, two alleles for recessive genes. Genes with both dominant and recessive disorders, X-linked heterozygous females and genes without a GenCC entry go to a *review* table. A gene's mode of inheritance is the set of GenCC modes, less a minority mode that has neither a Strong/Definitive submission nor two submitters at Moderate or above when another mode has a Strong/Definitive one (since 0.41: one Ambry Moderate AD entry made NARS2 "dominant"); X-linked genes are never counted as dominant |
+| Diagnostic findings | ClinVar pathogenic/likely pathogenic (not conflicting) **and** a genotype that fits the gene's mode of inheritance in GenCC: one allele for dominant genes, hemizygous for X-linked genes in males, two alleles for recessive genes. Genes with both dominant and recessive disorders, X-linked heterozygous females and genes without a GenCC entry go to a *review* table. A gene's mode of inheritance is the set of GenCC modes, less a minority mode that has neither a Strong/Definitive submission nor two submitters at Moderate or above when another mode has a Strong/Definitive one (since 0.41: one Ambry Moderate AD entry made NARS2 "dominant"); an Orphanet entry for a group of diseases with several modes does not count as evidence for one of them (since 0.74, section 7); X-linked genes are never counted as dominant |
 | ClinVar conflicts that lean pathogenic (since 0.62) | ClinVar lists the variant as conflicting, more submissions say pathogenic or likely pathogenic than uncertain, none says benign or likely benign, and the gnomAD frequency is below the cut-off: own table with the counts and the genotype's fit, TSV category `clinvar_leans_pathogenic`, a line in the plain-language summary. Never a diagnostic finding, no ACMG points, not in the gene ranking (section 7) |
 | Candidate variants | Not classified in ClinVar (or VUS/conflicting), gnomAD frequency below the cut-off (default 1 %), in a GenCC gene: predicted loss-of-function; missense with AlphaMissense (and REVEL, when the predictions file has it) ≥ 0.906 (PP3_Moderate or stronger); missense at a residue with a pathogenic ClinVar missense variant (PS1/PM5); predicted splice-altering outside the canonical sites (SpliceAI ≥ 0.5, or ≥ 0.2 in genes matching the HPO terms); missense/in-frame variants in genes matching the HPO terms. An automated ACMG/AMP class (next row), inheritance fit (incl. compound heterozygotes, phased from the reads where possible) and ranking by phenotype match, disease-level phenotype match and evidence |
 | Phenotype match by disease | With HPO terms: for every gene with a finding, the HPO-annotated disease that explains the largest share of the patient's terms, each term weighted by its information content; which terms it explains and which it does not, with the disease's onset, course and inheritance |
@@ -648,7 +648,7 @@ filters, or whose exome and genome frequencies disagree (p < 10⁻⁴), are flag
 
 | Evidence | Source | Rule |
 |---|---|---|
-| PVS1 (applicability) | GenCC, ClinGen dosage, gnomAD LOEUF | Loss of function is a disease mechanism if the gene is recessive or X-linked, has ClinGen haploinsufficiency score 3 or 2, or has LOEUF < 0.6 unless ClinGen scores haploinsufficiency unlikely (40) (Abou Tayoun et al. 2018; Riggs et al. 2020) |
+| PVS1 (applicability) | GenCC, ClinGen dosage, gnomAD LOEUF | Loss of function is a disease mechanism if the gene is recessive or X-linked, has ClinGen haploinsufficiency score 3 or 2, or has LOEUF < 0.6 unless ClinGen scores haploinsufficiency unlikely (40) (Abou Tayoun et al. 2018; Riggs et al. 2020). A mode known only from a group of diseases or an entry of limited validity does not count (since 0.74) |
 | PS1 | ClinVar residue table | Same amino-acid change, by a different nucleotide change, pathogenic/likely pathogenic with ≥ 1 star, and SpliceAI < 0.2 for this variant |
 | PM5 | ClinVar residue table | A different missense change at the same residue pathogenic/likely pathogenic with ≥ 1 star; PM5_Strong when at least two different ones are (then no PM1; Moderate beside PS1; only where the gene's expert panel allows Strong for missense variants) |
 | (shown, not scored) | ClinVar residue table | Pathogenic and benign missense variants within ±5 residues; the same change classified benign |
@@ -5677,6 +5677,65 @@ changes. The fault concerns exomes called with FreeBayes, as in this pipeline's 
 | Records of each position reversed: same findings | met, 7 of 7 |
 | An allele listed once keeps its fields, zygosity and class | met, 7 of 7 |
 | At most 1 s and 10 MB more per report | met: no measurable difference |
+
+### Inheritance of genes known only from a group of diseases (report 0.66.0, release 0.74)
+
+Orphanet gives inheritance per disease. Often that "disease" is a group with many genes, and several modes are listed. GenCC keeps **one** of them for each gene, dominant whenever dominant is listed. For 90 genes such an
+entry was the only evidence, and the report called them dominant: one allele then seemed sufficient.
+
+Measured on genes whose mode other submitters establish (Strong or Definitive, one mode):
+
+| Orphanet lists for the disease | GenCC's "dominant" is right |
+|---|---:|
+| one mode | 1,121 of 1,188 (94 %) |
+| several modes | 438 of 915 (48 %) |
+
+An entry of the second kind no longer counts as evidence for one mode. A gene that has nothing else takes the modes of its ClinGen or G2P entries of limited validity, else those of its OMIM diseases in HPO, else the group's modes
+that are possible on its chromosome. The report shows such a disease as "a group of diseases" with all its modes. Code: `gene_modes()` in [`wes_clinical_report.py`](tools/wes_clinical_report/wes_clinical_report.py); evaluation:
+[`tests/inheritance_eval.py`](tests/inheritance_eval.py).
+
+The rule was committed before the code ([ROADMAP](ROADMAP.md), item 67). The genes were split in two halves; the first chose between using HPO first (adopted) and the group's list alone, the second was used once:
+
+| Held-out genes (1,553), only their Orphanet entries shown | 0.73 | 0.74 |
+|---|---:|---:|
+| Exactly the established mode | 1,296 | **1,469** |
+| The established mode among others | 106 | 59 |
+| **Established mode missing** | 149 | **25** |
+| No mode | 2 | 0 |
+| Dominant genes that lose "dominant" | – | 1 of 514 |
+
+With everything known, 84 of 5,171 genes change: 27 from dominant to recessive, 25 from both to recessive, 17 from dominant to both, 7 from dominant to X-linked, 8 others.
+
+| Exome | Variants that change | Time of the report, 0.73 / 0.74 | Peak memory, 0.73 / 0.74 |
+|---|---:|---:|---:|
+| HG001 | 1 | 64.3 / 64.2 s | 2,146 / 2,152 MB |
+| HG002 | 0 | 85.1 / 85.8 s | 2,137 / 2,138 MB |
+| HG003 | 1 | 27.4 / 27.3 s | 1,558 / 1,560 MB |
+| HG004 | 0 | 31.9 / 31.9 s | 1,558 / 1,561 MB |
+| HG005 | 1 | 85.5 / 85.6 s | 2,129 / 2,128 MB |
+| HG006 | 0 | 32.2 / 32.2 s | 1,528 / 1,529 MB |
+| HG007 | 2 | 32.9 / 33.1 s | 1,547 / 1,547 MB |
+
+Times were taken with both versions running side by side, before the PVS1 correction below, which adds one set lookup; memory is of the final code. The five variants were read: AVIL (HG005 and HG007) and STK36 (HG007) are now judged as
+recessive genes, so one allele is no longer enough; ANKS3 (HG003) is shown with both models; FAAP100 (HG001) loses a remark about BP1. No automated class changes. Genes ranked below AVIL or STK36 move by one place.
+
+- **Changed after seeing results.** In the first version AVIL p.Arg94* became likely pathogenic, because PVS1 applies to recessive genes. The ClinGen decision tree for PVS1 assumes a Strong or Definitive gene-disease relationship
+  (Abou Tayoun et al. 2018), and ClinGen rates AVIL's as limited. A mode taken from the fallback therefore gives no PVS1. This takes PVS1 from 8 genes that had it before, unless haploinsufficiency or LOEUF supports it.
+- **Ranking test:** 2,883 simulated patients, each run with both versions: every disease gene keeps its rank (first in 91.4 % of the tuning and 92.7 % of the held-out half). The test shows no harm; it cannot show the gain, because
+  its disease genes have established modes. Median 33 s and at most 2.1 GB per patient with both versions, 40 patients at a time.
+- **Limit of the evidence.** Genes with an established mode are better described in HPO than the genes the rule is for, so the gain there may be smaller. The step with entries of limited validity could not be tested in this way.
+
+**The 12 laboratory exomes** were reported again in Galaxy with 0.74. Nine findings tables are identical; in each of the other three, one variant changes, always a single allele that already did not fit the inheritance, in a gene the
+rule touches. One goes from likely benign to uncertain, because the stricter frequency limit for dominant genes no longer applies. One loses PVS1 and stays uncertain: the price of the correction above, as the gene's
+recessive disease is known but not established in these sources. No diagnostic finding or carrier result changes.
+
+| Condition | Result |
+|---|---|
+| Held-out genes that lack their mode fall by at least half | met: 149 to 25 |
+| At most 1 % of dominant genes lose "dominant" | met: 1 of 514 (0.2 %) |
+| Public exomes: only rows of affected genes change (and ranks below them); time and memory within 2 % | met |
+| Ranking not worse | met: identical |
+| Laboratory exomes: every changed row traced to the rule | met: 3 rows in 3 exomes |
 
 ## 8. Scope and limitations
 
