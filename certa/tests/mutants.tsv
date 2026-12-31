@@ -272,3 +272,8 @@ GP3	include/certa/gap2.h	s/    const int jlo = std::max(1, i + dlo), jhi/    con
 XQ1	include/certa/pair_model.h	s/    cap_xq(pl\[x\]);/    (void)0;/	killed	--mapq pair: XQ left above the MAPQ the model writes
 XQ2	include/certa/interval.h	s/  cap_xq(p);/  (void)0;/	killed	--mapq cal: XQ left above the MAPQ the table writes
 XQ3	include/certa/pair_model.h	s/    pl\[x\].xq = as\[x\].xq;/    (void)0;/	killed	--mapq pair, two certified mates: the capped XQ not written back
+NC1	include/certa/interval.h	s/  return (S + kMismatch \* e + e) \/ (e + 1);/  return (S + kMismatch * e + e) \/ (e + 1) + 1;/	killed	near_run: the run bound one base too long
+NC2	include/certa/interval.h	s/  const int s = K - kk + 1;/  const int s = K - kk + 2;/	killed	near_possible: pieces a base too far apart
+NC3	include/certa/interval.h	s/      if (a + kk + b >= K) return true;/      if (a + kk + b > K) return true;/	killed	near_possible: a run of exactly K bases ruled out
+NC4	include/certa/pair.h	s/  for (int64_t c = u0;; c += BMAX - pad) {/  for (int64_t c = u0;; c += BMAX - pad + 1) {/	killed	band_tiles: tiles a diagonal too far apart
+NC5	include/certa/pair.h	s/smin, smax, t) > t; };/smin, smax, t) > t + 1; };/	killed	window_search's tiles: an alignment scoring t + 1 ruled out

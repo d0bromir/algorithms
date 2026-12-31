@@ -1,0 +1,18 @@
+[map] index ~/certa-bench/idx/grch38.s1v3.cidx: q=22 s=1, 2948602603 entries, 16 key bits each, loaded in 1.0 s
+[map] pass 1: k=2 budget=16; pass 2: k=5 budget=256 S2<=0; parts are >= 22 bases
+[map] T2T index ~/certa-t2t/hs1.cidx: q=22 s=1, 3117291545 entries; chain ~/vc/hs1ToHg38.over.chain: 856832 blocks; loaded in 1.4 s
+[map] 20193432 reads: certified 91.30% (S0 exact 62.61%, S1 <=R edits 20.12%, SR repeat 2.01%, SL local 0.00%), ties 4.83%
+[map]   uncertified/bad_length: 0.00%
+[map]   uncertified/radius_negative: 0.33%
+[map]   uncertified/not_found: 8.31%
+[map]   uncertified/cluster_too_wide: 0.06%
+[map]   uncertified/cross_contig: 0.00%
+[map] placed without certificate (S2, <= 0 edits): 0.00%; to fallback: 8.70%
+[map] second pass (budget 256, S2 <= 0): 16.37% of reads; third pass (CPU, budget 256): 0.00%
+[map] local pass (CPU, support 0): 0.00% of reads
+[map] pairs 10096716: both mates certified 88.44% (proper 88.24%); PR pair certificate 6.56% of reads; pair pass tried 14.09% of pairs
+[map] intervals: tier R on 8.70% of reads (tau 256); records: tier R exact 0.92%, interval 4.79%, pair window 3.68%, unmapped 0.88% (proven unalignable 0.00%); exact (XL = XU) 83.47%; XU - XL 1-5 6.14%, 6-10 1.87%, 11-25 2.44%, 26-50 2.39%, >50 2.82%; MAPQ >= 20 90.18%, XQ >= 20 63.48% (MAPQ = XQ for tiers R, IV, MR)
+[map] intervals: proper pairs 96.85%
+[map] candidates enumerated per read (last pass): 14.5
+[map] uncertified by parts searched |S|: 0:0.33% 1:0.58% 2:0.38% 3:0.62% 4:1.23% 5:1.80% 6:3.76% 7:0.00% 8:0.00% 9:0.00% 10:0.00% 11:0.00% 12:0.00% 13:0.00% 14:0.00% 15:0.00% 16:0.00%
+[map] time: load 1.03 s, upload 0.00 s, read+encode 5.16 s (overlapped; waited 0.00 s), map 95.02 s (212520 reads/s), output 0.04 s, total 97.68 s (206721 reads/s end to end)

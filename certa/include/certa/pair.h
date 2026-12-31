@@ -150,6 +150,7 @@ struct WinChain { int ub, beg, end; };
 // Scratch for the window search (one per thread).
 struct PairScratch {
   std::vector<WinChain> chains;
+  std::vector<std::pair<int64_t, int64_t>> spans;  // window_search's bands' diagonals, for its tiles
   std::unique_ptr<Workspace> ws{new Workspace};  // DP rows and traceback
   std::vector<std::pair<uint32_t, int>> keys;    // part key -> part
   std::vector<std::pair<int64_t, int>> hits;     // (diagonal, part)
@@ -183,14 +184,32 @@ struct PairScratch {
 // all lie outside the diagonals [xlo[k], xhi[k]] count: hits there are
 // dropped and bands are split around them. A path cannot cross such a range
 // within a band, since a gap moves one diagonal per cell; *thr then bounds
-// every such alignment not returned.
+// every such alignment not returned. With `tiles` (near_copy's searches,
+// where most windows hold no alignment above t and the chains' bands
+// overlap), the bands' union, split around the left-out ranges as the bands
+// are, is first aligned in band_tiles: an alignment above t lies in one band,
+// on pad + 1 diagonals at most, so wholly in a tile. Unless a tile scores
+// above t, no band does, and the result is kNoSub without them.
 struct Band {
   int64_t lo = 0;
   int B = 0;
 };
+
+// The tiles of diagonals [u0, u1] for alignments on at most pad + 1 of them
+// (pad < BMAX): BMAX wide, BMAX - pad apart, the last cut at u1; fn(lo, B)
+// for each until it returns true (then true). An alignment on [x, x + pad]
+// inside [u0, u1] lies in the tile of the last start c <= x, since x - c <
+// BMAX - pad puts x + pad below c + BMAX.
+template <class F>
+inline bool band_tiles(int64_t u0, int64_t u1, int pad, F&& fn) {
+  for (int64_t c = u0;; c += BMAX - pad) {
+    if (fn(c, (int)std::min<int64_t>(BMAX, u1 - c + 1))) return true;
+    if (c + BMAX - 1 >= u1) return false;
+  }
+}
 inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t smin, int64_t smax,
                          int wq, int need, PairScratch& sc, Band* out, int* thr, const int64_t* xlo = nullptr,
-                         const int64_t* xhi = nullptr, int nx = 0) {
+                         const int64_t* xhi = nullptr, int nx = 0, bool tiles = false) {
   auto excluded = [&](int64_t d) {
     for (int x = 0; x < nx; ++x)
       if (d >= xlo[x] && d <= xhi[x]) return true;
@@ -285,6 +304,46 @@ inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t 
   std::sort(sc.chains.begin(), sc.chains.end(), [](const WinChain& a, const WinChain& b) {
     return a.ub != b.ub ? a.ub > b.ub : a.beg < b.beg;
   });
+  // [cur, last] in runs of diagonals outside the left-out ranges: fn(cur, stop)
+  // for each, until it returns true (then true).
+  auto runs_outside = [&](int64_t cur, int64_t last, auto&& fn) {
+    while (cur <= last) {
+      int64_t stop = last;
+      bool inside = false;
+      for (int x = 0; x < nx && !inside; ++x) {
+        if (xlo[x] <= cur && cur <= xhi[x]) {
+          cur = xhi[x] + 1;
+          inside = true;
+        } else if (xlo[x] > cur && xlo[x] - 1 < stop) {
+          stop = xlo[x] - 1;
+        }
+      }
+      if (inside) continue;
+      if (fn(cur, stop)) return true;
+      cur = stop + 1;
+    }
+    return false;
+  };
+  if (tiles && !sc.chains.empty()) {
+    sc.spans.clear();
+    for (const WinChain& ch : sc.chains)
+      for (size_t a = ch.beg, e; a < (size_t)ch.end; a = e) {
+        const int64_t d0 = sc.hits[a].first;
+        for (e = a + 1; e < (size_t)ch.end && sc.hits[e].first - d0 <= BMAX - 2 * pad - 1;) ++e;
+        sc.spans.push_back({d0 - pad, sc.hits[e - 1].first + pad});
+      }
+    std::sort(sc.spans.begin(), sc.spans.end());
+    auto tile_above = [&](int64_t c, int w) { return band_score(ix, rd, L, c, w, smin, smax, t) > t; };
+    auto tiles_above = [&](int64_t cur, int64_t stop) { return band_tiles(cur, stop, pad, tile_above); };
+    bool above = false;
+    for (size_t s = 0; s < sc.spans.size() && !above;) {
+      const int64_t u0 = sc.spans[s].first;
+      int64_t u1 = sc.spans[s].second;
+      for (++s; s < sc.spans.size() && sc.spans[s].first <= u1 + 1; ++s) u1 = std::max(u1, sc.spans[s].second);
+      above = runs_outside(u0, u1, tiles_above);
+    }
+    if (!above) return kNoSub;
+  }
   int best = kNoSub;
   for (const WinChain& ch : sc.chains) {
     if (ch.ub <= best) break;
@@ -298,20 +357,7 @@ inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t 
       // The band's runs of diagonals outside the excluded ranges (all of it
       // when there are none). Only a band beating both the best so far and
       // t can change the result.
-      int64_t cur = blo;
-      const int64_t last = blo + B - 1;
-      while (cur <= last) {
-        int64_t stop = last;
-        bool inside = false;
-        for (int x = 0; x < nx && !inside; ++x) {
-          if (xlo[x] <= cur && cur <= xhi[x]) {
-            cur = xhi[x] + 1;
-            inside = true;
-          } else if (xlo[x] > cur && xlo[x] - 1 < stop) {
-            stop = xlo[x] - 1;
-          }
-        }
-        if (inside) continue;
+      runs_outside(blo, blo + B - 1, [&](int64_t cur, int64_t stop) {
         const int Bp = (int)(stop - cur + 1);
         const int v = band_score(ix, rd, L, cur, Bp, smin, smax, std::max(best, t));
         if (v > best) {
@@ -319,8 +365,8 @@ inline int window_search(const IndexView& ix, const uint8_t* rd, int L, int64_t 
           out->lo = cur;
           out->B = Bp;
         }
-        cur = stop + 1;
-      }
+        return false;
+      });
       a = e;
     }
   }

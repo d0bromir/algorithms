@@ -131,6 +131,14 @@ third machine relays the records as CRAM.
      - [near_rule.py](near_rule.py) `VC_DIR COSTS.tsv` (a2) applies the
        plan's rule. [near_sites.py](near_sites.py) `OLD.tsv NEW.tsv` follows
        fp_sites.py's CERTA-only false SNV calls from one run to another.
+   - A cheaper search for it, the same records, which made it the default
+     ([truth_2026-12_near_fast](../results/truth_2026-12_near_fast/README.md)):
+     - [near_fast_run.sh](near_fast_run.sh) `R` (galaxy) builds `R/src` and
+       maps the three subsets as near_run.sh does, then hashes each CRAM's
+       records and its counterpart's from truth_2026-12_near by near_md5.sh
+       and writes the costs. Meanwhile [busy_sampler.py](busy_sampler.py)
+       `SECONDS` logs the CPU of the processes outside the run's session.
+     - [near_fast_rule.py](near_fast_rule.py) `R` applies the plan's rule.
    - Error sites, read by read (a2; the sites as TSV from hap.py's VCFs):
      - [site_reads.py](site_reads.py): the reads over indel sites per run,
        with the indel or clipped near it

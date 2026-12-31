@@ -847,6 +847,8 @@ return scores ≤ t.
   bands cover A.
 - Chains are processed best bound first and stop once a bound is ≤ the best
   found. So A is either found, or bounded by a found alignment. ∎
+- *Tiles:* in near_copy's searches, window_search first aligns tiles of the
+  bands' union, with the same result (Lemma NT, §7).
 
 **Bug found (fixed).** The code computed pad_w = L − t − 7 without the clamp.
 For t > L − 7 (a high `need`) the band was empty, so even an exact partner
@@ -1135,6 +1137,54 @@ heuristic, and its records say so (XT:Z:MR, XQ 0).
     is nothing in the window.
   - Certified mates are never moved by it, and it never replaces a pair
     found end to end.
+
+**Nearby copies (`--near-copies cap`).** A record's MAPQ is at most
+BWA-MEM's formula with, as the second best, the best alignment of its read
+near it on other diagonals (`near_copy`, `include/certa/interval.h`). That
+alignment is window_search's (Lemma WS): in the partner's proper-pair
+window, or among starts within L of the record's, with the record's own
+diagonals ± (near_shift(L) − 1) left out, above t = max(need, L − 7 − 47).
+Two steps leave out work whose result is known, so the records are the
+same with and without them (bench/results/truth_2026-12_near_fast).
+
+**Lemma NR (runs).** An alignment of a read of length L scoring S > t has an
+exact run (bases matching in a row on one diagonal) of at least
+K = near_run(L, t) = ⌈(t + 1 + 4e) / (e + 1)⌉ bases, e = ⌊(L − t − 1) / 5⌋.
+- *Proof:* against L, a mismatch costs 5, a gap at least 7 (Lemma W) and a
+  clipped end at least 5, and N matches nothing. So the alignment has
+  E ≤ ⌊(L − S) / 5⌋ ≤ e mismatches and gaps, and at least S + 4E matched
+  bases in at most E + 1 runs. (S + 4E) / (E + 1) = 4 + (S − 4) / (E + 1)
+  rises with S and falls with E. ∎
+- *Checked* in `verify_lemmas` against the best score of an alignment whose
+  runs are all shorter (a DP over every transcript), for every t and every
+  L ≤ 160, and longer reads to LMAX sampled: 15,485 (L, t) pairs, never
+  above the shortest longest run, equal to it in 11,277.
+- *Used:* `near_possible`, before the search. Every alignment above t lies
+  in [smin, smax + L + pad_w) (Lemma WS). With k = min(16, K − 5) and
+  s = K − k + 1, a run of K bases there holds one of the reference's k-base
+  pieces at smin, smin + s, smin + 2s, ... Those are hashed; each k-mer of
+  the read equal to one, on a diagonal not left out, is extended to its
+  whole run. If none reaches K bases, no alignment scores above t, and
+  near_copy returns no copy, as the search would. K is 73, 37 and 13 for
+  t = 141, 134 and 97 (L = 151); under 13 (k < 8), the search runs.
+
+**Lemma NT (tiles).** In window_search with threshold t, an alignment above
+t lies on at most pad_w + 1 diagonals (Lemma W) inside one band, so inside
+the bands' union, split around the left-out diagonals as the bands are.
+Tiles BMAX wide, starting BMAX − pad_w apart from each part's first
+diagonal, the last cut at its end (`band_tiles`, `include/certa/pair.h`),
+hold it wholly: the last tile start c at or below its lowest diagonal x has
+x − c < BMAX − pad_w. So if no tile's band_score is above t, no band's is,
+and window_search returns kNoSub, as it would; otherwise the bands are
+aligned as before. Only near_copy's searches use the tiles.
+- *Tests:* `test_band_tiles` (every pad_w ≤ 47 and part of 1 to 400
+  diagonals: every alignment in a tile); `test_near_sampled` (near_copy
+  with and without both steps in about 4,500 cases a seed, copies at the
+  run bound, single runs of 37 and 13 bases from every window start, and
+  window_search with and without the tiles).
+- *Mutants:* NC1 (K a base too long), NC2 (pieces a base too far apart),
+  NC3 (a run of exactly K ruled out), NC4 (tiles a diagonal too far apart),
+  NC5 (the tiles rule out an alignment scoring t + 1).
 
 ## 8. The checker (Theorem V)
 
@@ -1442,6 +1492,7 @@ changes.
 | Prop. P2 (S2) | pair.h | other-pair oracle, families F and L–N (S2 equal to the best other pair) | P11, P12, P19–P24; P13 equivalent (§9a) | — |
 | Thm G, Lemma R, R-int, Thm R | repeat.h | local + SUB oracles, planted reads d and j | R1–R6, A6–A9, A11, A12 | G |
 | Prop. Q (XQ) | interval.h `mapq_se` | — | C7 | XQ |
+| Lemma NR, NT (§7: nearby copies) | interval.h `near_run`, `near_possible`, `near_copy`; pair.h `band_tiles`, `window_search` | near_copy and window_search with and without them, copies at the run bound, single runs from every window start; tiles over every pad and part to 400 diagonals | NC1–NC5 | NR, tiles |
 | Thm V (incl. PR mates) | check.cpp; interval.h `cap_xq` | falsified claims rejected (single records and pairs), real-data fault injection; XQ ≤ MAPQ under `--mapq cal` and `--mapq pair` | C1–C22, mapper mutants K1–K6, XQ1–XQ3 | — |
 | OP/OC (§8: a realignment shown) | long_gaps.h, gap2.h; check.cpp | gap2 against a brute-force two-piece DP, planted long indels, realigned claims | LG1–LG4, GP1–GP3; C20–C22 | — |
 | Lemma H, Prop. A | not built | — | — | H, A |

@@ -1,0 +1,27 @@
+records, as decoded and with |TLEN| (samtools 1.24):
+  HG002 S_fastoff against S_nearoff: the same
+  HG002 S_fast against S_near: the same
+  HG002 S_t2tfastoff against S_t2tnearoff: the same
+  HG002 S_t2tfast against S_t2tnear: the same
+  HG005 S_fastoff against S_nearoff: the same
+  HG005 S_fast against S_near: the same
+  HG005 S_t2tfastoff against S_t2tnearoff: the same
+  HG005 S_t2tfast against S_t2tnear: the same
+  HG001 S_fastoff against S_nearoff: the same
+  HG001 S_fast against S_near: the same
+  HG001 S_t2tfastoff against S_t2tnearoff: the same
+  HG001 S_t2tfast against S_t2tnear: the same
+
+without --t2t: S_fast against S_fastoff
+  HG002: CPU 3,409 -> 3,479 s (+2.08 %), memory 21.52 -> 21.48 GiB (-0.17 %): holds; others 0.55 cores
+  HG005: CPU 3,210 -> 3,282 s (+2.23 %), memory 21.52 -> 21.47 GiB (-0.23 %): holds; others 0.54 cores
+  HG001: CPU 3,119 -> 3,172 s (+1.72 %), memory 21.40 -> 21.39 GiB (-0.02 %): holds; others 0.54 cores
+  (3) cost: holds
+
+with --t2t: S_t2tfast against S_t2tfastoff
+  HG002: CPU 5,951 -> 6,005 s (+0.91 %), memory 42.86 -> 42.85 GiB (-0.01 %): holds; others 0.56 cores
+  HG005: CPU 5,808 -> 5,854 s (+0.79 %), memory 42.84 -> 42.89 GiB (+0.13 %): holds; others 0.56 cores
+  HG001: CPU 5,843 -> 5,886 s (+0.72 %), memory 42.74 -> 42.73 GiB (-0.04 %): holds; others 0.55 cores
+  (3) cost: holds
+
+verdict: --near-copies cap becomes the default in paired interval mode

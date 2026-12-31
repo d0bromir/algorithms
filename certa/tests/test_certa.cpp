@@ -2119,6 +2119,246 @@ void test_near_copies(std::mt19937_64& g) {
                        "cap MAPQ (0, 0, 0, 30); 7 on, a split read and a unique one do not\n");
 }
 
+// band_tiles (window_search's tiles): every alignment on pad + 1 diagonals
+// inside a span lies wholly in one tile, and every tile in the span and at
+// most BMAX wide, for every pad up to kPadMax and spans of 1 to 400.
+void test_band_tiles() {
+  long long n = 0, bad = 0;
+  for (int pad = 0; pad <= kPadMax; ++pad)
+    for (int len = 1; len <= 400; ++len) {
+      const int64_t u0 = 1000, u1 = u0 + len - 1;
+      std::vector<std::pair<int64_t, int>> ts;
+      band_tiles(u0, u1, pad, [&](int64_t c, int w) {
+        ts.push_back({c, w});
+        return false;
+      });
+      for (const auto& tw : ts)
+        bad += tw.first < u0 || tw.first + tw.second - 1 > u1 || tw.second < 1 || tw.second > BMAX;
+      for (int64_t x = u0; x + pad <= u1; ++x, ++n) {
+        bool in = false;
+        for (const auto& tw : ts) in = in || (tw.first <= x && x + pad <= tw.first + tw.second - 1);
+        bad += !in;
+      }
+    }
+  CHECK(bad == 0, "band_tiles: %lld of %lld alignments or tiles out of place", bad, n);
+  std::fprintf(stderr, "band tiles: each of %lld alignments in a tile\n", n);
+}
+
+// near_possible, the check before near_copy's search, and window_search's
+// tiles: near_run's values, copies at the bound (mismatches spread evenly, so
+// the longest exact run is the 37 or 13 bases the bound allows), near_copy
+// with and without both, and window_search with and without its tiles
+// on 400 windows: tandem and nearby copies shifted 8 to 700 bases either way
+// with mismatches and indels around the threshold, tandem repeats of period 1
+// to 6 and stretches of N; records forward and reverse, paired and not,
+// clipped, and with mismatches of their own.
+void test_near_sampled(std::mt19937_64& g) {
+  CHECK(near_run(151, 141) == 73 && near_run(151, 134) == 37 && near_run(150, 133) == 37 &&
+            near_run(151, 97) == 13 && near_run(150, 149) == 150 && near_run(150, 150) == 151,
+        "near_run: %d %d %d %d %d %d", near_run(151, 141), near_run(151, 134), near_run(150, 133), near_run(151, 97),
+        near_run(150, 149), near_run(150, 150));
+  const int L = 150, kRegion = 3000, kRegions = 400;
+  auto rnd = [&](int n) { return static_cast<int>(g() % static_cast<uint64_t>(n)); };
+  std::vector<uint8_t> c1 = random_seq(g, static_cast<size_t>(kRegion) * (kRegions + 2));
+  std::vector<int64_t> at(kRegions);
+  for (int r = 0; r < kRegions; ++r) {
+    const int64_t p = static_cast<int64_t>(r) * kRegion + 1000;
+    at[r] = p;
+    const int kind = r % 5;
+    if (kind <= 2) {  // a copy of the read's stretch: mismatches spread evenly (0) or at random (1, 2), an indel (2)
+      static const int shifts[] = {8, 9, 12, 20, 40, 75, 100, 149, 150, 151, 152, 300, 450, 600, 700};
+      const int sh = shifts[rnd(15)] * (rnd(3) == 0 ? -1 : 1);
+      std::vector<uint8_t> cp(c1.begin() + p, c1.begin() + p + L);
+      const int m = rnd(6);
+      for (int y = 0; y < m; ++y) {
+        const int x = kind == 0 ? (y + 1) * L / (m + 1) : rnd(L);
+        cp[x] = static_cast<uint8_t>((cp[x] + 1 + rnd(3)) % 4);
+      }
+      if (kind == 2) {
+        const int x = 10 + rnd(L - 20), n = 1 + rnd(3);
+        if (rnd(2)) {
+          cp.erase(cp.begin() + x, cp.begin() + x + n);
+        } else {
+          for (int y = 0; y < n; ++y) cp.insert(cp.begin() + x, static_cast<uint8_t>(rnd(4)));
+        }
+      }
+      std::copy(cp.begin(), cp.end(), c1.begin() + p + sh);
+    } else if (kind == 3) {  // a tandem repeat over part of the read
+      const int per = 1 + rnd(6), len = 30 + rnd(150);
+      const int64_t a = p - 50 + rnd(100);
+      for (int i = per; i < len; ++i) c1[a + i] = c1[a + i - per];
+    } else {  // N near the read
+      const int64_t a = p - 300 + rnd(600);
+      const int len = 1 + rnd(40);
+      for (int i = 0; i < len; ++i) c1[a + i] = 4;
+    }
+  }
+  // The copy at the bound, 400 on from a read 1200 past the last region's.
+  const int64_t pt = at[kRegions - 1] + 1200;
+  {
+    std::vector<uint8_t> cp(c1.begin() + pt, c1.begin() + pt + L);
+    for (int x : {37, 75, 112}) cp[x] = static_cast<uint8_t>((cp[x] + 1) % 4);
+    std::copy(cp.begin(), cp.end(), c1.begin() + pt + 400);
+  }
+  // The low bound, in a region of its own: 10 mismatches spread evenly, 400 on.
+  const int64_t pl = static_cast<int64_t>(kRegion) * kRegions + 500;
+  {
+    std::vector<uint8_t> cp(c1.begin() + pl, c1.begin() + pl + L);
+    for (int y = 0; y < 10; ++y) cp[(y + 1) * L / 11] = static_cast<uint8_t>((cp[(y + 1) * L / 11] + 1) % 4);
+    std::copy(cp.begin(), cp.end(), c1.begin() + pl + 400);
+  }
+  // Single runs, in a region of their own: the 37 bases at 40 of a read, and
+  // the 13 at 40 of another 1500 on, copied 400 on with a mismatch either
+  // side, the rest random.
+  const int64_t ps = static_cast<int64_t>(kRegion) * (kRegions + 1) + 300;
+  for (int y = 0; y < 2; ++y) {
+    const int64_t p = ps + 1500 * y, c = p + 400;
+    const int n = y == 0 ? 37 : 13;
+    std::copy(c1.begin() + p + 40, c1.begin() + p + 40 + n, c1.begin() + c + 40);
+    c1[c + 39] = static_cast<uint8_t>((c1[p + 39] + 1) % 4);
+    c1[c + 40 + n] = static_cast<uint8_t>((c1[p + 40 + n] + 1) % 4);
+  }
+  Reference ref;
+  ref.seq.owned.assign(kContigPad, 4);
+  ref.names.push_back("chr1");
+  ref.offsets.push_back(ref.seq.owned.size());
+  ref.lengths.push_back(c1.size());
+  ref.seq.owned.insert(ref.seq.owned.end(), c1.begin(), c1.end());
+  ref.seq.owned.insert(ref.seq.owned.end(), kContigPad, 4);
+  Index ix = Index::build(ref, 14, 1, 4);
+  const IndexView view = ix.view(ref);
+  const int64_t off = static_cast<int64_t>(ref.offsets[0]);
+  PairScratch psc;
+  auto aln = [&](int64_t pos, int strand, int m, int clip, int score) {  // mM clipS at pos
+    Result r{};
+    r.ref_pos = off + pos;
+    r.strand = static_cast<uint8_t>(strand);
+    r.cigar[r.n_cigar++] = (static_cast<uint32_t>(m) << 4) | kOpM;
+    if (clip) r.cigar[r.n_cigar++] = (static_cast<uint32_t>(clip) << 4) | kOpS;
+    r.score = static_cast<int16_t>(score);
+    return r;
+  };
+  auto revcomp = [](std::vector<uint8_t> s) {
+    std::reverse(s.begin(), s.end());
+    for (auto& b : s) b = b < 4 ? static_cast<uint8_t>(3 - b) : b;
+    return s;
+  };
+  // The bound: a record scoring 143 in a proper pair needs 133, and the copy
+  // scores 135 with runs of 37, 37, 36 and 37 in the partner's window.
+  {
+    const std::vector<uint8_t> x(c1.begin() + pt, c1.begin() + pt + L);
+    const Result a = aln(pt, 0, L, 0, 143), partner = aln(pt + 600, 1, L, 0, L);
+    const int need = near_need(143, L, true);
+    int64_t xlo[1], xhi[1];
+    diag_range(a, &xlo[0], &xhi[0]);
+    xlo[0] -= near_shift(L) - 1;
+    xhi[0] += near_shift(L) - 1;
+    bool ok = true;  // wherever the window starts, so the pieces (22 apart) fall on every offset of the run
+    for (int o = 0; o < 24; ++o)
+      ok = ok && near_possible(view, x.data(), L, a.ref_pos - 250 - o, a.ref_pos + 600 + L + 10, need, xlo, xhi, 1);
+    const int v = near_copy(view, 850, 12, a, &partner, x.data(), L, need, psc);
+    CHECK(need == 133 && near_run(L, need) == 37 && ok && v == L - 15,
+          "near check at the bound: need %d, run %d, possible %d, XK %d (want 133, 37, 1, %d)", need,
+          near_run(L, need), ok, v, L - 15);
+  }
+  // The low bound: a record scoring 105 in a proper pair needs 95, the window
+  // search's threshold is L - 54 = 96, and the copy scores 100 with runs of 12
+  // and 13 bases.
+  {
+    const std::vector<uint8_t> x(c1.begin() + pl, c1.begin() + pl + L);
+    const Result a = aln(pl, 0, L, 0, 105), partner = aln(pl + 600, 1, L, 0, L);
+    const int need = near_need(105, L, true), t = std::max(need, L * kMatch - 7 - kPadMax);
+    int64_t xlo[1], xhi[1];
+    diag_range(a, &xlo[0], &xhi[0]);
+    xlo[0] -= near_shift(L) - 1;
+    xhi[0] += near_shift(L) - 1;
+    bool ok = true;  // pieces 6 apart
+    for (int o = 0; o < 8; ++o)
+      ok = ok && near_possible(view, x.data(), L, a.ref_pos - 250 - o, a.ref_pos + 600 + L + std::max(0, L - t - 7), t,
+                               xlo, xhi, 1);
+    const int v = near_copy(view, 850, 12, a, &partner, x.data(), L, need, psc);
+    CHECK(need == 95 && t == 96 && near_run(L, t) == 13 && ok && v == L - 50,
+          "near check at the low bound: need %d, threshold %d, run %d, possible %d, XK %d (want 95, 96, 13, 1, %d)",
+          need, t, near_run(L, t), ok, v, L - 50);
+  }
+  // The pieces on their own: a single run of K bases is let through wherever
+  // the window starts (so the pieces, 22 and 6 apart, fall on every offset of
+  // it), and the run of 37 is ruled out when K is 48.
+  for (int y = 0; y < 2; ++y) {
+    const int64_t p = ps + 1500 * y;
+    const int n = y == 0 ? 37 : 13, t = y == 0 ? 133 : 96, s = n - std::min(16, n - 5) + 1;
+    const std::vector<uint8_t> x(c1.begin() + p, c1.begin() + p + L);
+    const Result a = aln(p, 0, L, 0, L);
+    int64_t xlo[1], xhi[1];
+    diag_range(a, &xlo[0], &xhi[0]);
+    xlo[0] -= near_shift(L) - 1;
+    xhi[0] += near_shift(L) - 1;
+    int let = 0;
+    for (int o = 0; o <= s + 1; ++o)
+      let += near_possible(view, x.data(), L, a.ref_pos - 250 - o, a.ref_pos + 2 * L + 500, t, xlo, xhi, 1);
+    const bool out = y == 1 || (near_run(L, 135) == 48 &&
+                                !near_possible(view, x.data(), L, a.ref_pos - 250, a.ref_pos + 2 * L + 500, 135, xlo,
+                                               xhi, 1));
+    CHECK(near_run(L, t) == n && let == s + 2 && out,
+          "near check, a single run of %d: K %d, let through from %d of %d starts, ruled out at K 48 %d", n,
+          near_run(L, t), let, s + 2, out);
+  }
+  int cases = 0, found = 0, ruled_out = 0, let_through = 0, empty = 0;
+  for (int r = 0; r < kRegions; ++r) {
+    const int64_t p = at[r];
+    for (int v = 0; v < 6; ++v) {
+      std::vector<uint8_t> x(c1.begin() + p, c1.begin() + p + L);
+      if (std::count(x.begin(), x.end(), static_cast<uint8_t>(4)) > 0) continue;
+      const int k = v < 4 ? v : 0;  // the read's own mismatches
+      for (int y = 0; y < k; ++y) {
+        const int i = rnd(L);
+        x[i] = static_cast<uint8_t>((x[i] + 1 + rnd(3)) % 4);
+      }
+      const bool clipped = v == 4, rev = v == 5 || (v == 1 && r % 2);
+      const Result a = clipped ? aln(p, 0, L - 30, 30, L - 30 - kClip) : aln(p, rev, L, 0, L - 5 * k);
+      const std::vector<uint8_t> codes = rev ? revcomp(x) : x;  // the read as sequenced
+      for (int pp = 0; pp < 2; ++pp) {
+        const Result partner = rev ? aln(p - 600, 0, L, 0, L) : aln(p + 600, 1, L, 0, L);
+        const int need = near_need(a.score, L, pp);
+        const int r0 = near_copy(view, 850, 12, a, pp ? &partner : nullptr, codes.data(), L, need, psc, false);
+        const int r1 = near_copy(view, 850, 12, a, pp ? &partner : nullptr, codes.data(), L, need, psc);
+        CHECK(r0 == r1, "near check, region %d (kind %d), case %d, %s: XK %d with the check, %d without", r, r % 5, v,
+              pp ? "paired" : "unpaired", r1, r0);
+        ++cases;
+        found += r0 != kNoSub;
+        if (!pp && !rev && !clipped) {  // the check on its own, unpaired forward: starts within L
+          int64_t xlo[1], xhi[1];
+          diag_range(a, &xlo[0], &xhi[0]);
+          xlo[0] -= near_shift(L) - 1;
+          xhi[0] += near_shift(L) - 1;
+          const int t = std::max(need, L * kMatch - 7 - kPadMax);
+          const bool ok = near_possible(view, x.data(), L, a.ref_pos - L, a.ref_pos + 2 * L + std::max(0, L - t - 7),
+                                        t, xlo, xhi, 1);
+          CHECK(ok || r0 == kNoSub, "near check, region %d: ruled out, yet XK %d", r, r0);
+          ruled_out += !ok;
+          // The tiles on their own: the same score, threshold and band.
+          Band b0, b1;
+          int t0, t1;
+          const int64_t smin = a.ref_pos - L, smax = a.ref_pos + L;
+          const int w0 = window_search(view, x.data(), L, smin, smax, 12, need, psc, &b0, &t0, xlo, xhi, 1, false);
+          const int w1 = window_search(view, x.data(), L, smin, smax, 12, need, psc, &b1, &t1, xlo, xhi, 1, true);
+          CHECK(w0 == w1 && t0 == t1 && (w0 == kNoSub || (b0.lo == b1.lo && b0.B == b1.B)),
+                "near tiles, region %d: %d over %d in [%lld, +%d] with them, %d over %d in [%lld, +%d] without", r, w1,
+                t1, static_cast<long long>(b1.lo), b1.B, w0, t0, static_cast<long long>(b0.lo), b0.B);
+          let_through += ok;
+          empty += ok && w0 == kNoSub;
+        }
+      }
+    }
+  }
+  CHECK(found > 100 && ruled_out > 300 && empty > 30,
+        "near check: %d of %d cases found a copy, %d ruled out, %d searched in vain (want > 100, > 300, > 30)", found,
+        cases, ruled_out, empty);
+  std::fprintf(stderr, "near check: the same XK with and without it in %d cases (%d with a copy); of the unpaired "
+                       "forward ones it ruled out %d windows, and in %d of the %d let through the window search, "
+                       "the same with and without tiles, found nothing\n", cases, found, ruled_out, empty, let_through);
+}
+
 int main(int argc, char** argv) {
   const uint64_t seed = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 20260927;
   std::fprintf(stderr, "seed %llu\n", static_cast<unsigned long long>(seed));
@@ -2164,6 +2404,11 @@ int main(int argc, char** argv) {
   {
     std::mt19937_64 gn(seed ^ 0x6e656172ULL);  // its own stream
     test_near_copies(gn);
+  }
+  {
+    std::mt19937_64 gs(seed ^ 0x73616d706c65ULL);  // its own stream
+    test_near_sampled(gs);
+  test_band_tiles();
   }
   Reference ref = make_reference(g);
   // Adversarial reads for tier SL, planted before the index is built:

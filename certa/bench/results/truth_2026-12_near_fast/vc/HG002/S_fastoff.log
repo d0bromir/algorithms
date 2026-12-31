@@ -1,0 +1,17 @@
+[map] index ~/certa-bench/idx/grch38.s1v3.cidx: q=22 s=1, 2948602603 entries, 16 key bits each, loaded in 1.1 s
+[map] pass 1: k=2 budget=16; pass 2: k=5 budget=256 S2<=0; parts are >= 22 bases
+[map] 19890218 reads: certified 90.54% (S0 exact 61.91%, S1 <=R edits 20.45%, SR repeat 1.62%, SL local 0.00%), ties 4.49%
+[map]   uncertified/bad_length: 0.00%
+[map]   uncertified/radius_negative: 0.29%
+[map]   uncertified/not_found: 9.11%
+[map]   uncertified/cluster_too_wide: 0.07%
+[map]   uncertified/cross_contig: 0.00%
+[map] placed without certificate (S2, <= 0 edits): 0.00%; to fallback: 9.46%
+[map] second pass (budget 256, S2 <= 0): 17.57% of reads; third pass (CPU, budget 256): 0.00%
+[map] local pass (CPU, support 0): 0.00% of reads
+[map] pairs 9945109: both mates certified 87.49% (proper 87.22%); PR pair certificate 6.56% of reads; pair pass tried 14.14% of pairs
+[map] intervals: tier R on 9.46% of reads (tau 256); records: tier R exact 0.95%, interval 5.22%, pair window 3.85%, unmapped 0.92% (proven unalignable 0.00%); exact (XL = XU) 82.35%; XU - XL 1-5 6.40%, 6-10 2.07%, 11-25 2.68%, 26-50 2.60%, >50 2.98%; MAPQ >= 20 90.13%, XQ >= 20 63.08% (MAPQ = XQ for tiers R, IV, MR)
+[map] intervals: proper pairs 96.49%
+[map] candidates enumerated per read (last pass): 15.8
+[map] uncertified by parts searched |S|: 0:0.29% 1:0.62% 2:0.43% 3:0.69% 4:1.37% 5:2.02% 6:4.03% 7:0.00% 8:0.00% 9:0.00% 10:0.00% 11:0.00% 12:0.00% 13:0.00% 14:0.00% 15:0.00% 16:0.00%
+[map] time: load 1.15 s, upload 0.00 s, read+encode 5.28 s (overlapped; waited 0.00 s), map 56.31 s (353211 reads/s), output 0.04 s, total 57.65 s (345024 reads/s end to end)
