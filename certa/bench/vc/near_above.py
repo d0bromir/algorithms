@@ -331,7 +331,10 @@ def cmd_score(a):
             sys.exit(f"no window for {r['qname']}")
         ws, ref = w
         own, nm = cigar_score(read, ref, ws, r)
-        lo, hi = diag_range(r)
+        # near_copy compares the copy with the certified alignment: for a record --long-gaps realigned, the
+        # one in OP/OC, not the CIGAR written.
+        cert = dict(r, pos=r["tags"]["OP"], cigar=r["tags"]["OC"]) if "OC" in r["tags"] else r
+        lo, hi = diag_range(cert)
         g = near_shift(L) - 1
         dlo, dhi = lo - g - ws, hi + g - ws
         band = align(read, ref, dlo, dhi, True)
@@ -341,20 +344,21 @@ def cmd_score(a):
                "pos": f"{c}:{r['pos']}", "cigar": r["cigar"], "AS": r["tags"].get("AS"), "XK": r["tags"].get("XK"),
                "MAPQ": r["mapq"], "XQ": r["tags"].get("XQ"), "OC": "OC" in r["tags"], "own": own, "NM": nm,
                "NMtag": r["tags"].get("NM"), "proper": bool(r["flag"] & 2), "tlen": r["tlen"]}
+        row["own_cert"] = cigar_score(read, ref, ws, cert)[0]
         row["band"] = band[0] if band else None
         row["band_cigar"] = band[2] if band else ""
         row["off"] = off[0] if off else None
         row["off_cigar"] = off[2] if off else ""
         row["off_pos"] = ws + off[1] + 1 if off else None
         row["any"] = anyw[0]
-        d_own = r["pos"] - 1 - clips(r["cigar"])[0]
+        d_own = cert["pos"] - 1 - clips(cert["cigar"])[0]
         in_own = lambda d: (d >= dlo) & (d <= dhi)  # noqa: E731
         row["XE"] = r["tags"].get("XE")
         row["ed_own"] = edits(read, ref, in_own)
         if off:
             d_off = ws + off[1] - off[3]
             row["shift"] = d_off - d_own
-            s0, s1 = ref_span(r)
+            s0, s1 = ref_span(cert)
             row["copy_same"] = shifted_same(ref, s0 - ws, s1 - ws, row["shift"])
             c0 = off[1] - off[3]
             row["ed_copy"] = edits(read, ref, lambda d: (d >= c0 - g) & (d <= c0 + g) & ~in_own(d))
@@ -365,10 +369,12 @@ def cmd_score(a):
         row["mate_tier"] = mt[0]["tags"].get("XT", "-") if mt else "-"
         row["mate_pos"] = f"{mt[0]['rname']}:{mt[0]['pos']}" if mt else "-"
         for x in RUNS[1:]:
-            o = [o for o in by[x][(r["qname"], mate(r))] if primary(o)]
+            allr = by[x][(r["qname"], mate(r))]
+            o = [o for o in allr if primary(o)]
             key = x.replace("-", "")
-            if not o or o[0]["flag"] & 4:
-                row[key] = "unmapped"
+            if not o:
+                # The run's CRAM holds only records in the targets: no record means placed outside them.
+                row[key] = "unmapped" if any(z["flag"] & 4 for z in allr) else "absent"
                 continue
             o = o[0]
             olo, ohi = diag_range(o)
@@ -389,6 +395,18 @@ def cmd_score(a):
             row[key + "_score"] = osc
             row[key + "_cigar"] = o["cigar"]
             row[key + "_mapq"] = o["mapq"]
+            row[key + "_pos"] = f"{o['rname']}:{o['pos']}"
+            # Its alignment scored with CERTA's scores, against CERTA's own and the best off its diagonals.
+            if where in ("own", "copy"):
+                row[key + "_class"] = where
+            elif osc is None:
+                row[key + "_class"] = "unscored"
+            elif off and osc >= off[0]:
+                row[key + "_class"] = "as good as the copy"
+            elif osc > row["own_cert"]:
+                row[key + "_class"] = "between"
+            else:
+                row[key + "_class"] = "not above CERTA's"
         rows.append(row)
     report(rows, a)
 
@@ -402,12 +420,15 @@ def report(rows, a):
           f"{len(rest)}.\n")
     chk = Counter()
     for x in rows:
-        chk["own = AS"] += x["own"] == x["AS"]
-        chk["NM = tag"] += x["NM"] == x["NMtag"]
+        chk["own CIGAR's score = AS"] += x["own"] == x["AS"]
+        chk["NM = NM tag"] += x["NM"] == x["NMtag"]
+        chk["off >= XK"] += x["off"] is not None and x["off"] >= x["XK"]
         chk["off = XK"] += x["off"] == x["XK"]
-        chk["off > XK"] += x["off"] is not None and x["off"] > x["XK"]
-        chk["band >= own"] += x["band"] is not None and x["band"] >= x["own"]
+        chk["own diagonals' best >= own CIGAR's score (OP/OC's for OC)"] += (
+            x["band"] is not None and x["band"] >= x["own_cert"])
     print("## Checks\n")
+    print("For a record `--long-gaps` realigned, near_copy left out the diagonals of its certified alignment "
+          "(OP/OC), so those are the record's own diagonals here.\n")
     for k, v in chk.items():
         print(f"- {k}: {v} of {len(rows)}")
     print()
@@ -446,6 +467,55 @@ def report(rows, a):
         print(f"| {x['qname']}/{x['mate']} | {x['AS']} | {x['XK']} | {x['XE']} | {x['ed_own']} | {x['ed_copy']} | "
               f"{x['shift']} | {same} | {x['minibwa']} | {x['bwamem2']} |")
     print(f"\nS1 records whose copy has fewer edits than their own diagonals: {fewer}.\n")
+    print("## The other aligners' alignment of the same mate, scored with CERTA's scores\n")
+    print("Not in the plan (added after its first table): where minibwa and BWA-MEM2 are neither on the record's "
+          "diagonals nor on the copy's, their own alignment scored as CERTA scores, against the best off the "
+          "record's diagonals (the copy) and the record's own.\n")
+    print("*absent*: no record of the mate in that run's CRAM, which holds only the records in the targets, so "
+          "the run placed it outside them.\n")
+    classes = ["own", "copy", "as good as the copy", "between", "not above CERTA's", "unscored", "unmapped",
+               "absent"]
+    print("| tier | aligner | " + " | ".join(classes) + " |")
+    print("|---|---|" + "---:|" * len(classes))
+    for t in tiers + ["all"]:
+        xs = [x for x in rest if t == "all" or x["tier"] == t]
+        for k, name in (("minibwa", "minibwa"), ("bwamem2", "BWA-MEM2")):
+            cc = Counter(x[k] if x[k] in ("unmapped", "absent") else x.get(k + "_class", "unscored") for x in xs)
+            print(f"| {t} | {name} | " + " | ".join(str(cc[c]) for c in classes) + " |")
+    either = sum(x["minibwa"] == "copy" or x["bwamem2"] == "copy" for x in rest)
+    good = sum(any(x.get(k + "_class") in ("copy", "as good as the copy") for k in ("minibwa", "bwamem2"))
+               for x in rest)
+    print(f"\nRecords with minibwa or BWA-MEM2 on the copy (the plan's count): {either} of {len(rest)}; on the "
+          f"copy or one as good: {good} of {len(rest)}.\n")
+    print("## The copies, the pairs and the MAPQs\n")
+    print("| tier | records | copy's distance ≤ 50 / 51–150 / > 150 bp (median) | proper pair | the mate's tier "
+          "(- none in the targets) | MAPQ written | minibwa's MAPQ on the copy or one as good: 0 / 1–4 / 5–19 / "
+          "≥ 20 | BWA-MEM2's |")
+    print("|---|---:|---|---:|---|---|---|---|")
+
+    def qbins(xs, k):
+        cc = Counter()
+        for x in xs:
+            if x.get(k + "_class") in ("copy", "as good as the copy"):
+                q = x[k + "_mapq"]
+                cc["0" if q == 0 else "1-4" if q < 5 else "5-19" if q < 20 else "20+"] += 1
+        return f"{cc['0']} / {cc['1-4']} / {cc['5-19']} / {cc['20+']}"
+    for t in tiers + ["all"]:
+        xs = [x for x in rest if t == "all" or x["tier"] == t]
+        ds = sorted(abs(x["shift"]) for x in xs if x["shift"] is not None)
+        near = sum(d <= 50 for d in ds)
+        mid = sum(50 < d <= 150 for d in ds)
+        far = sum(d > 150 for d in ds)
+        mt = ", ".join(f"{k} {v}" for k, v in Counter(x["mate_tier"] for x in xs).most_common())
+        mq = ", ".join(f"{k}: {v}" for k, v in sorted(Counter(x["MAPQ"] for x in xs).items()))
+        print(f"| {t} | {len(xs)} | {near} / {mid} / {far} ({ds[len(ds) // 2]}) | "
+              f"{sum(x['proper'] for x in xs)} | {mt} | {mq} | {qbins(xs, 'minibwa')} | {qbins(xs, 'bwamem2')} |")
+    print()
+    print("## The records `--long-gaps` realigned\n")
+    above_cert = sum(x["XK"] > x["own_cert"] for x in lg)
+    print(f"{len(lg)} records ({', '.join(f'{k} {v}' for k, v in Counter(x['tier'] for x in lg).most_common())}): "
+          f"the copy scores above the certified alignment (OP/OC) for {above_cert}; for the others only the "
+          f"written two-piece alignment's AS lies below it.\n")
     if a.tsv:
         keys = list(rows[0].keys()) if rows else []
         for x in rows:

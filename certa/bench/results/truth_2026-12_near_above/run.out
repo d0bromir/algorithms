@@ -1,0 +1,7 @@
+2026-12-31 12:50:30 UTC start; samtools samtools 1.24
+2026-12-31 12:54:08 UTC above: 160 records, 160 reads
+2026-12-31 12:54:18 UTC S_near: 303 records
+2026-12-31 12:54:28 UTC minibwa: 271 records
+2026-12-31 12:54:38 UTC bwa-mem2: 278 records
+2026-12-31 12:54:38 UTC windows: 250
+2026-12-31 12:54:40 UTC done
