@@ -77,6 +77,10 @@ inline int mapq_margin(int d) {
   return q < 0 ? 0 : (q > 60 ? 60 : q);
 }
 
+// A pair margin of kFarMargin gives MAPQ 60 (mapq_margin): an other pair
+// that far below caps nothing (--far-copies cap; PairParams::mapq_margin).
+constexpr int kFarMargin = 10;
+
 inline int64_t ref_span_of(const Result& r) {
   int64_t span = 0;
   for (int i = 0; i < r.n_cigar; ++i)
@@ -107,6 +111,7 @@ inline Result alignment_only(const Result& a, int strand, uint8_t tier) {
   o.sub_score = kNoSub;
   o.sub_hi = kNoSub;
   o.sub_found = kNoSub;
+  o.sub_moved = kNoSub;
   return o;
 }
 
@@ -182,6 +187,12 @@ struct Placement {
   // was looked for, and whether the cap lowered MAPQ.
   int near = kNoSub;
   bool near_capped = false;
+  // --far-copies cap: the best other proper pair found in which this mate
+  // lies elsewhere (a pair score; XJ), kNoSub if none was found above the
+  // pair's score minus kFarMargin, and whether the cap lowered MAPQ. PR
+  // mates: Result::sub_moved; a pair placed by place_pair: its candidates.
+  int far = kNoSub;
+  bool far_capped = false;
 };
 
 // What interval mode writes as MAPQ (--iv-mapq).
@@ -816,6 +827,12 @@ inline bool place_pair(const IndexView& ix, int max_dist, int wq, const Placemen
   for (int c = 0; c < nc; ++c)
     if (c != b && (!same_locus(cand[c].a[0], cand[b].a[0]) || !same_locus(cand[c].a[1], cand[b].a[1])))
       subo = std::max(subo, cand[c].score);
+  // --far-copies cap: per mate, the best other pair found in which that mate
+  // does not overlap its placement here (Placement::far).
+  int moved[2] = {kNoSub, kNoSub};
+  for (int c = 0; c < nc; ++c)
+    for (int x = 0; x < 2; ++x)
+      if (c != b && !same_locus(cand[c].a[x], cand[b].a[x])) moved[x] = std::max(moved[x], cand[c].score);
   // BWA-MEM pairs every alignment it found of one mate with every one of the
   // other; here a repeat mate contributes one alignment, one copy and at
   // most kRepAlt alternatives, so many other pairs of a duplicated region
@@ -852,6 +869,7 @@ inline bool place_pair(const IndexView& ix, int max_dist, int wq, const Placemen
     }
     o.mapq = std::max(q_se[x], std::min(q_pe, q_se[x] + 40));
     o.pair_gap = std::min(cand[b].score - subo, 255);
+    o.far = moved[x] > cand[b].score - kFarMargin ? moved[x] : kNoSub;
   }
   return true;
 }

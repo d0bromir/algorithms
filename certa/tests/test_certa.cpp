@@ -387,8 +387,9 @@ std::vector<int> starts_outside(const std::vector<uint8_t>& ref, const uint8_t* 
 
 // SUB of a pair: the best proper pair in which some mate does not overlap
 // the reported one (a1 for m1, a2 for m2; strand 1 = reverse complement).
+// only = 0 or 1: the best in which that mate (m1 or m2) does not overlap.
 int oracle_pair_sub(const std::vector<uint8_t>& ref, const std::vector<uint8_t>& m1, const std::vector<uint8_t>& m2,
-                    int D, const Result& a1, const Result& a2) {
+                    int D, const Result& a1, const Result& a2, int only = -1) {
   auto rc = [](const std::vector<uint8_t>& v) {
     std::vector<uint8_t> o(v.size());
     for (size_t i = 0; i < v.size(); ++i) o[i] = v[v.size() - 1 - i] < 4 ? 3 - v[v.size() - 1 - i] : 4;
@@ -414,8 +415,8 @@ int oracle_pair_sub(const std::vector<uint8_t>& ref, const std::vector<uint8_t>&
   int best = INT32_MIN;
   for (int f = 0; f < 2; ++f) {  // f: the forward mate; 1 - f the reverse one
     const int r = 1 - f;
-    best = std::max(best, pair_from_starts(other[f][0], full[r][1], D));
-    best = std::max(best, pair_from_starts(full[f][0], other[r][1], D));
+    if (only != r) best = std::max(best, pair_from_starts(other[f][0], full[r][1], D));  // mate f elsewhere
+    if (only != f) best = std::max(best, pair_from_starts(full[f][0], other[r][1], D));  // mate r elsewhere
   }
   return best;
 }
@@ -1136,8 +1137,11 @@ void test_pair_votes(std::mt19937_64& g) {
     p1.top = top;
     Placement o[2];
     const bool p = place_pair(view, 850, 12, se, none, cp, Ls, psc, contig_of, o, -1, &p1);
+    // The next best pairs (at A and B) score 280, 10 below: no other pair
+    // found has a mate elsewhere within kFarMargin (Placement::far).
     CHECK(p && at_t(o, pT, 0) && o[0].pair_gap == 7 && o[1].pair_gap == 7 && o[0].mapq == 0 && o[1].mapq == 0 &&
-              o[0].xq == 0 && o[1].xq == 0 && o[0].xl == 150 && o[1].xl == 150,
+              o[0].xq == 0 && o[1].xq == 0 && o[0].xl == 150 && o[1].xl == 150 && o[0].far == kNoSub &&
+              o[1].far == kNoSub,
           "pair votes (top %d): proper %d, x at %lld (%d), y at %lld (%d), gap %d, MAPQ %d / %d", top, p,
           static_cast<long long>(o[0].r.ref_pos - off), o[0].r.score, static_cast<long long>(o[1].r.ref_pos - off),
           o[1].r.score, o[0].pair_gap, o[0].mapq, o[1].mapq);
@@ -1202,11 +1206,12 @@ void test_pair_votes(std::mt19937_64& g) {
     const bool q = place_pair(view2, 850, 12, s3, iv3, c3, Ls, psc, contig_of2, again, -1, &pv);
     const bool t1 = p && o[0].r.ref_pos == off2 + pT + s && o[1].r.ref_pos == off2 + pT + 350 - s;
     const bool t2 = p && o[0].r.ref_pos == off2 + pT2 + s && o[1].r.ref_pos == off2 + pT2 + 350 - s;
+    // The other copy's pair moves both mates (--far-copies cap: MAPQ 0).
     CHECK((t1 || t2) && o[0].r.score == 145 && o[1].r.score == 145 && o[0].pair_gap == 0 && o[0].mapq == 0 &&
-              o[1].mapq == 0,
-          "pair votes, two copies (shift %d): proper %d, x at %lld (%d), y at %lld (%d), gap %d", s, p,
+              o[1].mapq == 0 && o[0].far == 290 && o[1].far == 290,
+          "pair votes, two copies (shift %d): proper %d, x at %lld (%d), y at %lld (%d), gap %d, far %d/%d", s, p,
           static_cast<long long>(o[0].r.ref_pos - off2), o[0].r.score, static_cast<long long>(o[1].r.ref_pos - off2),
-          o[1].r.score, o[0].pair_gap);
+          o[1].r.score, o[0].pair_gap, o[0].far, o[1].far);
     CHECK(q == p && again[0].r.ref_pos == o[0].r.ref_pos && again[1].r.ref_pos == o[1].r.ref_pos,
           "pair votes, two copies (shift %d): the same pair takes another copy the second time", s);
     first += t1;
@@ -1696,6 +1701,10 @@ void test_tie_order(std::mt19937_64& g) {
       const int k = copy_of(r[0]);
       CHECK(k >= 0 && copy_of(r[1]) == k && po.sub == po.score && r[0].n_best == 2,
             "ties: pair %d at copies %d and %d, score %d, other pairs <= %d", n, k, copy_of(r[1]), po.score, po.sub);
+      CHECK(r[0].sub_found == po.score && r[1].sub_found == po.score && r[0].sub_moved == po.score &&
+                r[1].sub_moved == po.score,
+            "ties: pair %d's other pair found %d/%d, with the mate elsewhere %d/%d (score %d)", n, r[0].sub_found,
+            r[1].sub_found, r[0].sub_moved, r[1].sub_moved, po.score);
       const PairOut p2 = certify_pair(view, pp, a.data(), L, b.data(), L, *w1, *w2, psc, again[0], again[1]);
       CHECK(p2.certified && again[0].ref_pos == r[0].ref_pos && again[1].ref_pos == r[1].ref_pos,
             "ties: pair %d takes another copy the second time", n);
@@ -2119,6 +2128,128 @@ void test_near_copies(std::mt19937_64& g) {
                        "cap MAPQ (0, 0, 0, 30); 7 on, a split read and a unique one do not\n");
 }
 
+// --far-copies cap. A 1,000-base element has a second copy 30,000 bases on,
+// with one substitution in mate y's part. The pair in the first copy scores
+// 300; the pair in the second moves both mates and scores 295, out of the
+// partner's window (no near copy). So each mate's MAPQ is capped at
+// BWA-MEM's for a pair margin of 5 (30). A pair whose mate y lies in the
+// unique flank has no other pair: x's second copy is not in y's window. In
+// place_pair, a mate with a tandem copy in its partner's window moves there,
+// and the other pair found moves that mate only.
+void test_far_copies(std::mt19937_64& g) {
+  const int L = 150;
+  auto rc = [](std::vector<uint8_t> v) {
+    std::reverse(v.begin(), v.end());
+    for (auto& c : v) c = static_cast<uint8_t>(3 - c);
+    return v;
+  };
+  std::vector<uint8_t> c1 = random_seq(g, 60000);
+  const int64_t P1 = 10000, P2 = 40000;
+  std::copy(c1.begin() + P1, c1.begin() + P1 + 1000, c1.begin() + P2);
+  c1[P2 + 675] = static_cast<uint8_t>((c1[P2 + 675] + 1) % 4);
+  const int64_t PT = 50000;  // x's tandem copy 300 bases on, one substitution in the first
+  std::copy(c1.begin() + PT, c1.begin() + PT + L, c1.begin() + PT + 300);
+  c1[PT + 50] = static_cast<uint8_t>((c1[PT + 50] + 1) % 4);
+  Reference ref;
+  ref.seq.owned.assign(kContigPad, 4);
+  ref.names.push_back("chr1");
+  ref.offsets.push_back(ref.seq.owned.size());
+  ref.lengths.push_back(c1.size());
+  ref.seq.owned.insert(ref.seq.owned.end(), c1.begin(), c1.end());
+  ref.seq.owned.insert(ref.seq.owned.end(), kContigPad, 4);
+  Index ix = Index::build(ref, 14, 1, 4);
+  const IndexView view = ix.view(ref);
+  const int64_t off = static_cast<int64_t>(ref.offsets[0]);
+  PairParams pp;
+  pp.se = Params{5, 256};
+  std::unique_ptr<Workspace> w1(new Workspace), w2(new Workspace);
+  PairScratch psc;
+  const std::vector<uint8_t> x(c1.begin() + P1 + 100, c1.begin() + P1 + 100 + L),
+      y = rc({c1.begin() + P1 + 600, c1.begin() + P1 + 600 + L});
+  const std::vector<uint8_t> xf(c1.begin() + P1 + 800, c1.begin() + P1 + 800 + L),
+      yf = rc({c1.begin() + P1 + 1300, c1.begin() + P1 + 1300 + L});
+  for (int exact = 0; exact < 2; ++exact) {
+    pp.moved_exact = exact == 1;
+    Result r[2];
+    const PairOut po = certify_pair(view, pp, x.data(), L, y.data(), L, *w1, *w2, psc, r[0], r[1]);
+    CHECK(po.certified && po.score == 300 && r[0].ref_pos == off + P1 + 100 && r[1].ref_pos == off + P1 + 600 &&
+              po.sub >= 295 && r[0].sub_found == 295 && r[0].sub_moved == 295 && r[1].sub_moved == 295,
+          "far copies (moved_exact %d): certified %d, score %d at %lld and %lld, S2 %d, found %d, per mate %d/%d",
+          exact, po.certified, po.score, static_cast<long long>(r[0].ref_pos - off),
+          static_cast<long long>(r[1].ref_pos - off), po.sub, r[0].sub_found, r[0].sub_moved, r[1].sub_moved);
+    Result q[2];
+    const PairOut pq = certify_pair(view, pp, xf.data(), L, yf.data(), L, *w1, *w2, psc, q[0], q[1]);
+    CHECK(pq.certified && pq.score == 300 && q[0].sub_found == kNoSub && q[0].sub_moved == kNoSub &&
+              q[1].sub_moved == kNoSub,
+          "far copies, mate in the flank (moved_exact %d): certified %d, score %d, found %d, per mate %d/%d", exact,
+          pq.certified, pq.score, q[0].sub_found, q[0].sub_moved, q[1].sub_moved);
+  }
+  // place_pair: x placed at PT (145), y at PT + 600 (150). The window around
+  // y finds x's copy at PT + 300 (150): the pair there (300) beats the pair
+  // at the placements (295) by 5, x moves (MR), and that other pair has x
+  // elsewhere but y where it is.
+  {
+    auto aln = [&](int64_t pos, int strand, int score) {
+      Placement p;
+      p.mapped = true;
+      p.r.ref_pos = off + pos;
+      p.r.strand = static_cast<uint8_t>(strand);
+      p.r.n_cigar = 1;
+      p.r.cigar[0] = (static_cast<uint32_t>(L) << 4) | kOpM;
+      p.r.score = static_cast<int16_t>(score);
+      p.r.certified = 1;
+      p.r.tier = kTierS1;
+      p.r.n_best = 1;
+      return p;
+    };
+    const std::vector<uint8_t> xt(c1.begin() + PT + 300, c1.begin() + PT + 300 + L),
+        yt = rc({c1.begin() + PT + 600, c1.begin() + PT + 600 + L});
+    const Placement se[2] = {aln(PT, 0, L - 5), aln(PT + 600, 1, L)};
+    const RepeatOut* none[2] = {nullptr, nullptr};
+    const uint8_t* cp[2] = {xt.data(), yt.data()};
+    const int Ls[2] = {L, L};
+    auto contig_of = [&](int64_t pos) { return ref.contig_of(pos); };
+    Placement o[2];
+    const bool p = place_pair(view, 850, 12, se, none, cp, Ls, psc, contig_of, o);
+    CHECK(p && o[0].r.ref_pos == off + PT + 300 && o[0].r.tier == kTierMR && o[1].r.ref_pos == off + PT + 600 &&
+              o[0].pair_gap == 5 && o[0].far == 295 && o[1].far == kNoSub,
+          "far copies, place_pair: proper %d, x at %lld (tier %d), y at %lld, gap %d, far %d/%d", p,
+          static_cast<long long>(o[0].r.ref_pos - off), o[0].r.tier, static_cast<long long>(o[1].r.ref_pos - off),
+          o[0].pair_gap, o[0].far, o[1].far);
+  }
+  // The cap on the scale written: a margin of 5 is MAPQ 30; on BWA-MEM's
+  // scale the model's Phred 6 is 27, 7 is 32. A tie gives 0; no other pair
+  // found changes nothing.
+  auto placed = [](int phred, int xq, int far) {
+    Placement p;
+    p.mapped = true;
+    p.phred = phred;
+    p.mapq = bwa_scale(phred);
+    p.xq = xq;
+    p.far = far;
+    return p;
+  };
+  Placement a = placed(35, 40, 295), t = placed(35, 40, 300), u = placed(35, 40, kNoSub);
+  apply_far_cap(a, 300, true);
+  apply_far_cap(t, 300, true);
+  apply_far_cap(u, 300, true);
+  CHECK(a.phred == 6 && a.mapq == 27 && a.xq == 27 && a.far_capped && !a.near_capped,
+        "far cap, margin 5: XP %d, MAPQ %d, XQ %d", a.phred, a.mapq, a.xq);
+  CHECK(t.phred == 0 && t.mapq == 0 && t.xq == 0 && t.far_capped, "far cap, a tie: XP %d, MAPQ %d", t.phred, t.mapq);
+  CHECK(u.phred == 35 && u.mapq == bwa_scale(35) && u.xq == 40 && !u.far_capped,
+        "far cap, no other pair: XP %d, MAPQ %d, XQ %d", u.phred, u.mapq, u.xq);
+  Placement m;  // the point MAPQ, no model
+  m.mapped = true;
+  m.mapq = 60;
+  m.xq = 50;
+  m.far = 298;
+  apply_far_cap(m, 300, false);
+  CHECK(m.mapq == 12 && m.xq == 12 && m.far_capped, "far cap, point MAPQ: %d, XQ %d", m.mapq, m.xq);
+  std::fprintf(stderr, "far copies: the other copy's pair (295) caps both mates of a 300 pair (MAPQ %d); a mate in "
+                       "the flank has no other pair\n",
+               a.mapq);
+}
+
 // band_tiles (window_search's tiles): every alignment on pad + 1 diagonals
 // inside a span lies wholly in one tile, and every tile in the span and at
 // most BMAX wide, for every pad up to kPadMax and spans of 1 to 400.
@@ -2404,6 +2535,10 @@ int main(int argc, char** argv) {
   {
     std::mt19937_64 gn(seed ^ 0x6e656172ULL);  // its own stream
     test_near_copies(gn);
+  }
+  {
+    std::mt19937_64 gf(seed ^ 0x666172ULL);  // its own stream
+    test_far_copies(gf);
   }
   {
     std::mt19937_64 gs(seed ^ 0x73616d706c65ULL);  // its own stream
@@ -3438,6 +3573,7 @@ int main(int argc, char** argv) {
     const Params cfgs[] = {{5, 256}, {5, 16}};
     std::vector<int> truth_pair(pairs.size(), INT32_MIN);
     int checked = 0, sub_checked = 0, found_n = 0, below_s2 = 0;
+    int moved_n = 0, moved_more = 0, moved_differ = 0;  // Result::sub_moved (--far-copies cap)
     // The mates single-end (the single-end term of a PR mate's XQ).
     ReadBatch mb;
     for (const auto& pr : pairs)
@@ -3463,6 +3599,8 @@ int main(int argc, char** argv) {
     };
     for (const Params& pc : cfgs) {
       pp.se = pc;
+      PairParams exact = pp;  // --far-copies cap
+      exact.moved_exact = true;
       PairParams deep = pp;
       deep.prove_margin = 40;
       deep.giveup_margin = 0;
@@ -3509,6 +3647,41 @@ int main(int argc, char** argv) {
           ++found_n;
         }
         below_s2 += r1.sub_found < po.sub;
+        // Per mate (--far-copies cap): the larger of the mates' values is the
+        // pair's; each is a proper pair with that mate elsewhere. moved_exact
+        // locates more pairs and changes nothing but these values.
+        CHECK(std::max(r1.sub_moved, r2.sub_moved) == r1.sub_found,
+              "budget=%d pair %zu: other pairs found with a mate elsewhere %d/%d, the pair's %d", pc.budget, i,
+              r1.sub_moved, r2.sub_moved, r1.sub_found);
+        {
+          Result e1{}, e2{};
+          const PairOut pe =
+              certify_pair(view, exact, pairs[i].a.data(), L, pairs[i].b.data(), L, *w1, *w2, sc, e1, e2);
+          CHECK(pe.certified && pe.score == po.score && pe.sub == po.sub && pe.floor == po.floor && same_aln(e1, r1) &&
+                    same_aln(e2, r2) && e1.sub_found == r1.sub_found && e2.sub_found == r2.sub_found &&
+                    e1.sub_score == r1.sub_score && e1.n_best == r1.n_best && e2.n_best == r2.n_best,
+                "budget=%d pair %zu: moved_exact changes the pair (score %d/%d, S2 %d/%d, found %d/%d)", pc.budget, i,
+                pe.score, po.score, pe.sub, po.sub, e1.sub_found, r1.sub_found);
+          CHECK(std::max(e1.sub_moved, e2.sub_moved) == e1.sub_found,
+                "budget=%d pair %zu: exact, other pairs found with a mate elsewhere %d/%d, the pair's %d", pc.budget,
+                i, e1.sub_moved, e2.sub_moved, e1.sub_found);
+          const Result* ee[2] = {&e1, &e2};
+          const Result* dd0[2] = {&r1, &r2};
+          for (int k = 0; k < 2; ++k) {
+            CHECK(ee[k]->sub_moved >= dd0[k]->sub_moved && ee[k]->sub_moved <= pe.sub,
+                  "budget=%d pair %zu: mate %d's other pair found %d exact, %d by default, S2 %d", pc.budget, i,
+                  k + 1, ee[k]->sub_moved, dd0[k]->sub_moved, pe.sub);
+            if (ee[k]->sub_moved != kNoSub) {
+              const int om = oracle_pair_sub(R, pairs[i].a, pairs[i].b, D, r1, r2, k);
+              CHECK(ee[k]->sub_moved <= om,
+                    "budget=%d pair %zu: mate %d's other pair found %d, none with it elsewhere above %d", pc.budget,
+                    i, k + 1, ee[k]->sub_moved, om);
+              ++moved_n;
+            }
+            moved_more += ee[k]->sub_moved > dd0[k]->sub_moved;
+          }
+          moved_differ += e1.sub_moved != e2.sub_moved;
+        }
         const Result rr[2] = {r1, r2}, ss[2] = {se_res[2 * i], se_res[2 * i + 1]};
         const std::vector<uint8_t> mm[2] = {pairs[i].a, pairs[i].b};
         check_pr(checker4, rr, ss, mm, D, sub, "PR pair", i, prc);
@@ -3542,6 +3715,11 @@ int main(int argc, char** argv) {
     // S2 is a bound: the point MAPQ differs from the bound's there.
     CHECK(found_n > 0 && below_s2 > 0, "other pairs found %d times, below S2 %d times", found_n, below_s2);
     std::fprintf(stderr, "PR other pair found: %d pairs, below S2 for %d of %d\n", found_n, below_s2, sub_checked);
+    CHECK(moved_n > 0 && moved_differ > 0, "per mate: other pairs found for %d mates, the mates differ in %d pairs",
+          moved_n, moved_differ);
+    std::fprintf(stderr, "PR other pair found per mate (--far-copies cap): %d mates checked against the oracle, %d "
+                         "more with moved_exact, the mates' values differ in %d pairs\n",
+                 moved_n, moved_more, moved_differ);
     CHECK(deep_lost == 0 && deep_tighter > 0 && m10_deep > m10_default,
           "deeper S2: %d certified pairs lost, %d tighter, margin >= 10 for %d (default %d)", deep_lost, deep_tighter,
           m10_deep, m10_default);

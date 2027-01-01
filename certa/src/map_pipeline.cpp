@@ -116,7 +116,7 @@ MapPipeline::MapPipeline(const MapConfig& c, const Reference& ref, const IndexVi
     // T2T placements as interval mode makes them, with the MAPQ the pair
     // model was fitted on (--iv-mapq), no other model and no extra tags.
     OutputOptions o = c.out;
-    o.mapq_cal = o.mapq_pair = o.feature_tags = o.witness = o.near_copies = false;
+    o.mapq_cal = o.mapq_pair = o.feature_tags = o.witness = o.near_copies = o.far_copies = false;
     writer_t2t_.reset(new RecordWriter(t2t_->ref, t2t_->view, o));
   }
   // --bio-phantom-bed: the locus-specific prior's copy-deficit regions (A4).

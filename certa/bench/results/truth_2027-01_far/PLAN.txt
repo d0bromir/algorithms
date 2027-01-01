@@ -1,0 +1,137 @@
+Far copies in MAPQ: a cap from the best other proper pair CERTA finds with the mate elsewhere
+2027-01-01. Fixed before any run on real reads, and committed with the code and the scripts.
+
+Why
+- PR 184 (results/truth_2027-01_confident): on test B, CERTA places 374 labelled mates with MAPQ >= 20 more
+  than 1 kb from minibwa, where minibwa is at the truth and CERTA is not.
+  - For 153 of them the truth's pair scores exactly as CERTA's pair, and for 141 within 9 points.
+  - minibwa gives 212 of the 374 MAPQ 0.
+  - A cap from the truth's pair (BWA-MEM's pair MAPQ with it as the second best) would bring 239 of the 374
+    below MAPQ 20.
+  - CERTA saw the competitor at most ties: a pair margin of 0 at all 64 PR ties, XM = 0 at all 31 MR ties.
+- Why the MAPQ misses them:
+  - For PR mates, the --mapq pair model sees the margin to S2, a bound on every other proper pair. It does not
+    see the pairs CERTA found.
+  - For mates placed by the pair stage (MR, IV, R), its input is XQ, which is 0 for every MR mate. XM, the
+    pair stage's margin, is not an input.
+  - --near-copies cap counts only copies in the partner's window, with the partner where it is. A pair that
+    moves both mates, as to another copy of a segmental duplication, is in neither.
+- The expected gain is small. The 239 are 1.3 % of CERTA's 18,063 confident errors on test B, and a cap also
+  lowers the MAPQ of correct mates. Only a comparison at matched N weighs the two.
+
+The change: certa map --far-copies cap (paired interval mode; off, the default until this test decides,
+changes nothing)
+- F, for each mate of a proper pair: the best other proper pair that CERTA found in which this mate does not
+  overlap its alignment. It is kept only above S - 10, where S is the pair's score (the two mates' AS); below
+  that, the cap would be 60. It is written as XJ:i: when the option is on.
+  - Tier PR: the pairs the pair certificate locates (its anchors' pairs and R1's window searches).
+    - Without the option, a pair is located only if it could raise the best other pair found (sub_found).
+    - With it, a pair is located if it could raise that mate's F (PairParams::moved_exact).
+    - R1, its alignments, S2 and sub_found are the same either way.
+  - Pairs placed by place_pair: its candidate pairs other than the one taken, in which the mate does not
+    overlap its placement there. These include S0 and S1 mates whose partner has no certificate, or which
+    (with --iv-pair all) are not a proper pair as certified.
+  - A proper pair of two single-end certificates is written without a pair search, so F is none.
+- MAPQ is then at most BWA-MEM's pair margin, mapq_margin(S - F): 6.02 per point, 0 for a tie (mem_sam_pe's
+  q_pe, without the single-end term).
+  - With --mapq pair, the model's Phred (XP) is capped at the largest m with kBwaScale[m] <= that cap, and
+    MAPQ follows on the scale written.
+  - XQ stays <= MAPQ (cap_xq).
+  - The cap applies after the model and after --near-copies cap.
+- Unpaired mates, placements, CIGARs, certificates, XL, XU, XH, XS and XK are unchanged.
+
+Unit tests (synthetic, before the runs; tests/test_certa.cpp)
+- test_far_copies:
+  - A 1 kb segment is copied 30 kb away with one substitution. A pair inside it scores 300 at the first copy
+    and 295 at the second. The certificate gives F = 295 for both mates, with and without moved_exact. The cap
+    gives Phred 6, so MAPQ 27 on BWA-MEM's scale. A pair with one mate outside the segment gets no F.
+  - place_pair with a tandem copy 300 bp on: the mate that moves to the better copy gets F = 295 (its other
+    copy, with the partner kept), and the partner none.
+  - The cap on each MAPQ scale; a tie gives 0; no F leaves MAPQ as it was.
+- test_pair_votes: two copies of a fragment give each mate the other copy's pair as F.
+- test_tie_order: at every certified tie, F equals the pair's score.
+- The oracle test of tier PR, on every certified pair:
+  - F is at least as high with the option as without it, no higher than the bound, and no higher than the
+    best pair with that mate elsewhere (an exhaustive oracle);
+  - S2, sub_found and the pair are the same with and without it.
+- Mutants FC1 and FC2 (a pair that keeps the mate where it is counted as moving it) and FC3 (the margin one
+  point wider) must be killed. The CI tests must pass.
+
+Seen on synthetic data before any real run (WSL)
+- The data: the near test's genome (simulate.py, 4 x 1.25 Mbp with repeat families, segmental duplications and
+  tandem repeats) and its 100,000 pairs, mapped with --intervals --iv-pair all --iv-rescue local --mapq pair
+  --witness -t 8.
+- Off writes main b42f0f2's records byte for byte.
+- The cap changes only MAPQ, XQ, XP and XJ (far_records.py). With --witness, XH also goes where XQ falls to 0;
+  it is written only with an XQ above 0.
+- XJ is on 6.38 % of the mapped records, and MAPQ is lower on 2.65 %. 5,221 of the 5,282 lowered are PR
+  mates, and 4,926 are at a tie (S - F = 0).
+- Misplaced records (more than 150 bp from the truth the read names carry): at MAPQ >= 20, 88 fall to 44; at
+  MAPQ >= 1, 2,920 fall to 360.
+- certa check accepts every record of both runs.
+- The CI tests and seeds 1, 2 and 11-15 pass. The oracle test of tier PR checked 86 to 139 mates a seed
+  against the oracle. moved_exact raised no mate's F on any seed: on these tests the default locating already
+  finds each mate's pair.
+
+Runs
+- galaxy, by request, vc/far_run.sh. The build is main b42f0f2 plus this change: the commit that adds this
+  plan. certa runs on cores 0-63, samtools and the checks on 64-95, and busy_sampler.py on 96-127.
+  (a) The variant-calling subsets of HG002, HG005 and HG001, mapped by dv_final.sh with the defaults
+      (--iv-rescue local --mapq pair; --near-copies cap is a default):
+      - --far-copies off, then cap, without --t2t: S_faroff, S_far;
+      - the same with --t2t hs1.cidx --t2t-chain hs1ToHg38.over.chain: S_t2tfaroff, S_t2tfar.
+      Each cap run follows its off run, so CPU and memory are compared on the same host state.
+  (b) Test H, held out: HG005's 19,984,082 pairs, labelled by the pair labels. Off and cap, without and with
+      --t2t.
+  (c) Test B: HG002's 19,943,583 pairs. It is in-sample (the pair model was fitted on it). Off and cap,
+      without --t2t.
+- a2, by request: vc/dv_relay_cram.sh copies S_far's and S_t2tfar's CRAMs with an md5 check. DeepVariant
+  1.10.0 and hap.py 0.3.15 then run by vc/call.sh.
+  - The calls they are compared with are S_near's and S_t2tnear's (truth_2026-12_near).
+  - Their records are the same as those of S_fast and S_t2tfast (truth_2026-12_near_fast), which are main's.
+
+Checks (else nothing is judged)
+- The off check: S_faroff and S_t2tfaroff decode to the same records as S_fast and S_t2tfast (near_md5.sh),
+  MAPQ included, on every genome.
+- The cap changes MAPQ alone:
+  - on the subsets (far_records.py): every other field is equal apart from the XQ, XP and XJ tags, XJ appears
+    only with the cap, MAPQ never rises, a lower MAPQ has XJ, and XQ <= MAPQ;
+  - on tests H and B (truth_far.py): the same placements, tiers, AS and proper flags.
+  None of these runs uses --witness.
+
+Scoring
+- Test H (truth_far.py score): a mate is misplaced if it is not on its truth's contig and strand within 150 bp
+  of the truth's leftmost base. The score is the misplaced mates among each run's N most confident placed
+  labelled mates, with the boundary MAPQ pro rata (truth_mapq_pair.py's at_n). It is taken at N = 99.75 %,
+  99.29 %, 98 % and 95 % of the labelled mates (truth_mapq_pair.py eval's shares).
+- DeepVariant (vc/far_rule.py, as vc/near_rule.py): FN + FP of PASS SNVs and indels on the targets.
+  - HG002 against v5.0q;
+  - HG005 against v4.2.1;
+  - HG001 against v4.2.1 and Platinum Pedigree v1.2.1.
+
+Rule, for each configuration (without and with --t2t) on its own
+(1) Test H, held out: the misplaced mates summed over the four N fall, and none of the four rises by more than
+    1 %.
+(2) DeepVariant:
+    - HG002's errors against v5.0q do not rise;
+    - summed over HG005 v4.2.1, HG001 v4.2.1 and HG001 Platinum Pedigree, they do not rise, and none of the
+      three rises by more than 1 %.
+(3) Cost: on each genome's subset, CPU rises by at most 5 % and peak memory by at most 1 %.
+- (1) is the test: the cap aims at confident misplacements, which test H measures directly. (2) guards the
+  calls, and (3) is --near-copies' cost rule.
+- If (1)-(3) hold for both configurations, --far-copies cap becomes the default in paired interval mode. If
+  they hold for one, it stays an option and the result is reported. If for neither, it is reported as not
+  adopted.
+- Nothing is re-run or tuned after seeing the results. There is one exception, as in truth_2026-12_near_fast:
+  a pair of subset runs during either of which the other sessions averaged 2 cores or more is run again.
+
+Reported, not part of the rule
+- Test B (in-sample): the same scores.
+  - How many of PR 184's 374 mates the cap brings below MAPQ 20 (the truth's pair brought 239).
+  - The confident errors, against minibwa's 18,860.
+- Test H:
+  - the misplaced mates at the off run's own MAPQ >= 20, >= 40 and 60 counts;
+  - minibwa's and BWA-MEM2's earlier placements of test H at the same N, for context.
+- Which mates get XJ and a lower MAPQ, by tier, and S - F among them.
+- CMRG for HG002.
+- The CPU and memory of every mapping, next to its errors.
