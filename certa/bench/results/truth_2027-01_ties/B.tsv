@@ -1,0 +1,3 @@
+test	comparator	D	certa_only	other_only	both	neither	q	lo	hi	bins	top10
+test B (HG002)	bwa-mem2	14508	5911	5917	2	2678	0.4997	0.4868	0.5115	1115	0.2535
+test B (HG002)	minibwa	14505	5879	6014	0	2612	0.4943	0.4815	0.5066	1028	0.2558
