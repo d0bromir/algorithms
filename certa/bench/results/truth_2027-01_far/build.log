@@ -1,0 +1,16 @@
+[  7%] Building CXX object CMakeFiles/certa_core.dir/src/index.cpp.o
+[ 14%] Building CXX object CMakeFiles/certa_core.dir/src/seqio.cpp.o
+[ 21%] Building CXX object CMakeFiles/certa_core.dir/src/mapper_cpu.cpp.o
+[ 28%] Building CXX object CMakeFiles/certa_core.dir/src/chain.cpp.o
+[ 35%] Building CXX object CMakeFiles/certa_core.dir/src/check.cpp.o
+[ 42%] Linking CXX static library libcerta_core.a
+[ 42%] Built target certa_core
+[ 71%] Building CXX object CMakeFiles/certa.dir/src/main.cpp.o
+[ 71%] Building CXX object CMakeFiles/certa.dir/src/cmd_map.cpp.o
+[ 71%] Building CXX object CMakeFiles/certa.dir/src/map_pipeline.cpp.o
+[ 71%] Building CXX object CMakeFiles/certa.dir/src/map_config.cpp.o
+[ 92%] Building CXX object CMakeFiles/certa.dir/src/sam_output.cpp.o
+[ 92%] Building CXX object CMakeFiles/certa.dir/src/gpu_stub.cpp.o
+[ 92%] Building CXX object CMakeFiles/certa.dir/src/map_stats.cpp.o
+[100%] Linking CXX executable certa
+[100%] Built target certa

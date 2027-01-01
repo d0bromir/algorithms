@@ -1,0 +1,5 @@
+label	share	N	off	cap
+test H (HG005, held out), with --t2t	0.9975	30715315	10026.894	14790.716
+test H (HG005, held out), with --t2t	0.9929	30573671	2035.655	2009.804
+test H (HG005, held out), with --t2t	0.98	30176450	589.556	588.513
+test H (HG005, held out), with --t2t	0.95	29252681	161.212	161.212

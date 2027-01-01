@@ -1,0 +1,19 @@
+[map] index ~/certa-bench/idx/grch38.s1v3.cidx: q=22 s=1, 2948602603 entries, 16 key bits each, loaded in 0.6 s
+[map] pass 1: k=2 budget=16; pass 2: k=5 budget=256 S2<=0; parts are >= 22 bases
+[map] 39968164 reads: certified 93.93% (S0 exact 65.71%, S1 <=R edits 19.61%, SR repeat 1.07%, SL local 0.00%), ties 5.08%
+[map]   uncertified/bad_length: 0.00%
+[map]   uncertified/radius_negative: 0.34%
+[map]   uncertified/not_found: 5.69%
+[map]   uncertified/cluster_too_wide: 0.03%
+[map]   uncertified/cross_contig: 0.00%
+[map] placed without certificate (S2, <= 0 edits): 0.00%; to fallback: 6.07%
+[map] second pass (budget 256, S2 <= 0): 13.18% of reads; third pass (CPU, budget 256): 0.00%
+[map] local pass (CPU, support 0): 0.00% of reads
+[map] pairs 19984082: both mates certified 91.53% (proper 91.10%); PR pair certificate 7.55% of reads; pair pass tried 13.47% of pairs
+[map] intervals: tier R on 6.07% of reads (tau 256); records: tier R exact 0.66%, interval 3.12%, pair window 2.28%, unmapped 1.00% (proven unalignable 0.02%); exact (XL = XU) 86.51%; XU - XL 1-5 5.67%, 6-10 1.57%, 11-25 1.97%, 26-50 1.90%, >50 1.37%; MAPQ >= 20 91.65%, XQ >= 20 66.47% (MAPQ = XQ for tiers R, IV, MR)
+[map] intervals: proper pairs 96.92%
+[map] intervals: --near-copies cap: a copy near 60644 records (0.152%), MAPQ lowered on 34758 (0.087%)
+[map] intervals: --far-copies cap: another pair with 2086842 records elsewhere (5.221%), MAPQ lowered on 1198140 (2.998%)
+[map] candidates enumerated per read (last pass): 13.4
+[map] uncertified by parts searched |S|: 0:0.34% 1:0.54% 2:0.34% 3:0.36% 4:0.58% 5:0.99% 6:2.91% 7:0.00% 8:0.00% 9:0.00% 10:0.00% 11:0.00% 12:0.00% 13:0.00% 14:0.00% 15:0.00% 16:0.00%
+[map] time: load 0.58 s, upload 0.00 s, read+encode 6.45 s (overlapped; waited 0.01 s), map 70.91 s (563683 reads/s), output 0.08 s, total 71.93 s (555638 reads/s end to end)

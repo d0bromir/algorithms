@@ -1,0 +1,4 @@
+2027-01-01 15:34:14 UTC
+2.05 2.73 2.47
+               total        used        free      shared  buff/cache   available
+Mem:             246          31          86           6         137         215
