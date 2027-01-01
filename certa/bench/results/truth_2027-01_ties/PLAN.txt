@@ -1,0 +1,66 @@
+Do the truth labels favour CERTA's choices at ties? Plan, fixed before any run (2027-01-01, UTC).
+
+Why
+- The --far-copies cap (truth_2027-01_far) lowered the MAPQ of 1,198,140 mates of test H; 95.5 % of them were
+  at an exact tie: S, the pair's two AS summed, equal to XJ, the best other proper pair found with the mate
+  elsewhere. Of the 61,652 labelled ones, 43,554 (71 %) were at their truth. A coin toss between two copies
+  gives 50 %.
+- CERTA breaks such ties by tie_key (pair.h). Chromosomes come before unplaced contigs; between two chromosome
+  copies the order is a hash of the read's bases and the locus, so CERTA's choice there is a coin toss too.
+- Tests B and H label a mate only where its haplotype genome makes its placement unique (truth_label.py). So
+  the excess could come from which mates the labels keep, not from CERTA. If it does, tests B and H overstate
+  CERTA at ties, and the pair model, fitted to test B's labels, may overstate its MAPQ there.
+
+The test
+- BWA-MEM2 also breaks exact ties by a hash of the read (mem_mark_primary_se; mem_pair's pair order). Where it
+  gives a mate MAPQ 0, its choice is a coin toss as well.
+- Take the labelled mates at CERTA's exact ties that CERTA and BWA-MEM2 both place on chromosomes but at
+  different loci. If the labels favour neither choice, each aligner is at the truth equally often there.
+- Test A is the control. It is simulated from HG002's own haplotypes and has a truth for every mate with a
+  GRCh38 counterpart, unique or not. It gives the same comparison without the labels' selection.
+
+Sets and measures (truth_ties.py score)
+- E: mates with XJ = S, both mates of the pair with AS, from CERTA's --far-copies cap run (the build of
+  truth_2027-01_far, ed30a28; placements the same as --far-copies off, that is main's, checked per test).
+- At the truth: the truth's contig and strand, within 150 bp of its leftmost base.
+- Chromosome: a contig that CERTA's tie order does not put last as unplaced (Reference::unplaced_start).
+- D: labelled mates in E that BWA-MEM2 gives MAPQ 0, that CERTA and BWA-MEM2 both place on chromosomes, and
+  not at the same locus (the same contig and strand within 150 bp).
+- c and b: mates of D at the truth by CERTA only and by BWA-MEM2 only. q = c / (c + b).
+- 95 % interval: a percentile bootstrap over the truth's 100-kb bins, 2,000 resamples, seed 1.
+- Tests: H (HG005, primary; H_off and H_cap from truth_2027-01_far), A (the control; A_off and A_cap mapped
+  now), B (HG002; B_off and B_cap from truth_2027-01_far; reported).
+
+Reading rule (BWA-MEM2 is the comparator; minibwa is reported)
+(4)  Too few: test H's D has fewer than 300 mates or 30 bins. No conclusion.
+(2)  Test H's interval includes 0.5: the labels are fair at chromosome ties. CERTA's excess at ties comes from
+     the rest, which the report splits (near-ties, the chromosome-first order, the label source). The lead
+     closes.
+(2b) Test H's interval lies below 0.5: the labels favour BWA-MEM2's choices there, so tests B and H understate
+     CERTA at ties. Reported; the lead closes.
+(1)  Test H's interval lies above 0.5, and test A's does not (it includes 0.5 or lies below): the labels favour
+     CERTA's choices. Next: how much of CERTA's matched-N lead on tests B and H comes from mates at ties
+     (re-scored without E), stated in the paper, and the pair model's MAPQ at ties checked on test A.
+(3)  Both intervals lie above 0.5: CERTA's choice between chromosome copies carries information that is not
+     the labels'. Next: which copies CERTA's search finds, against BWA-MEM2's.
+(4') Test H's interval lies above 0.5 and test A has too few (the same bounds): (1) and (3) cannot be told
+     apart.
+
+Reported, not in the rule
+- minibwa as the comparator.
+- Every labelled mate in E by BWA-MEM2's MAPQ (0, above 0, unmapped), with each aligner's share at the truth.
+- Labelled mates in E by where CERTA's placement and the truth are (chromosome or unplaced contig).
+- Mates of E where one of CERTA and BWA-MEM2 is on a chromosome and the other on an unplaced contig: which copy
+  is at the truth.
+- The cap's lowered labelled mates by S - XJ, reproducing truth_2027-01_far's 61,652 and 43,554 on test H.
+- Test H's and test B's D by label source (the mate's own edit certificate, or the pair certificate).
+- The bins' spread (the top 10 bins' share of D).
+- Each aligner's CPU and peak memory on each test, in the same table as q.
+
+The run (galaxy, /data/mybook/scratch/certa/ties_2027-01; vc/ties_run.sh)
+- Test A mapped twice with truth_2027-01_far's build (certa md5 f2807e21a020641d01686a2d52ec20ab), --far-copies
+  off and cap, with the far run's options for test H: --intervals --iv-pair all -t 64 --iv-rescue local --mapq
+  pair.
+- Both runs parsed by truth_far.py parse; truth_ties.py score on tests H, A and B; truth_ties.py rule on H and A.
+- The other aligners' placements: test H from runs/hg005/place, tests A and B from runs/t2t/A and /B, whose
+  placed and MAPQ arrays equal the October runs' (certa-truth/A and /B), whose time files are used.
