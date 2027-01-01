@@ -277,6 +277,3 @@ NC2	include/certa/interval.h	s/  const int s = K - kk + 1;/  const int s = K - k
 NC3	include/certa/interval.h	s/      if (a + kk + b >= K) return true;/      if (a + kk + b > K) return true;/	killed	near_possible: a run of exactly K bases ruled out
 NC4	include/certa/pair.h	s/  for (int64_t c = u0;; c += BMAX - pad) {/  for (int64_t c = u0;; c += BMAX - pad + 1) {/	killed	band_tiles: tiles a diagonal too far apart
 NC5	include/certa/pair.h	s/smin, smax, t) > t; };/smin, smax, t) > t + 1; };/	killed	window_search's tiles: an alignment scoring t + 1 ruled out
-FC1	include/certa/interval.h	s/      if (c != b && !same_locus(cand\[c\].a\[x\], cand\[b\].a\[x\])) moved\[x\]/      if (c != b) moved[x]/	killed	place_pair: an other pair that keeps the mate where it is counted as moving it
-FC2	include/certa/pair.h	s/      if (!overlaps(f.m\[k\], r1l\[k\])) raise(k, f.score);/      raise(k, f.score);/	killed	certify_pair: a pair found that keeps the mate where it is counted as moving it
-FC3	include/certa/pair_model.h	s/cap_mapq(p, mapq_margin(pair - p.far), bwa)/cap_mapq(p, mapq_margin(pair - p.far + 1), bwa)/	killed	--far-copies cap: the pair margin one point wider

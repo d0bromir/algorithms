@@ -199,14 +199,6 @@ MapConfig MapConfig::from_args(const Args& a) {
   if (near != "off" && near != "cap") throw std::runtime_error("--near-copies must be off or cap");
   c.out.near_copies = near == "cap";
   if (c.out.near_copies && !paired_iv) throw std::runtime_error("--near-copies cap needs --intervals and paired input");
-  // --far-copies cap (off by default): a mate of a proper pair has MAPQ at
-  // most BWA-MEM's with the best other pair found in which it lies elsewhere
-  // as the second best (Placement::far; bench/results/truth_2027-01_far).
-  const std::string far = a.get("--far-copies", "off");
-  if (far != "off" && far != "cap") throw std::runtime_error("--far-copies must be off or cap");
-  c.out.far_copies = far == "cap";
-  if (c.out.far_copies && !paired_iv) throw std::runtime_error("--far-copies cap needs --intervals and paired input");
-  c.pp.moved_exact = c.out.far_copies;
   // --t2t: every read is also mapped, the same way, on an index of
   // T2T-CHM13, whose placement --t2t-chain lifts to the reference; the pair
   // model then reads it (mapq_model_t2t.h). The records are the reference's.
@@ -401,7 +393,6 @@ std::string MapConfig::command_line() const {
   // Listed whenever it is on, its default too, so a header says whether
   // MAPQ was capped (VN does not tell builds apart).
   if (out.near_copies) extra += " --near-copies cap";
-  if (out.far_copies) extra += " --far-copies cap";
   if (!out.long_gaps) extra += " --long-gaps 0";
   if (pp.prove_margin != pp.mapq_margin) extra += " --pair-prove " + std::to_string(pp.prove_margin);
   if (pp.giveup_margin != pp.mapq_margin) extra += " --pair-giveup " + std::to_string(pp.giveup_margin);

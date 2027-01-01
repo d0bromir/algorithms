@@ -303,7 +303,6 @@ int main(int argc, char** argv) {
                    "            [--long-gaps 1|0]\n"
                    "            [--intervals [--witness] [--iv-mapq point|cons|cert] [--iv-pair uncert|all]\n"
                    "             [--iv-rescue e2e|local] [--mapq point|cal|pair] [--near-copies cap|off]\n"
-                   "             [--far-copies off|cap]\n"
                    "             [--t2t t2t.cidx --t2t-chain t2tToRef.over.chain.gz] [--feature-tags]]\n"
                    "  certa repeat ref.cidx reads.fq [--tau 16] [--tsv out.tsv]\n"
                    "  certa check-index ref.cidx ref.fa       (once per reference build)\n"

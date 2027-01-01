@@ -27,9 +27,6 @@ struct Stats {
   uint64_t iv_width[6] = {};
   uint64_t iv_mapq20 = 0, iv_xq20 = 0;
   uint64_t iv_near = 0, iv_near_capped = 0;  // --near-copies cap: a copy found; MAPQ lowered by it
-  // Another pair found with the mate elsewhere (Placement::far, with or
-  // without the cap); MAPQ lowered by --far-copies cap.
-  uint64_t iv_far = 0, iv_far_capped = 0;
   // --bio, per record: certified ML placements (BM), of which elsewhere than
   // the edit certificate's best locus, placed jointly with the mate, and
   // moved there by the mate; MAPQ >= 20; reads whose parts were enumerated;

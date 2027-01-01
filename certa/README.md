@@ -254,20 +254,6 @@ for tiers R, IV and MR, the reads the default certificate left.
   aligned in a few wide tiles, and the search stops if none scores high
   enough ([THEORY.md](THEORY.md) §7, Lemmas NR and NT). The header's `@PG`
   line lists `--near-copies cap` whenever it is on.
-- `--far-copies cap` (off by default; `--intervals` with paired input): a
-  mate of a proper pair has MAPQ at most BWA-MEM's with, as the second
-  best, the best other proper pair CERTA found in which that mate lies
-  elsewhere: the pair margin (6 per point). Its score goes in `XJ`. The
-  pairs are those the pair certificate located (tier PR) and those the pair
-  stage compared (`place_pair`). Unlike `--near-copies`, which keeps the
-  partner where it is, they include pairs that move both mates, as to
-  another copy of a duplicated region. A proper pair of two single-end
-  certificates is written without a pair search, so it is not capped; an
-  S0 or S1 mate whose pair goes to the pair stage can be. Placements,
-  CIGARs and certificates are unchanged; XQ falls with MAPQ
-  ([THEORY.md](THEORY.md) §7). Under test in
-  [results/truth_2027-01_far](bench/results/truth_2027-01_far/). The
-  `@PG` line lists it when on.
 - `--t2t T2T.cidx --t2t-chain T2TToRef.over.chain.gz`: every pair is also
   mapped, the same way, on an index of T2T-CHM13 in the same pass, and each
   mate's T2T placement is lifted to the reference through the chain (UCSC

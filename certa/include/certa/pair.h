@@ -92,12 +92,6 @@ struct PairParams {
   int giveup_margin = 10;
   int max_unrealized = 8;  // anchors tried before giving up when none realized a pair
   int max_loss = 1000;     // certify only pairs losing < max_loss points in total
-  // Result::sub_moved per mate (--far-copies cap): every pair that raises
-  // the best other pair found (sub_found) raises the value of each mate it
-  // moves. With moved_exact, a pair found is also located when it can raise
-  // only one mate's value. The searches, S2, sub_found and the pair are the
-  // same either way: locating a pair changes only the values it raises.
-  bool moved_exact = false;
 };
 
 struct PairOut {
@@ -1011,19 +1005,8 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
   S2 = std::max(S2, S2late);  // each <= max(S2, R1 - prove_margin): <= its anchor's `relevant`
   if (id_strand < 0 || !confirmed || R1 <= floor || upb > R1 || S2 > R1) return po;
   const Locus r1l[2] = {locus(best[0], id_strand), locus(best[1], 1 - id_strand)};
-  // Per mate (Result::sub_moved): the best other pair found in which that
-  // mate does not overlap R1's. A pair found raises S2f and the value of
-  // each mate it moves; `beats` says whether locating it can raise the
-  // value of mate k (PairParams::moved_exact), or S2f.
-  int S2m[2] = {kNoSub, kNoSub};
-  auto raise = [&](int k, int v) {
-    S2m[k] = std::max(S2m[k], v);
-    S2f = std::max(S2f, v);
-  };
-  auto beats = [&](int k, int v) { return v > (pp.moved_exact ? S2m[k] : S2f); };
   for (const Found& f : found)
-    for (int k = 0; k < 2; ++k)
-      if (!overlaps(f.m[k], r1l[k])) raise(k, f.score);
+    if (!overlaps(f.m[0], r1l[0]) || !overlaps(f.m[1], r1l[1])) S2f = std::max(S2f, f.score);
   // The other pairs through R1's anchors. Pairs at or below `relevant` (the
   // anchor's bands were narrowed to it) are bounded by it.
   for (const Win& w : wins) {
@@ -1034,7 +1017,6 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
     const Result& ay = best[1 - w.mate];
     const Locus& lx = r1l[w.mate];
     const Locus& ly = r1l[1 - w.mate];
-    const int mx = w.mate, my = 1 - w.mate;  // which mate moves in the pairs below
     S2 = std::max(S2, w.relevant);
     // In another pair, a mate that moves does not overlap R1's: it lies
     // wholly left of R1's, or starts at or after its end. One reaching into
@@ -1062,11 +1044,11 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
       int t;
       const int v = window_search(ix, ry, Y.L, a, b, pp.wq, w.need, sc, &bd, &t);
       S2 = std::max(S2, w.sx + std::max(v, t));
-      if (v == kNoSub || !beats(my, ax.score + v)) return;
+      if (v == kNoSub || ax.score + v <= S2f) return;
       Result yo;  // R1's x with this y
       if (locate(ry, Y.L, bd, v, a, b, &yo) && !overlaps(locus(yo, ly.strand), ly) &&
           pairs_with(ax.ref_pos, yo.ref_pos))
-        raise(my, ax.score + v);
+        S2f = ax.score + v;
     };
     // The DP is skipped when no window part of the mate occurs left of R1's
     // (window_parts_absent) and that bound raises neither S2 nor S2f above
@@ -1085,8 +1067,8 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
       } else if (d.best >= -(1 << 19)) {
         S2 = std::max(S2, w.sx + d.best);
         Result yo;
-        if (beats(my, ax.score + d.best) && window_trace(ry, Y.L, d, sc, yo) && pairs_with(ax.ref_pos, yo.ref_pos))
-          raise(my, ax.score + d.best);
+        if (ax.score + d.best > S2f && window_trace(ry, Y.L, d, sc, yo) && pairs_with(ax.ref_pos, yo.ref_pos))
+          S2f = ax.score + d.best;
       }
     }
     ywin(std::max(w.ulo, ly.end), w.uhi);
@@ -1118,22 +1100,17 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
              pairs_with(xr.ref_pos, ay.ref_pos);
     };
     for (int k = 0; k < 2; ++k)
-      if (xv[k] != kNoSub && beats(mx, xv[k] + ay.score) && x_found(xb[k], xv[k], xmin[k], xmax[k]))
-        raise(mx, xv[k] + ay.score);
+      if (xv[k] != kNoSub && xv[k] + ay.score > S2f && x_found(xb[k], xv[k], xmin[k], xmax[k])) S2f = xv[k] + ay.score;
     Result xr;
-    if (xdp && xd.best >= -(1 << 19) && beats(mx, xd.best + ay.score) && window_trace(rx, X.L, xd, sc, xr) &&
+    if (xdp && xd.best >= -(1 << 19) && xd.best + ay.score > S2f && window_trace(rx, X.L, xd, sc, xr) &&
         pairs_with(xr.ref_pos, ay.ref_pos))
-      raise(mx, xd.best + ay.score);
+      S2f = xd.best + ay.score;
   }
   S2 = std::min(S2, R1);  // every pair scores <= R1 = OPT
   S2f = std::min(S2f, S2);  // a pair found is a pair S2 bounds
   // One mapq_margin or more below R1, a pair found gives the pair MAPQ 60, as
   // none does: it is not reported.
   if (S2f <= R1 - pp.mapq_margin) S2f = kNoSub;
-  for (int k = 0; k < 2; ++k) {
-    S2m[k] = std::min(S2m[k], S2);
-    if (S2m[k] <= R1 - pp.mapq_margin) S2m[k] = kNoSub;
-  }
   po.certified = true;
   po.score = R1;
   po.sub = S2;
@@ -1158,7 +1135,6 @@ inline PairOut certify_pair(const IndexView& ix, const PairParams& pp, const uin
     o.floor = (int16_t)floor;
     o.sub_score = (int16_t)S2;
     o.sub_found = (int16_t)S2f;
-    o.sub_moved = (int16_t)S2m[x];
     o.parts = (uint8_t)M[x].P;
     o.used = (uint8_t)M[x].m;
     // Witness (Theorem V): the parts this mate enumerated per strand, with

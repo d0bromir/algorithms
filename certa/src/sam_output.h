@@ -47,10 +47,6 @@ struct OutputOptions {
   // BWA-MEM's with the best alignment of its read near it on other diagonals
   // as the second best (certa/interval.h, near_copy; XK).
   bool near_copies = false;
-  // --far-copies cap (paired interval mode): a mate of a proper pair has
-  // MAPQ at most BWA-MEM's with the best other pair found in which it lies
-  // elsewhere as the second best (Placement::far; XJ).
-  bool far_copies = false;
 };
 
 // The records of some reads, one string per output.
@@ -112,8 +108,6 @@ class RecordWriter {
   // --near-copies cap on a pair's placements, their MAPQ final (codes: both
   // mates' reads, forward; L: their lengths).
   void near_copies(Placement* pl, const uint8_t* const* codes, const int* L, bool proper, PairScratch& sc) const;
-  // --far-copies cap on a pair's placements, their MAPQ final.
-  void far_copies(Placement* pl, bool proper) const;
   // The alignment a mapped record shows (--long-gaps): r, or its realignment
   // at the locus (certa/long_gaps.h), in which case *tags gets OP and OC.
   // Everything else about the record (MAPQ, flags, interval tags) is

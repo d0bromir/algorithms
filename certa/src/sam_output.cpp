@@ -41,11 +41,8 @@ int mapq_pair(const Result& r, const Result& mate, const Result& se, const Resul
 // certified pair margin R1 - S2 the way mapq_pair does with `bound`.
 Placement certified_placement(const Result& r, const Result& mate, const Result& se, int L, int mapq,
                               int s2_limit) {
-  if (r.tier == kTierPR) {
-    Placement p = pr_placement(r, mate, se, L, mapq, se.certified == 1 ? mapq_of(se, L, s2_limit) : 0);
-    p.far = r.sub_moved;
-    return p;
-  }
+  if (r.tier == kTierPR)
+    return pr_placement(r, mate, se, L, mapq, se.certified == 1 ? mapq_of(se, L, s2_limit) : 0);
   return place_single(r, mapq, nullptr, L);
 }
 
@@ -248,15 +245,12 @@ void sam_unmapped(const FastqRecord& rec, const Reference& ref, const MateInfo& 
 // --near-copies cap adds XK:i:, the score of the best alignment of the read
 // near the record on other diagonals (certa/interval.h, near_copy), when one
 // was found; MAPQ is then at most BWA-MEM's with it as the second best.
-// --far-copies cap adds XJ:i:, the score of the best other proper pair found
-// in which the record's read lies elsewhere (Placement::far), when one was
-// found; MAPQ is then at most BWA-MEM's with that pair as the second best.
 std::string interval_tags(const Placement& p, const Reference& ref, const OutputOptions& opt,
                           const T2tView* tv = nullptr) {
   const int xv = opt.witness && p.xl_sep ? ref.contig_of(p.xl_r.ref_pos) : -1;  // XV's contig
   // Tags of 6 + 20 characters; two witnesses of up to 2 PMAX probes each,
   // "o-e," <= 14 characters; XV's contig name and CIGAR.
-  const size_t need = 17 * 26 + 2 * (2 * PMAX * 14 + 16) + (xv >= 0 ? ref.names[xv].size() : 0) + MAX_CIGAR * 12;
+  const size_t need = 16 * 26 + 2 * (2 * PMAX * 14 + 16) + (xv >= 0 ? ref.names[xv].size() : 0) + MAX_CIGAR * 12;
   char local[2048];
   std::vector<char> big;
   char* const buf = need <= sizeof local ? local : (big.resize(need), big.data());
@@ -270,7 +264,6 @@ std::string interval_tags(const Placement& p, const Reference& ref, const Output
   tag("\tXQ:i:", p.xq);
   if (opt.mapq_bwa && p.phred >= 0) tag("\tXP:i:", p.phred);  // the pair model's MAPQ before --mapq-scale bwa
   if (p.mapped && p.near != kNoSub) tag("\tXK:i:", p.near);   // --near-copies cap
-  if (opt.far_copies && p.mapped && p.far != kNoSub) tag("\tXJ:i:", p.far);  // --far-copies cap
   if (opt.feature_tags) {  // the inputs of cal_mapq and the pair model not in other tags
     tag("\tXO:i:", p.r.d2x);
     tag("\tXN:i:", p.r.n_clusters);
@@ -552,7 +545,6 @@ bool RecordWriter::certified_pair(const Result* r, const Result* se, const Fastq
     const int L[2] = {static_cast<int>(rec[0].seq.size()), static_cast<int>(rec[1].seq.size())};
     near_copies(placed, codes, L, proper, *sc);
   }
-  if (opt_.far_copies) far_copies(placed, proper);
   for (int x = 0; x < 2; ++x)
     sam_line(s[x], rec[x], ref_, placed[x].mapq, mi[x], out.sam,
              (interval_tags(placed[x], ref_, opt_, t2t ? &tv[x] : nullptr) + ot[x]).c_str());
@@ -686,17 +678,6 @@ void RecordWriter::near_copies(Placement* pl, const uint8_t* const* codes, const
   }
 }
 
-// A mate of a proper pair whose best other pair found has it elsewhere
-// (Placement::far: PR mates from the pair certificate, pairs placed by
-// place_pair from its candidates) has its MAPQ capped at BWA-MEM's with that
-// pair as the second best, the pair margin (6 per point). Placements,
-// certificates, XL, XU and XH are unchanged; XQ falls with MAPQ.
-void RecordWriter::far_copies(Placement* pl, bool proper) const {
-  if (!proper || !pl[0].mapped || !pl[1].mapped) return;
-  const int pair = pl[0].r.score + pl[1].r.score;
-  for (int x = 0; x < 2; ++x) apply_far_cap(pl[x], pair, opt_.mapq_bwa);
-}
-
 int RecordWriter::single_interval(const Result& r0, const RepeatOut* iv, const FastqRecord& rec, Records& out,
                                   Placement* placed) const {
   Result r = r0;
@@ -775,7 +756,6 @@ bool RecordWriter::pair_interval(const Result* r0, const Result* se_res, const R
                     opt_.mapq_bwa);
   }
   if (opt_.near_copies) near_copies(placed, codes, L, proper, sc);
-  if (opt_.far_copies) far_copies(placed, proper);
   std::string ot[2];  // OP and OC of a realigned record
   Result s[2] = {placed[0].r, placed[1].r};  // the alignments shown
   for (int x = 0; x < 2; ++x)

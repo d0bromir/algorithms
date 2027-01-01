@@ -197,12 +197,12 @@ inline void pair_model_mapq(Placement* pl, bool proper, int64_t tlen, const T2tV
   }
 }
 
-// A cap on a mapped placement whose MAPQ is final: MAPQ at most cap, on the
-// scale written. A pair model's Phred (phred >= 0) is capped at the largest
-// m that kBwaScale maps to cap or less, and MAPQ follows it (on BWA-MEM's
-// scale with `bwa`). XQ stays at or below MAPQ. Returns whether MAPQ fell.
-inline bool cap_mapq(Placement& p, int cap, bool bwa) {
-  if (cap >= 60) return false;
+// --near-copies cap on a mapped placement whose MAPQ is final: MAPQ at most
+// cap (near_cap), on the scale written. A pair model's Phred (phred >= 0) is
+// capped at the largest m that kBwaScale maps to cap or less, and MAPQ
+// follows it (on BWA-MEM's scale with `bwa`). XQ stays at or below MAPQ.
+inline void apply_near_cap(Placement& p, int cap, bool bwa) {
+  if (cap >= 60) return;
   const int before = p.mapq;
   if (p.phred >= 0) {
     int m = 0;
@@ -214,20 +214,8 @@ inline bool cap_mapq(Placement& p, int cap, bool bwa) {
   } else if (p.mapq > cap) {
     p.mapq = cap;
   }
+  p.near_capped = p.mapq < before;
   cap_xq(p);
-  return p.mapq < before;
-}
-
-// --near-copies cap (near_cap).
-inline void apply_near_cap(Placement& p, int cap, bool bwa) {
-  if (cap < 60) p.near_capped = cap_mapq(p, cap, bwa);
-}
-
-// --far-copies cap on a mate of a proper pair whose MAPQ is final (pair: the
-// pair's score): MAPQ at most BWA-MEM's with the best other pair found in
-// which this mate lies elsewhere (Placement::far) as the second best.
-inline void apply_far_cap(Placement& p, int pair, bool bwa) {
-  if (p.mapped && p.far != kNoSub) p.far_capped = cap_mapq(p, mapq_margin(pair - p.far), bwa);
 }
 
 // --mapq pair on two certified mates. Both records are written mapped,

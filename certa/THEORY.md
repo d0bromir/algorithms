@@ -1186,37 +1186,14 @@ aligned as before. Only near_copy's searches use the tiles.
   NC3 (a run of exactly K ruled out), NC4 (tiles a diagonal too far apart),
   NC5 (the tiles rule out an alignment scoring t + 1).
 
-**Far copies (`--far-copies cap`, an option).** A mate of a proper pair has
-MAPQ at most BWA-MEM's pair formula, mapq_margin(S − F) with S the pair's
-score, where F is the best other proper pair found in which this mate does
-not overlap its alignment (`XJ`). Nearby copies keep the partner where it
-is; F also counts pairs that move both mates, as to another copy of a
-duplicated region. F is a point estimate, like the best other pair found
-(sub_found): it claims nothing, and nothing certified rests on it.
-- *Tier PR:* every pair the certificate locates (Theorem P's anchors and
-  R1's windows) raises the value of each mate it moves (`Result::sub_moved`;
-  the larger of the two is sub_found). Locating a pair is skipped when it
-  could not raise sub_found; with `--far-copies cap`
-  (`PairParams::moved_exact`) it is skipped only when it could not raise
-  that mate's value. Locating changes nothing else: R1, its alignments, S2
-  and sub_found are the same either way (the oracle test of tier PR in
-  `tests/test_certa.cpp` checks this on every certified pair, and each
-  mate's value against the best pair with that mate elsewhere).
-  A window whose DP is skipped because no pair in it could raise sub_found
-  is not searched for a mate's value either.
-- *Pairs placed by place_pair:* its candidate pairs other than the one
-  taken, in which the mate does not overlap its placement there
-  (`Placement::far`). These include S0 and S1 mates whose partner has no
-  certificate, or which with `--iv-pair all` are not a proper pair as
-  certified.
-- A proper pair of two single-end certificates is written without a pair
-  search: F is none and MAPQ is unchanged. So is every record when F is
-  none or ≥ 10 below S. With `--witness`, a record whose XQ falls to 0
-  loses XH, as any record with XQ 0 has none.
-- *Tests:* `test_far_copies`, `test_pair_votes` (two copies of a fragment:
-  F is the other copy's pair for both mates), `test_tie_order`.
-- *Mutants:* FC1, FC2 (a pair that keeps the mate where it is counted as
-  moving it), FC3 (the margin one point wider).
+**Far copies (tested, not adopted).** A cap of the same kind was tested,
+from the best other proper pair found in which the mate lies elsewhere: the
+pair certificate's found pairs and `place_pair`'s candidates
+(bench/results/truth_2027-01_far).
+- Most of the mates it lowered were exact ties whose placement was right.
+- DeepVariant keeps only reads with MAPQ ≥ 5, so it then missed more SNVs
+  in segmental duplications.
+- So the pair model's MAPQ is left as it is there.
 
 ## 8. The checker (Theorem V)
 
@@ -1255,8 +1232,7 @@ by recomputation. ∎
 - *XQ ≤ MAPQ (why honest records pass it):* XQ is written as the smaller
   of the point MAPQ and the certified bound, and `--iv-mapq` writes one of
   the two as MAPQ. `--mapq cal` and `--mapq pair` replace MAPQ after that,
-  and `--near-copies cap` and `--far-copies cap` lower it, so they can
-  write less. XQ is then
+  and `--near-copies cap` lowers it, so they can write less. XQ is then
   lowered to the MAPQ written (`cap_xq`, `include/certa/interval.h`), so
   it is still at most the formula, and the other checks hold as before.
   Without the cap, 0.66 % of the records of
