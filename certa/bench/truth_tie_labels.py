@@ -39,6 +39,7 @@ from truth_search_miss import NA, times  # noqa: E402
 
 BIN = 100_000
 MIN_D, MIN_BINS = 300, 30
+HEAD = "mates | CERTA at the truth | comparator at the truth | same locus in both |\n|---|---:|---:|---:|---:|\n"
 COLS = ("test", "comparator", "D", "certa_only", "other_only", "both", "neither", "q", "lo", "hi", "bins",
         "top10")
 
@@ -233,6 +234,55 @@ def cmd_score(a):
             wr.writerows(rows)
 
 
+def cmd_diag(a):
+    """Post hoc (after the rule): the labelled mates at exact ties that the comparator gives MAPQ 0, split."""
+    from truth_search_miss import TIERS
+    t, off, cap, o = dict(np.load(a.truth)), dict(np.load(a.off)), dict(np.load(a.cap)), dict(np.load(a.other))
+    ref = Ref(a.fai)
+    both_as = (off["asc"] != NA).all(axis=1, keepdims=True)
+    s_pair = off["asc"].astype(np.int64).sum(axis=1, keepdims=True)
+    has = cap["xj"] != NA
+    E = off["placed"] & both_as & has & (np.broadcast_to(s_pair, has.shape) - cap["xj"].astype(np.int64) == 0)
+    lab = t["cls"] == CLS_TRUTH
+    X = E & lab & o["placed"] & (o["mapq"] == 0)
+    okc, oko, same = ok_of(off, t), ok_of(o, t), same_locus(off, o)
+    w = sys.stdout.write
+    w(f"## {a.label}: post hoc, labelled mates at exact ties that the comparator gives MAPQ 0 ({int(X.sum()):,})\n\n"
+      f"| split | {HEAD}")
+
+    def row(title, m):
+        k = int(m.sum())
+        w(f"| {title} | {k:,} | {share(int((m & okc).sum()), k)} | {share(int((m & oko).sum()), k)} | "
+          f"{share(int((m & same).sum()), k)} |\n")
+
+    row("all", X)
+    for i, tn in enumerate(TIERS):
+        if (X & (off["tier"] == i)).any():
+            row(f"CERTA's tier {tn}", X & (off["tier"] == i))
+    partner = E[:, ::-1]
+    row("partner mate also at an exact tie", X & partner)
+    row("partner mate not at an exact tie", X & ~partner)
+    if "hap" in t:
+        for code, hn in ((0, "maternal only"), (1, "paternal only"), (2, "both haplotypes, the same GRCh38 locus")):
+            row(f"label: {hn}", X & (t["hap"] == code))
+    tc = t["tc"].astype(np.int64)
+    key = tc * 10_000 + t["tp"].astype(np.int64) // BIN
+    ids, inv, cnt = np.unique(key[X], return_inverse=True, return_counts=True)
+    w(f"\nThe 10 truth bins (100 kb) with the most of them, of {len(ids):,}:\n\n"
+      f"| bin | {HEAD}")
+    for j in np.argsort(-cnt, kind="stable")[:10]:
+        c, b = int(ids[j] // 10_000), int(ids[j] % 10_000)
+        m = X & (key == ids[j])
+        k = int(m.sum())
+        w(f"| {ref.names[c]}:{b * BIN // 1000:,}-{(b + 1) * BIN // 1000:,} kb | {k:,} | "
+          f"{share(int((m & okc).sum()), k)} | {share(int((m & oko).sum()), k)} | "
+          f"{share(int((m & same).sum()), k)} |\n")
+    rest = X & ~np.isin(key, ids[np.argsort(-cnt, kind="stable")[:10]])
+    k = int(rest.sum())
+    w(f"| outside those 10 bins | {k:,} | {share(int((rest & okc).sum()), k)} | {share(int((rest & oko).sum()), k)} | "
+      f"{share(int((rest & same).sum()), k)} |\n")
+
+
 def read_row(path):
     with open(path, newline="") as f:
         r = next(csv.DictReader(f, delimiter="\t"))
@@ -281,8 +331,15 @@ def main():
     r = sub.add_parser("rule")
     r.add_argument("h")
     r.add_argument("a")
+    d = sub.add_parser("diag")
+    d.add_argument("truth")
+    d.add_argument("off")
+    d.add_argument("cap")
+    d.add_argument("fai")
+    d.add_argument("other")
+    d.add_argument("--label", default="test")
     a = p.parse_args()
-    cmd_score(a) if a.cmd == "score" else cmd_rule(a)
+    {"score": cmd_score, "rule": cmd_rule, "diag": cmd_diag}[a.cmd](a)
 
 
 if __name__ == "__main__":
