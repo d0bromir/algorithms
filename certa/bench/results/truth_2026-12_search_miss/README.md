@@ -142,12 +142,20 @@ The 5 and 4 excluded mates of the two sets are not shown.
   the 141 records whose nearby alignment outscores their own
   ([truth_2026-12_near_above](../truth_2026-12_near_above/README.md)).
 - **Confident errors where the other run is right.**
-  - Where the truth judges the two sets, CERTA has MAPQ ≥ 20 at 424 mates
-    away from their truth while minibwa is at it: 50 lost and 374 reverse.
-  - minibwa does the same at 115: 81 lost and 34 reverse.
-  - The plan classed only the lost set's M mates under CERTA's objective, so
-    which of the 374 are search misses is not known. Their MAPQ is the MAPQ
-    items' question in the Next list.
+  - Where the truth judges the two sets, CERTA has MAPQ ≥ 20 at 374 mates
+    away from their truth while minibwa is at it: the reverse set's M. The
+    lost set's 50 such mates, where minibwa's MAPQ is also ≥ 20, are among
+    them.
+  - minibwa does the same at 81, the lost set's C. The reverse set's 34 such
+    mates, where CERTA's MAPQ is also ≥ 20, are among them.
+  - *Corrected 2027-01-01:* this said 424 (50 + 374) and 115 (81 + 34). A
+    mate that both runs place with MAPQ ≥ 20, more than 1 kb apart, is in
+    both sets, so those 50 and 34 were counted twice.
+  - The plan classed only the lost set's M mates under CERTA's objective.
+    The 374 are classed in
+    [truth_2027-01_confident](../truth_2027-01_confident/README.md): 33 are
+    search misses, and for 294 the truth's pair scores within 9 points of
+    CERTA's.
 
 ## Runs and checks
 
