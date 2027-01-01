@@ -1,0 +1,28 @@
+== 2027-01-01 13:44:38 UTC load 2.51 1.72 1.75; MemAvailable 215 GiB
+74ca91274b9526e78a74ba19a1f9f264  PLAN.txt
+680c2ad779975ccda5809cabe670a243  /data/mybook/scratch/certa/confident_2027-01/src/certa/bench/truth_confident.py
+be560c578d84528a4b066cc03f0472f2  /data/mybook/scratch/certa/confident_2027-01/src/certa/bench/truth_search_miss.py
+4d37d470f41ddae43062bac6690c89ad  /data/mybook/scratch/certa/confident_2027-01/src/certa/bench/truth_lift.py
+006ad08ce153d8e1eee1f73b774e8293  /data/mybook/scratch/certa/confident_2027-01/src/certa/bench/vc/near_above.py
+ff29cbc0be27af5775abe0e03f135249  /data/mybook/scratch/certa/confident_2027-01/src/certa/include/certa/pair_model.h
+f72b559dfdc42246cd3159b7adf3c9b1  /data/mybook/scratch/certa/labels6/B_fix40/truth.npz
+0bf7bd344be21654c9aaf6037eb8ef19  ~/certa-trace/runs/t2t/B/minibwa.npz
+42968a8f2378896daa0eed6a66003f5b  ~/certa-truth/B/minibwa.time
+b879a1c7f8f423e44fa3c600b9605fb3  /data/mybook/scratch/certa/miss_2026-12/B.bam
+1bd7557381a0de928e8483ac4a6d8258  /data/mybook/scratch/certa/miss_2026-12/run.npz
+b935450d825e8ca7fc2588f4ac8e20c7  /data/mybook/scratch/certa/miss_2026-12/B.time
+333d07e303f5d07235ee6afc20afb243  /data/mybook/scratch/certa/miss_2026-12/build/certa
+B.time: 70.00	3682.61	21.41	22509168; minibwa.time: 68.76	3352.22	14.67	10131968
+== 2027-01-01 13:44:47 UTC context
+== 2027-01-01 13:44:52 UTC select
+[select] W: 374 mates in 288 pairs
+288 pairs selected
+== 2027-01-01 13:44:54 UTC extract
+576 records
+[fastq] 288 reads of 288 pairs from ~/certa-truth/B/B_1.fq
+[fastq] 288 reads of 288 pairs from ~/certa-truth/B/B_2.fq
+== 2027-01-01 13:45:47 UTC map the selected pairs again, with --feature-tags
+sub.time: 0.73	0.52	0.85	21506016; 576 records
+== 2027-01-01 13:45:48 UTC score
+score rc=0
+== 2027-01-01 13:45:52 UTC done

@@ -3601,6 +3601,34 @@ CERTA's scores, at the truth and at CERTA's record, and so was its partner.
   builds of 2026-11 did the same; the claim [above](#reads-certa-lost) that
   none was is corrected.
 
+## Test B's mates that CERTA places confidently away from their truth
+
+*(2027-01-01; [results/truth_2027-01_confident/](results/truth_2027-01_confident/README.md).)*
+On test B, CERTA places 374 labelled mates with MAPQ ≥ 20 more than 1 kb
+from minibwa, where minibwa is at the truth and CERTA is not (81 the other
+way round). Each was aligned again with CERTA's scores at the truth and at
+CERTA's record, with its partner, and its certificates were checked against
+the truth's alignment.
+
+- **By the plan's rule, a far-copy cap is next.** No certificate fails (XU,
+  the edit certificate, XS). 33 are search misses. For 153 the truth's pair
+  scores exactly as CERTA's, and for 141 within 9 points.
+  - A cap from the truth's pair (BWA-MEM's MAPQ with it as the second best,
+    as `--near-copies cap` does for nearby copies) brings 239 below MAPQ 20,
+    all 153 ties among them. minibwa's MAPQ at the 374 is 0 for 212.
+  - The 239 are 1.3 % of CERTA's 18,063 confident errors, so the gain is
+    small, and a cap would lower correct mates too.
+- **CERTA has fewer confident errors than minibwa:** 18,063 against 18,860,
+  at about as many confident mates (3,704 s CPU and 21.47 GiB against
+  3,367 s and 9.66 GiB). Each of its MAPQ levels is misplaced at or below
+  the share it stands for, though test B is in the model's training set.
+- **For most ties, CERTA's own tags show the competitor** (counted after the
+  results): a pair margin of 0 at all 64 PR ties, XM = 0 at all 31 MR ties,
+  and XB ≥ 2 at 20 of the 48 S0 and S1 ties.
+- **The [search-miss study](results/truth_2026-12_search_miss/README.md)'s
+  README double counted:** it gave 424 and 115, counting 50 and 34 mates
+  twice. The counts are 374 and 81, and it is corrected.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3705,6 +3733,16 @@ CERTA's scores, at the truth and at CERTA's record, and so was its partner.
        the 63,544 such mates. minibwa is at the locus for 198 and CERTA for
        81, and 38 of the 198 are search misses under CERTA's objective. By
        the plan's rule the lead closes.
+     - *Done (2027-01-01):* the 374 mates CERTA places with MAPQ ≥ 20 away
+       from their truth while minibwa is at it
+       ([above](#test-bs-mates-that-certa-places-confidently-away-from-their-truth)).
+       No certificate fails, 33 are search misses, and for 294 the truth's
+       pair scores within 9 points of CERTA's. By the plan's rule, next: a
+       far-copy cap, BWA-MEM's MAPQ from the best other pair beyond
+       `--near-copies`' reach. It would be tested as `--near-copies cap`
+       was, on HG005's pair labels at matched N and with DeepVariant on
+       HG002, HG005 and HG001. At most 239 of CERTA's 18,063 confident
+       errors on test B would move.
    - *Done (2026-12-29):* a second held-out genome, HG001, against GIAB
      v4.2.1 and Platinum Pedigree
      ([above](#hg001-a-second-held-out-genome)).

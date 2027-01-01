@@ -1,0 +1,114 @@
+Test B's mates that CERTA places with MAPQ >= 20 away from their truth while minibwa is at it
+2027-01-01. Written before any run of this study, and committed with the script and the driver.
+
+Why
+- PR 183 (results/truth_2026-12_search_miss) found 374 labelled test B mates that CERTA places with
+  MAPQ >= 20 more than 1 kb from minibwa's placement, where minibwa is at the truth and CERTA is not. The
+  other way round (minibwa MAPQ >= 20, CERTA more than 1 kb away and at the truth) there were 81.
+- PR 183's README gave 424 and 115. That double counts: a mate that both runs place with MAPQ >= 20, more
+  than 1 kb apart, is in both of its sets. So 50 of the 424 and 34 of the 115 were counted twice. This
+  study reports the overlap and corrects the README.
+- PR 183 classed only the lost set's mates under CERTA's objective. This study asks of the 374 which of
+  three things each is:
+  - a search miss: CERTA's objective prefers the truth;
+  - a competitor CERTA's MAPQ did not count: the truth's pair scores about as well as CERTA's;
+  - a placement that GRCh38 clearly prefers: the truth's pair scores 10 or more below CERTA's.
+  It also checks each record's certificates against the truth's alignment.
+- MAPQ >= 20 on CERTA's scale (--mapq-scale bwa, kBwaScale in certa/pair_model.h) is the model's Phred >= 5,
+  a misplaced share of up to 32 %. So the study also reports how often each MAPQ level is misplaced, over
+  all labelled mates and for both runs.
+
+Runs (test B is not mapped again)
+- CERTA: PR 183's test B run, in /data/mybook/scratch/certa/miss_2026-12 (B.bam, run.npz, B.time).
+  - Main a1567ea, `--intervals --iv-pair all --iv-rescue local --mapq pair`; --near-copies cap and
+    --long-gaps 1 are the defaults.
+  - Main is now 26c97a0, which changed only bench files, so this is main's CERTA.
+  - Its binary (miss_2026-12/build/certa, md5 333d07e303f5) maps the selected pairs again with the same
+    options and --feature-tags (check e below).
+- minibwa: PR 183's placements (~/certa-trace/runs/t2t/B/minibwa.npz; CPU and memory in
+  ~/certa-truth/B/minibwa.time).
+- Truth: the pair-label truth (/data/mybook/scratch/certa/labels6/B_fix40/truth.npz).
+- Driver run_confident.sh; script bench/truth_confident.py. The script was tested on a synthetic genome
+  with every class, a failure of each check, and the cap.
+- Nothing is timed for this study. CPU and memory are the runs' own logs.
+
+Definitions
+- Placement, at the locus, elsewhere: as in PR 183 (truth_search_miss.py).
+  - Placement: the primary record's contig, strand and unclipped leftmost base, chrY's PARs on chrX.
+  - At the locus: the truth's contig and strand, within 150 bp of its leftmost base.
+  - Elsewhere: not placed, another contig, or more than 1,000 bp away.
+- W: labelled mates that CERTA places with MAPQ >= 20 and not at the locus, that minibwa places at the
+  locus, and where minibwa is elsewhere from CERTA. This is PR 183's reverse-set M; 374 are expected.
+- W': the mirror. Labelled mates that minibwa places with MAPQ >= 20 and not at the locus, that CERTA
+  places at the locus, and where CERTA is elsewhere from minibwa. This is PR 183's lost-set C; 81 are
+  expected.
+- Scores and edits:
+  - Scores are CERTA's (+1, -4, a gap of k -(6 + k), -5 per clipped end), by vc/near_above.py's DP as in
+    PR 183, within 100 bp of a placement.
+  - Edits are the fewest unit-cost edits of the whole read against the reference there ('N' never
+    matches, as in core.h), by a semi-global DP in the script.
+- For each W mate and its partner:
+  - s_t, e_t: the mate at its truth, on the truth's strand;
+  - s_c, e_c: the mate near its CERTA record, on its strand;
+  - s_pt: the partner in the truth's pair. It is aligned at its own truth if it has one. Otherwise it is
+    its best alignment in the proper-pair window of the mate's truth alignment, on the opposite strand;
+  - s_pc: the partner near its CERTA record (0 if CERTA left it unmapped).
+  - Proper (CERTA's rule, pair.h): same contig, opposite strands, and the reverse mate's first aligned base
+    0 to 850 bases after the forward mate's.
+  - V_truth = s_t + s_pt and V_certa = s_c + s_pc, each minus 17 unless its pair is proper.
+- Classes, the first that fits:
+  1. a check fails (b, c or d below);
+  2. search miss: s_t > XL (or no XL), or V_truth > V_certa;
+  3. tie: V_truth = V_certa;
+  4. close: V_certa - V_truth is 1 to 9, below the pair labels' margin of 10;
+  5. clear: V_certa - V_truth >= 10.
+- Far-copy cap: what a search that found the truth's pair would do under --near-copies cap's rule.
+  - The cap is BWA-MEM's MAPQ with the truth's alignment as the second best, as near_cap in
+    certa/interval.h: mapq_margin(V_certa - V_truth) when CERTA's pair is proper, else
+    mapq_se(s_c, s_t, L).
+  - It is applied as apply_near_cap: the Phred XP is cut to the largest m with kBwaScale[m] <= the cap.
+  - F: the W mates whose MAPQ it brings below 20.
+- Seen (reported, not in the rule): whether the model's gap input is at most the truth's edit gap.
+  - The gap input is XD, else XO, minus XE (11 if none), from the selected pairs mapped again with
+    --feature-tags.
+  - The truth's edit gap is e_t - XE, at most 10.
+- Checks:
+  a. Window: s_c >= the score of the record's own CIGAR. DP: e_c = XE for S0 and S1 records. If more than
+     2 records fail either, the windows or the DPs are wrong, and nothing is judged.
+  b. XU: s_t <= XU (the mate), and s_pt <= XU (the partner).
+  c. Edit certificate (S0, S1):
+     - e_t >= XE;
+     - e_t = XE needs XB >= 2;
+     - XD >= 0 needs e_t >= XD;
+     - XD = -1 needs e_t > XR.
+  d. XS (PR): if the truth's pair is proper, s_t + s_pt <= XS.
+  e. Mapping again: the selected pairs' records must be B.bam's, apart from the added tags. Failures are
+     counted, and seen is then reported only for the records that match.
+  A failure of b, c or d is a soundness failure. It is listed, examined first, and fixed on its own,
+  whatever the rule says.
+
+The rule (read once; nothing is re-run or tuned after the results), n = |W|
+1. Search misses >= n/2: plan a search fix next, aimed at the tier with the most of them.
+2. If 1 fails, and F >= n/2: plan a far-copy cap next. That is a search for the best other pair beyond
+   --near-copies' reach, with BWA-MEM's MAPQ from it as a cap. It would be tested as --near-copies cap was:
+   HG005's pair labels at matched N, and DeepVariant on HG002, HG005 and HG001.
+3. If 1 and 2 fail, and clear >= n/2: GRCh38 under CERTA's objective prefers CERTA's placement for most of
+   them. No search or cap fix follows; genome knowledge (--t2t) is the way, not this lead.
+4. Otherwise: no single fix, and the lead closes.
+n is at most 11.5 per million labelled mates. Whatever the outcome, a fix moves at most that many.
+
+Reported besides
+- All labelled mates:
+  - each run's mates with MAPQ >= 20;
+  - its confident errors (MAPQ >= 20, not at the locus), by where the other run is: at the locus and
+    elsewhere (W or W'); at the locus within 1 kb; not at the locus, within 1 kb; not at the locus and
+    elsewhere; unplaced;
+  - CPU and memory.
+- Both runs' misplaced share at each MAPQ level (20-29, 30-39, 40-49, 50-54, 55-59, 60), and the Phred
+  that CERTA's BWA-scale levels stand for.
+- W:
+  - by tier, CERTA's and minibwa's MAPQ, and GIAB strata;
+  - the classes by tier, and the margins V_certa - V_truth;
+  - F and the capped MAPQ by class;
+  - seen by class.
+- W' by CERTA's MAPQ.
