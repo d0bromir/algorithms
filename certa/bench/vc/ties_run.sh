@@ -1,8 +1,9 @@
 #!/bin/bash
 # galaxy: ties_run.sh R (results/truth_2027-01_ties/PLAN.txt). Maps test A twice with truth_2027-01_far's build
 # (--far-copies off and cap) into BAMs and parses them (truth_far.py parse). Scores tests H, A and B
-# (truth_ties.py score: H.md, A.md, B.md and their TSVs), then applies the plan's rule (rule.out). certa on cores
-# 0-63, samtools on 64-79, the parses and scores on 64-127. The source (R/src) is the commit that holds the plan.
+# (truth_tie_labels.py score: H.md, A.md, B.md and their TSVs), then applies the plan's rule (rule.out). certa on
+# cores 0-63, samtools on 64-79, the parses and scores on 64-127. The source (R/src) is the commit that holds the
+# plan.
 set -uo pipefail
 R=$1; S=$R/src/certa/bench
 F=/data/mybook/scratch/certa/far_2027-01; C=$F/build/certa
@@ -16,7 +17,7 @@ step() { echo "== $(date -u '+%F %T') UTC $*"; }
 cd "$R" || exit 1
 step "load $(cut -d' ' -f1-3 /proc/loadavg); MemAvailable $(awk '/^MemAvailable/ {print int($2/1048576)}' /proc/meminfo) GiB"
 [ "$(md5sum < $C | cut -d' ' -f1)" = f2807e21a020641d01686a2d52ec20ab ] || { echo "not the far build"; exit 1; }
-md5sum $C $S/results/truth_2027-01_ties/PLAN.txt $S/truth_ties.py $S/truth_far.py $S/vc/ties_run.sh \
+md5sum $C $S/results/truth_2027-01_ties/PLAN.txt $S/truth_tie_labels.py $S/truth_far.py $S/vc/ties_run.sh \
   "$(readlink -f $HT)" "$(readlink -f $BT)" $AT $F/H_off.npz $F/H_cap.npz $F/B_off.npz $F/B_cap.npz \
   $HP/bwa-mem2.npz $HP/minibwa.npz $TD/A/bwa-mem2.npz $TD/A/minibwa.npz $TD/B/bwa-mem2.npz $TD/B/minibwa.npz \
   | sed "s#$HOME#~#g" > $R/inputs.md5
@@ -40,7 +41,7 @@ for name in A_off A_cap; do
 done
 for p in "${pids[@]}"; do wait "$p" || { echo "a parse failed"; exit 1; }; done
 step score
-sc() { taskset -c 64-127 $PY $S/truth_ties.py score "$@"; }
+sc() { taskset -c 64-127 $PY $S/truth_tie_labels.py score "$@"; }
 sc $HT $F/H_off.npz $F/H_cap.npz $REF.fai --other bwa-mem2=$HP/bwa-mem2.npz --other minibwa=$HP/minibwa.npz \
   --label "test H (HG005, held out)" --time certa=$F/H_off.time --time bwa-mem2=$HP/bwa-mem2.time \
   --time minibwa=$HP/minibwa.time --tsv $R/H.tsv > $R/H.md 2> $R/H.score.log &
@@ -56,5 +57,5 @@ p3=$!
 wait $p1; e1=$?; wait $p2; e2=$?; wait $p3; e3=$?
 echo "score exits: H $e1, A $e2, B $e3"
 [ "$e1" = 0 ] && [ "$e2" = 0 ] || { echo "a score failed"; exit 1; }
-$PY $S/truth_ties.py rule $R/H.tsv $R/A.tsv | tee $R/rule.out
+$PY $S/truth_tie_labels.py rule $R/H.tsv $R/A.tsv | tee $R/rule.out
 step done

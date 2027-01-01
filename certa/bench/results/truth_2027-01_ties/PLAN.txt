@@ -19,7 +19,7 @@ The test
 - Test A is the control. It is simulated from HG002's own haplotypes and has a truth for every mate with a
   GRCh38 counterpart, unique or not. It gives the same comparison without the labels' selection.
 
-Sets and measures (truth_ties.py score)
+Sets and measures (truth_tie_labels.py score)
 - E: mates with XJ = S, both mates of the pair with AS, from CERTA's --far-copies cap run (the build of
   truth_2027-01_far, ed30a28; placements the same as --far-copies off, that is main's, checked per test).
 - At the truth: the truth's contig and strand, within 150 bp of its leftmost base.
@@ -61,6 +61,7 @@ The run (galaxy, /data/mybook/scratch/certa/ties_2027-01; vc/ties_run.sh)
 - Test A mapped twice with truth_2027-01_far's build (certa md5 f2807e21a020641d01686a2d52ec20ab), --far-copies
   off and cap, with the far run's options for test H: --intervals --iv-pair all -t 64 --iv-rescue local --mapq
   pair.
-- Both runs parsed by truth_far.py parse; truth_ties.py score on tests H, A and B; truth_ties.py rule on H and A.
+- Both runs parsed by truth_far.py parse; truth_tie_labels.py score on tests H, A and B; truth_tie_labels.py
+  rule on H and A.
 - The other aligners' placements: test H from runs/hg005/place, tests A and B from runs/t2t/A and /B, whose
   placed and MAPQ arrays equal the October runs' (certa-truth/A and /B), whose time files are used.
