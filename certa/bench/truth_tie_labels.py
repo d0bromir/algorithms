@@ -34,10 +34,11 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from truth_far import LOCUS, SAME, ok_of  # noqa: E402
-from truth_lift import CLS_TRUTH, Ref  # noqa: E402
+from truth_lift import CLS_TRUTH, CLS_UNLAB, Ref  # noqa: E402
 from truth_search_miss import NA, times  # noqa: E402
 
 BIN = 100_000
+PAR1, PAR2 = (10_001, 2_781_479), (155_701_383, 156_030_895)  # GRCh38 chrX, 1-based
 MIN_D, MIN_BINS = 300, 30
 HEAD = "mates | CERTA at the truth | comparator at the truth | same locus in both |\n|---|---:|---:|---:|---:|\n"
 COLS = ("test", "comparator", "D", "certa_only", "other_only", "both", "neither", "q", "lo", "hi", "bins",
@@ -266,6 +267,21 @@ def cmd_diag(a):
         for code, hn in ((0, "maternal only"), (1, "paternal only"), (2, "both haplotypes, the same GRCh38 locus")):
             row(f"label: {hn}", X & (t["hap"] == code))
     tc = t["tc"].astype(np.int64)
+    tp = t["tp"].astype(np.int64)
+    in_par = ((tp >= PAR1[0]) & (tp <= PAR1[1])) | ((tp >= PAR2[0]) & (tp <= PAR2[1]))
+    par = lab & (tc == ref.index.get("X", -9)) & in_par
+    row("truth in chrX's PARs", X & par)
+    row("truth outside the PARs", X & ~par)
+    fell = cap["mapq"] < off["mapq"]
+    w(f"\nLabelled mates with a truth in chrX's PARs: {int(par.sum()):,} of {int(lab.sum()):,}; at an exact tie "
+      f"{int((par & E).sum()):,} of {int((lab & E).sum()):,}; lowered by the cap {int((par & fell).sum()):,} of "
+      f"{int((lab & fell).sum()):,}, CERTA at the truth for {int((par & fell & okc).sum()):,} of them.\n")
+    if a.mask_par:
+        t2 = dict(t)
+        t2["cls"] = t["cls"].copy()
+        t2["cls"][par] = CLS_UNLAB
+        np.savez(a.mask_par, **t2)
+        w(f"\n(The truth without the PAR labels: {os.path.basename(a.mask_par)}.)\n")
     key = tc * 10_000 + t["tp"].astype(np.int64) // BIN
     ids, inv, cnt = np.unique(key[X], return_inverse=True, return_counts=True)
     w(f"\nThe 10 truth bins (100 kb) with the most of them, of {len(ids):,}:\n\n"
@@ -338,6 +354,7 @@ def main():
     d.add_argument("fai")
     d.add_argument("other")
     d.add_argument("--label", default="test")
+    d.add_argument("--mask-par", help="write the truth without the labels in chrX's PARs")
     a = p.parse_args()
     {"score": cmd_score, "rule": cmd_rule, "diag": cmd_diag}[a.cmd](a)
 
