@@ -38,13 +38,23 @@ started at 15:34:14 and the first mapping at 15:43:48. The plan fixes:
 - **Not adopted.** The cap fails (1) and (2) in both configurations and
   passes only (3). As the plan fixes, the option goes: the same pull request
   removes its code again, and ed30a28 keeps it.
-- **The cap lowers mates that are mostly placed right.**
+- **Outside chrX's PARs, the labelled ties it lowers are coin tosses.**
+  (Corrected on 2027-01-02. This said the cap lowers mates that are mostly
+  placed right.)
   - On test H it lowers MAPQ on 1,198,140 mates (921,191 with `--t2t`).
     95.5 % of them are exact ties (S − XJ = 0; 85.9 % with `--t2t`). 93 %
     go from MAPQ 1–19 to below 10 (76 %).
   - Of the labelled mates it lowers, 71 % are at their truth (74 % with
-    `--t2t`). That is more often right than the low-MAPQ mates they join,
-    so at the largest N the ranking gets worse.
+    `--t2t`). But 25,504 of these 61,652 lie in chrX's pseudo-autosomal
+    regions (PARs), where a mate is right on either copy
+    ([below](#test-h-without-the-par-labels-post-hoc-2027-01-02)).
+  - Outside the PARs, 50.3 % are at their truth (18,168 of 36,148), as
+    ties between two copies should be. With `--t2t` it is 59.2 % (24,741
+    of 41,806).
+  - So at the largest N the ranking got worse because the cap moved PAR
+    mates below the rest. Scored without their labels, the cap lowers
+    test H's misplaced at every N but one, where they are equal, without
+    `--t2t`.
 - **DeepVariant misses more true SNVs in segmental duplications.** On
   HG002 against v5.0q, the missed SNVs there rise from 463 to 561 and the
   false ones fall from 101 to 71; with `--t2t`, 394 → 550 and 73 → 51.
@@ -58,7 +68,8 @@ started at 15:34:14 and the first mapping at 15:43:48. The plan fixes:
   - The misplaced mates fall from 16,249 to 15,496 without `--t2t`, and
     from 10,723 to 8,312 with it.
   - But 2,103 and 18,463 labelled mates fall below 20, and only 36 % and
-    13 % of them were misplaced.
+    13 % of them were misplaced. Outside chrX's PARs (454 and 4,368 of
+    them are inside), 46 % and 17 % were.
 - **It costs almost nothing:** at most +0.44 % CPU and +0.08 % peak
   memory on the subsets. It adds no search pass: it reuses the pairs that
   the pair certificate and `place_pair` already find.
@@ -108,6 +119,46 @@ labelled mates) by [truth_far.py](../../truth_far.py) score
   and a further 29 % are 5 points apart (S − XJ = 5, one mismatch's worth).
   - 1,465 of the mates with XJ (0.07 %) have XJ above S; this was not
     looked into. The cap gives those MAPQ 0.
+
+## Test H without the PAR labels (post hoc, 2027-01-02)
+
+The tie-label check ([truth_2027-01_ties](../truth_2027-01_ties/README.md))
+found where test H's right ties come from.
+- **25,977 of test H's labelled mates lie in chrX's PARs,** 25,531 of them
+  at exact ties.
+  - Ensembl's chrY carries the same sequence there. The scoring moves a
+    placement in a Y PAR to X (truth_lift.py's `par_to_x`), as GIAB's
+    analysis set masks chrY's PARs. So such a mate is at its truth on
+    either copy.
+  - CERTA's pair model gives them a median MAPQ of 16, and the cap lowers
+    25,504 of them.
+- **Scored again without those labels** (the same runs, so the same costs;
+  [H_nopar.md](../truth_2027-01_ties/diag/H_nopar.md),
+  [H_t2t_nopar.md](../truth_2027-01_ties/diag/H_t2t_nopar.md)):
+
+| run | 99.75 % | 99.29 % | 98 % | 95 % | sum | mates at MAPQ ≥ 20 | misplaced | CPU | memory |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| CERTA `--mapq pair` | 12,212.7 | 4,407.6 | 1,439.0 | 444.1 | 18,503.4 | 30,705,957 | 16,232 | 4,254 s | 24.78 GiB |
+| + `--far-copies cap` | **11,940.4** | **4,358.9** | **1,432.9** | 444.1 | **18,176.4** | 30,704,308 | **15,481** | 4,247 s | 21.50 GiB |
+| CERTA `--mapq pair --t2t` | **6,466.8** | 1,828.3 | 539.6 | 159.1 | **8,993.8** | 30,713,857 | 10,686 | 7,922 s | 42.81 GiB |
+| + `--far-copies cap` | 6,519.0 | **1,809.6** | **538.6** | 159.1 | 9,026.3 | 30,699,762 | **8,300** | 7,927 s | 42.80 GiB |
+| minibwa | 12,451.0 | 5,117.6 | 1,587.0 | 1,538.4 | 20,694.1 | 30,707,023 | 17,021 | 3,741 s | 10.09 GiB |
+| BWA-MEM2 | 12,676.0 | 5,236.4 | 4,680.7 | 4,537.4 | 27,130.4 | 30,720,327 | 21,342 | 17,300 s | 32.94 GiB |
+
+- *The four N:* the same shares of the 30,766,319 labelled mates left:
+  30,689,403, 30,547,878, 30,150,993 and 29,228,003.
+- **Without `--t2t` the cap would pass (1):** the misplaced fall at every N
+  but the last, where they are equal (−2.23 %, −1.10 %, −0.42 %, 0.00 %;
+  −1.77 % summed).
+- **With `--t2t` it would still fail (1), narrowly:** summed they rise by
+  0.36 %, at 99.75 % by 0.81 %. At the off run's own MAPQ ≥ 20 they rise
+  from 10,686 to 14,075.
+- **The verdict stands.** DeepVariant's errors, rule (2), rose in both
+  configurations, and its targets hold no PAR interval. This re-scoring is
+  post hoc and changes no rule.
+- **The PAR labels also widen CERTA's lead at the largest N.** At 99.75 %,
+  CERTA without `--t2t` has 12,213 misplaced against minibwa's 12,451
+  here, and 18,097 against 19,866 with the labels.
 
 ## DeepVariant errors, CPU and memory
 
@@ -280,18 +331,20 @@ Test B (HG002, in the pair models' training set), without `--t2t`
 
 ## What it leaves
 
-- **Where CERTA's confident errors come from.** The ties that the cap
-  lowers are mostly placed right, and DeepVariant uses them. So most of
-  CERTA's confident errors at far-copy ties (PR 184) are the other side of
-  its recall in segmental duplications. A cap from the second best, as
-  BWA-MEM computes MAPQ, gives that recall back.
-- **An open question: why real ties are not coin tosses.**
+- **Where CERTA's confident errors come from.** DeepVariant uses the ties
+  that the cap lowers, though outside chrX's PARs half of them are placed
+  wrong. So most of CERTA's confident errors at far-copy ties (PR 184) are
+  the other side of its recall in segmental duplications. A cap from the
+  second best, as BWA-MEM computes MAPQ, gives that recall back.
+- **The open question, why real ties were not coin tosses, is answered**
+  ([truth_2027-01_ties](../truth_2027-01_ties/README.md), 2027-01-02):
   - In the simulation, about half of the mates the cap lowered were
     misplaced, as a tie between two true copies should be.
-  - On test H only 29 % of the labelled ones are (26 % with `--t2t`). But
-    the labels cover only 5 % of the mates lowered (61,652 of 1,198,140).
-  - Whether CERTA's choice at a real tie carries information, or the
-    labels favour it, is not known.
+  - On test H only 29 % of the labelled ones were (26 % with `--t2t`).
+    That came from the PAR mates, right on either copy. Outside the PARs,
+    49.7 % are misplaced (40.8 % with `--t2t`).
+  - The labels do not favour CERTA's choices at ties. Where CERTA and
+    BWA-MEM2 place a labelled tie differently, each is right as often.
 - **The code** is removed again in the same pull request, with its tests
   and mutants. ed30a28 keeps it, and the scripts of this test stay:
   [truth_far.py](../../truth_far.py), [vc/far_records.py](../../vc/far_records.py),

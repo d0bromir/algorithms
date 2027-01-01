@@ -1190,7 +1190,9 @@ aligned as before. Only near_copy's searches use the tiles.
 from the best other proper pair found in which the mate lies elsewhere: the
 pair certificate's found pairs and `place_pair`'s candidates
 (bench/results/truth_2027-01_far).
-- Most of the mates it lowered were exact ties whose placement was right.
+- Most of the mates it lowered were exact ties. Outside chrX's PARs,
+  where either copy counts as right, half of the labelled ones were
+  misplaced.
 - DeepVariant keeps only reads with MAPQ ≥ 5, so it then missed more SNVs
   in segmental duplications.
 - So the pair model's MAPQ is left as it is there.

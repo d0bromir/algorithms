@@ -3653,10 +3653,15 @@ configuration:
 | with `--t2t` | 12,813 → 17,550 | 3,269 → 3,398 | 3,903 → 3,985 | +0.00 %, +0.06 %, +0.12 % | +0.04 % to +0.08 % | fails (1), (2) |
 
 - **Not adopted, so removed again.** The commit ed30a28 keeps the code.
-- **The ties it lowers are mostly placed right.** On test H, 95.5 % of the
-  1.2 million mates it lowers are exact ties, and 93 % go from MAPQ 1–19 to
-  below 10. 71 % of the labelled ones are at their truth, so at the largest
-  N the ranking gets worse.
+- **Outside chrX's PARs, the ties it lowers are coin tosses** (corrected on
+  2027-01-02; this said they were mostly placed right). On test H, 95.5 %
+  of the 1.2 million mates it lowers are exact ties, and 93 % go from MAPQ
+  1–19 to below 10. 71 % of the labelled ones are at their truth, but 41 %
+  of them lie in chrX's PARs, where either copy counts as right. Outside
+  the PARs, 50.3 % are. So the ranking at the largest N got worse from the
+  PAR mates: without their labels the misplaced fall by 1.8 % summed, and
+  rise by 0.4 % with `--t2t`
+  ([truth_2027-01_ties](results/truth_2027-01_ties/README.md)).
 - **DeepVariant loses recall in segmental duplications.**
   - On HG002 against v5.0q, the missed SNVs there rise from 463 to 561
     (394 → 550 with `--t2t`), while the false ones fall from 101 to 71
@@ -3671,9 +3676,11 @@ configuration:
 - **Confident errors do fall** at each run's own MAPQ ≥ 20 on test H:
   16,249 → 15,496, and 10,723 → 8,312 with `--t2t`. But only 36 % and 13 %
   of the labelled mates pushed below 20 were misplaced.
-- **Open:** on real reads the ties it lowers are misplaced less often than
-  coin tosses would be. That is 29 % of the labelled ones, against about
-  half in simulation, but the labels cover only 5 % of them.
+- **Answered since:** on real reads the labelled ties it lowers seemed to
+  be misplaced less often than coin tosses would be, 29 % against about
+  half in simulation. The PAR mates explain it: outside the PARs it is
+  49.7 %. And the labels do not favour CERTA's choices at ties
+  ([truth_2027-01_ties](results/truth_2027-01_ties/README.md)).
 
 ## Next
 
@@ -3791,9 +3798,11 @@ configuration:
        errors on test B would move.
      - *Done (2027-01-01):* the far-copy cap, not adopted
        ([above](#a-far-copy-cap---far-copies-cap-not-adopted)). It lowers
-       MAPQ mostly at ties whose placement is right. On held-out test H the
-       matched-N ranking got worse (+3.1 %, +37 % with `--t2t`). DeepVariant's
-       errors rose on HG002 (+31, +129) and held out (+30, +82). The rise
+       MAPQ mostly at exact ties. On held-out test H the matched-N ranking
+       got worse (+3.1 %, +37 % with `--t2t`), from mates in chrX's PARs
+       that are right on either copy; without their labels, −1.8 % and
+       +0.4 %. DeepVariant's errors rose on HG002 (+31, +129) and held out
+       (+30, +82). The rise
        comes from missed SNVs in segmental duplications. So CERTA's
        confident errors at far-copy ties are the price of its recall there.
    - *Done (2026-12-29):* a second held-out genome, HG001, against GIAB
