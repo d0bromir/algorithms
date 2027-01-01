@@ -1843,8 +1843,12 @@ each run's N most confident:
 - **Fewer confident errors at every N:** 4–8 % with `point`, fewer with
   `cert`, where the moved mates mostly have MAPQ 0.
 - **More reads at their locus:** net 2,334 mates with a truth on test A and
-  241 on test B; the alternatives add 291 and 74 of those. No mate with a
-  truth is left unplaced.
+  241 on test B; the alternatives add 291 and 74 of those. None of the mates
+  the fixes placed differently is left unplaced.
+  - *Corrected (2026-12-31):* this read "No mate with a truth is left
+    unplaced", but the table's column counts only the mates placed
+    differently. Of the 98 labelled test B mates that the current build
+    leaves unmapped, these builds left 97 unmapped too ([below](#test-bs-mates-that-minibwa-places-confidently-and-certa-elsewhere)).
 - **What moves wrong:** 635 mates on test A go from their locus to an
   alignment elsewhere that scores better. The reference causes those, not
   the search; their MAPQ is mostly low, since the confident errors fall.
@@ -1875,6 +1879,9 @@ BAM).
   Truth decides between those, not minibwa: on tests A and B the fixes
   lowered the confident errors, and the reads they moved went to their
   locus 4.7 and 2.3 times as often as away from it.
+  - *Since (2026-12-31):* judged by test B's truth, few such mates are search
+    misses under CERTA's objective, and most have no certified origin in
+    HG002's own genome ([below](#test-bs-mates-that-minibwa-places-confidently-and-certa-elsewhere)).
 
 **Tests.** [test_certa.cpp](../tests/test_certa.cpp):
 - `test_tier_r_votes`: 60 copies of a 300-bp element, each with its own
@@ -3564,6 +3571,36 @@ above their own alignment were aligned again over GRCh38 with CERTA's scores.
   Moved, at most 30–41 of them (those the other aligners place there with
   MAPQ ≥ 5) could count in calls.
 
+## Test B's mates that minibwa places confidently and CERTA elsewhere
+
+*(2026-12-31; [results/truth_2026-12_search_miss/](results/truth_2026-12_search_miss/README.md).)*
+On test B, minibwa places 63,544 mates with MAPQ ≥ 20 where CERTA (main
+a1567ea, the variant-calling options) places them more than 1 kb away, on
+another contig or not at all. Each was judged by the pair-label truth. Each
+mate CERTA has wrong while minibwa is at its truth was aligned again with
+CERTA's scores, at the truth and at CERTA's record, and so was its partner.
+
+- **By the plan's rule, the lead closes.** The truth judges 388 of the
+  63,544. minibwa is at the locus for 198 (51 %, under the plan's 2/3),
+  CERTA for 81 and neither for 109.
+- **Few search misses:** of the 198, 10 are unplaced, 21 are single-end
+  misses (13 of them in tier IV) and 7 are pair misses. That is 38, or 1.2
+  per million labelled mates.
+  - For 108, CERTA's pair scores at least as well under its objective.
+  - No bound fails: at none of the 198 does the alignment at the truth score
+    above XU.
+- **Most such mates have no certified origin** (counted after the results).
+  40 % are repeats on both HG002 haplotypes by the labels' margins, and 36 %
+  are placed on neither.
+- **The reverse is as common.** CERTA places 64,639 mates with MAPQ ≥ 20
+  where minibwa is elsewhere, and is at the locus for 824 of the 1,512 that
+  have a truth.
+  - Over all of test B, the two place about as many own-genome repeats with
+    MAPQ ≥ 20: 2,760,129 against 2,735,288.
+- **Unmapped:** CERTA leaves 104 labelled mates unmapped (minibwa 34). The
+  builds of 2026-11 did the same; the claim [above](#reads-certa-lost) that
+  none was is corrected.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3664,6 +3701,10 @@ above their own alignment were aligned again over GRCh38 with CERTA's scores.
      CERTA: 24 k search misses (14 k with ≥ 10 differences) and 28 k
      clipped or chimeric reads that score as well where CERTA puts them.
      Score them against the truth, not against minibwa.
+     - *Done (2026-12-31):* on test B ([above](#test-bs-mates-that-minibwa-places-confidently-and-certa-elsewhere)). The truth judges 388 of
+       the 63,544 such mates. minibwa is at the locus for 198 and CERTA for
+       81, and 38 of the 198 are search misses under CERTA's objective. By
+       the plan's rule the lead closes.
    - *Done (2026-12-29):* a second held-out genome, HG001, against GIAB
      v4.2.1 and Platinum Pedigree
      ([above](#hg001-a-second-held-out-genome)).

@@ -1,0 +1,25 @@
+== 2026-12-31 19:03:01 UTC load 0.86 1.79 1.80; MemAvailable 215 GiB
+bdaa6ab402c36229c46669a50a8a3527  PLAN.txt
+be560c578d84528a4b066cc03f0472f2  /data/mybook/scratch/certa/miss_2026-12/src/certa/bench/truth_search_miss.py
+4d37d470f41ddae43062bac6690c89ad  /data/mybook/scratch/certa/miss_2026-12/src/certa/bench/truth_lift.py
+006ad08ce153d8e1eee1f73b774e8293  /data/mybook/scratch/certa/miss_2026-12/src/certa/bench/vc/near_above.py
+f72b559dfdc42246cd3159b7adf3c9b1  /data/mybook/scratch/certa/labels6/B_fix40/truth.npz
+0bf7bd344be21654c9aaf6037eb8ef19  ~/certa-trace/runs/t2t/B/minibwa.npz
+42968a8f2378896daa0eed6a66003f5b  ~/certa-truth/B/minibwa.time
+bd7091ed4e0c2fc492e9c7d9dbac309d  ~/certa-truth/B/B_1.fq
+571ecfb8520871430e89a66f15c94900  ~/certa-truth/B/B_2.fq
+minibwa.time: 68.76	3352.22	14.67	10131968
+== 2026-12-31 19:04:04 UTC build
+333d07e303f5d07235ee6afc20afb243  build/certa
+== 2026-12-31 19:04:34 UTC map test B
+B.time: 70.00	3682.61	21.41	22509168
+== 2026-12-31 19:05:44 UTC parse
+[parse] 39887166 primary records; 39887166 mates seen, 39667804 placed
+== 2026-12-31 19:10:34 UTC select
+[select] 63544 lost mates, 198 M mates in 159 pairs
+159 pairs selected
+== 2026-12-31 19:10:37 UTC extract
+318 records
+== 2026-12-31 19:10:56 UTC score
+score rc=0
+== 2026-12-31 19:11:02 UTC done

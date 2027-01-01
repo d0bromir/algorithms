@@ -1,0 +1,199 @@
+i	m	cls	tier	mapq	mbq	st	sc	xl	xu	asc	stp	scp	d	strata	partner_at	partner_lab
+12579	0	partner without a truth	IV	0	28	98	121	121	135	121	-32768	145	None	109	False	False
+12581	0	partner without a truth	IV	0	47	98	121	121	135	121	-32768	145	None	109	False	False
+28969	1	CERTA's pair scores as well	PR	22	60	150	115	150	150	115	64	140	-41	124	False	True
+101541	0	CERTA's pair scores as well	S1	22	26	135	135	135	141	135	137	140	-3	45	False	True
+101541	1	CERTA's pair scores as well	MR	4	21	137	140	150	150	140	135	135	-3	45	False	True
+121372	0	CERTA's pair scores as well	PR	10	23	118	122	124	140	122	145	145	-4	124	False	True
+121372	1	CERTA's pair scores as well	PR	10	22	145	145	145	145	145	118	122	-4	60	False	True
+172699	1	CERTA's pair scores as well	IV	4	23	112	132	132	135	132	150	150	-3	125	True	True
+373330	1	single-end miss	IV	1	48	78	76	76	120	76	110	110	None	28	True	True
+702472	0	partner without a truth	IV	1	33	80	97	97	130	97	-32768	145	None	69	False	False
+964691	0	partner without a truth	S1	1	42	125	125	125	140	125	-32768	95	None	124	False	False
+1175178	0	single-end miss	S1	16	55	129	125	125	139	125	136	125	None	109	False	True
+1175178	1	pair miss	MR	32	48	136	125	140	142	125	129	125	15	109	False	True
+1341899	0	CERTA's pair scores as well	R	0	29	114	135	135	135	135	150	150	-4	3	True	True
+1830917	1	CERTA's pair scores as well	S1	0	45	111	130	130	141	130	140	140	-2	45	True	True
+1868579	0	partner without a truth	MR	16	52	145	130	145	145	130	-32768	38	None	45	False	False
+1916818	0	single-end miss	IV	1	48	85	68	68	120	68	67	67	None	28	True	True
+1963628	0	CERTA's pair scores as well	S1	38	37	112	135	135	139	135	150	150	-6	29	True	True
+2241033	1	partner without a truth	S1	4	20	118	135	135	141	135	-32768	150	None	125	False	False
+2606034	0	single-end miss	MR	0	60	105	54	55	125	54	120	105	None	131	False	True
+2606034	1	pair miss	MR	1	48	120	105	120	130	105	105	54	66	173	False	True
+3227578	0	CERTA's pair scores as well	S1	48	38	112	135	135	139	135	150	150	-6	29	True	True
+3303208	0	CERTA's pair scores as well	S1	4	34	129	145	145	145	145	150	135	-1	108	False	True
+3303208	1	CERTA's pair scores as well	MR	10	40	150	135	150	150	135	129	145	-1	108	False	True
+3364079	1	CERTA's pair scores as well	IV	0	45	77	103	103	135	103	142	142	-9	3	True	True
+3619910	1	CERTA's pair scores as well	S1	56	44	117	136	136	139	136	150	150	-2	125	True	True
+3986025	0	unplaced	-1	0	48	25	-32768	25	120	-32768	145	145	None	108	True	True
+4079428	0	CERTA's pair scores as well	PR	4	48	150	150	150	150	150	125	125	0	108	False	True
+4079428	1	CERTA's pair scores as well	PR	10	60	125	125	125	150	125	150	150	0	108	False	True
+4388410	0	partner without a truth	MR	4	52	150	140	150	150	140	-32768	40	None	60	False	False
+4444467	1	unplaced	-1	0	60	26	-32768	26	120	-32768	135	135	None	68	True	True
+4457310	1	unplaced	-1	0	60	45	-32768	19	120	-32768	-32768	68	None	130	False	False
+4505211	0	partner without a truth	S1	38	22	135	140	140	142	140	-32768	31	None	61	False	False
+4914083	0	single-end miss	IV	1	48	65	56	56	120	56	-32768	48	None	220	False	False
+5107632	0	partner without a truth	IV	1	60	55	60	60	120	60	-32768	134	None	124	False	False
+5195963	0	CERTA's pair scores as well	PR	16	21	143	143	143	145	143	141	141	0	60	False	True
+5195963	1	CERTA's pair scores as well	PR	10	20	141	141	141	142	141	143	143	0	124	False	True
+5355347	0	CERTA's pair scores as well	S1	0	38	122	140	140	142	140	150	150	-1	61	True	True
+5402320	1	unplaced	-1	0	60	66	-32768	-32768	120	-32768	60	60	None	4	True	True
+5411711	0	CERTA's pair scores as well	PR	10	33	147	122	147	147	122	113	150	-12	61	False	True
+5429730	0	partner without a truth	S1	32	27	117	130	130	139	130	-32768	135	None	60	False	False
+5479954	0	single-end miss	S1	27	45	140	138	138	142	138	140	138	None	125	False	True
+5479954	1	single-end miss	S1	27	45	140	138	138	142	138	140	138	None	125	False	True
+5488686	0	pair miss	IV	1	60	96	110	110	120	110	124	124	3	69	True	True
+5743593	1	CERTA's pair scores as well	S1	1	38	109	130	130	140	130	145	145	-4	29	True	True
+5761186	0	partner without a truth	IV	0	41	109	130	130	135	130	-32768	150	None	45	False	False
+5830462	0	CERTA's pair scores as well	MR	38	52	150	140	150	150	140	129	140	-1	60	False	True
+5830462	1	CERTA's pair scores as well	S1	38	48	129	140	140	142	140	150	140	-1	124	False	True
+5847538	0	CERTA's pair scores as well	MR	1	53	100	93	100	130	93	90	110	-13	92	False	True
+5847538	1	CERTA's pair scores as well	MR	1	49	90	110	110	130	110	100	93	-13	60	False	True
+5866621	1	partner without a truth	S0	4	48	141	146	146	146	146	-32768	50	None	124	False	False
+5898680	1	CERTA's pair scores as well	IV	1	48	48	68	68	120	68	77	77	-3	3	True	True
+5947718	1	partner without a truth	MR	16	25	150	135	150	150	135	-32768	46	None	45	False	False
+5994412	0	CERTA's pair scores as well	S1	4	34	122	140	140	142	140	150	150	-1	61	True	True
+6049707	0	CERTA's pair scores as well	R	1	47	110	130	130	130	130	150	150	-3	45	True	True
+6097171	0	CERTA's pair scores as well	S1	58	48	116	135	135	139	135	150	150	-2	3	True	True
+6203024	0	CERTA's pair scores as well	IV	0	48	95	116	116	130	116	150	150	-4	69	True	True
+6263157	0	CERTA's pair scores as well	S0	32	34	150	150	150	150	150	85	89	-4	61	False	True
+6263157	1	CERTA's pair scores as well	IV	45	36	85	89	89	125	89	150	150	-4	125	False	True
+6464695	0	CERTA's pair scores as well	S1	45	33	120	135	135	139	135	150	135	0	60	False	True
+6464695	1	CERTA's pair scores as well	MR	43	39	150	135	150	150	135	120	135	0	60	False	True
+6597237	1	unplaced	-1	0	60	61	-32768	-32768	120	-32768	-32768	73	None	68	False	False
+6658736	0	partner without a truth	MR	10	54	150	135	150	150	135	-32768	55	None	125	False	False
+6689943	0	CERTA's pair scores as well	MR	32	42	150	135	150	150	135	104	125	-6	60	False	True
+6689943	1	CERTA's pair scores as well	S1	16	36	104	125	125	139	125	150	135	-6	124	False	True
+6760241	0	single-end miss	IV	0	48	90	70	70	135	70	-32768	91	None	69	False	False
+6809981	0	CERTA's pair scores as well	IV	4	26	97	113	113	125	113	145	135	-6	125	False	True
+6809981	1	CERTA's pair scores as well	MR	4	30	145	135	145	145	135	97	113	-6	125	False	True
+6896299	0	CERTA's pair scores as well	PR	10	22	150	150	150	150	150	121	127	-6	124	False	True
+6896299	1	CERTA's pair scores as well	PR	16	23	121	127	127	150	127	150	150	-6	124	False	True
+6968642	1	partner without a truth	PR	38	60	150	125	150	150	125	-32768	122	None	60	False	False
+7031366	1	partner without a truth	S1	38	42	125	132	132	140	132	-32768	145	None	125	False	False
+7048227	0	unplaced	-1	0	60	68	-32768	-32768	120	-32768	110	110	None	28	True	True
+7097905	1	partner without a truth	S1	1	50	114	140	140	142	140	-32768	140	None	109	False	False
+7181306	1	partner without a truth	MR	16	42	150	140	150	150	140	-32768	49	None	61	False	False
+7248426	0	partner without a truth	MR	4	52	125	115	125	135	115	-32768	130	None	109	False	False
+7299112	0	CERTA's pair scores as well	PR	16	36	124	125	125	150	125	150	150	-1	125	False	True
+7299112	1	CERTA's pair scores as well	PR	10	34	150	150	150	150	150	124	125	-1	61	False	True
+7481282	0	CERTA's pair scores as well	MR	10	24	150	142	150	150	142	122	135	-5	124	False	True
+7481282	1	CERTA's pair scores as well	S1	4	21	122	135	135	141	135	150	142	-5	124	False	True
+7654153	0	CERTA's pair scores as well	S1	50	27	110	135	135	139	135	150	150	-8	3	True	True
+7831987	0	CERTA's pair scores as well	IV	10	25	83	84	84	125	84	150	150	-1	124	False	True
+7831987	1	CERTA's pair scores as well	MR	16	25	150	150	150	150	150	83	84	-1	60	False	True
+7854185	0	single-end miss	IV	10	49	85	80	80	120	80	73	60	None	28	False	True
+7854185	1	pair miss	MR	4	51	73	60	73	120	60	85	80	18	60	False	True
+7951048	0	partner without a truth	MR	1	48	110	105	110	130	105	-32768	67	None	28	False	False
+8276731	0	CERTA's pair scores as well	MR	10	41	150	150	150	150	150	127	132	-5	60	False	True
+8276731	1	CERTA's pair scores as well	IV	10	43	127	132	132	135	132	150	150	-5	124	False	True
+8483453	1	partner without a truth	MR	4	24	145	140	145	145	140	-32768	30	None	60	False	False
+8769808	1	CERTA's pair scores as well	PR	43	60	145	120	145	145	120	115	150	-10	29	False	True
+8865374	1	partner without a truth	MR	16	41	150	135	150	150	135	-32768	38	None	60	False	False
+8898834	0	CERTA's pair scores as well	PR	22	50	113	128	128	150	128	142	132	-5	92	False	True
+8898834	1	CERTA's pair scores as well	PR	16	52	142	132	142	142	132	113	128	-5	124	False	True
+8971165	0	partner without a truth	S1	27	60	134	137	137	139	137	-32768	-32768	None	125	False	False
+9132382	1	CERTA's pair scores as well	MR	32	27	145	132	145	145	132	120	150	-17	124	False	True
+9324224	1	CERTA's pair scores as well	IV	0	51	85	105	105	130	105	145	145	-3	2	True	True
+9526830	0	pair miss	MR	10	30	140	135	150	150	135	135	116	24	45	False	True
+9526830	1	single-end miss	IV	10	36	135	116	116	140	116	140	135	None	109	False	True
+9788247	0	CERTA's pair scores as well	PR	4	32	135	135	135	142	135	126	128	-2	125	False	True
+9788247	1	CERTA's pair scores as well	PR	4	34	126	128	128	140	128	135	135	-2	61	False	True
+9880088	0	partner without a truth	MR	16	54	150	135	150	150	135	-32768	40	None	61	False	False
+9936173	1	CERTA's pair scores as well	PR	10	60	150	118	150	150	118	85	145	-28	29	False	True
+9982130	0	partner without a truth	MR	16	29	150	135	150	150	135	-32768	87	None	45	False	False
+10177820	0	CERTA's pair scores as well	MR	10	48	150	150	150	150	150	90	91	-1	125	False	True
+10177820	1	CERTA's pair scores as well	IV	10	51	90	91	91	120	91	150	150	-1	125	False	True
+10178418	0	partner without a truth	PR	43	60	145	120	145	145	120	-32768	145	None	28	False	False
+10216720	0	partner without a truth	PR	1	22	150	135	150	150	135	-32768	140	None	108	False	False
+10304625	0	CERTA's pair scores as well	PR	50	21	110	115	115	150	111	140	150	-15	125	False	True
+10386364	1	partner without a truth	MR	4	45	145	132	145	145	132	-32768	125	None	124	False	False
+10418024	0	CERTA's pair scores as well	S1	56	48	107	125	125	139	125	150	150	-1	92	True	True
+10605060	1	partner without a truth	MR	16	24	145	135	145	145	135	-32768	35	None	45	False	False
+10666686	0	partner without a truth	PR	38	27	145	118	145	145	118	-32768	140	None	92	False	False
+10932472	1	CERTA's pair scores as well	IV	1	22	82	111	111	125	111	106	106	-12	124	True	True
+11029640	0	single-end miss	IV	4	55	145	119	119	145	119	127	118	None	45	False	True
+11029640	1	single-end miss	IV	10	48	127	118	118	132	118	145	119	None	45	False	True
+11057656	1	CERTA's pair scores as well	IV	0	34	59	78	78	130	78	145	145	-2	108	True	True
+11096140	1	partner without a truth	S1	10	25	132	140	140	142	140	-32768	145	None	60	False	False
+11157609	1	partner without a truth	MR	22	35	137	126	137	139	126	-32768	145	None	29	False	False
+11200027	1	CERTA's pair scores as well	PR	22	21	125	115	125	139	115	135	145	0	28	False	True
+11304212	0	partner without a truth	MR	10	52	150	135	150	150	135	-32768	64	None	45	False	False
+11381445	0	CERTA's pair scores as well	IV	4	60	94	100	100	120	100	99	95	-2	60	False	True
+11381445	1	CERTA's pair scores as well	MR	4	60	99	95	99	120	95	94	100	-2	60	False	True
+11551784	0	partner without a truth	PR	10	60	150	123	150	150	123	-32768	150	None	124	False	False
+11633532	0	CERTA's pair scores as well	S1	10	20	128	145	145	145	145	135	135	0	60	True	True
+11757732	0	CERTA's pair scores as well	S1	45	46	120	135	135	139	135	145	130	0	60	False	True
+11757732	1	CERTA's pair scores as well	MR	43	53	145	130	145	145	130	120	135	0	28	False	True
+11771628	1	partner without a truth	MR	1	21	145	140	145	145	140	-32768	135	None	45	False	False
+11815189	1	CERTA's pair scores as well	R	1	48	104	140	140	140	140	140	140	-19	109	True	True
+11901248	0	single-end miss	IV	10	31	125	115	115	135	115	123	118	None	60	False	True
+11901248	1	pair miss	MR	10	31	123	118	128	140	118	125	115	15	60	False	True
+11989636	1	partner without a truth	IV	0	35	110	130	130	140	130	-32768	145	None	45	False	False
+12398023	1	unplaced	-1	0	60	64	-32768	12	120	-32768	-32768	102	None	68	False	False
+12475770	1	CERTA's pair scores as well	PR	16	32	150	125	150	150	125	120	150	-5	61	False	True
+12649707	0	CERTA's pair scores as well	S0	1	41	144	144	144	144	144	127	127	0	60	False	True
+12649707	1	CERTA's pair scores as well	MR	1	43	127	127	132	132	127	144	144	0	124	False	True
+13126993	1	partner without a truth	S1	32	34	124	130	130	140	130	-32768	145	None	60	False	False
+13202683	0	single-end miss	IV	4	48	80	77	77	120	77	68	68	None	92	True	True
+13218599	0	CERTA's pair scores as well	IV	1	48	103	123	123	135	123	150	150	-3	108	True	True
+13586546	1	CERTA's pair scores as well	S1	16	48	106	125	125	139	125	150	150	-2	125	True	True
+13650574	1	partner without a truth	MR	1	54	150	135	150	150	135	-32768	92	None	109	False	False
+13714593	0	CERTA's pair scores as well	S1	1	38	116	135	135	141	135	140	140	-2	109	True	True
+13794087	1	CERTA's pair scores as well	S1	55	48	106	125	125	139	125	145	145	-2	92	True	True
+13892629	0	CERTA's pair scores as well	R	1	23	110	135	135	135	135	147	147	-8	45	True	True
+14076792	0	single-end miss	MR	4	48	115	110	110	135	110	117	118	None	60	False	True
+14076792	1	pair miss	IV	4	48	117	118	118	130	118	115	110	4	124	False	True
+14170541	0	partner without a truth	PR	48	27	150	130	150	150	130	-32768	150	None	124	False	False
+14255976	0	partner without a truth	MR	1	48	150	145	150	150	145	-32768	94	None	108	False	False
+14256821	1	single-end miss	IV	32	35	140	115	115	150	115	-32768	-32768	None	108	False	False
+14500905	0	CERTA's pair scores as well	IV	0	25	68	97	97	135	97	136	136	-12	0	True	True
+14902439	1	CERTA's pair scores as well	S1	50	41	111	132	132	136	132	150	150	-4	125	True	True
+15071465	0	CERTA's pair scores as well	PR	16	51	150	130	150	150	130	110	135	-5	61	False	True
+15098818	1	partner without a truth	PR	22	60	150	115	150	150	115	-32768	135	None	61	False	False
+15173485	0	partner without a truth	MR	4	60	145	130	145	145	130	-32768	75	None	124	False	False
+15263698	0	single-end miss	IV	0	60	103	45	45	130	45	110	130	None	92	False	True
+15543526	1	unplaced	-1	0	60	26	-32768	26	120	-32768	-32768	95	None	196	False	False
+15782575	1	CERTA's pair scores as well	MR	1	27	150	140	150	150	140	130	145	-5	45	False	True
+16193895	0	CERTA's pair scores as well	PR	49	35	150	125	150	150	125	42	145	-78	124	False	True
+16533239	0	CERTA's pair scores as well	S1	45	42	118	135	135	139	135	150	135	-2	60	False	True
+16533239	1	CERTA's pair scores as well	MR	43	48	150	135	150	150	135	118	135	-2	28	False	True
+16632476	0	CERTA's pair scores as well	S1	4	20	130	135	135	141	135	140	135	0	61	False	True
+16632476	1	CERTA's pair scores as well	MR	4	21	140	135	140	142	135	130	135	0	61	False	True
+16664171	1	CERTA's pair scores as well	IV	1	47	98	115	115	130	115	145	145	0	109	True	True
+16839189	0	CERTA's pair scores as well	MR	4	28	150	145	150	150	145	89	95	-1	124	False	True
+16839189	1	CERTA's pair scores as well	IV	10	27	89	95	95	125	95	150	145	-1	124	False	True
+16839448	0	CERTA's pair scores as well	S1	1	42	109	130	130	139	130	140	140	-4	29	True	True
+16983627	1	unplaced	-1	0	60	50	-32768	14	120	-32768	80	80	None	130	True	True
+17015098	1	CERTA's pair scores as well	IV	1	41	90	109	109	135	109	150	150	-2	45	True	True
+17019623	0	single-end miss	S1	0	60	133	128	128	141	128	-32768	150	None	124	False	False
+17138034	1	partner without a truth	PR	48	41	140	120	140	142	120	-32768	140	None	125	False	False
+17165363	0	CERTA's pair scores as well	S1	4	48	106	130	130	139	130	143	143	-7	125	True	True
+17436782	1	single-end miss	PR	55	60	140	121	121	150	121	130	150	None	124	False	True
+17549453	0	partner without a truth	R	1	32	123	135	135	135	135	-32768	150	None	44	False	False
+17931886	1	unplaced	-1	0	60	56	-32768	14	120	-32768	80	80	None	130	True	True
+17941644	1	partner without a truth	MR	4	50	150	135	150	150	135	-32768	36	None	61	False	False
+17946340	0	partner without a truth	IV	0	48	71	91	91	140	91	-32768	150	None	69	False	False
+18030475	0	partner without a truth	PR	10	60	150	120	150	150	120	-32768	131	None	61	False	False
+18102546	1	CERTA's pair scores as well	IV	0	48	98	119	119	135	119	150	150	-4	109	True	True
+18105529	0	partner without a truth	MR	10	46	150	140	150	150	140	-32768	80	None	61	False	False
+18225909	1	CERTA's pair scores as well	S1	50	34	110	135	135	139	135	150	150	-8	29	True	True
+18294896	1	partner without a truth	MR	4	23	140	128	140	142	128	-32768	96	None	124	False	False
+18324695	1	single-end miss	IV	0	28	62	60	60	125	60	107	107	None	68	True	True
+18347065	1	partner without a truth	MR	1	34	145	140	145	145	140	-32768	121	None	108	False	False
+18426854	0	CERTA's pair scores as well	IV	1	47	76	104	104	135	104	150	150	-11	3	True	True
+18432698	0	single-end miss	PR	16	30	114	113	113	150	113	140	145	None	125	False	True
+18432698	1	CERTA's pair scores as well	PR	10	27	140	145	145	145	145	114	113	-4	61	False	True
+18453520	0	partner without a truth	IV	16	60	100	103	103	120	103	-32768	101	None	28	False	False
+18729459	0	CERTA's pair scores as well	MR	1	51	75	83	88	125	83	93	90	-5	3	False	True
+18729459	1	CERTA's pair scores as well	MR	1	55	93	90	93	130	90	75	83	-5	3	False	True
+18892778	0	partner without a truth	MR	4	20	145	135	145	145	135	-32768	51	None	61	False	False
+19147628	0	CERTA's pair scores as well	S1	32	39	94	140	140	142	140	145	130	-31	124	False	True
+19147628	1	CERTA's pair scores as well	MR	32	46	145	130	145	145	130	94	140	-31	60	False	True
+19313927	0	CERTA's pair scores as well	IV	1	28	92	121	121	130	121	150	150	-12	45	True	True
+19742935	0	CERTA's pair scores as well	IV	4	22	90	105	105	120	105	110	100	-5	60	False	True
+19742935	1	CERTA's pair scores as well	MR	4	24	110	100	110	120	100	90	105	-5	92	False	True
+19896706	0	CERTA's pair scores as well	IV	10	49	103	103	103	140	103	150	150	0	125	False	True
+19896706	1	CERTA's pair scores as well	S0	38	46	150	150	150	150	150	103	103	0	61	False	True
+19934351	0	CERTA's pair scores as well	S1	38	30	124	140	140	142	140	130	115	-1	108	False	True
+19934351	1	CERTA's pair scores as well	MR	32	36	130	115	130	139	115	124	140	-1	108	False	True
