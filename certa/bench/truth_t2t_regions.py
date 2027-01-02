@@ -184,7 +184,8 @@ def top_weights(mq, sel, k):
     return w
 
 
-def main():
+def parser():
+    """The command line, shared with the post hoc checks beside the results."""
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for x in ("truth", "fai", "chain", "strat", "default", "t2t", "bwa_t2t"):
         p.add_argument(x)
@@ -192,65 +193,103 @@ def main():
     p.add_argument("--time", action="append", help="NAME=FILE for default and t2t")
     p.add_argument("--label", default="test")
     p.add_argument("--tsv")
-    a = p.parse_args()
-    t = dict(np.load(a.truth))
-    ref = Ref(a.fai)
-    d, x, w = (dict(np.load(f)) for f in (a.default, a.t2t, a.bwa_t2t))
-    for name, r in (("default", d), ("t2t", x), ("bwa_t2t", w)):
-        assert r["placed"].shape == t["cls"].shape, f"{name}: the mate count differs from the truth's"
-    same = [k for k in ("placed", "rc", "left", "strand") if not np.array_equal(d[k], x[k])]
-    out = sys.stdout.write
+    return p
 
-    # Where BWA-MEM2 places each mate on T2T-CHM13, by the sets.
-    reg = {k: Regions(ref, os.path.join(a.strat, path)) for k, path in SETS if path}
-    st = w["state"]
-    lifted = st == 1
-    in1 = lifted & reg["R1"].hit(np.where(lifted, w["rc"], -1), w["left"])
-    in2 = lifted & reg["R2"].hit(np.where(lifted, w["rc"], -1), w["left"])
-    cls = np.full(st.shape, 3, dtype=np.int8)
-    cls[st == 2] = 0
-    cls[in1] = 1
-    cls[in2 & ~in1] = 2
-    cls[(st != 1) & (st != 2)] = 4
-    member = {"R0": (cls == 0) | (cls == 4), "R1": cls <= 1, "R2": cls <= 2}
-    member["R1"] |= cls == 4
-    member["R2"] |= cls == 4
-    runs = {"default": d, "t2t": x}
-    for k, m in member.items():
-        runs[k] = dict(d, mapq=np.where(m, x["mapq"], d["mapq"]))
-    shown = {"default": "default build", "t2t": "`--t2t`", "R0": "R0, estimate", "R1": "R1, estimate",
+
+class Setup:
+    """The two runs, each mate's class by BWA-MEM2's T2T placement, the estimates, the sets' shares, the costs."""
+
+    SHOWN = {"default": "default build", "t2t": "`--t2t`", "R0": "R0, estimate", "R1": "R1, estimate",
              "R2": "R2, estimate"}
 
-    # Each set's share of T2T-CHM13, and the memory of an index masked to it.
-    beds = {k: read_bed(os.path.join(a.strat, path)) for k, path in SETS if path}
-    total, nolift, blocks, covered, into, contigs = r_share(a.chain, beds)
-    share = {"R0": nolift / total, "R1": (nolift + into["R1"]) / total, "R2": (nolift + into["R2"]) / total}
-    mem = {}
-    if a.index:
-        rlen, n, per, dirn = index_layout(a.index)
-        full = (rlen + per * n + 4 * dirn) / GIB
-        mem = {k: (rlen + per * n * v + 4 * dirn) / GIB for k, v in share.items()}
-    tm = times(a.time)
+    def __init__(self, a):
+        t = self.t = dict(np.load(a.truth))
+        ref = self.ref = Ref(a.fai)
+        d, x, w = (dict(np.load(f)) for f in (a.default, a.t2t, a.bwa_t2t))
+        for name, r in (("default", d), ("t2t", x), ("bwa_t2t", w)):
+            assert r["placed"].shape == t["cls"].shape, f"{name}: the mate count differs from the truth's"
+        self.d, self.x, self.w = d, x, w
+        self.same = [k for k in ("placed", "rc", "left", "strand") if not np.array_equal(d[k], x[k])]
 
+        # Where BWA-MEM2 places each mate on T2T-CHM13, by the sets.
+        reg = self.reg = {k: Regions(ref, os.path.join(a.strat, path)) for k, path in SETS if path}
+        st = w["state"]
+        lifted = st == 1
+        in1 = lifted & reg["R1"].hit(np.where(lifted, w["rc"], -1), w["left"])
+        in2 = lifted & reg["R2"].hit(np.where(lifted, w["rc"], -1), w["left"])
+        cls = self.cls = np.full(st.shape, 3, dtype=np.int8)
+        cls[st == 2] = 0
+        cls[in1] = 1
+        cls[in2 & ~in1] = 2
+        cls[(st != 1) & (st != 2)] = 4
+        self.member = {"R0": (cls == 0) | (cls == 4), "R1": (cls <= 1) | (cls == 4), "R2": (cls <= 2) | (cls == 4)}
+        self.runs = {"default": d, "t2t": x}
+        for k, m in self.member.items():
+            self.runs[k] = dict(d, mapq=np.where(m, x["mapq"], d["mapq"]))
+        self.lab = t["cls"] == CLS_TRUTH
+        self.par = self.lab & par_mask(t, ref)
+
+        # Each set's share of T2T-CHM13, and the memory of an index masked to it.
+        beds = {k: read_bed(os.path.join(a.strat, path)) for k, path in SETS if path}
+        self.total, self.nolift, self.blocks, self.covered, self.into, self.contigs = r_share(a.chain, beds)
+        self.share = {"R0": self.nolift / self.total}
+        for k in ("R1", "R2"):
+            self.share[k] = (self.nolift + self.into[k]) / self.total
+        self.layout, self.full, self.mem = None, None, {}
+        if a.index:
+            rlen, n, per, dirn = self.layout = index_layout(a.index)
+            self.full = (rlen + per * n + 4 * dirn) / GIB
+            self.mem = {k: (rlen + per * n * v + 4 * dirn) / GIB for k, v in self.share.items()}
+        self.tm = times(a.time)
+
+    def cost(self, name):
+        """A run's CPU and memory cells. An estimate's memory is --t2t's peak with the T2T index masked to the set,
+        and its CPU is not measured."""
+        if name in self.share:
+            if self.mem and "t2t" in self.tm:
+                return f"not measured | about {self.tm['t2t'][1] - (self.full - self.mem[name]):.1f} GiB"
+            return "not measured | not measured"
+        if name in self.tm:
+            return f"{self.tm[name][0]:,.0f} s | {self.tm[name][1]:.2f} GiB"
+        return "not measured | not measured"
+
+
+def class_table(e, m, runs, ns, out):
+    """Each run's misplaced mates in its N, by where BWA-MEM2 places them on T2T-CHM13, with the run's costs."""
+    out("| N | run | " + " | ".join(CLASSES) + " | CPU | memory |\n|---|---|" + "---:|" * (len(CLASSES) + 2)
+        + "\n")
+    ok = {name: ok_of(e.runs[name], e.t) for name in runs}
+    for s, k in zip(SHARES, ns):
+        for name in runs:
+            r = e.runs[name]
+            wr = top_weights(r["mapq"].astype(np.int64), r["placed"] & m, k) * ~ok[name]
+            out(f"| {100 * s:.2f} % | {e.SHOWN[name]} | "
+                + " | ".join(f"{wr[e.cls == i].sum():,.0f}" for i in range(len(CLASSES))) + f" | {e.cost(name)} |\n")
+
+
+def main():
+    a = parser().parse_args()
+    e = Setup(a)
+    out = sys.stdout.write
     out(f"# {a.label}: a T2T-CHM13 index of GRCh38's hard regions alone, estimated\n\nProduced by "
         "`truth_t2t_regions.py` (bench/truth_t2t_regions.py); the plan is PLAN.txt beside this file.\n\n")
-    out(f"- *Placements:* {'the same in both runs' if not same else 'differ in ' + ', '.join(same)}.\n")
-    out(f"- *T2T-CHM13:* {total:,} bases in {contigs} contigs; the chain's blocks cover {covered:,} "
-        f"({blocks:,} summed over blocks), so {nolift:,} ({100.0 * nolift / total:.2f} %) do not lift.\n")
+    out(f"- *Placements:* {'the same in both runs' if not e.same else 'differ in ' + ', '.join(e.same)}.\n")
+    out(f"- *T2T-CHM13:* {e.total:,} bases in {e.contigs} contigs; the chain's blocks cover {e.covered:,} "
+        f"({e.blocks:,} summed over blocks), so {e.nolift:,} ({100.0 * e.nolift / e.total:.2f} %) do not lift.\n")
     for k in ("R1", "R2"):
-        out(f"- *{k}:* {into[k]:,} more bases lift into its regions; {100.0 * share[k]:.2f} % of T2T-CHM13 in all.\n")
-    if mem:
-        out(f"- *Memory:* the full T2T index holds {full:.2f} GiB ({rlen:,} reference bytes, {n:,} entries of "
+        out(f"- *{k}:* {e.into[k]:,} more bases lift into its regions; {100.0 * e.share[k]:.2f} % of T2T-CHM13 in "
+            "all.\n")
+    if e.mem:
+        rlen, n, per, dirn = e.layout
+        out(f"- *Memory:* the full T2T index holds {e.full:.2f} GiB ({rlen:,} reference bytes, {n:,} entries of "
             f"{per} bytes, a directory of {dirn:,}). Masked to each set, it would hold "
-            + ", ".join(f"{k} {v:.2f} GiB" for k, v in mem.items()) + ".\n")
-    lab = t["cls"] == CLS_TRUTH
+            + ", ".join(f"{k} {v:.2f} GiB" for k, v in e.mem.items()) + ".\n")
     out("- *BWA-MEM2's T2T placements of the labelled mates:* " +
-        ", ".join(f"{c} {int((lab & (cls == i)).sum()):,}" for i, c in enumerate(CLASSES)) + ".\n\n")
+        ", ".join(f"{c} {int((e.lab & (e.cls == i)).sum()):,}" for i, c in enumerate(CLASSES)) + ".\n\n")
 
-    par = lab & par_mask(t, ref)
     rows = []
-    for title, m in (("without the PAR labels", lab & ~par), ("all labels", lab)):
-        res = {name: score(r, t, m) for name, r in runs.items()}
+    for title, m in (("without the PAR labels", e.lab & ~e.par), ("all labels", e.lab)):
+        res = {name: score(r, e.t, m) for name, r in e.runs.items()}
         ns = res["default"]["ns"]
         out(f"**{title[0].upper() + title[1:]}** ({int(m.sum()):,} mates). Misplaced per million among each "
             "run's N most confident placed labelled mates; in brackets, the share of --t2t's gain (default "
@@ -259,30 +298,18 @@ def main():
             " | CPU | memory |\n|---|---:|" + "---:|" * len(ns) + "---:|---:|\n")
         g = [u - v for u, v in zip(res["default"]["per_m"], res["t2t"]["per_m"])]
         for name, v in res.items():
-            if name in share:
+            if name in e.share:
                 cells = [f"{y:,.1f} ({100.0 * (u - y) / gg:.0f} %)" if gg else f"{y:,.1f}"
                          for y, u, gg in zip(v["per_m"], res["default"]["per_m"], g)]
-                idx = f"{100.0 * share[name]:.1f} %"
-                mc = (f"about {tm['t2t'][1] - (full - mem[name]):.1f} GiB" if mem and "t2t" in tm
-                      else "not measured")
-                out(f"| {shown[name]} | {idx} | " + " | ".join(cells) + f" | not measured | {mc} |\n")
+                idx = f"{100.0 * e.share[name]:.1f} %"
             else:
+                cells = [f"{y:,.1f}" for y in v["per_m"]]
                 idx = "none" if name == "default" else "100 %"
-                cm = f"{tm[name][0]:,.0f} s | {tm[name][1]:.2f} GiB" if name in tm else "– | –"
-                out(f"| {shown[name]} | {idx} | " + " | ".join(f"{y:,.1f}" for y in v["per_m"]) + f" | {cm} |\n")
+            out(f"| {e.SHOWN[name]} | {idx} | " + " | ".join(cells) + f" | {e.cost(name)} |\n")
             rows.append([a.label, title, name, v["labelled"]] + [f"{y:.3f}" for y in v["per_m"]])
-        out("\n")
-
-        # Where the gain lies: each run's misplaced mates in its N, by BWA-MEM2's T2T placement.
-        out(f"*Where the gain lies ({title}):* misplaced mates in each run's N, by where BWA-MEM2 places them on "
-            "T2T-CHM13 (default → --t2t).\n\n| N | " + " | ".join(CLASSES) + " |\n|---|" + "---:|" * len(CLASSES)
-            + "\n")
-        okd, okx = ok_of(d, t), ok_of(x, t)
-        for s, k in zip(SHARES, ns):
-            wd = top_weights(d["mapq"].astype(np.int64), d["placed"] & m, k) * ~okd
-            wx = top_weights(x["mapq"].astype(np.int64), x["placed"] & m, k) * ~okx
-            out(f"| {100 * s:.2f} % | " + " | ".join(f"{wd[cls == i].sum():,.0f} → {wx[cls == i].sum():,.0f}"
-                                                   for i in range(len(CLASSES))) + " |\n")
+        out(f"\n*Where the gain lies ({title}):* misplaced mates in each run's N, by where BWA-MEM2 places them "
+            "on T2T-CHM13.\n\n")
+        class_table(e, m, ("default", "t2t"), ns, out)
         out("\n")
     out("CPU: user + system; memory: peak resident. The estimates are not runs: their memory is --t2t's peak "
         "with the T2T index masked to the set (its size from the index's layout), and their CPU is not "
