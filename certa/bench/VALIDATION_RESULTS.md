@@ -3682,6 +3682,43 @@ configuration:
   49.7 %. And the labels do not favour CERTA's choices at ties
   ([truth_2027-01_ties](results/truth_2027-01_ties/README.md)).
 
+## The labels at exact ties, and chrX's PARs
+
+The far-copy cap's test left a question: on held-out test H, 71 % of the
+labelled ties it lowered were at their truth, where coin tosses give half.
+A check fixed beforehand
+([PLAN.txt](results/truth_2027-01_ties/PLAN.txt)) took the labelled mates
+at exact ties that BWA-MEM2 gives MAPQ 0, where CERTA and BWA-MEM2 put the
+mate on different chromosome copies (D). q is CERTA's share of the mates in
+D that exactly one of the two places at the truth
+([truth_2027-01_ties](results/truth_2027-01_ties/README.md)).
+
+| test | D | q (95 % interval, 100-kb bins) | at the truth where BWA-MEM2 gives MAPQ 0: CERTA / BWA-MEM2 | the same outside chrX's PARs | CERTA CPU / memory | BWA-MEM2 CPU / memory |
+|---|---:|---|---|---|---|---|
+| H (HG005, held out) | 13,693 | 0.508 (0.496–0.521) | 71.2 % / 68.0 % | 48.4 % / 42.7 % | 4,254 s / 24.78 GiB | 17,300 s / 32.94 GiB |
+| A (simulated) | 164,774 | 0.498 (0.493–0.504) | 33.4 % / 32.1 % | 29.4 % / 28.1 % | 2,311 s / 24.91 GiB | 9,759 s / 33.38 GiB |
+| B (HG002) | 14,508 | 0.500 (0.487–0.511) | 52.8 % / 47.2 % | 47.6 % / 41.5 % | 3,699 s / 21.48 GiB | 16,111 s / 31.47 GiB |
+
+- **The labels are fair at ties** (the plan's outcome 2). Where CERTA and
+  BWA-MEM2 pick different chromosome copies, each is right as often. So
+  CERTA's choice there is a coin toss, as its hash order intends.
+- **Test H's ties look easy because of chrX's PARs** (post hoc).
+  - Ensembl's chrY carries chrX's sequence there, and the scoring moves a
+    placement in a Y PAR to X, so either copy is right.
+  - The PAR mates are 0.08 % of test H's labelled mates but 43 % of its
+    labelled ties. Outside the PARs, tests B and H agree.
+  - CERTA's edge over BWA-MEM2 there comes mostly from its
+    chromosome-first tie order.
+- **Without the PAR labels, the far-copy cap passes test H's rule (1)
+  without `--t2t`.** The misplaced summed over four N change by −1.8 %,
+  against +3.1 % with them. With `--t2t` it narrowly fails (+0.4 %). Its
+  DeepVariant rule still fails, so it stays not adopted, and its write-up
+  is corrected ([above](#a-far-copy-cap---far-copies-cap-not-adopted)).
+- **The PAR labels widen CERTA's lead at the largest N.** On test H at
+  99.75 %, CERTA without `--t2t` has 12,213 misplaced against minibwa's
+  12,451 without them, and 18,097 against 19,866 with them. CERTA stays
+  ahead at every N either way.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3802,9 +3839,15 @@ configuration:
        got worse (+3.1 %, +37 % with `--t2t`), from mates in chrX's PARs
        that are right on either copy; without their labels, −1.8 % and
        +0.4 %. DeepVariant's errors rose on HG002 (+31, +129) and held out
-       (+30, +82). The rise
-       comes from missed SNVs in segmental duplications. So CERTA's
-       confident errors at far-copy ties are the price of its recall there.
+       (+30, +82). The rise comes from missed SNVs in segmental
+       duplications. So CERTA's confident errors at far-copy ties are the
+       price of its recall there.
+     - *Done (2027-01-01):* the labels at exact ties are fair
+       ([above](#the-labels-at-exact-ties-and-chrxs-pars)). Test H's ties
+       looked easy because a mate in chrX's PARs counts as right on either
+       copy. Without their labels, CERTA's lead over minibwa at 99.75 % on
+       test H is 1.9 % instead of 8.9 %. Open: report test H without the
+       PAR labels?
    - *Done (2026-12-29):* a second held-out genome, HG001, against GIAB
      v4.2.1 and Platinum Pedigree
      ([above](#hg001-a-second-held-out-genome)).

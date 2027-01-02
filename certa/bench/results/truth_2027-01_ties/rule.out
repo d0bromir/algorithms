@@ -1,0 +1,3 @@
+test H (bwa-mem2): D 13,693 in 1,174 bins, q 0.508 (0.496-0.521)
+test A (bwa-mem2): D 164,774 in 4,359 bins, q 0.498 (0.493-0.504)
+verdict: (2) the labels are fair at chromosome ties

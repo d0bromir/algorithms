@@ -1,0 +1,30 @@
+== 2027-01-01 22:24:50 UTC load 2.46 1.60 1.54; MemAvailable 215 GiB
+f2807e21a020641d01686a2d52ec20ab  /data/mybook/scratch/certa/far_2027-01/build/certa
+0277d83fe265caeb00dbcd9fdf5729ba  /data/mybook/scratch/certa/ties_2027-01/src/certa/bench/results/truth_2027-01_ties/PLAN.txt
+95dd3198b8821e880e5734cfbb39b649  /data/mybook/scratch/certa/ties_2027-01/src/certa/bench/truth_tie_labels.py
+3d69f5721faf676bb0c45f3a5e8a4e69  /data/mybook/scratch/certa/ties_2027-01/src/certa/bench/truth_far.py
+943ac55002d4082bce3a07c81233f2c9  /data/mybook/scratch/certa/ties_2027-01/src/certa/bench/vc/ties_run.sh
+e7d4de224951245f5bdf871204ef2805  /data/mybook/scratch/certa/labels6/H_fix40/truth.npz
+f72b559dfdc42246cd3159b7adf3c9b1  /data/mybook/scratch/certa/labels6/B_fix40/truth.npz
+0d5e95a19069ce79704910c34d26e245  ~/certa-truth/A/truth.npz
+d57c3ea75c4699cdf6d66982338c995a  /data/mybook/scratch/certa/far_2027-01/H_off.npz
+837d3d6073459b213a2ac538936efc8f  /data/mybook/scratch/certa/far_2027-01/H_cap.npz
+96ce92ee63a229d5339b878ac64c73bb  /data/mybook/scratch/certa/far_2027-01/B_off.npz
+d90f509c898db3e2fad7d80885813acf  /data/mybook/scratch/certa/far_2027-01/B_cap.npz
+122e5d8a53268315d842a5a4a9fd4865  ~/certa-trace/runs/hg005/place/bwa-mem2.npz
+534b7a723744a4da87f7b7a0273ab26f  ~/certa-trace/runs/hg005/place/minibwa.npz
+e409509a6b4634690334b607fb21b48f  ~/certa-trace/runs/t2t/A/bwa-mem2.npz
+ce8972903de375786e85aecf63337247  ~/certa-trace/runs/t2t/A/minibwa.npz
+26bf65e2db6f7d67bd0fa1ab026afd9f  ~/certa-trace/runs/t2t/B/bwa-mem2.npz
+0bf7bd344be21654c9aaf6037eb8ef19  ~/certa-trace/runs/t2t/B/minibwa.npz
+== 2027-01-01 22:25:01 UTC map A_off: --iv-rescue local --mapq pair 
+A_off.time: 72.44	2292.19	18.85	26122084
+== 2027-01-01 22:26:14 UTC map A_cap: --iv-rescue local --mapq pair --far-copies cap
+A_cap.time: 39.59	2292.70	11.42	22416420
+== 2027-01-01 22:26:53 UTC parse
+== 2027-01-01 22:29:02 UTC score
+score exits: H 0, A 0, B 0
+test H (bwa-mem2): D 13,693 in 1,174 bins, q 0.508 (0.496-0.521)
+test A (bwa-mem2): D 164,774 in 4,359 bins, q 0.498 (0.493-0.504)
+verdict: (2) the labels are fair at chromosome ties
+== 2027-01-01 22:29:21 UTC done

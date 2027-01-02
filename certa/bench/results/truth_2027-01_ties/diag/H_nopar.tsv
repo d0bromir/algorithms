@@ -1,0 +1,5 @@
+label	share	N	off	cap
+test H without chrX PAR labels, without --t2t	0.9975	30689403	12212.711	11940.412
+test H without chrX PAR labels, without --t2t	0.9929	30547878	4407.591	4358.918
+test H without chrX PAR labels, without --t2t	0.98	30150993	1438.970	1432.902
+test H without chrX PAR labels, without --t2t	0.95	29228003	444.141	444.142
