@@ -1,0 +1,40 @@
+A T2T-CHM13 index of GRCh38's hard regions alone (plan, 2027-01-02)
+
+Question. --t2t maps every pair on T2T-CHM13 as well, and holds a second
+index: on test H its peak is 42.81 GiB against the default build's
+24.78 GiB, and its CPU 7,922 s against 4,254 s. Could an index of part of
+T2T-CHM13 keep most of its gain? The parts, each with T2T-CHM13's sequence
+that does not lift to GRCh38:
+  R0  nothing else (a sink for the sequence GRCh38 lacks);
+  R1  and the sequence that lifts into GIAB's low-mappability regions and
+      segmental duplications (Union/GRCh38_alllowmapandsegdupregions);
+  R2  and the sequence that lifts into any of GIAB's difficult regions
+      (Union/GRCh38_alldifficultregions).
+The rest would be masked to N, so that the chain still lifts what is left.
+
+Estimate (truth_t2t_regions.py), before any index is built. On test H
+(HG005, held out), a mate keeps --t2t's MAPQ when BWA-MEM2's placement of it
+on T2T-CHM13 lies in the set, and takes the default build's otherwise. It is
+scored at matched N (99.75, 99.29, 98 and 95 % of the labelled mates), without
+and with chrX's PAR labels. The set's share of T2T-CHM13 comes from the chain
+and the BEDs, and the masked index's memory from the full index's layout.
+
+Inputs: far_2027-01's H_off.npz (the default build) and H_t2toff.npz
+(--t2t), BWA-MEM2's T2T placements of November (runs/hg005/place/t2t.npz),
+the labels6 truth of test H, GIAB's GRCh38 stratifications and
+hs1ToHg38.over.chain.
+
+Rule, fixed before the run. Build and test an index of the smallest set that
+(a) covers at most 25 % of T2T-CHM13's bases, and (b) keeps at least 80 % of
+--t2t's gain (the default's misplaced per million minus --t2t's) at each of
+the four N on test H without the PAR labels. It would be tested as --t2t was:
+the T2T model refit on test B with that index, test H at matched N, and
+DeepVariant on HG002, HG005 and HG001. If no set meets (a) and (b), the lead
+closes here, and the report records where --t2t's gain lies.
+
+Limits.
+- BWA-MEM2's T2T placement stands in for CERTA's own.
+- The estimate mixes two fitted MAPQs. A model refit on the masked index's
+  features could do better or worse.
+- With the masked index, a mate whose T2T placement lies outside the set may
+  find a worse one inside it. The estimate does not see that.
