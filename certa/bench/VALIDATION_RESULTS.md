@@ -240,6 +240,19 @@ build (paper 2 reports both):
   (589.2 against 646.8). With `--t2t` it misplaces 1.93–9.67× fewer
   (1.98–9.57× with them).
 
+**A T2T index of GRCh38's hard regions alone** ([below](#a-t2t-chm13-index-of-grch38s-hard-regions-alone),
+2027-01-02): an estimate from existing runs, before building anything, of
+how much of `--t2t`'s gain an index of part of T2T-CHM13 would keep.
+- **By the plan's rule the lead closes.** On HG005, an index of the T2T
+  sequence GRCh38 lacks and of what lifts into its low-mappability regions
+  and segmental duplications (15.3 % of T2T-CHM13) keeps 93 % of the gain
+  at the two largest N, but 72–76 % at 98 and 95 %. With all of GIAB's
+  difficult regions instead it keeps 86–100 %, but indexes 25.4 % (the
+  rule allowed 25 %).
+- **Post hoc, the shortfall comes mostly from how the estimate mixes two
+  models' MAPQ.** Counted class by class, the 15.3 % set keeps 95–98 % at
+  every N. `--t2t`'s peak would be about 28 GiB instead of 42.81.
+
 ## Pilot (2 M HG002 NovaSeq X pairs, trimmed)
 
 | | default | `--bio` |
@@ -3791,6 +3804,54 @@ again, with all labels and without those.
   tables use no truth labels.
 - **Open:** the pair model's MAPQ at PAR ties.
 
+## A T2T-CHM13 index of GRCh38's hard regions alone
+
+*(2027-01-02.)*
+- **Script:** [truth_t2t_regions.py](truth_t2t_regions.py). Its plan and
+  rule were fixed before the run
+  ([PLAN.txt](results/truth_2027-01_t2tregions/PLAN.txt)).
+- **Runs:** [truth_2027-01_t2tregions](results/truth_2027-01_t2tregions/README.md).
+
+**Why.** `--t2t` holds a second index: on test H its peak is 42.81 GiB,
+against the default build's 24.78 GiB. An index of part of T2T-CHM13, with
+the rest masked to N, would find a mate's T2T placement when it lies in that
+part.
+- *The sets:* each holds the T2T sequence that does not lift to GRCh38
+  (6.8 %). R0 holds nothing else. R1 adds the sequence that lifts into
+  GIAB's low-mappability regions and segmental duplications, and R2 the
+  sequence that lifts into any of its difficult regions.
+- *The estimate:* a mate keeps `--t2t`'s MAPQ when BWA-MEM2's T2T placement
+  of it lies in the set, and takes the default build's otherwise.
+- *Each share's cell:* misplaced per million among the N most confident
+  labelled mates, without the PAR labels. In brackets: the share of
+  `--t2t`'s gain the estimate keeps. The results README has the figures
+  with the PAR labels too.
+
+| run (test H) | T2T-CHM13 indexed | 99.75 % | 99.29 % | 98.00 % | 95.00 % | CPU | memory |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| default build | none | 397.9 | 144.3 | 47.7 | 15.2 | 4,254 s | 24.78 GiB |
+| `--t2t` | 100 % | 210.7 | 59.8 | 17.9 | 5.4 | 7,922 s | 42.81 GiB |
+| R0, estimate | 6.8 % | 384.2 (7 %) | 130.9 (16 %) | 42.8 (17 %) | 12.5 (28 %) | not measured | about 26.6 GiB |
+| R1, estimate | 15.3 % | 223.9 (93 %) | 66.1 (93 %) | 25.0 (76 %) | 8.2 (72 %) | not measured | about 28.1 GiB |
+| R2, estimate | 25.4 % | 219.1 (96 %) | 60.2 (100 %) | 22.0 (86 %) | 6.8 (86 %) | not measured | about 29.8 GiB |
+
+- **Most of the gain is in R1's regions.** Of the 5,747 misplaced mates that
+  `--t2t` removes at 99.75 %, 4,357 lift there from T2T-CHM13 and 1,190 do
+  not lift.
+- **A sink for the sequence GRCh38 lacks keeps 7–28 %.**
+- **By the plan's rule the lead closes.** R1 keeps less than 80 % at 98 and
+  95 %, and R2 indexes more than 25 % of T2T-CHM13.
+- **Post hoc, the shortfall comes mostly from the estimate's mix of two
+  models' MAPQ.** The mix moves the boundary of the N. At 98 %, 598
+  misplaced mates that lift into R1's regions, which carry `--t2t`'s own
+  MAPQ, fall within the estimate's N, against 378 within `--t2t`'s.
+  - Outside R1, the estimate lets in 176 misplaced mates at 99.75 % that
+    `--t2t` keeps out of its N, and 27 and 6 at 98 and 95 %.
+  - Counted class by class, R1 keeps 95–98 % at every N.
+- **Memory:** masking removes only the entries. The full T2T index holds
+  21.32 GiB, and R1's would hold 6.57 GiB. CPU is not estimated.
+- **Open:** whether to build R1 anyway.
+
 ## Next
 
 1. **Accuracy.** With `--iv-pair all --mapq pair`, CERTA is the most
@@ -3987,6 +4048,13 @@ again, with all labels and without those.
      collapsed duplications as extra contigs of one index (FixItFelix's
      design; [the research report](../reports/Biologically%20correct%20read%20placement%20ideas.md))
      might give most of the gain at one index's memory.
+     - *Done (2027-01-02):* a T2T index of part of CHM13, estimated from
+       existing runs ([above](#a-t2t-chm13-index-of-grch38s-hard-regions-alone)).
+       A sink for the sequence GRCh38 lacks keeps 7–28 % of the gain. With
+       what lifts into GRCh38's low-mappability regions and segmental
+       duplications as well (15.3 % of T2T-CHM13), it keeps 72–93 % by the
+       estimate and 95–98 % counted class by class. By the plan's rule the
+       lead closes. Open: build it anyway?
    - Score accuracy at the locus and at matched sensitivity from now on.
 2. **Cost.** The edit certificate that `--bio` runs first is now 48 % of
    its time; its band DP (`band_distance_vec8`) is also the largest cost of

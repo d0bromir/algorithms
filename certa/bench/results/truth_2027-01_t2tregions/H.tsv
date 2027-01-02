@@ -1,0 +1,11 @@
+test	labels	run	labelled	per_m_0.9975	per_m_0.9929	per_m_0.98	per_m_0.95
+test H (HG005, held out)	without the PAR labels	default	30766319	397.946	144.285	47.725	15.196
+test H (HG005, held out)	without the PAR labels	t2t	30766319	210.718	59.850	17.895	5.445
+test H (HG005, held out)	without the PAR labels	R0	30766319	384.217	130.908	42.773	12.467
+test H (HG005, held out)	without the PAR labels	R1	30766319	223.947	66.122	24.984	8.176
+test H (HG005, held out)	without the PAR labels	R2	30766319	219.099	60.158	21.970	6.833
+test H (HG005, held out)	all labels	default	30792296	589.195	158.748	50.870	15.432
+test H (HG005, held out)	all labels	t2t	30792296	326.446	66.582	19.537	5.511
+test H (HG005, held out)	all labels	R0	30792296	569.875	143.823	45.585	12.693
+test H (HG005, held out)	all labels	R1	30792296	358.083	75.395	25.847	8.325
+test H (HG005, held out)	all labels	R2	30792296	346.516	69.318	22.951	7.006
