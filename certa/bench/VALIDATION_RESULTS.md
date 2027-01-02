@@ -232,11 +232,13 @@ against GIAB v4.2.1 and Platinum Pedigree v1.2.1.
 
 **Tests H and B without chrX's PAR labels** ([below](#tests-h-and-b-without-chrxs-par-labels),
 2027-01-02): a mate in chrX's PARs is right on either copy, and those labels
-weigh most at the largest N. Scored without them, on the default build:
-- **CERTA still misplaces the fewest at every N on both tests.**
-- **On HG005 (test H, held out), its lead over minibwa at 99.75 % is 1.9 %**
-  (397.9 against 405.7 per million), not 8.9 %. With `--t2t` it misplaces
-  1.93–9.67× fewer.
+weigh most at the largest N. Scored with and without them, on the default
+build (paper 2 reports both):
+- **CERTA still misplaces the fewest at every N on both tests, either way.**
+- **On HG005 (test H, held out), its lead over minibwa at 99.75 % is 1.9 %
+  without them** (397.9 against 405.7 per million) **and 8.9 % with them**
+  (589.2 against 646.8). With `--t2t` it misplaces 1.93–9.67× fewer
+  (1.98–9.57× with them).
 
 ## Pilot (2 M HG002 NovaSeq X pairs, trimmed)
 
@@ -3782,8 +3784,12 @@ again, with all labels and without those.
   and 15.4). That table ranked the trees' Phred, before `--near-copies cap`
   became the default; this one ranks the MAPQ CERTA writes. The other
   aligners' figures are the same in both.
-- **Open:** which of the two to report, and the pair model's MAPQ at PAR
-  ties. Paper 1 is not affected: its tables use no truth labels.
+- **Paper 2 reports both** (decided 2027-01-02). Without the PAR labels,
+  the comparison leaves out mates that every run places right. With them,
+  it also rewards confidence at exact ties between chrX and chrY, which the
+  scoring counts as right on either copy. Paper 1 is not affected: its
+  tables use no truth labels.
+- **Open:** the pair model's MAPQ at PAR ties.
 
 ## Next
 
@@ -3792,7 +3798,8 @@ again, with all labels and without those.
    with `--t2t` by 2.2–14× over minibwa
    ([above](#the-pair-model-refit-on-the-default-builds-placements)).
    On the default build without chrX's PAR labels, it misplaces 1.9–71.1 %
-   fewer than minibwa at the four N, and 1.93–9.67× fewer with `--t2t`
+   fewer than minibwa at the four N, and 1.93–9.67× fewer with `--t2t`;
+   with them, 4.4–70.7 % and 1.98–9.57× fewer
    ([above](#tests-h-and-b-without-chrxs-par-labels)).
    - *Done (2026-11-19):* the fitted MAPQ cost DeepVariant 1.8–3.5×
      minibwa's errors because it was written as a Phred; on BWA-MEM's scale
@@ -3917,8 +3924,8 @@ again, with all labels and without those.
        copy. Without their labels, CERTA's lead over minibwa at 99.75 % on
        test H is 1.9 % instead of 8.9 %.
      - *Done (2027-01-02):* tests H and B scored with and without the PAR
-       labels ([above](#tests-h-and-b-without-chrxs-par-labels)). CERTA stays ahead at every N on both. Open:
-       which of the two to report, and the pair model's MAPQ at PAR ties
+       labels ([above](#tests-h-and-b-without-chrxs-par-labels)). CERTA stays ahead at every N on both, and
+       paper 2 reports both. Open: the pair model's MAPQ at PAR ties
        (median 16, where the others give 0).
    - *Done (2026-12-29):* a second held-out genome, HG001, against GIAB
      v4.2.1 and Platinum Pedigree

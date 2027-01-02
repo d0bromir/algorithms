@@ -557,7 +557,9 @@ alignments.
   `--t2t` (T2T-CHM13 in the same pass) it is 211, 60, 18 and 5: 1.9–9.7×
   fewer than minibwa. These are on the truth with the pair certificate's
   labels, and without the labels in chrX's PARs, where either copy counts
-  as right
+  as right. With those labels, CERTA misplaces 589, 159, 51 and 15 per
+  million, minibwa 647, 198, 53 and 53, BWA-MEM2 634, 205, 155 and 155,
+  and CERTA with `--t2t` 326, 67, 20 and 6 (2.0–9.6× fewer than minibwa)
   ([VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#tests-h-and-b-without-chrxs-par-labels)).
   On November's truth it was also ahead of minibwa with a T2T second
   opinion from BWA-MEM2, and `--mapq cal` led only at 98 % and below

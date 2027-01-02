@@ -220,7 +220,7 @@ largest N:
   and B were scored with and without them, on the default build's records
   and for every aligner
   ([truth_2027-01_nopar](../truth_2027-01_nopar/README.md)). CERTA stays
-  ahead at every N on both.)*
+  ahead at every N on both. Paper 2 reports both.)*
 - **The pair model's MAPQ at PAR ties** (median 16) is open. The scoring
   convention counts them right, and DeepVariant's targets do not test it.
 

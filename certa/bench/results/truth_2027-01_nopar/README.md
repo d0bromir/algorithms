@@ -71,6 +71,10 @@ pair of tests A and B.
   per million** on test H (342.2 and 488.0, against CERTA's 528.6). They
   also call fewer mates confident: 99.470 % and 99.734 %, against 99.804 %.
   minibwa calls 99.807 % confident and misplaces 554.3 per million of them.
+- **Paper 2 reports both** (decided 2027-01-02). Without the PAR labels,
+  the comparison leaves out mates that every run places right. With them,
+  it also rewards confidence at exact ties between chrX and chrY, which the
+  scoring counts as right on either copy.
 
 ## Why the PAR labels favoured CERTA on test H
 
@@ -124,9 +128,6 @@ Test H's 25,977 PAR labels, per run:
 
 ## What it leaves
 
-- **Which figures paper 2 reports** is open. Both are here. Without the
-  PAR labels, the comparison leaves out mates that every run places right.
-  Those mates differ only in how confidently a run reports an exact tie.
 - **The pair model's MAPQ at PAR ties** (median 16; MAPQ ≥ 20 on 2.4 %, and
   17.3 % with `--t2t`) is still open.
 - **Test A**, the simulated control, was not scored again here.
