@@ -1,0 +1,13 @@
+e7d4de224951245f5bdf871204ef2805  /data/mybook/scratch/certa/labels6/H_fix40/truth.npz
+f72b559dfdc42246cd3159b7adf3c9b1  /data/mybook/scratch/certa/labels6/B_fix40/truth.npz
+d57c3ea75c4699cdf6d66982338c995a  /data/mybook/scratch/certa/far_2027-01/H_off.npz
+2e984e5171f5fde268e7127a09c36b53  /data/mybook/scratch/certa/far_2027-01/H_t2toff.npz
+96ce92ee63a229d5339b878ac64c73bb  /data/mybook/scratch/certa/far_2027-01/B_off.npz
+534b7a723744a4da87f7b7a0273ab26f  ~/certa-trace/runs/hg005/place/minibwa.npz
+0bf7bd344be21654c9aaf6037eb8ef19  ~/certa-trace/runs/t2t/B/minibwa.npz
+122e5d8a53268315d842a5a4a9fd4865  ~/certa-trace/runs/hg005/place/bwa-mem2.npz
+26bf65e2db6f7d67bd0fa1ab026afd9f  ~/certa-trace/runs/t2t/B/bwa-mem2.npz
+6afb5040b25bc01b56eba2a67d34b1a3  ~/certa-trace/runs/hg005/place/strobealign.npz
+331f25c60d1c37278c8d1d21a1f1d638  ~/certa-trace/runs/t2t/B/strobealign.npz
+45f98e972e6f74f2a6e953bc7f9ef050  ~/certa-trace/runs/hg005/place/minimap2.npz
+a65428d24d68a720abc2266c4b7ba47d  ~/certa-trace/runs/t2t/B/minimap2.npz
