@@ -552,12 +552,15 @@ alignments.
 - **Interval mode with `--iv-pair all --iv-rescue local --mapq pair`**
   (below, fitted on HG002) is the most accurate aligner measured at every
   operating point, held out on HG005. Of the 99.75, 99.29, 98 and 95 % most
-  confident mates, it misplaces 185, 61, 21 and 10 per million, against
-  minibwa's 208, 80, 37 and 37 and BWA-MEM2's 202, 108, 108 and 108. With
-  `--t2t` (T2T-CHM13 in the same pass) it is 95, 26, 7 and 3: 2.2–14× fewer
-  than minibwa, and ahead of minibwa with a T2T second opinion from
-  BWA-MEM2 (167, 48, 22, 22). `--mapq cal` leads only at 98 % and below
-  (22–33)
+  confident mates, it misplaces 398, 144, 48 and 15 per million, against
+  minibwa's 406, 168, 53 and 53 and BWA-MEM2's 413, 171, 155 and 155. With
+  `--t2t` (T2T-CHM13 in the same pass) it is 211, 60, 18 and 5: 1.9–9.7×
+  fewer than minibwa. These are on the truth with the pair certificate's
+  labels, and without the labels in chrX's PARs, where either copy counts
+  as right
+  ([VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#tests-h-and-b-without-chrxs-par-labels)).
+  On November's truth it was also ahead of minibwa with a T2T second
+  opinion from BWA-MEM2, and `--mapq cal` led only at 98 % and below
   ([VALIDATION_RESULTS.md](bench/VALIDATION_RESULTS.md#the-pair-model-refit-on-the-default-builds-placements)).
 - **Variant calling needs the fitted MAPQ on BWA-MEM's scale.** Written as
   Phreds, the fitted MAPQs made DeepVariant (trained on BWA-MEM) miss

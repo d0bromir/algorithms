@@ -230,6 +230,14 @@ against GIAB v4.2.1 and Platinum Pedigree v1.2.1.
   low-mappability regions, 82 against 53 on HG002, where it lies outside
   the duplications.
 
+**Tests H and B without chrX's PAR labels** ([below](#tests-h-and-b-without-chrxs-par-labels),
+2027-01-02): a mate in chrX's PARs is right on either copy, and those labels
+weigh most at the largest N. Scored without them, on the default build:
+- **CERTA still misplaces the fewest at every N on both tests.**
+- **On HG005 (test H, held out), its lead over minibwa at 99.75 % is 1.9 %**
+  (397.9 against 405.7 per million), not 8.9 %. With `--t2t` it misplaces
+  1.93–9.67× fewer.
+
 ## Pilot (2 M HG002 NovaSeq X pairs, trimmed)
 
 | | default | `--bio` |
@@ -3056,6 +3064,10 @@ among each run's N most confident.
 | minibwa | 646.8 | 198.1 | 53.2 | 52.7 | **3,741 s** | **10.1 GiB** |
 | BWA-MEM2 | 634.2 | 204.9 | 155.5 | 155.5 | 17,300 s | 32.9 GiB |
 
+*(2027-01-02: 25,977 of these labels lie in chrX's PARs, where a mate is
+right on either copy. The default build's records scored without them:
+[below](#tests-h-and-b-without-chrxs-par-labels).)*
+
 - **Each refit is ahead at three of the four N** and at most 2.1 % behind
   at the fourth.
 - **Against minibwa:** with one index the pair model misplaces 9–71 % fewer
@@ -3717,7 +3729,61 @@ D that exactly one of the two places at the truth
 - **The PAR labels widen CERTA's lead at the largest N.** On test H at
   99.75 %, CERTA without `--t2t` has 12,213 misplaced against minibwa's
   12,451 without them, and 18,097 against 19,866 with them. CERTA stays
-  ahead at every N either way.
+  ahead at every N either way ([below](#tests-h-and-b-without-chrxs-par-labels)).
+
+## Tests H and B without chrX's PAR labels
+
+*(2027-01-02.)*
+- **Script:** [truth_nopar.py](truth_nopar.py), run by
+  [vc/nopar_run.sh](vc/nopar_run.sh).
+- **Runs:** [truth_2027-01_nopar](results/truth_2027-01_nopar/README.md).
+
+**Why.** Test H's labels in chrX's PARs are right on either copy
+([above](#the-labels-at-exact-ties-and-chrxs-pars)). They are 0.084 % of
+its labels but weigh most at the largest N. So tests H and B were scored
+again, with all labels and without those.
+- *CERTA:* the default build's records, from the far-copy check's off runs.
+- *The others:* their runs of November.
+- *Each share's cell:* misplaced mates per million among the run's N most
+  confident labelled mates. The first number is without the PAR labels,
+  the one in brackets with them.
+- *At the truth:* without the PAR labels. With them it differs by at most
+  0.0004 points.
+
+| test | run | at the truth | 99.75 % | 99.29 % | 98.00 % | 95.00 % | CPU | memory |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| H | CERTA `--mapq pair` | 99.851 % | 397.9 (589.2) | 144.3 (158.7) | 47.7 (50.9) | 15.2 (15.4) | 4,254 s | 24.78 GiB |
+| H | CERTA `--mapq pair --t2t` | 99.851 % | 210.7 (326.4) | 59.8 (66.6) | 17.9 (19.5) | 5.4 (5.5) | 7,922 s | 42.81 GiB |
+| H | minibwa | 99.844 % | 405.7 (646.8) | 167.5 (198.1) | 52.6 (53.2) | 52.6 (52.7) | 3,741 s | 10.09 GiB |
+| H | BWA-MEM2 | 99.844 % | 413.0 (634.2) | 171.4 (204.9) | 155.2 (155.5) | 155.2 (155.5) | 17,300 s | 32.94 GiB |
+| H | strobealign | 99.838 % | 633.7 (871.7) | 199.2 (242.6) | 152.1 (152.2) | 152.1 (152.2) | 4,000 s | 24.19 GiB |
+| H | minimap2 | 99.824 % | 519.1 (741.1) | 244.0 (248.4) | 167.6 (170.9) | 160.9 (161.0) | 6,477 s | 12.67 GiB |
+| B | CERTA `--mapq pair` | 99.845 % | 411.0 (438.7) | 144.7 (147.4) | 49.3 (49.8) | 20.8 (20.9) | 3,699 s | 21.48 GiB |
+| B | minibwa | 99.836 % | 432.6 (457.0) | 196.8 (201.0) | 61.2 (61.2) | 61.2 (61.2) | 3,367 s | 9.66 GiB |
+| B | BWA-MEM2 | 99.837 % | 446.0 (467.4) | 208.8 (211.5) | 166.9 (166.9) | 166.9 (166.9) | 16,111 s | 31.47 GiB |
+| B | strobealign | 99.832 % | 644.0 (685.4) | 214.3 (220.6) | 155.1 (155.1) | 155.1 (155.1) | 3,752 s | 13.49 GiB |
+| B | minimap2 | 99.826 % | 494.7 (519.7) | 234.5 (236.7) | 174.0 (174.0) | 174.0 (174.0) | 6,677 s | 12.58 GiB |
+
+- **CERTA misplaces the fewest at every N on both tests, either way.** It
+  also places the most labelled mates at their truth.
+- **On test H, its lead at 99.75 % shrinks:** 1.9 % fewer than minibwa
+  without the PAR labels, against 8.9 % with them. At the other N it is
+  13.9 % (19.8 %), 9.3 % (4.4 %) and 71.1 % (70.7 %). With `--t2t` CERTA
+  misplaces 1.93–9.67× fewer (1.98–9.57×).
+- **Test B barely moves.** 0.012 % of its labels are in the PARs, and its
+  lead at 99.75 % is 5.0 % without them (4.0 % with them). Test B is
+  in-sample for the pair model.
+- **Why the PAR labels favoured CERTA:** every run places 99.3–99.4 % of
+  those mates at their truth, so they change only the ranking. At the
+  largest N a right mate ranked low keeps a misplaced one in. The other
+  aligners give most PAR mates MAPQ 0, and CERTA a median of 16.
+- **CERTA's figures with all labels differ slightly from the refit's**
+  ([above](#both-pair-models-refit-on-the-pair-labels): 589.3, 159.4, 47.9
+  and 15.4). That table ranked the trees' Phred, before `--near-copies cap`
+  became the default; this one ranks the MAPQ CERTA writes. The other
+  aligners' figures are the same in both.
+- **Open:** which of the two to report, and the pair model's MAPQ at PAR
+  ties. Paper 1 is not affected: its tables use no truth labels.
 
 ## Next
 
@@ -3725,6 +3791,9 @@ D that exactly one of the two places at the truth
    accurate aligner measured at every operating point, held out on HG005;
    with `--t2t` by 2.2–14× over minibwa
    ([above](#the-pair-model-refit-on-the-default-builds-placements)).
+   On the default build without chrX's PAR labels, it misplaces 1.9–71.1 %
+   fewer than minibwa at the four N, and 1.93–9.67× fewer with `--t2t`
+   ([above](#tests-h-and-b-without-chrxs-par-labels)).
    - *Done (2026-11-19):* the fitted MAPQ cost DeepVariant 1.8–3.5×
      minibwa's errors because it was written as a Phred; on BWA-MEM's scale
      it gives fewer errors than the default MAPQ
@@ -3846,8 +3915,11 @@ D that exactly one of the two places at the truth
        ([above](#the-labels-at-exact-ties-and-chrxs-pars)). Test H's ties
        looked easy because a mate in chrX's PARs counts as right on either
        copy. Without their labels, CERTA's lead over minibwa at 99.75 % on
-       test H is 1.9 % instead of 8.9 %. Open: report test H without the
-       PAR labels?
+       test H is 1.9 % instead of 8.9 %.
+     - *Done (2027-01-02):* tests H and B scored with and without the PAR
+       labels ([above](#tests-h-and-b-without-chrxs-par-labels)). CERTA stays ahead at every N on both. Open:
+       which of the two to report, and the pair model's MAPQ at PAR ties
+       (median 16, where the others give 0).
    - *Done (2026-12-29):* a second held-out genome, HG001, against GIAB
      v4.2.1 and Platinum Pedigree
      ([above](#hg001-a-second-held-out-genome)).
