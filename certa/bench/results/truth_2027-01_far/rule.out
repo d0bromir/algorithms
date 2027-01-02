@@ -1,0 +1,37 @@
+records:
+  HG002 S_faroff against S_fast: the same
+  HG002 S_t2tfaroff against S_t2tfast: the same
+  HG002 S_far against its off run: MAPQ alone changed
+  HG002 S_t2tfar against its off run: MAPQ alone changed
+  HG005 S_faroff against S_fast: the same
+  HG005 S_t2tfaroff against S_t2tfast: the same
+  HG005 S_far against its off run: MAPQ alone changed
+  HG005 S_t2tfar against its off run: MAPQ alone changed
+  HG001 S_faroff against S_fast: the same
+  HG001 S_t2tfaroff against S_t2tfast: the same
+  HG001 S_far against its off run: MAPQ alone changed
+  HG001 S_t2tfar against its off run: MAPQ alone changed
+
+without --t2t: S_far against S_faroff (calls against S_near's)
+  (1) test H: 99.75 %: 18,097.3 -> 18,939.2, 99.29 %: 4,853.5 -> 4,785.4, 98.00 %: 1,535.1 -> 1,528.4, 95.00 %: 451.4 -> 451.4; summed 24,937.3 -> 25,704.4, largest rise +4.65 %: fails
+      HG005 v421: 647 -> 662 (+15, +2.32 %)
+      HG001 v421: 697 -> 662 (-35, -5.02 %)
+      HG001 pp: 2,904 -> 2,954 (+50, +1.72 %)
+  (2) HG002 v5.0q 3,496 -> 3,527 (+31); held out, summed 4,248 -> 4,278 (+30); largest rise +2.32 %: fails
+      HG002: CPU 3,467 -> 3,474 s (+0.22 %), memory 21.50 -> 21.50 GiB (+0.02 %): holds; others 0.54 cores
+      HG005: CPU 3,274 -> 3,273 s (-0.03 %), memory 21.51 -> 21.52 GiB (+0.02 %): holds; others 0.54 cores
+      HG001: CPU 3,155 -> 3,169 s (+0.44 %), memory 21.40 -> 21.40 GiB (-0.00 %): holds; others 0.54 cores
+  (3) cost: holds
+
+with --t2t: S_t2tfar against S_t2tfaroff (calls against S_t2tnear's)
+  (1) test H: 99.75 %: 10,026.9 -> 14,790.7, 99.29 %: 2,035.7 -> 2,009.8, 98.00 %: 589.6 -> 588.5, 95.00 %: 161.2 -> 161.2; summed 12,813.3 -> 17,550.2, largest rise +47.51 %: fails
+      HG005 v421: 560 -> 587 (+27, +4.82 %)
+      HG001 v421: 634 -> 579 (-55, -8.68 %)
+      HG001 pp: 2,709 -> 2,819 (+110, +4.06 %)
+  (2) HG002 v5.0q 3,269 -> 3,398 (+129); held out, summed 3,903 -> 3,985 (+82); largest rise +4.82 %: fails
+      HG002: CPU 5,993 -> 5,993 s (+0.00 %), memory 42.85 -> 42.88 GiB (+0.08 %): holds; others 0.56 cores
+      HG005: CPU 5,850 -> 5,854 s (+0.06 %), memory 42.86 -> 42.87 GiB (+0.04 %): holds; others 0.56 cores
+      HG001: CPU 5,881 -> 5,888 s (+0.12 %), memory 42.73 -> 42.75 GiB (+0.04 %): holds; others 0.56 cores
+  (3) cost: holds
+
+verdict: --far-copies cap is not adopted

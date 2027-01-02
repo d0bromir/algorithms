@@ -1186,6 +1186,17 @@ aligned as before. Only near_copy's searches use the tiles.
   NC3 (a run of exactly K ruled out), NC4 (tiles a diagonal too far apart),
   NC5 (the tiles rule out an alignment scoring t + 1).
 
+**Far copies (tested, not adopted).** A cap of the same kind was tested,
+from the best other proper pair found in which the mate lies elsewhere: the
+pair certificate's found pairs and `place_pair`'s candidates
+(bench/results/truth_2027-01_far).
+- Most of the mates it lowered were exact ties. Outside chrX's PARs,
+  where either copy counts as right, half of the labelled ones were
+  misplaced.
+- DeepVariant keeps only reads with MAPQ ≥ 5, so it then missed more SNVs
+  in segmental duplications.
+- So the pair model's MAPQ is left as it is there.
+
 ## 8. The checker (Theorem V)
 
 **Theorem V (as built in `src/check.cpp`).** Assume an index validated by

@@ -3610,7 +3610,9 @@ way round). Each was aligned again with CERTA's scores at the truth and at
 CERTA's record, with its partner, and its certificates were checked against
 the truth's alignment.
 
-- **By the plan's rule, a far-copy cap is next.** No certificate fails (XU,
+- **By the plan's rule, a far-copy cap is next.** *Since (2027-01-01):*
+  tested, and not adopted
+  ([below](#a-far-copy-cap---far-copies-cap-not-adopted)). No certificate fails (XU,
   the edit certificate, XS). 33 are search misses. For 153 the truth's pair
   scores exactly as CERTA's, and for 141 within 9 points.
   - A cap from the truth's pair (BWA-MEM's MAPQ with it as the second best,
@@ -3628,6 +3630,57 @@ the truth's alignment.
 - **The [search-miss study](results/truth_2026-12_search_miss/README.md)'s
   README double counted:** it gave 424 and 115, counting 50 and 34 mates
   twice. The counts are 374 and 81, and it is corrected.
+
+## A far-copy cap: `--far-copies cap`, not adopted
+
+*(2027-01-01; [results/truth_2027-01_far/](results/truth_2027-01_far/README.md).)*
+`--far-copies cap` capped a mate's MAPQ at BWA-MEM's formula, with the best
+other proper pair found that puts this mate elsewhere (XJ) as the second
+best. It reused the pairs the pair certificate and `place_pair` already
+find. A rule fixed beforehand
+([PLAN.txt](results/truth_2027-01_far/PLAN.txt)) asked, for each
+configuration:
+1. On held-out test H, do the misplaced mates at matched N fall, with no N
+   rising by more than 1 %?
+2. Do DeepVariant's errors not rise, on HG002 (v5.0q) and held out (HG005
+   v4.2.1, HG001 v4.2.1 and Platinum Pedigree), with none of the latter
+   rising by more than 1 %?
+3. Does CPU rise by at most 5 % and memory by at most 1 % on each subset?
+
+| configuration | test H, misplaced over four N | HG002 v5.0q errors | held out | CPU (HG002, HG005, HG001) | memory | rule |
+|---|---|---|---|---|---|---|
+| without `--t2t` | 24,937 → 25,704 | 3,496 → 3,527 | 4,248 → 4,278 | +0.22 %, −0.03 %, +0.44 % | −0.00 % to +0.02 % | fails (1), (2) |
+| with `--t2t` | 12,813 → 17,550 | 3,269 → 3,398 | 3,903 → 3,985 | +0.00 %, +0.06 %, +0.12 % | +0.04 % to +0.08 % | fails (1), (2) |
+
+- **Not adopted, so removed again.** The commit ed30a28 keeps the code.
+- **Outside chrX's PARs, the ties it lowers are coin tosses** (corrected on
+  2027-01-02; this said they were mostly placed right). On test H, 95.5 %
+  of the 1.2 million mates it lowers are exact ties, and 93 % go from MAPQ
+  1–19 to below 10. 71 % of the labelled ones are at their truth, but 41 %
+  of them lie in chrX's PARs, where either copy counts as right. Outside
+  the PARs, 50.3 % are. So the ranking at the largest N got worse from the
+  PAR mates: without their labels the misplaced fall by 1.8 % summed, and
+  rise by 0.4 % with `--t2t`
+  ([truth_2027-01_ties](results/truth_2027-01_ties/README.md)).
+- **DeepVariant loses recall in segmental duplications.**
+  - On HG002 against v5.0q, the missed SNVs there rise from 463 to 561
+    (394 → 550 with `--t2t`), while the false ones fall from 101 to 71
+    (73 → 51).
+  - DeepVariant keeps only reads with MAPQ ≥ 5.
+  - Capped, CERTA's segdup errors (789 and 758) are about minibwa's (784)
+    and BWA-MEM2's (789). So CERTA's lead there comes from the MAPQ its
+    pair model gives such ties.
+  - Every genome and truth shows fewer false SNV calls and more missed
+    SNVs. Only HG001 against v4.2.1 gains on balance (697 → 662, 634 →
+    579), and the same genome against Platinum Pedigree does not.
+- **Confident errors do fall** at each run's own MAPQ ≥ 20 on test H:
+  16,249 → 15,496, and 10,723 → 8,312 with `--t2t`. But only 36 % and 13 %
+  of the labelled mates pushed below 20 were misplaced.
+- **Answered since:** on real reads the labelled ties it lowers seemed to
+  be misplaced less often than coin tosses would be, 29 % against about
+  half in simulation. The PAR mates explain it: outside the PARs it is
+  49.7 %. And the labels do not favour CERTA's choices at ties
+  ([truth_2027-01_ties](results/truth_2027-01_ties/README.md)).
 
 ## Next
 
@@ -3743,6 +3796,15 @@ the truth's alignment.
        was, on HG005's pair labels at matched N and with DeepVariant on
        HG002, HG005 and HG001. At most 239 of CERTA's 18,063 confident
        errors on test B would move.
+     - *Done (2027-01-01):* the far-copy cap, not adopted
+       ([above](#a-far-copy-cap---far-copies-cap-not-adopted)). It lowers
+       MAPQ mostly at exact ties. On held-out test H the matched-N ranking
+       got worse (+3.1 %, +37 % with `--t2t`), from mates in chrX's PARs
+       that are right on either copy; without their labels, −1.8 % and
+       +0.4 %. DeepVariant's errors rose on HG002 (+31, +129) and held out
+       (+30, +82). The rise
+       comes from missed SNVs in segmental duplications. So CERTA's
+       confident errors at far-copy ties are the price of its recall there.
    - *Done (2026-12-29):* a second held-out genome, HG001, against GIAB
      v4.2.1 and Platinum Pedigree
      ([above](#hg001-a-second-held-out-genome)).

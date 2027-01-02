@@ -1,0 +1,157 @@
+== 2027-01-01 15:34:14 UTC load 2.05 2.73 2.47; MemAvailable 215 GiB
+== 2027-01-01 15:34:14 UTC build
+f2807e21a020641d01686a2d52ec20ab  /data/mybook/scratch/certa/far_2027-01/build/certa
+c3fb989608222d8b42a96bb7296f5c2a  PLAN.txt
+3d69f5721faf676bb0c45f3a5e8a4e69  /data/mybook/scratch/certa/far_2027-01/src/certa/bench/truth_far.py
+53c2b6f5c8f2934286c813e5dea6d5d9  /data/mybook/scratch/certa/far_2027-01/src/certa/bench/vc/far_records.py
+4dbb63de8b3feb91271c4044ff01f6d4  /data/mybook/scratch/certa/far_2027-01/src/certa/bench/vc/far_rule.py
+ed25d2320d53f0df7fde7b162d79ecb7  /data/mybook/scratch/certa/far_2027-01/src/certa/bench/vc/far_run.sh
+e7d4de224951245f5bdf871204ef2805  /data/mybook/scratch/certa/labels6/H_fix40/truth.npz
+f72b559dfdc42246cd3159b7adf3c9b1  /data/mybook/scratch/certa/labels6/B_fix40/truth.npz
+0bf7bd344be21654c9aaf6037eb8ef19  ~/certa-trace/runs/t2t/B/minibwa.npz
+534b7a723744a4da87f7b7a0273ab26f  ~/certa-trace/runs/hg005/place/minibwa.npz
+122e5d8a53268315d842a5a4a9fd4865  ~/certa-trace/runs/hg005/place/bwa-mem2.npz
+== 15:34:51 HG002 reads
+== 15:43:48 HG002 map S_faroff: --iv-rescue local --mapq pair
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+58.28	3454.30	12.46	22542708
+== 15:45:08 HG002 map S_far: --iv-rescue local --mapq pair --far-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+58.09	3461.49	12.80	22547316
+== 15:46:28 HG002 map S_t2tfaroff: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+107.80	5975.39	18.03	44927008
+== 15:48:37 HG002 map S_t2tfar: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain --far-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+99.90	5980.28	13.14	44961880
+== 15:50:38 HG005 reads
+== 15:59:54 HG005 map S_faroff: --iv-rescue local --mapq pair
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+55.31	3261.31	12.92	22557256
+== 16:01:11 HG005 map S_far: --iv-rescue local --mapq pair --far-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+54.95	3260.82	12.47	22562044
+== 16:02:27 HG005 map S_t2tfaroff: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+97.93	5836.44	13.54	44938292
+== 16:04:27 HG005 map S_t2tfar: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain --far-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+98.00	5839.96	13.65	44956280
+== 16:06:27 HG001 reads
+== 16:11:39 HG001 map S_faroff: --iv-rescue local --mapq pair
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+53.23	3142.32	12.51	22436788
+== 16:12:54 HG001 map S_far: --iv-rescue local --mapq pair --far-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+53.16	3156.23	12.57	22436204
+== 16:14:08 HG001 map S_t2tfaroff: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+98.22	5867.49	13.15	44805996
+== 16:16:08 HG001 map S_t2tfar: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain --far-copies cap
+[bam_sort_core] merging from 0 files and 16 in-memory blocks...
+98.44	5874.74	13.25	44824888
+== 16:18:08 done
+== 2027-01-01 16:18:08 UTC test H and test B: map
+== 2027-01-01 16:18:08 UTC map H_off: --iv-rescue local --mapq pair 
+H_off.time: 141.13	4229.44	24.77	25987048
+== 2027-01-01 16:20:29 UTC map H_cap: --iv-rescue local --mapq pair --far-copies cap
+H_cap.time: 72.18	4229.23	17.72	22540732
+== 2027-01-01 16:21:42 UTC map H_t2toff: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain
+H_t2toff.time: 132.09	7902.97	19.16	44886388
+== 2027-01-01 16:23:54 UTC map H_t2tcap: --iv-rescue local --mapq pair --t2t ~/certa-t2t/hs1.cidx --t2t-chain ~/vc/hs1ToHg38.over.chain --far-copies cap
+H_t2tcap.time: 132.23	7908.03	19.11	44879584
+== 2027-01-01 16:26:06 UTC map B_off: --iv-rescue local --mapq pair 
+B_off.time: 63.07	3681.04	17.83	22523240
+== 2027-01-01 16:27:09 UTC map B_cap: --iv-rescue local --mapq pair --far-copies cap
+B_cap.time: 63.29	3696.28	18.06	22537528
+== 2027-01-01 16:28:13 UTC subsets
+edb713a67cc8e7a26d84650e57938810  ~/vc/subset_HG002/R1.fq
+2ba04d42982552926c18b13223dca79c  ~/vc/subset_HG002/R2.fq
+3ef2970567089e3c299e36fd379086e6  ~/vc/subset_HG005/R1.fq
+7392fd1e25fe2eb2d6eb8705034805ca  ~/vc/subset_HG005/R2.fq
+218d8818863faff5cf85cfe09c155b1c  ~/vc/subset_HG001/R1.fq
+92eaff71a59631e16d348a4c24c709da  ~/vc/subset_HG001/R2.fq
+== 2027-01-01 16:28:54 UTC costs
+HG002 S_faroff 3466.76 22542708 1798818228 1798818287
+HG002 S_far 3474.29 22547316 1798818307 1798818366
+HG002 S_t2tfaroff 5993.42 44927008 1798818388 1798818496
+HG002 S_t2tfar 5993.42 44961880 1798818517 1798818617
+HG005 S_faroff 3274.23 22557256 1798819194 1798819250
+HG005 S_far 3273.29 22562044 1798819271 1798819326
+HG005 S_t2tfaroff 5849.98 44938292 1798819347 1798819445
+HG005 S_t2tfar 5853.61 44956280 1798819467 1798819565
+HG001 S_faroff 3154.83 22436788 1798819898 1798819952
+HG001 S_far 3168.80 22436204 1798819973 1798820027
+HG001 S_t2tfaroff 5880.64 44805996 1798820048 1798820147
+HG001 S_t2tfar 5887.99 44824888 1798820168 1798820267
+== 2027-01-01 16:28:54 UTC test H and test B: parse
+== 2027-01-01 16:28:54 UTC records: the off runs against truth_2026-12_near_fast's (near_md5.sh), cap against off (far_records.py)
+HG002 S_faroff against S_fast:
+1ff2cb1ca366d9e4133573ed732c2a53 |TLEN|, f9acb572cfe4a6a83623ebe5bef690a5 as decoded: ~/vc/HG002/S_fast.cram (samtools 1.24)
+1ff2cb1ca366d9e4133573ed732c2a53 |TLEN|, f9acb572cfe4a6a83623ebe5bef690a5 as decoded: ~/vc/HG002/S_faroff.cram (samtools 1.24)
+HG002 S_far against S_faroff: records 19,332,310, mapped 19,214,635: another pair found (XJ) on 851,582 (4.432 %), MAPQ lowered on 351,042 (1.827 %); nothing else changed
+HG002 S_t2tfaroff against S_t2tfast:
+394e626befbe4bc09a836db07a044cb8 |TLEN|, 8dd38de85ffb682df415e9a48b97d2e1 as decoded: ~/vc/HG002/S_t2tfast.cram (samtools 1.24)
+394e626befbe4bc09a836db07a044cb8 |TLEN|, 8dd38de85ffb682df415e9a48b97d2e1 as decoded: ~/vc/HG002/S_t2tfaroff.cram (samtools 1.24)
+HG002 S_t2tfar against S_t2tfaroff: records 19,332,310, mapped 19,214,635: another pair found (XJ) on 851,582 (4.432 %), MAPQ lowered on 207,513 (1.080 %); nothing else changed
+HG005 S_faroff against S_fast:
+c022419a8ba73a09fe9ed557b41fb22b |TLEN|, da2a9dacb28830f98b16488d96f6c285 as decoded: ~/vc/HG005/S_fast.cram (samtools 1.24)
+c022419a8ba73a09fe9ed557b41fb22b |TLEN|, da2a9dacb28830f98b16488d96f6c285 as decoded: ~/vc/HG005/S_faroff.cram (samtools 1.24)
+HG005 S_far against S_faroff: records 19,645,350, mapped 19,531,538: another pair found (XJ) on 839,248 (4.297 %), MAPQ lowered on 340,274 (1.742 %); nothing else changed
+HG005 S_t2tfaroff against S_t2tfast:
+9a310ca73a8aeaee7ae2b4af826e9519 |TLEN|, 83c7594c4febc1e2b173a4081fda6507 as decoded: ~/vc/HG005/S_t2tfast.cram (samtools 1.24)
+9a310ca73a8aeaee7ae2b4af826e9519 |TLEN|, 83c7594c4febc1e2b173a4081fda6507 as decoded: ~/vc/HG005/S_t2tfaroff.cram (samtools 1.24)
+HG005 S_t2tfar against S_t2tfaroff: records 19,645,350, mapped 19,531,538: another pair found (XJ) on 839,248 (4.297 %), MAPQ lowered on 200,775 (1.028 %); nothing else changed
+HG001 S_faroff against S_fast:
+19843c5e9194643a7bf801922493a395 |TLEN|, 085467f4c37a2590ca34fae4e1414719 as decoded: ~/vc/HG001/S_fast.cram (samtools 1.24)
+19843c5e9194643a7bf801922493a395 |TLEN|, 085467f4c37a2590ca34fae4e1414719 as decoded: ~/vc/HG001/S_faroff.cram (samtools 1.24)
+HG001 S_far against S_faroff: records 19,592,251, mapped 19,475,538: another pair found (XJ) on 1,095,053 (5.623 %), MAPQ lowered on 425,427 (2.184 %); nothing else changed
+HG001 S_t2tfaroff against S_t2tfast:
+78a7e57dd6bf2c4283bc14ebaaa85f31 |TLEN|, bc637191d89d1a88b15fb289c249a265 as decoded: ~/vc/HG001/S_t2tfast.cram (samtools 1.24)
+78a7e57dd6bf2c4283bc14ebaaa85f31 |TLEN|, bc637191d89d1a88b15fb289c249a265 as decoded: ~/vc/HG001/S_t2tfaroff.cram (samtools 1.24)
+HG001 S_t2tfar against S_t2tfaroff: records 19,592,251, mapped 19,475,538: another pair found (XJ) on 1,095,053 (5.623 %), MAPQ lowered on 204,798 (1.052 %); nothing else changed
+[parse] 39887166 primary records; 39887166 mates seen, 39667804 placed, 1940650 with XJ
+[parse] 39887166 primary records; 39887166 mates seen, 39667804 placed, 0 with XJ
+[parse] 39968164 primary records; 39968164 mates seen, 39568927 placed, 2086842 with XJ
+[parse] 39968164 primary records; 39968164 mates seen, 39568927 placed, 0 with XJ
+[parse] 39968164 primary records; 39968164 mates seen, 39568927 placed, 2086842 with XJ
+[parse] 39968164 primary records; 39968164 mates seen, 39568927 placed, 0 with XJ
+== 2027-01-01 17:24:19 UTC test H and test B: score
+**Check:** the cap changed MAPQ alone: placements, tiers, AS and proper flags are the same; MAPQ is never higher and is lower only with XJ; OFF has no XJ.
+**Rule (1):** misplaced summed over the four N 24,937.3 -> 25,704.4 (+767.1); largest rise at one N +4.65 % (at most +1 %): **fails**.
+**Check:** the cap changed MAPQ alone: placements, tiers, AS and proper flags are the same; MAPQ is never higher and is lower only with XJ; OFF has no XJ.
+**Rule (1):** misplaced summed over the four N 12,813.3 -> 17,550.2 (+4,736.9); largest rise at one N +47.51 % (at most +1 %): **fails**.
+**Check:** the cap changed MAPQ alone: placements, tiers, AS and proper flags are the same; MAPQ is never higher and is lower only with XJ; OFF has no XJ.
+**Rule (1):** misplaced summed over the four N 21,257.4 -> 20,962.4 (-294.9); largest rise at one N +0.00 % (at most +1 %): **holds**.
+records:
+  HG002 S_faroff against S_fast: the same
+  HG002 S_t2tfaroff against S_t2tfast: the same
+  HG002 S_far against its off run: MAPQ alone changed
+  HG002 S_t2tfar against its off run: MAPQ alone changed
+  HG005 S_faroff against S_fast: the same
+  HG005 S_t2tfaroff against S_t2tfast: the same
+  HG005 S_far against its off run: MAPQ alone changed
+  HG005 S_t2tfar against its off run: MAPQ alone changed
+  HG001 S_faroff against S_fast: the same
+  HG001 S_t2tfaroff against S_t2tfast: the same
+  HG001 S_far against its off run: MAPQ alone changed
+  HG001 S_t2tfar against its off run: MAPQ alone changed
+
+without --t2t: S_far against S_faroff (calls against S_near's)
+  (1) test H: 99.75 %: 18,097.3 -> 18,939.2, 99.29 %: 4,853.5 -> 4,785.4, 98.00 %: 1,535.1 -> 1,528.4, 95.00 %: 451.4 -> 451.4; summed 24,937.3 -> 25,704.4, largest rise +4.65 %: fails
+  (2) DeepVariant: not yet (no ERRORS.tsv)
+      HG002: CPU 3,467 -> 3,474 s (+0.22 %), memory 21.50 -> 21.50 GiB (+0.02 %): holds; others 0.54 cores
+      HG005: CPU 3,274 -> 3,273 s (-0.03 %), memory 21.51 -> 21.52 GiB (+0.02 %): holds; others 0.54 cores
+      HG001: CPU 3,155 -> 3,169 s (+0.44 %), memory 21.40 -> 21.40 GiB (-0.00 %): holds; others 0.54 cores
+  (3) cost: holds
+
+with --t2t: S_t2tfar against S_t2tfaroff (calls against S_t2tnear's)
+  (1) test H: 99.75 %: 10,026.9 -> 14,790.7, 99.29 %: 2,035.7 -> 2,009.8, 98.00 %: 589.6 -> 588.5, 95.00 %: 161.2 -> 161.2; summed 12,813.3 -> 17,550.2, largest rise +47.51 %: fails
+  (2) DeepVariant: not yet (no ERRORS.tsv)
+      HG002: CPU 5,993 -> 5,993 s (+0.00 %), memory 42.85 -> 42.88 GiB (+0.08 %): holds; others 0.56 cores
+      HG005: CPU 5,850 -> 5,854 s (+0.06 %), memory 42.86 -> 42.87 GiB (+0.04 %): holds; others 0.56 cores
+      HG001: CPU 5,881 -> 5,888 s (+0.12 %), memory 42.73 -> 42.75 GiB (+0.04 %): holds; others 0.56 cores
+  (3) cost: holds
+
+verdict: waits for DeepVariant; so far (1) and (3): without --t2t: do not both hold, with --t2t: do not both hold
+== 2027-01-01 17:25:01 UTC done
